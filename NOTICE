@@ -8,3 +8,8 @@ producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/compat/SkikoSc
 is adapted from ImageComposeScene.skiko.kt of Compose Multiplatform 1.12.2
 (https://github.com/JetBrains/compose-multiplatform-core),
 Copyright 2022 The Android Open Source Project, licensed under the Apache License, Version 2.0.
+
+The consumer library bundles the Roboto font files (Roboto-Regular, Roboto-Medium,
+Roboto-Bold and Roboto-Italic), designed by Christian Robertson for Google and
+licensed under the Apache License, Version 2.0. The files come from the
+ph-fonts-roboto package by Philip Helger (http://www.helger.com/).
