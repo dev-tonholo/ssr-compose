@@ -9,7 +9,9 @@ is adapted from ImageComposeScene.skiko.kt of Compose Multiplatform 1.12.2
 (https://github.com/JetBrains/compose-multiplatform-core),
 Copyright 2022 The Android Open Source Project, licensed under the Apache License, Version 2.0.
 
-The consumer library bundles the Roboto font files (Roboto-Regular, Roboto-Medium,
-Roboto-Bold and Roboto-Italic), designed by Christian Robertson for Google and
-licensed under the Apache License, Version 2.0. The files come from the
-ph-fonts-roboto package by Philip Helger (http://www.helger.com/).
+The consumer library bundles four Roboto font files (Roboto-Regular, Roboto-Medium,
+Roboto-Bold and Roboto-Italic), licensed under the Apache License, Version 2.0.
+They come from the ph-fonts-roboto package, whose notice reads:
+This product includes Open Source Software developed by
+Philip Helger - http://www.helger.com/
+This product includes Open Source Software developed by phloc systems (http://www.phloc.com/)
