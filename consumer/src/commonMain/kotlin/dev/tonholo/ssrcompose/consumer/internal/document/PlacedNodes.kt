@@ -29,12 +29,12 @@ internal fun PlacedNodes(
         content = { nodes.forEach { node -> key(node.id) { content(node) } } },
         modifier = modifier,
     ) { measurables, constraints ->
-        val placeables = measurables.zip(nodes) { measurable, node ->
+        val placeables = measurables.zip(other = nodes) { measurable, node ->
             measurable.measure(constraints = fixedConstraints(width = node.width, height = node.height))
         }
         val size = constraints.constrain(size = IntSize(width = width.dp.roundToPx(), height = height.dp.roundToPx()))
         layout(width = size.width, height = size.height) {
-            placeables.zip(nodes) { placeable, node ->
+            placeables.zip(other = nodes) { placeable, node ->
                 placeable.place(x = node.x.dp.roundToPx(), y = node.y.dp.roundToPx())
             }
         }
