@@ -1,7 +1,10 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -15,8 +18,10 @@ import dev.tonholo.ssrcompose.consumer.testing.rootColorAt
 import dev.tonholo.ssrcompose.consumer.testing.rootPixels
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
@@ -59,8 +64,10 @@ private const val PAST_EDGE_X = -30f
 private const val PAST_EDGE_Y = -20f
 private const val PAST_EDGE_WIDTH = 80f
 private const val PAST_EDGE_HEIGHT = 20f
+private const val EMPTY_SPOT_DP = 10f
 
-private val exampleOne: ScreenDocument = Json.decodeFromString(ScreenDocument.serializer(), R20_EXAMPLE_1_CONTENT)
+private val exampleOne: ScreenDocument =
+    Json.decodeFromString(deserializer = ScreenDocument.serializer(), string = R20_EXAMPLE_1_CONTENT)
 
 class DrawnDocumentPlacementTest {
     @get:Rule
@@ -140,10 +147,28 @@ class DrawnDocumentPlacementTest {
 
         // Act
         composeRule.setContent { DrawnTestDocument(document = documentOf(holder)) }
-        val bounds = composeRule.onNodeWithText(text = PAST_EDGE_TEXT).getUnclippedBoundsInRoot()
+        val unclipped = composeRule.onNodeWithText(text = PAST_EDGE_TEXT).getUnclippedBoundsInRoot()
+        val visible = composeRule.onNodeWithText(text = PAST_EDGE_TEXT).getBoundsInRoot()
+        val pixels = composeRule.rootPixels()
 
         // Assert
-        assertDpEquals(expected = (HOLDER_X + PAST_EDGE_X).dp, actual = bounds.left)
-        assertDpEquals(expected = (HOLDER_Y + PAST_EDGE_Y).dp, actual = bounds.top)
+        assertDpEquals(expected = (HOLDER_X + PAST_EDGE_X).dp, actual = unclipped.left)
+        assertDpEquals(expected = (HOLDER_Y + PAST_EDGE_Y).dp, actual = unclipped.top)
+        assertDpEquals(expected = (HOLDER_X + PAST_EDGE_X).dp, actual = visible.left)
+        assertDpEquals(expected = (HOLDER_Y + PAST_EDGE_Y).dp, actual = visible.top)
+        assertTrue(
+            actual = composeRule.drawsAboveTheHolder(pixels = pixels),
+            message = "no pixel of the text is drawn above the top edge of its holder",
+        )
     }
 }
+
+private fun ComposeContentTestRule.drawsAboveTheHolder(pixels: PixelMap): Boolean {
+    val background = rootColorAt(pixels = pixels, xDp = EMPTY_SPOT_DP, yDp = EMPTY_SPOT_DP)
+    val left = pixelOf(dp = HOLDER_X + PAST_EDGE_X)
+    val columns = left until left + pixelOf(dp = PAST_EDGE_WIDTH)
+    val rows = pixelOf(dp = HOLDER_Y + PAST_EDGE_Y) until pixelOf(dp = HOLDER_Y)
+    return rows.any { y -> columns.any { x -> pixels[x, y] != background } }
+}
+
+private fun ComposeContentTestRule.pixelOf(dp: Float): Int = (dp * density.density).roundToInt()
