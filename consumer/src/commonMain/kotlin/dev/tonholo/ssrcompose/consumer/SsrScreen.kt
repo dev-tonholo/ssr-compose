@@ -11,9 +11,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
@@ -76,6 +78,7 @@ public fun SsrScreen(
                 shown = current,
                 bindings = bindings,
                 onMismatch = session::reportMismatch,
+                onUnreadable = session::reportUnreadable,
             )
         }
     }
@@ -83,6 +86,24 @@ public fun SsrScreen(
 
 @Composable
 private fun ShownScreen(
+    shown: SessionState.Showing,
+    bindings: ComponentBindings,
+    modifier: Modifier = Modifier,
+    onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
+    onUnreadable: (revision: Long) -> Unit = {},
+) {
+    val density = LocalDensity.current
+    val measurable = remember(shown.document, density) { shown.document.isMeasurableAt(density = density) }
+    if (measurable) {
+        MeasurableScreen(shown = shown, bindings = bindings, onMismatch = onMismatch, modifier = modifier)
+    } else {
+        val latestOnUnreadable by rememberUpdatedState(newValue = onUnreadable)
+        LaunchedEffect(shown) { latestOnUnreadable(shown.revision) }
+    }
+}
+
+@Composable
+private fun MeasurableScreen(
     shown: SessionState.Showing,
     bindings: ComponentBindings,
     onMismatch: (revision: Long, component: String) -> Unit,

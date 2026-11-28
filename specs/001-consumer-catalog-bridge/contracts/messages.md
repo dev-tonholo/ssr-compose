@@ -99,7 +99,7 @@ An action ID is a short text the producer assigns. It is unique inside a session
 7b. Triggers over the session's limit (100 per second by default) are dropped and reported. A `Switched` over the same limit is merged, not dropped (rule 4a).
 8. A frame larger than its limit is refused without being decoded.
 9. The first frame starts with the contract version, as described above, so the producer can pick a codec, or refuse, before decoding the rest.
-10. A consumer that cannot decode a producer message treats it like a refusal: the conversation is over. The app shows `ScreenProblem.AnswerUnreadable` ([consumer-api.md](consumer-api.md#problems-the-user-can-be-shown)).
+10. A consumer that cannot decode a producer message treats it like a refusal: the conversation is over. The app shows `ScreenProblem.AnswerUnreadable` ([consumer-api.md](consumer-api.md#problems-the-user-can-be-shown)). A document Compose cannot measure at the device density is treated the same way.
 11. After `ScreenUnavailable` the session stays accepted. After `Refused` the session is over.
 12. The connection is expected to deliver frames in order and without loss, or to end.
 
