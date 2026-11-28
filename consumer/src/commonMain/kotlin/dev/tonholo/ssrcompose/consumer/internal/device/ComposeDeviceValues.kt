@@ -43,7 +43,7 @@ internal fun rememberDeviceValues(): DeviceValues {
     return remember { StateDeviceValues(state = state) }
 }
 
-private fun Density.fontScaleCurve(): FontScaleCurve = FontScaleCurve(
+internal fun Density.fontScaleCurve(): FontScaleCurve = FontScaleCurve(
     points = FontScaleCurve.SAMPLED_SIZES.map { size -> FontScalePoint(sp = size, dp = size.sp.toDp().value) },
 )
 
