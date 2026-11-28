@@ -54,7 +54,7 @@ class FakeConnectionTest {
     fun given_unreadable_first_bytes__when_sent__then_they_are_rejected_and_a_valid_introduction_still_works() =
         runBlocking<Unit> {
             // Arrange
-            val connection = FakeConnection(content = contentOf(greeting()))
+            val connection = FakeConnection(document = documentOf(greeting()))
 
             // Act
             assertFailsWith<MessageDecodingException> { connection.send(frame = UNREADABLE_FRAME) }
@@ -67,7 +67,12 @@ class FakeConnectionTest {
             assertEquals(
                 expected = listOf(
                     ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = codec.contractVersion)),
-                    ProducerMessage.Screen(screen = SCREEN, content = contentOf(greeting())),
+                    ProducerMessage.Screen(
+                        screen = SCREEN,
+                        revision = 1,
+                        pending = false,
+                        content = documentOf(greeting()),
+                    ),
                 ),
                 actual = answers,
             )
@@ -76,7 +81,7 @@ class FakeConnectionTest {
     @Test
     fun given_an_introduction_of_another_contract_version__when_sent__then_it_is_rejected() = runBlocking<Unit> {
         // Arrange
-        val connection = FakeConnection(content = contentOf(greeting()))
+        val connection = FakeConnection(document = documentOf(greeting()))
         val frame = introduceFrame(contractVersion = OTHER_CONTRACT_VERSION)
 
         // Act

@@ -20,10 +20,10 @@ fun composeOnce(content: @Composable () -> Unit) {
     }
 }
 
-internal class NoopApplier : AbstractApplier<Unit>(root = Unit) {
-    override fun insertTopDown(index: Int, instance: Unit) = Unit
+internal class NoopApplier : AbstractApplier<Any>(root = Any()) {
+    override fun insertTopDown(index: Int, instance: Any) = Unit
 
-    override fun insertBottomUp(index: Int, instance: Unit) = Unit
+    override fun insertBottomUp(index: Int, instance: Any) = Unit
 
     override fun remove(index: Int, count: Int) = Unit
 

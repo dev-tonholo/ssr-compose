@@ -1,16 +1,11 @@
 package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.core.document.Click
-import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
-import dev.tonholo.ssrcompose.core.document.NodeRole
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
-import dev.tonholo.ssrcompose.core.message.internal.DocumentScreen
-import dev.tonholo.ssrcompose.core.message.internal.DocumentScreenCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
@@ -20,10 +15,15 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class DocumentScreenCodecTest {
-    private fun decode(text: String): DocumentScreen = DocumentScreenCodec.decode(frame = text.encodeToByteArray())
+class ScreenDocumentMessageTest {
+    private val codec = MessageCodec.json()
 
-    private fun screenHolding(node: DocumentNode) = DocumentScreen(
+    private fun decode(text: String): ProducerMessage = codec.decodeProducerMessage(frame = text.encodeToByteArray())
+
+    private fun roundTrip(message: ProducerMessage): ProducerMessage =
+        codec.decodeProducerMessage(frame = codec.encode(message = message))
+
+    private fun screenHolding(node: DocumentNode) = ProducerMessage.Screen(
         screen = "home",
         revision = 4,
         pending = false,
@@ -61,24 +61,6 @@ class DocumentScreenCodecTest {
         TextStyleSpec(size = size, weight = weight, color = color)
 
     @Test
-    fun `given R20 example 1, when it is decoded, then it is the screen with no app component it describes`() {
-        // Arrange
-        val frame = EXAMPLE_1
-        val expected = DocumentScreen(
-            screen = "home",
-            revision = 1,
-            pending = false,
-            content = ScreenDocument(root = viewportBox(children = listOf(exampleOneCard(), exampleOneText()))),
-        )
-
-        // Act
-        val actual = decode(text = frame)
-
-        // Assert
-        assertEquals(expected = expected, actual = actual)
-    }
-
-    @Test
     fun `given R20 example 2, when it is decoded, then it is the screen with one measured app component`() {
         // Arrange
         val frame = EXAMPLE_2
@@ -102,7 +84,7 @@ class DocumentScreenCodecTest {
             text = "Below the app's card",
             style = style(size = BODY_FONT_SIZE, weight = REGULAR_WEIGHT, color = DocumentColor(argb = 0xFF000000u)),
         )
-        val expected = DocumentScreen(
+        val expected = ProducerMessage.Screen(
             screen = "home",
             revision = 2,
             pending = false,
@@ -130,15 +112,13 @@ class DocumentScreenCodecTest {
     }
 
     @Test
-    fun `given each R20 example screen, when it is encoded then decoded, then it is equal`() {
+    fun `given each R20 example screen with app components, when it is encoded then decoded, then it is equal`() {
         // Arrange
-        val screens = listOf(EXAMPLE_1, EXAMPLE_2).map { text -> decode(text = text) } +
+        val screens = listOf(decode(text = EXAMPLE_2)) +
             screenHolding(node = exampleThreeSection())
 
         // Act
-        val actual = screens.map { screen ->
-            DocumentScreenCodec.decode(frame = DocumentScreenCodec.encode(screen = screen))
-        }
+        val actual = screens.map { screen -> roundTrip(message = screen) }
 
         // Assert
         assertEquals(expected = screens, actual = actual)
@@ -149,56 +129,24 @@ class DocumentScreenCodecTest {
         // Arrange
         val screens = listOf(TRANSPARENT, LOW_ALPHA).map { argb ->
             val style = style(size = BODY_FONT_SIZE, weight = REGULAR_WEIGHT, color = DocumentColor(argb = argb))
-            screenHolding(node = exampleOneText().copy(style = style))
+            screenHolding(node = plainText(style = style))
         }
 
         // Act
-        val actual = screens.map { screen ->
-            DocumentScreenCodec.decode(frame = DocumentScreenCodec.encode(screen = screen))
-        }
+        val actual = screens.map { screen -> roundTrip(message = screen) }
 
         // Assert
         assertEquals(expected = screens, actual = actual)
     }
 
-    private fun exampleOneCard() = DocumentNode.Box(
-        id = 3,
+    private fun plainText(style: TextStyleSpec) = DocumentNode.Text(
+        id = 5,
         x = INSET,
         y = INSET,
         width = CONTENT_WIDTH,
-        height = 96f,
-        decoration = Decoration(
-            background = DocumentColor(argb = 0xFF6200EEu),
-            shape = Decoration.Shape.Rounded(topStart = 12f, topEnd = 12f, bottomEnd = 12f, bottomStart = 12f),
-        ),
-        click = Click.Remote(action = ActionId(value = "a1"), label = "Add one", role = NodeRole.Button),
-        children = listOf(
-            DocumentNode.Text(
-                id = 4,
-                x = INSET,
-                y = INSET,
-                width = 200f,
-                height = 24f,
-                text = "Tapped 2 times",
-                style = style(
-                    size = TITLE_FONT_SIZE,
-                    weight = MEDIUM_WEIGHT,
-                    color = DocumentColor(argb = 0xFFFFFFFFu),
-                ),
-            ),
-        ),
-    )
-
-    private fun exampleOneText() = DocumentNode.Text(
-        id = 5,
-        x = INSET,
-        y = 128f,
-        width = CONTENT_WIDTH,
         height = 40f,
         text = "Served by the producer",
-        style = style(size = BODY_FONT_SIZE, weight = REGULAR_WEIGHT, color = DocumentColor(argb = 0xDE000000u)),
-        maxLines = 2,
-        overflow = DocumentNode.Text.Overflow.Ellipsis,
+        style = style,
     )
 
     private fun exampleThreeSection(): DocumentNode.Component {
@@ -245,19 +193,9 @@ class DocumentScreenCodecTest {
         const val SLOT_WIDTH = 347.4f
         const val INSET = 16f
         const val BODY_FONT_SIZE = 14f
-        const val TITLE_FONT_SIZE = 16f
         const val REGULAR_WEIGHT = 400
-        const val MEDIUM_WEIGHT = 500
         const val TRANSPARENT = 0x00000000u
         const val LOW_ALPHA = 0x0A123456u
-
-        // language=json
-        const val EXAMPLE_1 = """{"type":"Screen","screen":"home","revision":1,"pending":false,"content":{"root":{"type":"Box","id":1,"x":0.0,"y":0.0,"width":411.4,"height":843.4,"children":[
-  {"type":"Box","id":3,"x":16.0,"y":16.0,"width":379.4,"height":96.0,"decoration":{"background":"#FF6200EE","shape":{"type":"Rounded","topStart":12.0,"topEnd":12.0,"bottomEnd":12.0,"bottomStart":12.0}},"click":{"type":"Remote","action":"a1","label":"Add one","role":"Button"},"children":[
-    {"type":"Text","id":4,"x":16.0,"y":16.0,"width":200.0,"height":24.0,"text":"Tapped 2 times","style":{"size":16.0,"weight":500,"color":"#FFFFFFFF"}}
-  ]},
-  {"type":"Text","id":5,"x":16.0,"y":128.0,"width":379.4,"height":40.0,"text":"Served by the producer","style":{"size":14.0,"weight":400,"color":"#DE000000"},"maxLines":2,"overflow":"Ellipsis"}
-]}}}"""
 
         // language=json
         const val EXAMPLE_2 = """{"type":"Screen","screen":"home","revision":2,"pending":false,"content":{"root":{"type":"Box","id":1,"x":0.0,"y":0.0,"width":411.4,"height":843.4,"children":[

@@ -7,12 +7,12 @@ import kotlin.test.assertTrue
 
 class PlacedNodeContentTest {
     @Test
-    fun `given a slot placed outside a component, when converted to screen content, then it fails naming the slot`() {
+    fun `given a slot placed outside a component, when converted to placed components, then it fails naming the slot`() {
         // Arrange
         val root = PlacedNode.Root().apply { children += PlacedNode.Slot(name = HEADER_SLOT) }
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { root.toScreenContent() }
+        val failure = assertFailsWith<IllegalStateException> { root.toPlacedComponents() }
 
         // Assert
         assertTrue(actual = HEADER_SLOT in failure.message.orEmpty(), message = failure.message)

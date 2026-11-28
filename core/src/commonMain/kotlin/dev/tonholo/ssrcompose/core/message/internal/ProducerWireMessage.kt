@@ -1,10 +1,11 @@
 package dev.tonholo.ssrcompose.core.message.internal
 
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -20,7 +21,13 @@ internal sealed interface ProducerWireMessage {
 
     @Serializable
     @SerialName("Screen")
-    data class Screen(val screen: String, val content: ScreenContent) : ProducerWireMessage
+    data class Screen(
+        val screen: String,
+        val revision: Long,
+        val pending: Boolean,
+        val fontVersion: FontBundleVersion? = null,
+        val content: ScreenDocument,
+    ) : ProducerWireMessage
 
     @Serializable
     @SerialName("ScreenUnavailable")
@@ -29,7 +36,13 @@ internal sealed interface ProducerWireMessage {
 
 internal fun ProducerMessage.toWire(): ProducerWireMessage = when (this) {
     is ProducerMessage.Answered -> answer.toWire()
-    is ProducerMessage.Screen -> ProducerWireMessage.Screen(screen = screen, content = content)
+    is ProducerMessage.Screen -> ProducerWireMessage.Screen(
+        screen = screen,
+        revision = revision,
+        pending = pending,
+        fontVersion = fontVersion,
+        content = content,
+    )
     is ProducerMessage.ScreenUnavailable ->
         ProducerWireMessage.ScreenUnavailable(screen = screen, reason = reason)
 }
@@ -44,7 +57,13 @@ internal fun ProducerWireMessage.toMessage(): ProducerMessage = when (this) {
         ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = contractVersion))
     is ProducerWireMessage.Refused ->
         ProducerMessage.Answered(answer = Answer.Refused(kind = kind, reason = reason))
-    is ProducerWireMessage.Screen -> ProducerMessage.Screen(screen = screen, content = content)
+    is ProducerWireMessage.Screen -> ProducerMessage.Screen(
+        screen = screen,
+        revision = revision,
+        pending = pending,
+        fontVersion = fontVersion,
+        content = content,
+    )
     is ProducerWireMessage.ScreenUnavailable ->
         ProducerMessage.ScreenUnavailable(screen = screen, reason = reason)
 }

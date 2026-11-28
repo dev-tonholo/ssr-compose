@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.message.PlacedComponent
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 
 internal const val LABEL_COMPONENT = "Label"
@@ -29,5 +28,4 @@ internal fun expectedLabel(text: String, children: List<PlacedComponent> = empty
         slots = if (children.isEmpty()) emptyMap() else mapOf(LABEL_CONTENT_SLOT to children),
     )
 
-internal fun expectedScreen(vararg components: PlacedComponent): ScreenContent =
-    ScreenContent(components = components.toList())
+internal fun expectedScreen(vararg components: PlacedComponent): List<PlacedComponent> = components.toList()

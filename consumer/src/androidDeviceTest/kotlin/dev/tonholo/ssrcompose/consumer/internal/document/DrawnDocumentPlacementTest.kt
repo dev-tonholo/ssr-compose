@@ -8,46 +8,26 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
-import androidx.compose.ui.unit.width
 import dev.tonholo.ssrcompose.consumer.testing.DrawnTestDocument
+import dev.tonholo.ssrcompose.consumer.testing.EXAMPLE_1_CARD_X
+import dev.tonholo.ssrcompose.consumer.testing.EXAMPLE_1_CARD_Y
+import dev.tonholo.ssrcompose.consumer.testing.assertExampleOneTextsAtTheirBoxes
 import dev.tonholo.ssrcompose.consumer.testing.assertDpEquals
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.exampleOne
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.rootColorAt
 import dev.tonholo.ssrcompose.consumer.testing.rootPixels
 import dev.tonholo.ssrcompose.core.document.DocumentNode
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
 
-// language=json
-private const val R20_EXAMPLE_1_CONTENT = """{"root":{"type":"Box","id":1,"x":0.0,"y":0.0,"width":411.4,"height":843.4,"children":[
-  {"type":"Box","id":3,"x":16.0,"y":16.0,"width":379.4,"height":96.0,"decoration":{"background":"#FF6200EE","shape":{"type":"Rounded","topStart":12.0,"topEnd":12.0,"bottomEnd":12.0,"bottomStart":12.0}},"click":{"type":"Remote","action":"a1","label":"Add one","role":"Button"},"children":[
-    {"type":"Text","id":4,"x":16.0,"y":16.0,"width":200.0,"height":24.0,"text":"Tapped 2 times","style":{"size":16.0,"weight":500,"color":"#FFFFFFFF"}}
-  ]},
-  {"type":"Text","id":5,"x":16.0,"y":128.0,"width":379.4,"height":40.0,"text":"Served by the producer","style":{"size":14.0,"weight":400,"color":"#DE000000"},"maxLines":2,"overflow":"Ellipsis"}
-]}}"""
-
-private const val EXAMPLE_1_CARD_X = 16f
-private const val EXAMPLE_1_CARD_Y = 16f
 private const val EXAMPLE_1_CARD_WIDTH = 379.4f
 private const val EXAMPLE_1_CARD_HEIGHT = 96f
-private const val EXAMPLE_1_CARD_TEXT = "Tapped 2 times"
-private const val EXAMPLE_1_CARD_TEXT_X = 16f
-private const val EXAMPLE_1_CARD_TEXT_Y = 16f
-private const val EXAMPLE_1_CARD_TEXT_WIDTH = 200f
-private const val EXAMPLE_1_CARD_TEXT_HEIGHT = 24f
-private const val EXAMPLE_1_FOOTER = "Served by the producer"
-private const val EXAMPLE_1_FOOTER_X = 16f
-private const val EXAMPLE_1_FOOTER_Y = 128f
-private const val EXAMPLE_1_FOOTER_WIDTH = 379.4f
-private const val EXAMPLE_1_FOOTER_HEIGHT = 40f
 private val EXAMPLE_1_CARD_BACKGROUND = Color(color = 0xFF6200EE)
 
 private const val HALF = 2f
@@ -66,9 +46,6 @@ private const val PAST_EDGE_WIDTH = 80f
 private const val PAST_EDGE_HEIGHT = 20f
 private const val EMPTY_SPOT_DP = 10f
 
-private val exampleOne: ScreenDocument =
-    Json.decodeFromString(deserializer = ScreenDocument.serializer(), string = R20_EXAMPLE_1_CONTENT)
-
 class DrawnDocumentPlacementTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -80,18 +57,9 @@ class DrawnDocumentPlacementTest {
 
         // Act
         composeRule.setContent { DrawnTestDocument(document = document) }
-        val cardText = composeRule.onNodeWithText(text = EXAMPLE_1_CARD_TEXT).getUnclippedBoundsInRoot()
-        val footer = composeRule.onNodeWithText(text = EXAMPLE_1_FOOTER).getUnclippedBoundsInRoot()
 
         // Assert
-        assertDpEquals(expected = (EXAMPLE_1_CARD_X + EXAMPLE_1_CARD_TEXT_X).dp, actual = cardText.left)
-        assertDpEquals(expected = (EXAMPLE_1_CARD_Y + EXAMPLE_1_CARD_TEXT_Y).dp, actual = cardText.top)
-        assertDpEquals(expected = EXAMPLE_1_CARD_TEXT_WIDTH.dp, actual = cardText.width)
-        assertDpEquals(expected = EXAMPLE_1_CARD_TEXT_HEIGHT.dp, actual = cardText.height)
-        assertDpEquals(expected = EXAMPLE_1_FOOTER_X.dp, actual = footer.left)
-        assertDpEquals(expected = EXAMPLE_1_FOOTER_Y.dp, actual = footer.top)
-        assertDpEquals(expected = EXAMPLE_1_FOOTER_WIDTH.dp, actual = footer.width)
-        assertDpEquals(expected = EXAMPLE_1_FOOTER_HEIGHT.dp, actual = footer.height)
+        composeRule.assertExampleOneTextsAtTheirBoxes()
     }
 
     @Test

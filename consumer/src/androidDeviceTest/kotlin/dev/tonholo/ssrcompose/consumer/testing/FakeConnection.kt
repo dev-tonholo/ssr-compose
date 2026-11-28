@@ -2,26 +2,28 @@ package dev.tonholo.ssrcompose.consumer.testing
 
 import android.os.Looper
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** Answers like a producer: it accepts or refuses the introduction and sends [content] for each `OpenScreen`. */
+/** Answers like a producer: it accepts or refuses the introduction and sends [document] for each `OpenScreen`. */
 class FakeConnection(
-    private val content: ScreenContent,
+    private val document: ScreenDocument,
     private val refusal: Answer.Refused? = null,
 ) : Connection {
     private val codec = MessageCodec.json()
     private val inbox = Channel<ByteArray>(capacity = Channel.UNLIMITED)
     private var introduced = false
+    private val revisions = AtomicLong(0)
 
     @Volatile
     var closed = false
@@ -62,9 +64,18 @@ class FakeConnection(
         inbox.trySend(element = codec.encode(message = message))
     }
 
+    /** Sends [document] as the next revision of [screen]. */
+    fun show(document: ScreenDocument, screen: String = SCREEN) {
+        val message = ProducerMessage.Screen(
+            screen = screen,
+            revision = revisions.incrementAndGet(),
+            pending = false,
+            content = document,
+        )
+        deliver(message = message)
+    }
+
     private fun answer(message: ConsumerMessage) {
-        if (message is ConsumerMessage.OpenScreen) {
-            deliver(message = ProducerMessage.Screen(screen = message.screen, content = content))
-        }
+        if (message is ConsumerMessage.OpenScreen) show(document = document, screen = message.screen)
     }
 }

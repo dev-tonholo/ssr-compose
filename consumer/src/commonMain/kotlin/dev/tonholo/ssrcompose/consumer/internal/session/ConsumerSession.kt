@@ -59,7 +59,6 @@ internal class ConsumerSession(
         field = MutableStateFlow<SessionState>(SessionState.Connecting)
 
     private val retries = Channel<Unit>(capacity = Channel.CONFLATED)
-    private var lastRevision = 0L
 
     /** Asks for the screen again, or introduces the app again when the last conversation ended. */
     fun retry() {
@@ -211,9 +210,8 @@ internal class ConsumerSession(
         }
 
         private fun onScreen(message: ProducerMessage.Screen) {
-            if (message.screen != screen) return
-            lastRevision += 1
-            val showing = SessionState.Showing(revision = lastRevision, content = message.content)
+            if (message.screen != screen || message.pending) return
+            val showing = SessionState.Showing(revision = message.revision, document = message.content)
             state.update { showing }
         }
 

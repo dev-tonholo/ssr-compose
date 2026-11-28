@@ -32,6 +32,13 @@ kotlin {
         compileOnly(libs.compose.ui.tooling.preview)
     }
 
+    val sharedTestSources = "src/sharedTest/kotlin"
+    sourceSets.commonTest {
+        kotlin.srcDir(sharedTestSources)
+        dependencies { implementation(libs.kotlinx.serialization.json) }
+    }
+    sourceSets.getByName("androidDeviceTest").kotlin.srcDir(sharedTestSources)
+
     sourceSets.getByName("androidDeviceTest").dependencies {
         implementation(libs.androidx.compose.ui.test.junit4)
         implementation(libs.androidx.compose.ui.test.manifest)

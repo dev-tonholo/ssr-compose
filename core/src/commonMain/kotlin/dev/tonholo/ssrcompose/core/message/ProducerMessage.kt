@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
 
 /**
@@ -11,7 +13,18 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 public sealed interface ProducerMessage {
     public data class Answered(val answer: Answer) : ProducerMessage
 
-    public data class Screen(val screen: String, val content: ScreenContent) : ProducerMessage
+    /**
+     * The screen called [screen] as [content]. [revision] rises with each `Screen` of a session.
+     * A [pending] document still waits for app components to be measured and is not shown.
+     * [fontVersion] is the font version it was laid out with, or null for none.
+     */
+    public data class Screen(
+        val screen: String,
+        val revision: Long,
+        val pending: Boolean,
+        val fontVersion: FontBundleVersion? = null,
+        val content: ScreenDocument,
+    ) : ProducerMessage
 
     public data class ScreenUnavailable(val screen: String, val reason: String) : ProducerMessage
 }

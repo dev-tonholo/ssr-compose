@@ -12,16 +12,18 @@ import dev.tonholo.ssrcompose.core.document.DocumentFrames.style
 import dev.tonholo.ssrcompose.core.document.DocumentFrames.switcher
 import dev.tonholo.ssrcompose.core.document.DocumentFrames.text
 import dev.tonholo.ssrcompose.core.document.DocumentFrames.with
+import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
-import dev.tonholo.ssrcompose.core.message.internal.DocumentScreenCodec
 import kotlin.reflect.KClass
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DocumentRulesTest {
+    private val codec = MessageCodec.json()
+
     private fun failuresOf(frames: List<ByteArray>): List<KClass<out Throwable>?> = frames.map { frame ->
-        runCatching { DocumentScreenCodec.decode(frame = frame) }.exceptionOrNull()?.let { failure -> failure::class }
+        runCatching { codec.decodeProducerMessage(frame = frame) }.exceptionOrNull()?.let { failure -> failure::class }
     }
 
     private fun allRefused(frames: List<ByteArray>) = frames.map { MessageDecodingException::class }

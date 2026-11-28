@@ -12,16 +12,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
+import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
+import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
-import dev.tonholo.ssrcompose.consumer.internal.screen.ProvisionalScreenContent
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
@@ -88,24 +90,26 @@ private fun ShownScreen(
 ) {
     val problems = remember { PlacedProblems() }
     val latestOnMismatch by rememberUpdatedState(newValue = onMismatch)
-    LaunchedEffect(problems, shown.revision) {
-        snapshotFlow { problems.firstComponent(content = shown.content) }
+    LaunchedEffect(problems, shown) {
+        snapshotFlow { problems.firstComponent(document = shown.document) }
             .filterNotNull()
             .collect { component -> latestOnMismatch(shown.revision, component) }
     }
-    ProvisionalScreenContent(
-        content = shown.content,
-        bindings = bindings,
-        problems = problems,
-        modifier = modifier.placedOnlyWithoutProblems(problems = problems, content = shown.content),
-    )
+    DrawnDocument(
+        document = shown.document,
+        fonts = rememberBundledFonts(),
+        modifier = modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document),
+    ) { node ->
+        val reporter = remember(problems, node.id) { problems.reporterFor(id = node.id) }
+        BoundComponent(node = node, bindings = bindings, reporter = reporter)
+    }
 }
 
 /** Keeps content with a reported problem off the screen in the frame that composed it. */
-private fun Modifier.placedOnlyWithoutProblems(problems: PlacedProblems, content: ScreenContent): Modifier =
+private fun Modifier.placedOnlyWithoutProblems(problems: PlacedProblems, document: ScreenDocument): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints = constraints)
         layout(width = placeable.width, height = placeable.height) {
-            if (problems.firstComponent(content = content) == null) placeable.place(x = 0, y = 0)
+            if (problems.firstComponent(document = document) == null) placeable.place(x = 0, y = 0)
         }
     }
