@@ -23,10 +23,3 @@ public data class PlacedComponent(
     val callbacks: Map<String, ActionId> = emptyMap(),
     val slots: Map<String, List<PlacedComponent>> = emptyMap(),
 )
-
-/**
- * Placed components shown top to bottom. This top-level arrangement is provisional.
- */
-@Serializable
-@JvmInline
-public value class ScreenContent(public val components: List<PlacedComponent>)
