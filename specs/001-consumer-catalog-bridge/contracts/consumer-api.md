@@ -113,7 +113,7 @@ Approved by the owner on 2026-11-19 (#196, [research.md R19](../research.md#r19-
 
 - `Refused` and `Unavailable` carry the producer's `reason`. The library shows it as given and does not translate it. Its language is set by [messages.md](messages.md) rule 7. An app that wants its own words for a refusal maps `kind`. `Unavailable` has no kind, so an app can only replace its reason with one text of its own.
 - `ConnectionEnded` means the connection failed or ended.
-- `AnswerUnreadable` covers a message the app cannot read, a `Screen` or `ScreenUnavailable` that arrives before `Accepted`, and an `Accepted` with another contract version.
+- `AnswerUnreadable` covers a message the app cannot read, a `Screen` or `ScreenUnavailable` that arrives before `Accepted`, an `Accepted` with another contract version, and a document Compose cannot measure at the device density.
 - `Mismatch` means the app received something it cannot draw: a value a binding cannot read, a component with no binding, or a text in a font family the app did not give `SsrScreen`. It should not happen. `component` names what could not be drawn: the component's name, or, for a font, the family's name. The library does not crash the app and shows no developer placeholder (FR-037). `component` is for the app's own reporting and never reaches the default message (FR-059).
 - `retry` introduces the app again after `Refused`, `ConnectionEnded` and `AnswerUnreadable`, and asks for the same screen again after `Unavailable` and `Mismatch`.
 

@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.internal.screen
 
 import androidx.compose.runtime.mutableStateMapOf
+import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
 import dev.tonholo.ssrcompose.consumer.internal.document.toPlacedComponent
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -21,22 +22,13 @@ internal class PlacedProblems {
      */
     fun firstComponent(document: ScreenDocument): String? {
         if (failed.isEmpty()) return null
-        return drawnNodes(root = document.root)
+        return document.root.depthFirst { node -> node.drawnChildren }
             .filterIsInstance<DocumentNode.Component>()
             .firstOrNull { node -> failed[node.id] == node.toPlacedComponent() }
             ?.name
     }
 
     fun reporterFor(id: Int) = PlacedProblemReporter { placed -> failed[id] = placed }
-}
-
-private fun drawnNodes(root: DocumentNode): Sequence<DocumentNode> = sequence {
-    val pending = ArrayDeque(elements = listOf(root))
-    while (pending.isNotEmpty()) {
-        val node = pending.removeLast()
-        yield(value = node)
-        pending.addAll(elements = node.drawnChildren.asReversed())
-    }
 }
 
 private val DocumentNode.drawnChildren: List<DocumentNode>
