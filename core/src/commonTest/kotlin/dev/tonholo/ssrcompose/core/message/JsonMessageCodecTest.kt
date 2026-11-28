@@ -2,6 +2,9 @@ package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -48,13 +51,33 @@ class JsonMessageCodecTest {
     private fun triggerWith(argument: DataValue) =
         ConsumerMessage.Trigger(action = ActionId(value = "a"), arguments = listOf(argument))
 
-    private fun nestedSlots(levels: Int): PlacedComponent =
-        (1 until levels).fold(initial = PlacedComponent(name = "Box")) { inner, _ ->
-            PlacedComponent(name = "Box", slots = mapOf("content" to listOf(inner)))
+    private fun component(id: Int, slots: Map<String, SlotContent> = emptyMap()) = DocumentNode.Component(
+        id = id,
+        x = 0f,
+        y = 0f,
+        width = 1f,
+        height = 1f,
+        maxWidth = 1f,
+        maxHeight = null,
+        name = "Card",
+        slots = slots,
+    )
+
+    private fun slotHolding(vararg nodes: DocumentNode) = SlotContent(width = 1f, height = 1f, nodes = nodes.toList())
+
+    private fun nestedSlots(levels: Int): DocumentNode.Component =
+        (ROOT_ID + 2..ROOT_ID + levels).fold(initial = component(id = ROOT_ID + 1)) { inner, id ->
+            component(id = id, slots = mapOf("content" to slotHolding(inner)))
         }
 
-    private fun screenWith(component: PlacedComponent) =
-        ProducerMessage.Screen(screen = "home", content = ScreenContent(components = listOf(component)))
+    private fun screenWith(node: DocumentNode) = ProducerMessage.Screen(
+        screen = "home",
+        revision = 1,
+        pending = false,
+        content = ScreenDocument(
+            root = DocumentNode.Box(id = ROOT_ID, x = 0f, y = 0f, width = 1f, height = 1f, children = listOf(node)),
+        ),
+    )
 
     private fun deepTriggerText(levels: Int): String = buildString {
         append(/* language=json */ """{"type":"Trigger","action":"a","arguments":[""")
@@ -64,10 +87,13 @@ class JsonMessageCodecTest {
     }
 
     private fun deepScreenText(levels: Int): String = buildString {
-        append(/* language=json */ """{"type":"Screen","screen":"home","content":[""")
-        repeat(times = levels) { append(/* language=json */ """{"name":"Box","slots":{"content":[""") }
-        repeat(times = levels) { append("]}}") }
-        append("]}")
+        append(/* language=json */ """{"type":"Screen","screen":"home","revision":1,"pending":false,""")
+        append(""""content":{"root":{"type":"Box","id":1,"x":0,"y":0,"width":1,"height":1,"children":[""")
+        repeat(times = levels) {
+            append(/* language=json */ """{"type":"Component","slots":{"content":{"nodes":[""")
+        }
+        repeat(times = levels) { append("]}}}") }
+        append("]}}}")
     }
 
     @Test
@@ -225,20 +251,32 @@ class JsonMessageCodecTest {
     }
 
     @Test
+    fun `given R20 example 1 as a Screen, when decoded with MessageCodec json, then it is expected and round trips`() {
+        // Arrange
+        val publicCodec = MessageCodec.json()
+        val expected = ExampleOneScreen.message
+
+        // Act
+        val actual = publicCodec.decodeProducerMessage(frame = ExampleOneScreen.FRAME.encodeToByteArray())
+        val roundTripped = publicCodec.decodeProducerMessage(frame = publicCodec.encode(message = actual))
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+        assertEquals(expected = expected, actual = roundTripped)
+    }
+
+    @Test
     fun `given a Screen with nested slots, when it is encoded then decoded, then it is equal`() {
         // Arrange
-        val leaf = PlacedComponent(name = "Label", values = mapOf("text" to DataValue.Text(value = "Hi")))
-        val button = PlacedComponent(
-            name = "Button",
-            values = mapOf("enabled" to DataValue.Flag(value = true)),
-            callbacks = mapOf("onClick" to ActionId(value = "a1")),
-            slots = mapOf("content" to listOf(leaf)),
+        val leaf = component(id = 4)
+        val card = component(
+            id = 2,
+            slots = mapOf(
+                "header" to slotHolding(component(id = 3)),
+                "body" to slotHolding(component(id = 5, slots = mapOf("content" to slotHolding(leaf)))),
+            ),
         )
-        val card = PlacedComponent(
-            name = "Card",
-            slots = mapOf("header" to listOf(leaf), "body" to listOf(button, leaf)),
-        )
-        val message = screenWith(component = card)
+        val message = screenWith(node = card)
 
         // Act
         val actual = producerRoundTrip(message = message)
@@ -633,7 +671,7 @@ class JsonMessageCodecTest {
     fun `given slots nested to the deepest allowed level, when they are encoded then decoded, then they are equal`() {
         // Arrange
         val levels = (MAX_NESTING_DEPTH - SCREEN_LEVELS) / LEVELS_PER_SLOT_STEP + 1
-        val message = screenWith(component = nestedSlots(levels = levels))
+        val message = screenWith(node = nestedSlots(levels = levels))
 
         // Act
         val actual = producerRoundTrip(message = message)
@@ -646,7 +684,7 @@ class JsonMessageCodecTest {
     fun `given slots nested one level past the limit, when they are decoded, then only a decoding error is thrown`() {
         // Arrange
         val levels = (MAX_NESTING_DEPTH - SCREEN_LEVELS) / LEVELS_PER_SLOT_STEP + 2
-        val frame = codec.encode(message = screenWith(component = nestedSlots(levels = levels)))
+        val frame = codec.encode(message = screenWith(node = nestedSlots(levels = levels)))
 
         // Act
         val actual = failureClassOf { codec.decodeProducerMessage(frame = frame) }
@@ -685,8 +723,9 @@ class JsonMessageCodecTest {
 
         const val TRIGGER_LEVELS = 2
         const val LEVELS_PER_LIST = 2
-        const val SCREEN_LEVELS = 3
-        const val LEVELS_PER_SLOT_STEP = 3
+        const val SCREEN_LEVELS = 5
+        const val LEVELS_PER_SLOT_STEP = 4
+        const val ROOT_ID = 1
         const val VERY_DEEP = 200_000
     }
 }

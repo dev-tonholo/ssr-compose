@@ -18,12 +18,11 @@ import dev.tonholo.ssrcompose.core.handshake.FontScalePoint
 import dev.tonholo.ssrcompose.core.handshake.LayoutDirection
 import dev.tonholo.ssrcompose.core.handshake.Theme
 import dev.tonholo.ssrcompose.core.message.PlacedComponent
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.PlacedNode
 import dev.tonholo.ssrcompose.producer.internal.ScreenApplier
 import dev.tonholo.ssrcompose.producer.internal.SnapshotNotifier
-import dev.tonholo.ssrcompose.producer.internal.content.toScreenContent
+import dev.tonholo.ssrcompose.producer.internal.content.toPlacedComponents
 import dev.tonholo.ssrcompose.producer.internal.frame.ImmediateFrameClock
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
@@ -119,14 +118,12 @@ class ConsumerComponentTest {
     }
 
     @Test
-    fun `given a required nullable value given null, when converted to screen content, then it is sent as None`() {
+    fun `given a required nullable value given null, when converted to placed components, then it is sent as None`() {
         // Arrange
-        val expected = ScreenContent(
-            components = listOf(
-                PlacedComponent(
-                    name = FIRST_COMPONENT,
-                    values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE, SUBTITLE_PARAMETER to DataValue.None),
-                ),
+        val expected = listOf(
+            PlacedComponent(
+                name = FIRST_COMPONENT,
+                values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE, SUBTITLE_PARAMETER to DataValue.None),
             ),
         )
 
@@ -138,7 +135,7 @@ class ConsumerComponentTest {
                     values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE, SUBTITLE_PARAMETER to DataValue.None),
                 )
             },
-            observe = { root -> root.toScreenContent() },
+            observe = { root -> root.toPlacedComponents() },
         )
 
         // Assert
@@ -189,21 +186,21 @@ class ConsumerComponentTest {
     }
 
     @Test
-    fun `given placed components, when converted to screen content, then order is kept and omitted ones are absent`() {
+    fun `given placed components, when converted to a list, then order is kept and omitted ones are absent`() {
         // Arrange
         val expected = expectedMultiComponentScreen()
 
         // Act
         val actual = composeOnce(
             content = { MultiComponentScreen() },
-            observe = { root -> root.toScreenContent() },
+            observe = { root -> root.toPlacedComponents() },
         )
 
         // Assert
         assertEquals(expected = expected, actual = actual)
         assertEquals(
             expected = listOf(TITLE_PARAMETER, SUBTITLE_PARAMETER),
-            actual = actual.components.first().values.keys.toList(),
+            actual = actual.first().values.keys.toList(),
         )
     }
 
@@ -302,14 +299,12 @@ class ConsumerComponentTest {
     @Test
     fun `given an optional slot that becomes given, when recomposed, then each slot keeps its own name and content`() {
         // Arrange
-        val expected = ScreenContent(
-            components = listOf(
-                PlacedComponent(
-                    name = FIRST_COMPONENT,
-                    slots = mapOf(
-                        HEADER_SLOT to listOf(UNTITLED_HEADER),
-                        FOOTER_SLOT to listOf(DONE_FOOTER),
-                    ),
+        val expected = listOf(
+            PlacedComponent(
+                name = FIRST_COMPONENT,
+                slots = mapOf(
+                    HEADER_SLOT to listOf(UNTITLED_HEADER),
+                    FOOTER_SLOT to listOf(DONE_FOOTER),
                 ),
             ),
         )
@@ -328,12 +323,10 @@ class ConsumerComponentTest {
     @Test
     fun `given a given slot that becomes omitted, when recomposed, then the other slot keeps its name and content`() {
         // Arrange
-        val expected = ScreenContent(
-            components = listOf(
-                PlacedComponent(
-                    name = FIRST_COMPONENT,
-                    slots = mapOf(FOOTER_SLOT to listOf(DONE_FOOTER)),
-                ),
+        val expected = listOf(
+            PlacedComponent(
+                name = FIRST_COMPONENT,
+                slots = mapOf(FOOTER_SLOT to listOf(DONE_FOOTER)),
             ),
         )
         val headerGiven = mutableStateOf(true)
@@ -386,7 +379,10 @@ class ConsumerComponentTest {
     }
 
     /** Composes [content] on the applier `ConsumerComponent` still uses until T125, then recomposes after [change]. */
-    private fun recomposedAfter(content: @Composable () -> Unit, change: () -> Unit): ScreenContent = runBlocking {
+    private fun recomposedAfter(
+        content: @Composable () -> Unit,
+        change: () -> Unit,
+    ): List<PlacedComponent> = runBlocking {
         val root = PlacedNode.Root()
         val recomposer = Recomposer(effectCoroutineContext = coroutineContext)
         val recomposing = launch(context = ImmediateFrameClock) { recomposer.runRecomposeAndApplyChanges() }
@@ -397,7 +393,7 @@ class ConsumerComponentTest {
             Snapshot.sendApplyNotifications()
             yield()
             recomposer.awaitIdle()
-            root.toScreenContent()
+            root.toPlacedComponents()
         } finally {
             composition.dispose()
             recomposer.cancel()
@@ -450,25 +446,23 @@ class ConsumerComponentTest {
         )
     }
 
-    private fun expectedMultiComponentScreen(): ScreenContent =
-        ScreenContent(
-            components = listOf(
-                PlacedComponent(
-                    name = FIRST_COMPONENT,
-                    values = mapOf(
-                        TITLE_PARAMETER to DataValue.Text(value = FIRST_TITLE),
-                        SUBTITLE_PARAMETER to DataValue.Text(value = FIRST_SUBTITLE),
-                    ),
+    private fun expectedMultiComponentScreen(): List<PlacedComponent> =
+        listOf(
+            PlacedComponent(
+                name = FIRST_COMPONENT,
+                values = mapOf(
+                    TITLE_PARAMETER to DataValue.Text(value = FIRST_TITLE),
+                    SUBTITLE_PARAMETER to DataValue.Text(value = FIRST_SUBTITLE),
                 ),
-                PlacedComponent(
-                    name = SECOND_COMPONENT,
-                    values = mapOf(TITLE_PARAMETER to DataValue.Text(value = SECOND_TITLE)),
-                    slots = mapOf(
-                        HEADER_SLOT to listOf(
-                            PlacedComponent(
-                                name = FIRST_COMPONENT,
-                                values = mapOf(TITLE_PARAMETER to DataValue.Text(value = FIRST_TITLE)),
-                            ),
+            ),
+            PlacedComponent(
+                name = SECOND_COMPONENT,
+                values = mapOf(TITLE_PARAMETER to DataValue.Text(value = SECOND_TITLE)),
+                slots = mapOf(
+                    HEADER_SLOT to listOf(
+                        PlacedComponent(
+                            name = FIRST_COMPONENT,
+                            values = mapOf(TITLE_PARAMETER to DataValue.Text(value = FIRST_TITLE)),
                         ),
                     ),
                 ),

@@ -1,11 +1,9 @@
 package dev.tonholo.ssrcompose.producer.internal.content
 
 import dev.tonholo.ssrcompose.core.message.PlacedComponent
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import dev.tonholo.ssrcompose.producer.internal.PlacedNode
 
-internal fun PlacedNode.Root.toScreenContent(): ScreenContent =
-    ScreenContent(components = children.map { it.toPlacedComponent() })
+internal fun PlacedNode.Root.toPlacedComponents(): List<PlacedComponent> = children.map { it.toPlacedComponent() }
 
 private fun PlacedNode.toPlacedComponent(): PlacedComponent = when (this) {
     is PlacedNode.Component -> PlacedComponent(

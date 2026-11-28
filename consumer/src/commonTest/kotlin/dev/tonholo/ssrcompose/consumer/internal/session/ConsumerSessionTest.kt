@@ -8,8 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
+import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -23,9 +26,7 @@ import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.handshake.Theme
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -54,7 +55,12 @@ private const val COMPONENT = "Greeting"
 private const val OTHER_COMPONENT = "Banner"
 private const val REASON = "Please update the app"
 private const val UNAVAILABLE_REASON = "The screen is resting"
-private const val STALE_REVISION_OFFSET = 1L
+private const val COMPONENT_ID = 2
+private const val FIRST_ITEM_ID = 2
+private const val SHOWN_REVISION = 7L
+private const val FIRST_REVISION = 3L
+private const val STALE_REVISION = 2L
+private const val MISMATCHED_REVISION = 5L
 private const val LARGE_SCREEN_COMPONENTS = 10_000
 private const val FOREIGN_CANCELLATION = "The transport cancelled its read"
 
@@ -85,8 +91,8 @@ private val ACCEPTED = ProducerMessage.Answered(
 private val REFUSED = ProducerMessage.Answered(
     answer = Answer.Refused(kind = RefusalKind.CatalogVersionNotSupported, reason = REASON),
 )
-private val CONTENT = ScreenContent(components = listOf(PlacedComponent(name = COMPONENT)))
-private val OTHER_CONTENT = ScreenContent(components = listOf(PlacedComponent(name = OTHER_COMPONENT)))
+private val DOCUMENT = documentOf(componentNode(id = COMPONENT_ID, name = COMPONENT))
+private val OTHER_DOCUMENT = documentOf(componentNode(id = COMPONENT_ID, name = OTHER_COMPONENT))
 private val UNREADABLE_FRAME = byteArrayOf(1, 2, 3)
 
 private class FakeDeviceValues(initial: DeviceContext) : DeviceValues {
@@ -204,8 +210,22 @@ private class Harness(
         scope.runCurrent()
     }
 
-    fun deliverScreen(content: ScreenContent = CONTENT, screen: String = SCREEN) {
-        connection.deliver(message = ProducerMessage.Screen(screen = screen, content = content))
+    private var lastRevision = 0L
+
+    fun deliverScreen(
+        document: ScreenDocument = DOCUMENT,
+        screen: String = SCREEN,
+        revision: Long = lastRevision + 1,
+        pending: Boolean = false,
+    ) {
+        lastRevision = revision
+        val message = ProducerMessage.Screen(
+            screen = screen,
+            revision = revision,
+            pending = pending,
+            content = document,
+        )
+        connection.deliver(message = message)
         scope.runCurrent()
     }
 }
@@ -341,7 +361,7 @@ class ConsumerSessionTest {
         }
 
     @Test
-    fun `given an open screen, when each Screen arrives, then the state shows its content`() = runTest {
+    fun `given an open screen, when each Screen arrives, then the state shows its document`() = runTest {
         // Arrange
         val harness = Harness(scope = this)
         harness.start()
@@ -349,15 +369,14 @@ class ConsumerSessionTest {
         harness.accept()
 
         // Act
-        harness.deliverScreen(content = CONTENT)
+        harness.deliverScreen(document = DOCUMENT)
         val first = harness.showing()
-        harness.deliverScreen(content = OTHER_CONTENT)
+        harness.deliverScreen(document = OTHER_DOCUMENT)
         val second = harness.showing()
 
         // Assert
-        assertEquals(expected = CONTENT, actual = first.content)
-        assertEquals(expected = OTHER_CONTENT, actual = second.content)
-        assertTrue(actual = second.revision > first.revision)
+        assertEquals(expected = DOCUMENT, actual = first.document)
+        assertEquals(expected = OTHER_DOCUMENT, actual = second.document)
     }
 
     @Test
@@ -367,13 +386,13 @@ class ConsumerSessionTest {
         harness.start()
         runCurrent()
         harness.accept()
-        harness.deliverScreen(content = CONTENT)
+        harness.deliverScreen(document = DOCUMENT)
 
         // Act
-        harness.deliverScreen(content = OTHER_CONTENT, screen = OTHER_SCREEN)
+        harness.deliverScreen(document = OTHER_DOCUMENT, screen = OTHER_SCREEN)
 
         // Assert
-        assertEquals(expected = CONTENT, actual = harness.showing().content)
+        assertEquals(expected = DOCUMENT, actual = harness.showing().document)
     }
 
     @Test
@@ -546,10 +565,10 @@ class ConsumerSessionTest {
         harness.deliverUnavailable()
 
         // Act
-        harness.deliverScreen(content = CONTENT)
+        harness.deliverScreen(document = DOCUMENT)
 
         // Assert
-        assertEquals(expected = CONTENT, actual = harness.showing().content)
+        assertEquals(expected = DOCUMENT, actual = harness.showing().document)
     }
 
     @Test
@@ -660,55 +679,20 @@ class ConsumerSessionTest {
     }
 
     @Test
-    fun `given a shown screen, when a mismatch is reported for it, then the state holds the component`() = runTest {
-        // Arrange
-        val harness = Harness(scope = this)
-        harness.start()
-        runCurrent()
-        harness.accept()
-        harness.deliverScreen()
-
-        // Act
-        harness.session.reportMismatch(revision = harness.showing().revision, component = COMPONENT)
-
-        // Assert
-        assertEquals(expected = ScreenProblem.Mismatch(component = COMPONENT), actual = harness.problem())
-    }
-
-    @Test
-    fun `given a newer screen, when a mismatch is reported for the older one, then the newer screen stays`() = runTest {
-        // Arrange
-        val harness = Harness(scope = this)
-        harness.start()
-        runCurrent()
-        harness.accept()
-        harness.deliverScreen(content = CONTENT)
-        val stale = harness.showing().revision
-        harness.deliverScreen(content = OTHER_CONTENT)
-
-        // Act
-        harness.session.reportMismatch(revision = stale, component = COMPONENT)
-
-        // Assert
-        assertEquals(expected = OTHER_CONTENT, actual = harness.showing().content)
-        assertTrue(actual = harness.showing().revision >= stale + STALE_REVISION_OFFSET)
-    }
-
-    @Test
     fun `given a mismatch, when the next Screen arrives, then the state shows it`() = runTest {
         // Arrange
         val harness = Harness(scope = this)
         harness.start()
         runCurrent()
         harness.accept()
-        harness.deliverScreen(content = CONTENT)
+        harness.deliverScreen(document = DOCUMENT)
         harness.session.reportMismatch(revision = harness.showing().revision, component = COMPONENT)
 
         // Act
-        harness.deliverScreen(content = OTHER_CONTENT)
+        harness.deliverScreen(document = OTHER_DOCUMENT)
 
         // Assert
-        assertEquals(expected = OTHER_CONTENT, actual = harness.showing().content)
+        assertEquals(expected = OTHER_DOCUMENT, actual = harness.showing().document)
     }
 
     @Test
@@ -718,7 +702,7 @@ class ConsumerSessionTest {
         harness.start()
         runCurrent()
         harness.accept()
-        harness.deliverScreen(content = CONTENT)
+        harness.deliverScreen(document = DOCUMENT)
         harness.session.reportMismatch(revision = harness.showing().revision, component = COMPONENT)
 
         // Act
@@ -773,13 +757,13 @@ class ConsumerSessionTest {
         harness.start()
         runCurrent()
         harness.accept()
-        harness.deliverScreen(content = CONTENT)
+        harness.deliverScreen(document = DOCUMENT)
 
         // Act
         harness.deliverUnavailable(screen = OTHER_SCREEN)
 
         // Assert
-        assertEquals(expected = CONTENT, actual = harness.showing().content)
+        assertEquals(expected = DOCUMENT, actual = harness.showing().document)
     }
 
     @Test
@@ -789,15 +773,16 @@ class ConsumerSessionTest {
         harness.start()
         runCurrent()
         harness.accept()
-        val large = ScreenContent(
-            components = List(size = LARGE_SCREEN_COMPONENTS) { index -> PlacedComponent(name = "Item$index") },
-        )
+        val items = Array(size = LARGE_SCREEN_COMPONENTS) { index ->
+            componentNode(id = FIRST_ITEM_ID + index, name = "Item$index")
+        }
+        val large = documentOf(*items)
 
         // Act
-        harness.deliverScreen(content = large)
+        harness.deliverScreen(document = large)
 
         // Assert
-        assertEquals(expected = large, actual = harness.showing().content)
+        assertEquals(expected = large, actual = harness.showing().document)
     }
 
     @Test
@@ -1101,4 +1086,88 @@ class ConsumerSessionTest {
             actual = harness.connection.messagesAfterIntroduction(),
         )
     }
+}
+
+class ConsumerSessionShownDocumentTest {
+    @Test
+    fun `given an accepted session, when a Screen with revision 7 arrives, then the shown revision is 7`() = runTest {
+        // Arrange
+        val harness = Harness(scope = this)
+        harness.start()
+        runCurrent()
+        harness.accept()
+
+        // Act
+        harness.deliverScreen(revision = SHOWN_REVISION)
+
+        // Assert
+        assertEquals(expected = SHOWN_REVISION, actual = harness.showing().revision)
+    }
+
+    @Test
+    fun `given a shown document, when a pending Screen arrives, then the shown document stays`() = runTest {
+        // Arrange
+        val harness = Harness(scope = this)
+        harness.start()
+        runCurrent()
+        harness.accept()
+        harness.deliverScreen(document = DOCUMENT)
+        val shown = harness.showing()
+
+        // Act
+        harness.deliverScreen(document = OTHER_DOCUMENT, pending = true)
+
+        // Assert
+        assertEquals(expected = shown, actual = harness.showing())
+    }
+
+    @Test
+    fun `given no shown document, when a pending Screen arrives, then nothing is shown`() = runTest {
+        // Arrange
+        val harness = Harness(scope = this)
+        harness.start()
+        runCurrent()
+        harness.accept()
+
+        // Act
+        harness.deliverScreen(pending = true)
+
+        // Assert
+        assertEquals(expected = SessionState.Connecting, actual = harness.session.state.value)
+    }
+
+    @Test
+    fun `given a shown document of revision 5, when a mismatch is reported for revision 5, then it is a mismatch`() =
+        runTest {
+            // Arrange
+            val harness = Harness(scope = this)
+            harness.start()
+            runCurrent()
+            harness.accept()
+            harness.deliverScreen(revision = MISMATCHED_REVISION)
+
+            // Act
+            harness.session.reportMismatch(revision = MISMATCHED_REVISION, component = COMPONENT)
+
+            // Assert
+            assertEquals(expected = ScreenProblem.Mismatch(component = COMPONENT), actual = harness.problem())
+        }
+
+    @Test
+    fun `given a shown document of revision 3, when a mismatch is reported for revision 2, then the document stays`() =
+        runTest {
+            // Arrange
+            val harness = Harness(scope = this)
+            harness.start()
+            runCurrent()
+            harness.accept()
+            harness.deliverScreen(revision = FIRST_REVISION)
+
+            // Act
+            harness.session.reportMismatch(revision = STALE_REVISION, component = COMPONENT)
+
+            // Assert
+            val expected = SessionState.Showing(revision = FIRST_REVISION, document = DOCUMENT)
+            assertEquals(expected = expected, actual = harness.session.state.value)
+        }
 }

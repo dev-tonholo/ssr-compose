@@ -10,7 +10,7 @@ import dev.tonholo.ssrcompose.core.message.PlacedComponent
 
 /**
  * Draws the app component [node] with its binding from [bindings], or draws nothing when no binding has its name.
- * A value its binding cannot read goes to [reporter].
+ * A missing binding, and a value its binding cannot read, go to [reporter].
  */
 @Composable
 internal fun BoundComponent(
@@ -18,12 +18,16 @@ internal fun BoundComponent(
     bindings: ComponentBindings,
     reporter: PlacedProblemReporter,
 ) {
-    val binding = bindings.find(name = node.name) ?: return
+    val binding = bindings.find(name = node.name)
+    if (binding == null) {
+        reporter.report(placed = node.toPlacedComponent())
+        return
+    }
     val scope = remember(node, reporter) {
         PlacedComponentScope(placed = node.toPlacedComponent(), problems = reporter)
     }
     binding(scope)
 }
 
-private fun DocumentNode.Component.toPlacedComponent() =
+internal fun DocumentNode.Component.toPlacedComponent() =
     PlacedComponent(name = name, values = values, callbacks = callbacks)

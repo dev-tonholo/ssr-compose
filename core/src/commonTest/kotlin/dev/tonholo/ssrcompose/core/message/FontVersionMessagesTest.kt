@@ -6,10 +6,10 @@ import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.handshake.TestDevices
-import dev.tonholo.ssrcompose.core.message.internal.DocumentScreenCodec
 import dev.tonholo.ssrcompose.core.message.internal.JsonMessageCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -110,7 +110,9 @@ class FontVersionMessagesTest {
         val frame = screenText(fontVersion = "1")
 
         // Act
-        val actual = DocumentScreenCodec.decode(frame = frame.encodeToByteArray())
+        val actual = assertIs<ProducerMessage.Screen>(
+            value = codec.decodeProducerMessage(frame = frame.encodeToByteArray()),
+        )
 
         // Assert
         assertEquals(expected = fontVersion, actual = actual.fontVersion)
@@ -122,7 +124,9 @@ class FontVersionMessagesTest {
         val frame = screenText(fontVersion = null)
 
         // Act
-        val actual = DocumentScreenCodec.decode(frame = frame.encodeToByteArray())
+        val actual = assertIs<ProducerMessage.Screen>(
+            value = codec.decodeProducerMessage(frame = frame.encodeToByteArray()),
+        )
 
         // Assert
         assertNull(actual = actual.fontVersion)

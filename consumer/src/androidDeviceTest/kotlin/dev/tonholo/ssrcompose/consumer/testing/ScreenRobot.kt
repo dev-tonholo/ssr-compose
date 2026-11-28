@@ -28,8 +28,6 @@ import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
-import dev.tonholo.ssrcompose.core.message.ScreenContent
 import java.util.concurrent.atomic.AtomicInteger
 
 const val SCREEN = "checkout"
@@ -48,6 +46,7 @@ const val POPUP_AMOUNT = "PopupAmount"
 const val READ_LATER_LABEL = "Reads its amount later"
 
 private const val TITLE = "title"
+private const val GREETING_ID = 2
 private const val WAIT_MILLIS = 10_000L
 private const val LAST_ROW = 59
 private val LIST_HEIGHT = 200.dp
@@ -56,10 +55,8 @@ private val AMOUNT_BOX_SIZE = 10.dp
 val CATALOG_VERSION = CatalogVersion(value = "3")
 val APP = AppIdentity(version = "2.4.0", variant = "release")
 
-fun greeting(title: String = PAY_NOW) =
-    PlacedComponent(name = GREETING, values = mapOf(TITLE to DataValue.Text(value = title)))
-
-fun contentOf(vararg components: PlacedComponent) = ScreenContent(components = components.toList())
+fun greeting(title: String = PAY_NOW, id: Int = GREETING_ID) =
+    componentNode(id = id, name = GREETING, values = mapOf(TITLE to DataValue.Text(value = title)))
 
 /** Shows `SsrScreen` with test bindings and counts how often an amount reaches the screen. */
 class ScreenRobot(private val composeRule: ComposeContentTestRule) {
