@@ -1881,7 +1881,7 @@ The case list. `TextGateCase` gains `lineHeightInSp: Float?`; its id adds `/lh<N
 
 One file per device. Each recorded file lives at `contract-tests/src/androidHostTest/resources/textgate/<device key>/text-gate-measurements.json`, and a new `TextGateRecordings` object in `src/textGate` lists the device keys, such as `sm-p615-api36`. The device test writes `TextGateMeasurementFiles.FILE_NAME` as now; the worker puts the file under its key. Two devices never share a file.
 
-`core`: `FontScaleCurve.Companion.sample(spToDp: (sp: Float) -> Float): FontScaleCurve`, which calls `spToDp` at each of `SAMPLED_SIZES`. The consumer's private `Density.fontScaleCurve()` becomes `FontScaleCurve.sample { sp -> sp.sp.toDp().value }`, and the device half calls the same function.
+`core`: `FontScaleCurve.Companion.sample(spToDp: (sp: Float) -> Float): FontScaleCurve`, which calls `spToDp` at each of `SAMPLED_SIZES`. The consumer's internal `Density.fontScaleCurve()` becomes `FontScaleCurve.sample { sp -> sp.sp.toDp().value }`, and the device half calls the same function.
 
 The producer test fixture, public inside the fixture only:
 
