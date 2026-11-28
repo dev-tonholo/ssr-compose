@@ -2657,7 +2657,7 @@ Why the curve test is expected to pass, and what it guards. Read in the sources 
 
 #### A missing binding by node id
 
-Today `PlacedProblems` keys a problem by the component's position in `ScreenContent`, and `SsrScreen` turns the topmost one into `ScreenProblem.Mismatch` with the component's name and hides the screen in the frame that composed it (`placedOnlyWithoutProblems`). Part A's `BoundComponent` draws nothing for a component with no binding and reports nothing, and its device test only checks that nothing draws. Part B keys problems by node id: `PlacedProblems` holds the name of each failed component by its id, `reporterFor(id)` replaces `reporterAt(position)`, `BoundComponent` reports a component with no binding to its reporter as well as drawing nothing, and `firstComponent(document)` gives the name of the first failed component in the document's depth-first order, the order `DrawnDocument` composes in, counting only a report whose id is still a `Component` node of that name in the document, so a report against an older document is dropped. A value a binding cannot read is reported through the same reporter, as today.
+Today `PlacedProblems` keys a problem by the component's position in `ScreenContent`, and `SsrScreen` turns the topmost one into `ScreenProblem.Mismatch` with the component's name and hides the screen in the frame that composed it (`placedOnlyWithoutProblems`). Part A's `BoundComponent` draws nothing for a component with no binding and reports nothing, and its device test only checks that nothing draws. Part B keys problems by node id: `PlacedProblems` holds the name of each failed component by its id, `reporterFor(id)` replaces `reporterAt(position)`, `BoundComponent` reports a component with no binding to its reporter as well as drawing nothing, and `firstComponent(document)` gives the name of the first failed component in the document's depth-first order, the order `DrawnDocument` composes in. It counts only a report whose `PlacedComponent` equals the one the document's `Component` node with that id gives now, as today's rule compares the whole component: a report against an older document, or against a node whose values were since fixed, is dropped. It returns at once when nothing is reported, since it runs in the layout pass and a document can hold 10,000 components. A value a binding cannot read is reported through the same reporter, as today. The cases of today's `PlacedComponentsTest.kt` (binding order, the first problem by order whatever order reports come in, a fixed or an equal component, no failed read, a missing binding, remembered state kept by identity, and one changed component of thousands recomposing alone) move to a common test of `DrawnDocument` with `PlacedProblems`, by node id instead of position.
 
 #### The producer's leftovers until T125
 
@@ -2673,7 +2673,7 @@ Today `PlacedProblems` keys a problem by the component's position in `ScreenCont
 #### Pull requests
 
 1. The curve test, in `consumer/src/androidDeviceTest/`. It needs nothing else, touches no production code, and can land before, beside or after the switch-over.
-2. The switch-over, in `core`, `consumer` and the producer's test support. The change of `ProducerMessage.Screen` breaks every caller at once, so it is one commit, with the tests that describe it written first and seen failing before that commit. The deletions of `ScreenContent`, `ProvisionalScreenContent`, `PlacedComponents.kt` and `PlacedComponentsTest.kt` follow as their own commit, since nothing uses them once the type changed. It cannot be split further and still build: `MessageCodec` decodes every frame, so the consumer cannot read documents while the old `Screen` stays the wire type.
+2. The switch-over, in `core`, `consumer` and the producer's test support. The change of `ProducerMessage.Screen` breaks every caller at once, so it is one commit, with the tests that describe it written first and seen failing before that commit. That commit also deletes `ProvisionalScreenContent`, `PlacedComponents.kt` and `PlacedComponentsTest.kt`, since they call the position-keyed `PlacedProblems` that it replaces. The `ScreenContent` type, `DocumentScreen` and `DocumentScreenCodec` go in a second commit, once nothing uses them. Not proven by a build: that it cannot be split further. The reason is that `MessageCodec` decodes every frame, so the consumer cannot read documents while the old `Screen` stays the wire type.
 
 The session wiring is T051's, not a third pull request of T124.
 
@@ -2694,12 +2694,22 @@ The session wiring is T051's, not a third pull request of T124.
 
 1. The consumer arranges nothing (rule 14, R20 invariant 1): `git grep -n -E 'foundation.layout.(Column|Row)' -- consumer/src/commonMain ':!consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/problem'` finds nothing after the deletion commit, and every node is placed by `PlacedNodes` at its own `x` and `y`.
 2. Every node is drawn through one exhaustive `when` over `DocumentNode` (`DrawnNode` in `DrawnDocument.kt`), with no `else` branch.
-3. Nothing on the wire is a list of app components (R20 invariant 2): `git grep -n "ScreenContent"` finds nothing outside `specs/` and `docs/`, and no type under `core/.../message/` names `PlacedComponent`.
+3. Nothing on the wire is a list of app components (R20 invariant 2): `git grep -n "ScreenContent" -- '*.kt'` finds nothing, and no message or wire class names `PlacedComponent`.
 4. An app with no `@ConsumerComposable` renders server screens (R20 invariant 4, rule 15): an `SsrScreen` test shows R20 example 1 with `ComponentBindings {}`.
 5. A pending document is never shown (R20 invariant 8, the part that needs no measuring).
 6. The consumer checks a document while decoding it (R20 invariant 3): `DocumentRulesTest` and the codec tests pass through `JsonMessageCodec`.
 7. The contract version stays 1 (R20 invariant 11, [ADR 0019](../../docs/adr/0019-contract-version-1-carries-the-document.md)).
 8. No public signature of `consumer`, `producer` or `core-testing` names a marked `core` type (R20 invariant 9): `PublicSignatureMarkerTest` passes.
+
+#### Risks
+
+- A Compose upgrade changes the device's sp to dp conversion. The curve test fails the build, and the curve or the producer's measuring is changed in the same upgrade.
+- The curve test fails on its first run. That is a real mismatch between the curve the consumer sends and what the device draws, a finding for the owner, not a tolerance to widen.
+- Part A is not in a pull request yet. If review changes `DrawnDocument`, `PlacedNodes` or `BoundComponent`, part B follows; the switch-over depends only on `DrawnDocument`'s signature and `BoundComponent`.
+- A document with 10,000 app components, each failing. `firstComponent` walks the document once per layout pass while a problem is reported; it returns at once when none is, which is the normal case.
+- `PlacedComponent` lives on in `core` until T125. No message carries it after part B; invariant 3's check keeps it off the wire.
+
+The invariants above are the validation checklist for a validate pass on part B.
 
 #### Principle I
 
