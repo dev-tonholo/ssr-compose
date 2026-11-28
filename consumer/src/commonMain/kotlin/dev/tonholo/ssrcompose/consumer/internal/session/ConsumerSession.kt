@@ -17,7 +17,9 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 private const val MIN_WINDOW_PX = 1
@@ -45,6 +48,7 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * [run] waits for a window size, opens a connection with [openConnection], introduces the app, opens [screen] and
  * publishes what the producer sends in [state]. It runs until its coroutine is cancelled, which closes the connection.
  * Decoding happens in [decodingContext], so a large screen does not hold up the caller's thread.
+ * [run] and the report and retry functions must be called on the main thread.
  */
 internal class ConsumerSession(
     private val screen: String,
@@ -59,6 +63,7 @@ internal class ConsumerSession(
         field = MutableStateFlow<SessionState>(SessionState.Connecting)
 
     private val retries = Channel<Unit>(capacity = Channel.CONFLATED)
+    private val unreadableReports = Channel<Long>(capacity = Channel.CONFLATED)
 
     /** Asks for the screen again, or introduces the app again when the last conversation ended. */
     fun retry() {
@@ -75,6 +80,14 @@ internal class ConsumerSession(
             }
         }
     }
+
+    /** Ends the conversation as unreadable when the screen of [revision] is still shown. */
+    fun reportUnreadable(revision: Long) {
+        if (isShowing(revision = revision)) unreadableReports.trySend(element = revision)
+    }
+
+    private fun isShowing(revision: Long): Boolean =
+        state.value.let { current -> current is SessionState.Showing && current.revision == revision }
 
     suspend fun run(): Nothing {
         while (true) {
@@ -109,9 +122,18 @@ internal class ConsumerSession(
 
     private suspend fun talkOver(connection: Connection, device: DeviceContext) = coroutineScope {
         val conversation = Conversation(connection = connection, device = device, scope = this)
-        val ending = conversation.talk()
+        val talking = async { conversation.talk() }
+        val ending = endingOf(talking = talking)
         coroutineContext.cancelChildren()
         ending ?: ScreenProblem.ConnectionEnded
+    }
+
+    /** A report for a screen that is no longer shown is dropped. */
+    private suspend fun endingOf(talking: Deferred<ScreenProblem?>): ScreenProblem? = select {
+        talking.onAwait { problem -> problem }
+        unreadableReports.onReceive { revision ->
+            if (isShowing(revision = revision)) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
+        }
     }
 
     /** Rethrows only the cancellation of the session itself. Any other failure means the connection ended. */
