@@ -2839,7 +2839,7 @@ Two more cases, from the review of PR #267:
     - keep `onUnknownComponent` once per call.
   - A likely shape is one entry per component, holding the measurement of the latest revision it was reported for. A report for an older revision of the same component is never more current. Not checked against step 6.
 - Consumer memory: at most two collectors, the shown tree's and the pending one's, each with an index and a map of what it sent, bounded by its document's components.
-- Producer work: each applied report lays the screen out once, at most 30 times per second per session. On the one scene thread ([ADR 0021](../../docs/adr/0021-producer-runs-every-scene-on-one-scene-thread.md)) an update of a 50-row screen costs about 3.1 ms laid out only (P38), so about 10 sessions reporting at the limit fill the thread. #223 decides a frame budget; T129 measures it.
+- Producer work: each applied report lays the screen out once, at most 30 times per second per session. A report that reaches no component costs no render and no read. That covers every id unknown, stale, or ignored as too large: it writes into no hole, so the scene thread only applies it and calls the observer (slice 5). On the one scene thread ([ADR 0021](../../docs/adr/0021-producer-runs-every-scene-on-one-scene-thread.md)) an update of a 50-row screen costs about 3.1 ms laid out only (P38), so about 10 sessions reporting at the limit fill the thread. #223 decides a frame budget; T129 measures it.
 - Device work: a pending document composes its app components once more, off screen; the collector compares only components that reported, through an index built once per document.
 
 #### T125: 5. Invariants
