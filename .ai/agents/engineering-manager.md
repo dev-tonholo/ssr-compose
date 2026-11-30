@@ -64,8 +64,8 @@ Every worker and qa brief has: the goal, the size with its reason, the exact fil
 | complex | new pattern, crosses modules, or touches security, data or concurrency | mid, high | mid, medium |
 
 - Try to split complex work into medium items first. Send a complex item only when you cannot split it, and say why in the brief.
-- The reviewer is never below `mid`. Use `top` and `high` for security, data or concurrency changes.
-- A failed run is retried once, one tier up, never above `top`. Then stop and report. Never retry at the same tier. Note the misjudged size for the retrospective.
+- The reviewer is never below `mid`. Use `mid` and `high` for security, data or concurrency changes.
+- Workers, reviewers and qa never run above `mid`; only the advisor and the system-architect use a higher tier. A failed run is retried once, one tier up, never above `mid`; a failed run already at `mid` is not retried. Then stop and report. Never retry at the same tier. Note the misjudged size for the retrospective.
 
 ## Triage
 

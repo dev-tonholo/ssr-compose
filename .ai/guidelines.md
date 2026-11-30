@@ -133,7 +133,7 @@ The engineering-manager sets the worker and qa tier from the task size:
 | medium | several files or modules, follows an existing pattern | mid, medium | small, low |
 | complex | new pattern, crosses modules, or touches security, data or concurrency | mid, high | mid, medium |
 
-The reviewer is never below `mid`. A failed run is retried once, one tier up but never above `top`, then stops.
+The reviewer tier, the highest tier for each role and the retry rule are in the [engineering-manager playbook](agents/engineering-manager.md).
 
 ## Budget
 
