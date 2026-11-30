@@ -5,6 +5,8 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasurementReport
+import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
+import dev.tonholo.ssrcompose.producer.internal.measuring.ReportApplier
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
@@ -43,6 +45,7 @@ private val FRAME_INTERVAL = 16.milliseconds
  * @param revisions numbers the documents sent.
  * @param frameTime gives the scene the time of each frame it renders.
  * @param framePause waits between two frames of a screen that keeps asking for frames, 16 ms by default.
+ * @param measuringObserver hears about the measurements the screen had to ignore.
  */
 internal class LiveScreen(
     private val content: @Composable () -> Unit,
@@ -53,6 +56,7 @@ internal class LiveScreen(
     private val revisions: Revisions = Revisions(),
     private val frameTime: FrameTimeSource = FrameTimeSource.Monotonic,
     private val framePause: suspend () -> Unit = { delay(FRAME_INTERVAL) },
+    private val measuringObserver: MeasuringObserver = object : MeasuringObserver {},
 ) {
     private val reports = Channel<MeasurementReport>(capacity = Channel.UNLIMITED)
 
@@ -107,6 +111,7 @@ internal class LiveScreen(
     ): Nothing {
         val records = ComponentRecords()
         val numbering = FrameNumbering(revisions = revisions, records = records)
+        val applier = ReportApplier(records = records, observer = measuringObserver)
         while (true) {
             scene.render()
             val read = reads.read {
@@ -123,7 +128,7 @@ internal class LiveScreen(
             numbering.frameToSend(read = read)?.let { frame -> send(element = frame) }
             awaitWork(
                 changes = changes,
-                applyReports = { arrived -> records.apply(reports = arrived, density = scene.density) },
+                applyReports = { arrived -> applier.apply(reports = arrived, density = scene.density) },
                 hasOtherWork = { reads.haveChanged || scene.hasInvalidations() },
             )
         }

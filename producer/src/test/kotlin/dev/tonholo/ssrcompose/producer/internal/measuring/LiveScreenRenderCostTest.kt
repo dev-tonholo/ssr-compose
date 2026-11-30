@@ -9,6 +9,7 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
+import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
 import dev.tonholo.ssrcompose.producer.testing.component
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
@@ -34,7 +35,8 @@ class LiveScreenRenderCostTest {
     fun `given an idle screen, when a report names only an unknown id, then it renders no frame`() = runTest {
         // Arrange
         val clock = FakeFrameTimeSource()
-        val screen = testLiveScreen(frameTime = clock) {
+        val observer = FakeMeasuringObserver()
+        val screen = testLiveScreen(frameTime = clock, measuringObserver = observer) {
             ConsumerComponent(catalogVersion = CATALOG, name = CARD)
         }
 
@@ -51,6 +53,7 @@ class LiveScreenRenderCostTest {
             advanceUntilIdle()
 
             // Assert
+            assertEquals(expected = 1, actual = observer.unknownComponents)
             assertEquals(expected = NO_RENDER, actual = clock.reads - rendersBefore)
         }
     }
