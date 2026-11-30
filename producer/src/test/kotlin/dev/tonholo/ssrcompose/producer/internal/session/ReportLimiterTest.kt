@@ -221,6 +221,28 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given held measurements, when a component leaves the screen, then only the staying one comes out`() {
+        // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID, SECOND_ID))
+        useUpTheLimit()
+        val staying = size(id = FIRST_ID, height = LATEST_HEIGHT)
+        limiter.offer(message = measured(revision = REVISION, staying, size(id = SECOND_ID, height = OTHER_HEIGHT)))
+
+        // Act
+        limiter.showing(components = withoutSlots(FIRST_ID))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(
+            expected = listOf<LimitedReport>(
+                LimitedReport.Measured(revision = REVISION, components = listOf(staying)),
+            ),
+            actual = atNextWindow,
+        )
+    }
+
+    @Test
     fun `given 10000 shown components with one slot each, when 118 slots are reported, then one each comes out`() {
         // Arrange
         val ids = (1..SHOWN_COMPONENTS).toList()
@@ -243,6 +265,30 @@ class ReportLimiterTest {
         val slotNames = released.flatMap { it.slots.keys }.toSet()
         assertEquals(expected = SHOWN_COMPONENTS, actual = slotCount)
         assertEquals(expected = setOf(STAYING_SLOT), actual = slotNames)
+    }
+
+    @Test
+    fun `given a held slot space, when its slot leaves the next frame, then only the staying slot comes out`() {
+        // Arrange
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT, LEAVING_SLOT)))
+        useUpTheLimit()
+        val measurement = size(id = FIRST_ID, height = LATEST_HEIGHT)
+        val reported = measurement.copy(slots = mapOf(STAYING_SLOT to SPACE, LEAVING_SLOT to SPACE))
+        limiter.offer(message = measured(revision = REVISION, reported))
+
+        // Act
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT)))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        val expected = measurement.copy(slots = mapOf(STAYING_SLOT to SPACE))
+        assertEquals(
+            expected = listOf<LimitedReport>(
+                LimitedReport.Measured(revision = REVISION, components = listOf(expected)),
+            ),
+            actual = atNextWindow,
+        )
     }
 
     @Test
@@ -307,6 +353,23 @@ class ReportLimiterTest {
 
         // Assert
         assertEquals(expected = emptyList(), actual = atOnce)
+    }
+
+    @Test
+    fun `given a held slot space, when its slot moves to another component, then it is removed from the first`() {
+        // Arrange
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT, LEAVING_SLOT)))
+        useUpTheLimit()
+        val measurement = size(id = FIRST_ID, height = LATEST_HEIGHT)
+        limiter.offer(message = measured(revision = REVISION, measurement.copy(slots = bothSlots())))
+
+        // Act
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT), SECOND_ID to setOf(LEAVING_SLOT)))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = stayingSlotOnly(measurement), actual = atNextWindow)
     }
 
     @Test
