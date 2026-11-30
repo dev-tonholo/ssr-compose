@@ -91,6 +91,7 @@ A binding reads a parameter by name from its `PlacedComponentScope`. Each kind h
 | slot | `slot(name): @Composable () -> Unit` | `slotOrNull(name): (@Composable () -> Unit)?` |
 
 - A slot's composable draws the server content the producer laid out for that slot, at the producer's positions, and reports the space the app gives it. A slot the screen gave but the producer has not laid out yet draws nothing. A slot the screen did not give is absent: `slotOrNull` returns null, so the binding leaves the parameter out and the composable uses its own default, and `slot` fails like the other strict reads, with an empty composable as its stand-in.
+- Show each slot in one place when you can. If a binding shows a slot in two places at once, for example by calling `slot(name)` twice or through a `Crossfade` while it swaps content, the producer lays the slot out for the place shown the longest. The other places draw that content fitted into their own space until it leaves, and then the producer lays the slot out for the next one, one round trip later.
 - A parameter the screen did not give is absent. A parameter the screen set to nothing is `DataValue.None`. The strict read fails for both. The `OrNull` read returns null for both.
 - Both reads fail for a value of another kind. There is no conversion: a whole number is not read as a decimal.
 - `choice` and `choiceOrNull` take the enum as a type argument, and fail for an entry the enum does not have.
