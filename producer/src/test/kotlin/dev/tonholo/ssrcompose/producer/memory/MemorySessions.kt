@@ -21,6 +21,7 @@ import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.withSceneLock
 import dev.tonholo.ssrcompose.producer.internal.text.LocalScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.FIRST_MEASURING_CONTEXT
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.noReports
 import java.util.concurrent.atomic.AtomicLong
@@ -75,6 +76,7 @@ internal fun liveSessions(screen: @Composable (seed: Int) -> Unit): MemorySessio
         val scope = CoroutineScope(context = Dispatchers.Default + SupervisorJob())
         val firstFrame = CompletableDeferred<ScreenFrame>()
         val liveScreen = LiveScreen(
+            catalogVersion = SESSION_CATALOG,
             content = { screen(seed) },
             setup = memoryScreenSetup,
             scaledTextScene = liveScaledTextScene(),
@@ -157,6 +159,7 @@ private class KeptScreen(var read: ScreenRead?, private val closeScene: () -> Un
 
 private fun readMemoryScreen(roots: List<SemanticsNode>): ScreenRead {
     val read = readScreen(
+        catalogVersion = SESSION_CATALOG,
         roots = roots,
         density = memoryScreenSetup.density,
         fontScaleCurve = liveScaledTextScene()().curve,

@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
+import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
@@ -15,6 +16,8 @@ import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import kotlin.test.assertIs
 
 internal const val READ_DENSITY = 2f
+internal val SESSION_CATALOG = CatalogVersion(value = "1.0.0")
+internal val OTHER_CATALOG = CatalogVersion(value = "2.0.0")
 internal const val FIRST_MEASURING_CONTEXT = 0L
 
 /** What a live screen with no report answers about every component. */
@@ -34,6 +37,7 @@ internal fun ScreenScene.readWithNoReports(measuringContext: Long = FIRST_MEASUR
             roots = roots,
             density = density,
             fontScaleCurve = fontScaleCurve,
+            catalogVersion = SESSION_CATALOG,
             measuringContext = measuringContext,
             isMeasured = noReports,
         )

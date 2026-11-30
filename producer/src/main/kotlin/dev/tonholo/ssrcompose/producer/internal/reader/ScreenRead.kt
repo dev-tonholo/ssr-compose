@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
+import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 
@@ -16,7 +17,8 @@ internal data class ReadComponent(
 )
 
 /**
- * What the reader made of a screen: the positioned document with its [components], or why it cannot be sent.
+ * What the reader made of a screen: the positioned document with its [components], why it cannot be sent, or a
+ * [component][OtherCatalog.component] placed by the bridge of another catalog version.
  */
 internal sealed interface ScreenRead {
     data class Document(
@@ -25,4 +27,6 @@ internal sealed interface ScreenRead {
     ) : ScreenRead
 
     data class NotSendable(val reason: NotSendableReason) : ScreenRead
+
+    data class OtherCatalog(val component: String, val bridge: CatalogVersion) : ScreenRead
 }

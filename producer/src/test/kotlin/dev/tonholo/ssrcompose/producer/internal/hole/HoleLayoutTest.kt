@@ -31,6 +31,7 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.producer.RemoteAction1
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_HEIGHT_PX
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_WIDTH_PX
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
@@ -84,7 +85,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = MIN_WIDTH_DP.dp,
@@ -119,7 +120,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = MIN_WIDTH_DP.dp,
@@ -150,7 +151,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     slots = mapOf(SLOT_NAME to { composed = true }),
                 )
@@ -183,7 +184,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     hole = hole,
                     slots = mapOf(
@@ -235,7 +236,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     hole = hole,
                     slots = mapOf(
@@ -286,7 +287,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.offset(x = HOLE_OFFSET_X_DP.dp, y = HOLE_OFFSET_Y_DP.dp),
                     hole = hole,
@@ -353,7 +354,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     hole = hole,
                     slots = mapOf(SLOT_NAME to {}),
@@ -382,7 +383,7 @@ class HoleLayoutTest {
             spec = SceneSpec(density = Density(density = FALLBACK_TEST_DENSITY, fontScale = 1f)),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = MIN_WIDTH_DP.dp,
@@ -420,7 +421,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = MIN_WIDTH_DP.dp,
@@ -459,7 +460,7 @@ class HoleLayoutTest {
             content = {
                 Column(modifier = Modifier.verticalScroll(state = rememberScrollState())) {
                     HoleLayout(
-                        catalogVersion = TEST_CATALOG,
+                        catalogVersion = SESSION_CATALOG,
                         name = HOLE_NAME,
                         slots = mapOf(
                             SLOT_NAME to {
@@ -498,7 +499,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = MIN_WIDTH_DP.dp,
@@ -544,7 +545,7 @@ class HoleLayoutTest {
                     )
                 }
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     slots = slots,
                 )
@@ -574,7 +575,7 @@ class HoleLayoutTest {
             spec = SceneSpec(),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     values = mapOf(
                         VALUE_KEY to DataValue.WholeNumber(value = count),
@@ -608,7 +609,7 @@ class HoleLayoutTest {
             // Assert
             val resolvedInitial = assertNotNull(actual = initialInfo)
             assertEquals(expected = HOLE_NAME, actual = resolvedInitial.name)
-            assertEquals(expected = TEST_CATALOG, actual = resolvedInitial.catalogVersion)
+            assertEquals(expected = SESSION_CATALOG, actual = resolvedInitial.catalogVersion)
             assertEquals(expected = mapOf(VALUE_KEY to DataValue.WholeNumber(value = INITIAL_VALUE)), actual = resolvedInitial.values)
             assertEquals(expected = mapOf(ACTION_KEY to initialAction), actual = resolvedInitial.actions)
             assertEquals(expected = hole, actual = resolvedInitial.hole)
@@ -634,7 +635,7 @@ class HoleLayoutTest {
             spec = SceneSpec(onInvalidated = { if (trackWake) woken = true }),
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = HOLE_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = MIN_WIDTH_DP.dp,

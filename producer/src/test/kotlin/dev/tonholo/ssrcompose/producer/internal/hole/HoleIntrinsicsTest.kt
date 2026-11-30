@@ -12,6 +12,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
@@ -43,7 +44,7 @@ class HoleIntrinsicsTest {
                         .semantics { contentDescription = INTRINSIC_COLUMN_DESCRIPTION },
                 ) {
                     HoleLayout(
-                        catalogVersion = TEST_CATALOG,
+                        catalogVersion = SESSION_CATALOG,
                         name = HOLE_NAME,
                         hole = hole,
                     )
@@ -76,7 +77,7 @@ class HoleIntrinsicsTest {
                         .semantics { contentDescription = INTRINSIC_COLUMN_DESCRIPTION },
                 ) {
                     HoleLayout(
-                        catalogVersion = TEST_CATALOG,
+                        catalogVersion = SESSION_CATALOG,
                         name = HOLE_NAME,
                         hole = hole,
                     )
@@ -157,7 +158,7 @@ class HoleIntrinsicsTest {
             content = {
                 Column {
                     HoleLayout(
-                        catalogVersion = TEST_CATALOG,
+                        catalogVersion = SESSION_CATALOG,
                         name = HOLE_NAME,
                         hole = hole,
                     )
@@ -187,7 +188,7 @@ class HoleIntrinsicsTest {
                     },
                 ) {
                     HoleLayout(
-                        catalogVersion = TEST_CATALOG,
+                        catalogVersion = SESSION_CATALOG,
                         name = HOLE_NAME,
                         hole = hole,
                     )
@@ -218,7 +219,7 @@ class HoleIntrinsicsTest {
                 Layout(
                     content = {
                         HoleLayout(
-                            catalogVersion = TEST_CATALOG,
+                            catalogVersion = SESSION_CATALOG,
                             name = HOLE_NAME,
                             hole = hole,
                         )
@@ -261,7 +262,7 @@ class HoleIntrinsicsTest {
                 Layout(
                     content = {
                         HoleLayout(
-                            catalogVersion = TEST_CATALOG,
+                            catalogVersion = SESSION_CATALOG,
                             name = HOLE_NAME,
                             hole = hole,
                         )
