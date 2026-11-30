@@ -9,6 +9,7 @@ import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.PlacedComponentScope
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
+import dev.tonholo.ssrcompose.consumer.testing.FakeSlotHost
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
@@ -68,7 +69,7 @@ private fun BoundDocument(document: ScreenDocument, bindings: ComponentBindings,
     InHeadlessUi {
         DrawnDocument(document = document, fonts = DocumentFonts { null }) { node ->
             val reporter = remember(problems, node.id) { problems.reporterFor(id = node.id) }
-            BoundComponent(node = node, bindings = bindings, reporter = reporter)
+            BoundComponent(node = node, bindings = bindings, reporter = reporter, host = FakeSlotHost())
         }
     }
 }

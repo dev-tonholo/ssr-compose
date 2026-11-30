@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer
 
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.testing.composeOnce
+import dev.tonholo.ssrcompose.consumer.testing.emptyComponentSlots
 import dev.tonholo.ssrcompose.core.data.DataValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,7 +86,7 @@ private fun <T> readFrom(call: ComponentCall, read: PlacedComponentScope.() -> T
         bind(name = call.name) { scope -> result = runCatching { scope.read() } }
     }
     val binding = assertNotNull(actual = bindings.find(name = call.name))
-    composeOnce { binding(PlacedComponentScope(call = call)) }
+    composeOnce { binding(PlacedComponentScope(call = call, slots = emptyComponentSlots())) }
     return assertNotNull(result)
 }
 
@@ -105,7 +106,7 @@ class ComponentBindingsTest {
 
         // Act
         val binding = assertNotNull(bindings.find(name = GREETING))
-        composeOnce { binding(PlacedComponentScope(call = call)) }
+        composeOnce { binding(PlacedComponentScope(call = call, slots = emptyComponentSlots())) }
 
         // Assert
         assertEquals(expected = listOf(GREETING), actual = ran)
@@ -315,5 +316,20 @@ class ComponentBindingsTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `given an absent slot, when it is read, then strict slot fails and slotOrNull gives null`() {
+        // Arrange
+        val call = ComponentCall(name = GREETING)
+
+        // Act
+        val strict = readFrom(call = call) { slot(name = PARAMETER) }
+        val orNull = readFrom(call = call) { slotOrNull(name = PARAMETER) }
+
+        // Assert
+        val failure = assertIs<PlacedValueException>(value = strict.exceptionOrNull())
+        assertTrue(actual = listOf(GREETING, PARAMETER, "slot").all { it in failure.message.orEmpty() })
+        assertNull(actual = orNull.getOrThrow())
     }
 }

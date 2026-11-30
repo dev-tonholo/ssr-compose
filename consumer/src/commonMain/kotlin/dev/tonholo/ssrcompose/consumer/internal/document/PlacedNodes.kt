@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -29,14 +32,31 @@ internal fun PlacedNodes(
         content = { nodes.forEach { node -> key(node.id) { content(node) } } },
         modifier = modifier,
     ) { measurables, constraints ->
-        val placeables = measurables.zip(other = nodes) { measurable, node ->
-            measurable.measure(constraints = fixedConstraints(width = node.width, height = node.height))
-        }
-        val size = constraints.constrain(size = IntSize(width = width.dp.roundToPx(), height = height.dp.roundToPx()))
-        layout(width = size.width, height = size.height) {
-            placeables.zip(other = nodes) { placeable, node ->
-                placeable.place(x = node.x.dp.roundToPx(), y = node.y.dp.roundToPx())
-            }
+        measurePlacedNodes(
+            measurables = measurables,
+            constraints = constraints,
+            nodes = nodes,
+            width = width,
+            height = height,
+        )
+    }
+}
+
+/** The measure pass of [PlacedNodes]. */
+internal fun MeasureScope.measurePlacedNodes(
+    measurables: List<Measurable>,
+    constraints: Constraints,
+    nodes: List<DocumentNode>,
+    width: Float,
+    height: Float,
+): MeasureResult {
+    val placeables = measurables.zip(other = nodes) { measurable, node ->
+        measurable.measure(constraints = fixedConstraints(width = node.width, height = node.height))
+    }
+    val size = constraints.constrain(size = IntSize(width = width.dp.roundToPx(), height = height.dp.roundToPx()))
+    return layout(width = size.width, height = size.height) {
+        placeables.zip(other = nodes) { placeable, node ->
+            placeable.place(x = node.x.dp.roundToPx(), y = node.y.dp.roundToPx())
         }
     }
 }

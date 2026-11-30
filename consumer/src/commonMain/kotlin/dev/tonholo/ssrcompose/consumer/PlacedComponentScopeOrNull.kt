@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer
 
+import androidx.compose.runtime.Composable
 import dev.tonholo.ssrcompose.consumer.internal.read.KindName
 import dev.tonholo.ssrcompose.consumer.internal.read.choiceEntryOrNull
 import dev.tonholo.ssrcompose.consumer.internal.read.entryOf
@@ -55,3 +56,9 @@ public inline fun <reified E : Enum<E>> PlacedComponentScope.choiceOrNull(name: 
  */
 public fun PlacedComponentScope.listOrNull(name: String): List<DataValue>? =
     valueOrNull<DataValue.ListValue>(name = name, expected = KindName.LIST)?.items
+
+/**
+ * A composable that draws the server content laid out for the slot [name], or null when the screen did not give it.
+ */
+public fun PlacedComponentScope.slotOrNull(name: String): (@Composable () -> Unit)? =
+    if (name in call.slotNames) slots.composableOf(name = name) else null

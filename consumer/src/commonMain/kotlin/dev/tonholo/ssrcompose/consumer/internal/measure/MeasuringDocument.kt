@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
-import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
@@ -81,6 +81,7 @@ internal val offScreenMeasuringPolicy: MeasurePolicy = MeasurePolicy { measurabl
 internal fun MeasuringDocument(
     pending: PendingDocument,
     bindings: ComponentBindings,
+    fonts: DocumentFonts,
     onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
     onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
     onUnreadable: (revision: Long) -> Unit = {},
@@ -108,25 +109,16 @@ internal fun MeasuringDocument(
             .filterIsInstance<DocumentNode.Component>()
             .toList()
     }
-    OffScreenMeasuringLayout(components = components, bindings = bindings, collector = collector, problems = problems)
+    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
+    OffScreenMeasuringLayout(components = components, tree = tree)
 }
 
 @Composable
-private fun OffScreenMeasuringLayout(
-    components: List<DocumentNode.Component>,
-    bindings: ComponentBindings,
-    collector: MeasureCollector,
-    problems: PlacedProblems,
-) {
+private fun OffScreenMeasuringLayout(components: List<DocumentNode.Component>, tree: MeasuredTree) {
     Layout(
         content = {
             components.forEach { node ->
-                key(node.id) {
-                    MeasuredComponent(node = node, collector = collector) {
-                        val reporter = remember(problems, node.id) { problems.reporterFor(id = node.id) }
-                        BoundComponent(node = node, bindings = bindings, reporter = reporter)
-                    }
-                }
+                key(node.id) { tree.Component(node = node) }
             }
         },
         modifier = Modifier.clearAndSetSemantics {},

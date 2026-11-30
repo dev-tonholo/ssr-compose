@@ -2,10 +2,13 @@ package dev.tonholo.ssrcompose.consumer
 
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
+import dev.tonholo.ssrcompose.consumer.testing.composeOnce
+import dev.tonholo.ssrcompose.consumer.testing.emptyComponentSlots
 import dev.tonholo.ssrcompose.core.data.DataValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -33,7 +36,12 @@ private class FakePlacedProblemReporter : PlacedProblemReporter {
 private fun sessionScope(
     reporter: PlacedProblemReporter,
     values: Map<String, DataValue> = emptyMap(),
-) = PlacedComponentScope(call = ComponentCall(name = COMPONENT, values = values), problems = reporter)
+    slotNames: Set<String> = emptySet(),
+) = PlacedComponentScope(
+    call = ComponentCall(name = COMPONENT, values = values, slotNames = slotNames),
+    problems = reporter,
+    slots = emptyComponentSlots(),
+)
 
 class PlacedReadProblemsTest {
     @Test
@@ -166,5 +174,48 @@ class PlacedReadProblemsTest {
         // Assert
         assertTrue(actual = failure.message.orEmpty().contains(PARAMETER))
         assertEquals(expected = listOf(COMPONENT), actual = reporter.components)
+    }
+
+    @Test
+    fun `given a session and an absent slot, when strict slot runs, then it reports and returns a stand-in`() {
+        // Arrange
+        val reporter = FakePlacedProblemReporter()
+        val scope = sessionScope(reporter = reporter)
+
+        // Act
+        val standIn = scope.slot(name = PARAMETER)
+        composeOnce { standIn() }
+
+        // Assert
+        assertEquals(expected = listOf(COMPONENT), actual = reporter.components)
+    }
+
+    @Test
+    fun `given a session and an absent slot, when slotOrNull runs, then it reports nothing and returns null`() {
+        // Arrange
+        val reporter = FakePlacedProblemReporter()
+        val scope = sessionScope(reporter = reporter)
+
+        // Act
+        val slot = scope.slotOrNull(name = PARAMETER)
+
+        // Assert
+        assertNull(actual = slot)
+        assertTrue(actual = reporter.components.isEmpty())
+    }
+
+    @Test
+    fun `given a session and a given slot, when slot and slotOrNull run, then neither reports`() {
+        // Arrange
+        val reporter = FakePlacedProblemReporter()
+        val scope = sessionScope(reporter = reporter, slotNames = setOf(PARAMETER))
+
+        // Act
+        scope.slot(name = PARAMETER)
+        val orNull = scope.slotOrNull(name = PARAMETER)
+
+        // Assert
+        assertTrue(actual = reporter.components.isEmpty())
+        assertNotNull(actual = orNull)
     }
 }

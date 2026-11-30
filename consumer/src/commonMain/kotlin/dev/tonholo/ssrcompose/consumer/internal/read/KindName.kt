@@ -9,6 +9,7 @@ internal object KindName {
     const val FLAG = "flag"
     const val CHOICE = "choice"
     const val LIST = "list"
+    const val SLOT = "slot"
     const val BYTES = "bytes"
     const val NONE = "none"
 }
