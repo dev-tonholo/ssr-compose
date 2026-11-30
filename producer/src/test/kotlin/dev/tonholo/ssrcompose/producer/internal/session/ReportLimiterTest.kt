@@ -1,0 +1,154 @@
+package dev.tonholo.ssrcompose.producer.internal.session
+
+import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
+class ReportLimiterTest {
+    private val clock = TestTimeSource()
+    private val limiter = ReportLimiter(perSecond = MESSAGES_PER_SECOND, clock = clock)
+
+    @Test
+    fun `given 31 messages in one window, when the next window starts, then the merged latest of each comes out`() {
+        // Arrange
+        val withinLimit = List(MESSAGES_PER_SECOND) { index ->
+            measured(revision = REVISION, size(id = FIRST_ID, height = index.toFloat()))
+        }
+        val overLimit = measured(
+            revision = REVISION,
+            size(id = FIRST_ID, height = LATEST_HEIGHT),
+            size(id = SECOND_ID, height = OTHER_HEIGHT),
+        )
+
+        // Act
+        val passed = withinLimit.flatMap { limiter.offer(message = it) }
+        val atOnce = limiter.offer(message = overLimit)
+        clock += WINDOW - TICK
+        val beforeNextWindow = limiter.takeDue()
+        clock += TICK
+        val atNextWindow = limiter.takeDue()
+        clock += WINDOW
+        val afterwards = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = withinLimit.map { reportOf(message = it) }, actual = passed)
+        assertEquals(expected = emptyList(), actual = atOnce)
+        assertEquals(expected = emptyList(), actual = beforeNextWindow)
+        val merged = atNextWindow.singleOrNull() as? LimitedReport.Measured
+        assertEquals(expected = overLimit.revision, actual = merged?.revision)
+        assertEquals(expected = overLimit.components.toSet(), actual = merged?.components?.toSet())
+        assertEquals(expected = emptyList(), actual = afterwards)
+    }
+
+    @Test
+    fun `given a held value is overdue, when a new message arrives, then the held one comes out first`() {
+        // Arrange
+        repeat(MESSAGES_PER_SECOND) {
+            limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat())))
+        }
+        val held = measured(revision = REVISION, size(id = FIRST_ID, height = OTHER_HEIGHT))
+        val next = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT))
+        limiter.offer(message = held)
+        clock += WINDOW
+
+        // Act
+        val result = limiter.offer(message = next)
+
+        // Assert
+        assertEquals(expected = listOf(reportOf(message = held), reportOf(message = next)), actual = result)
+    }
+
+    @Test
+    fun `given a busy window and nothing held, when the next window starts, then 30 more pass at once`() {
+        // Arrange
+        val messages = List(MESSAGES_PER_SECOND) {
+            measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat()))
+        }
+        messages.forEach { limiter.offer(message = it) }
+        clock += WINDOW
+
+        // Act
+        val passed = messages.flatMap { limiter.offer(message = it) }
+
+        // Assert
+        assertEquals(expected = messages.map { reportOf(message = it) }, actual = passed)
+    }
+
+    @Test
+    fun `given a window ended with nothing held, when asked what is due, then no window starts`() {
+        // Arrange
+        val message = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT))
+        limiter.offer(message = message)
+        clock += WINDOW
+        limiter.takeDue()
+        clock += WINDOW / 2
+        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = message) }
+        clock += WINDOW / 2
+
+        // Act
+        val result = limiter.offer(message = message)
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = result)
+    }
+
+    @Test
+    fun `given the window ends during a call, when the next call comes, then the held reports are given out`() {
+        // Arrange
+        val steppingClock = SteppingTimeSource(clock = clock)
+        val limiter = ReportLimiter(perSecond = MESSAGES_PER_SECOND, clock = steppingClock)
+        repeat(MESSAGES_PER_SECOND) {
+            limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat())))
+        }
+        limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = OTHER_HEIGHT)))
+        val latest = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT))
+        clock += WINDOW - TICK
+        steppingClock.stepPerReading = TICK
+
+        // Act
+        val duringTheCall = limiter.offer(message = latest)
+        val atNextCall = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = duringTheCall)
+        assertEquals(expected = listOf(reportOf(message = latest)), actual = atNextCall)
+    }
+
+    private fun measured(revision: Long, vararg components: Measurement) =
+        ComponentMeasured(revision = revision, components = components.toList())
+
+    private fun size(id: Int, height: Float) = Measurement(id = id, width = WIDTH, height = height)
+
+    private fun reportOf(message: ComponentMeasured): LimitedReport =
+        LimitedReport.Measured(revision = message.revision, components = message.components)
+
+    private class SteppingTimeSource(private val clock: TestTimeSource) : TimeSource {
+        var stepPerReading = Duration.ZERO
+
+        override fun markNow(): TimeMark {
+            val mark = clock.markNow()
+            return object : TimeMark {
+                override fun elapsedNow(): Duration = mark.elapsedNow().also { clock += stepPerReading }
+            }
+        }
+    }
+
+    private companion object {
+        const val MESSAGES_PER_SECOND = 30
+        val WINDOW = 1.seconds
+        val TICK = 1.milliseconds
+        const val REVISION = 5L
+        const val FIRST_ID = 1
+        const val SECOND_ID = 2
+        const val WIDTH = 100f
+        const val LATEST_HEIGHT = 500f
+        const val OTHER_HEIGHT = 700f
+    }
+}
