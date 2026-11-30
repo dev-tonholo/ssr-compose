@@ -1522,9 +1522,9 @@ Every node has an `id`, an `x` and `y` from the top-left corner of its parent in
 | `Text` | `text`, `style` (`family`, `size` in sp, `weight`, `italic`, `color`, `lineHeight` in sp, `align`), `maxLines`, `overflow` (`Clip` or `Ellipsis`), `click`, `semantics` | `BasicText` inside that box |
 | `Scroll` | `orientation` (`Vertical` or `Horizontal`), `contentWidth`, `contentHeight`, `children` | a box that scrolls its content on the device, with no round trip |
 | `Switcher` | `selected`, `largestWidth`, `largestHeight`, `variants` (2 to 16 lists of nodes) | the chosen variant; the box is the size of `selected`; the device keeps its choice by node id |
-| `Component` | `name`, `values`, `callbacks`, `slots`, `maxWidth`, `maxHeight` (null when unbounded) | the app's own composable, measured within the max size and placed at `x`, `y` |
+| `Component` | `name`, `values`, `callbacks`, `slots`, `minWidth`, `minHeight` (0 by default), `maxWidth`, `maxHeight` (null when unbounded), `measured` (true by default) | the app's own composable, measured within the minimum and maximum size and placed at `x`, `y` |
 
-`width` and `height` of a `Component` are the size the device last reported, or 0 before it reported one. A slot is a `SlotContent`: its own `width`, `height` and `nodes`, positioned from the slot's top-left corner, laid out by the producer in the space the device reported for that slot.
+`width` and `height` of a `Component` are the size the device last reported, kept within its minimum and maximum, or its minimum before it reported one; `measured` is false while the producer holds no report for what the component shows now ([ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md)). A slot is a `SlotContent`: its own `width`, `height` and `nodes`, positioned from the slot's top-left corner, laid out by the producer in `space`, the space the device reported for that slot, null when it reported none.
 
 `click` is one of:
 
