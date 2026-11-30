@@ -87,9 +87,10 @@ A binding reads a parameter by name from its `PlacedComponentScope`. Each kind h
 | decimal number | `decimal(name): Double` | `decimalOrNull(name): Double?` |
 | flag | `flag(name): Boolean` | `flagOrNull(name): Boolean?` |
 | choice | `choice<E>(name): E` | `choiceOrNull<E>(name): E?` |
-| list | `list(name): List<DataValue>` | `listOrNull(name): List<DataValue>?` |
+| list | `list(name): ImmutableList<DataValue>` | `listOrNull(name): ImmutableList<DataValue>?` |
 | slot | `slot(name): @Composable () -> Unit` | `slotOrNull(name): (@Composable () -> Unit)?` |
 
+- `list` gives an `ImmutableList` from kotlinx-collections-immutable, and `DataValue` is marked `@Immutable`. So a composable that takes the list, or a list mapped with `toImmutableList()`, is stable, and is skipped when a new document holds an equal list ([ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)). A marked composable can take a list parameter as `ImmutableList<T>` or `List<T>`.
 - A slot's composable draws the server content the producer laid out for that slot, at the producer's positions, and reports the space the app gives it. A slot the screen gave but the producer has not laid out yet draws nothing. A slot the screen did not give is absent: `slotOrNull` returns null, so the binding leaves the parameter out and the composable uses its own default, and `slot` fails like the other strict reads, with an empty composable as its stand-in.
 - A parameter the screen did not give is absent. A parameter the screen set to nothing is `DataValue.None`. The strict read fails for both. The `OrNull` read returns null for both.
 - Both reads fail for a value of another kind. There is no conversion: a whole number is not read as a decimal.

@@ -195,7 +195,7 @@ Nothing is fetched or read for a manifest that breaks one of these.
 | `decimal` | | `Float`, `Double` |
 | `flag` | | `Boolean` |
 | `choice` | `choice`: the name of an entry in the part's `choices` | an `enum class` |
-| `list` | `of`: a value kind written as an object, such as `{ "kind": "text" }`. It is never a list or `bytes` | `List<T>` |
+| `list` | `of`: a value kind written as an object, such as `{ "kind": "text" }`. It is never a list or `bytes` | `ImmutableList<T>` (stable, [ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)) or `List<T>` |
 | `callback` | `arguments` (optional): up to four kinds written as objects, or `bytes` | `() -> Unit`, `(A) -> Unit`, `(A, B) -> Unit` and so on |
 | `slot` | `accepts`: `any`, `consumer` or `producer`. `arguments` (optional): value kinds, written as objects, that the component passes to the content | `@Composable () -> Unit`, `@Composable (A, B) -> Unit` |
 
