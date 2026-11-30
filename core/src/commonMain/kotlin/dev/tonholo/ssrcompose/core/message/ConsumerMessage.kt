@@ -11,6 +11,14 @@ import dev.tonholo.ssrcompose.core.message.internal.requireMeasurements
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** The most measurements one [ConsumerMessage.ComponentMeasured] can carry. */
+@InternalSsrComposeApi
+public const val MAX_MEASUREMENTS: Int = 10_000
+
+/** The most slot spaces one [ConsumerMessage.ComponentMeasured] can carry, over all its measurements. */
+@InternalSsrComposeApi
+public const val MAX_SLOT_SPACES: Int = 10_000
+
 /**
  * Messages from the consumer to the producer.
  */
