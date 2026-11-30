@@ -173,4 +173,59 @@ class MeasurableDocumentTest {
         // Assert
         assertEquals(expected = listOf(false, false, false, false), actual = actual)
     }
+
+    @Test
+    fun `given a component max too large for Constraints, when checked, then Compose cannot measure it`() {
+        // Arrange
+        val nodes = listOf(
+            componentNode(id = NODE_ID, name = "Section").copy(maxWidth = TOO_LONG_DP, maxHeight = null),
+            componentNode(id = NODE_ID, name = "Section").copy(maxWidth = NARROW_DP, maxHeight = TOO_LONG_DP),
+            componentNode(id = NODE_ID, name = "Section").copy(maxWidth = PAST_INT_DP, maxHeight = null),
+            componentNode(id = NODE_ID, name = "Section").copy(maxWidth = NARROW_DP, maxHeight = PAST_INT_DP),
+            componentNode(id = NODE_ID, name = "Section").copy(
+                maxWidth = TOO_LARGE_TOGETHER_DP,
+                maxHeight = TOO_LARGE_TOGETHER_DP,
+            ),
+        )
+
+        // Act
+        val actual = measurable(*nodes.toTypedArray())
+
+        // Assert
+        assertEquals(expected = nodes.map { false }, actual = actual)
+    }
+
+    @Test
+    fun `given a component min too large with null max, when checked, then Compose cannot measure it`() {
+        // Arrange
+        val nodes = listOf(
+            componentNode(id = NODE_ID, name = "Section").copy(minWidth = TOO_LONG_DP, maxWidth = null),
+            componentNode(id = NODE_ID, name = "Section").copy(minHeight = TOO_LONG_DP, maxHeight = null),
+            componentNode(id = NODE_ID, name = "Section").copy(minWidth = PAST_INT_DP, maxWidth = null),
+            componentNode(id = NODE_ID, name = "Section").copy(minHeight = PAST_INT_DP, maxHeight = null),
+        )
+
+        // Act
+        val actual = measurable(*nodes.toTypedArray())
+
+        // Assert
+        assertEquals(expected = nodes.map { false }, actual = actual)
+    }
+
+    @Test
+    fun `given a component slot content too large, when checked, then Compose cannot measure it`() {
+        // Arrange
+        val wideSlot = SlotContent(width = TOO_LONG_DP, height = NARROW_DP, nodes = emptyList())
+        val tallSlot = SlotContent(width = NARROW_DP, height = TOO_LONG_DP, nodes = emptyList())
+        val nodes = listOf(
+            componentNode(id = NODE_ID, name = "Section").copy(slots = mapOf("content" to wideSlot)),
+            componentNode(id = NODE_ID, name = "Section").copy(slots = mapOf("content" to tallSlot)),
+        )
+
+        // Act
+        val actual = measurable(*nodes.toTypedArray())
+
+        // Assert
+        assertEquals(expected = nodes.map { false }, actual = actual)
+    }
 }
