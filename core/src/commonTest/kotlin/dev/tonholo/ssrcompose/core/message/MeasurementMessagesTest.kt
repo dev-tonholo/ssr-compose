@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.core.message.internal.JsonMessageCodec
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -37,6 +38,22 @@ class MeasurementMessagesTest {
     private fun slotSpace(maxWidth: Float?, maxHeight: Float?): JsonObject = buildJsonObject {
         put(key = "maxWidth", value = maxWidth)
         put(key = "maxHeight", value = maxHeight)
+    }
+
+    private fun slotSpaceWithMinimums(
+        minWidth: Float,
+        maxWidth: Float?,
+        minHeight: Float,
+        maxHeight: Float?,
+    ): String {
+        val space = JsonObject(
+            content = slotSpace(maxWidth = maxWidth, maxHeight = maxHeight) + buildJsonObject {
+                put(key = "minWidth", value = minWidth)
+                put(key = "minHeight", value = minHeight)
+            },
+        )
+        val slots = buildJsonObject { put(key = "content", element = space) }
+        return measurementFrame(components = listOf(component(width = 1f, height = 1f, slots = slots)))
     }
 
     private fun measurementFrame(components: List<JsonObject>): String = buildJsonObject {
@@ -140,6 +157,31 @@ class MeasurementMessagesTest {
     }
 
     @Test
+    fun `given a slot space with default minimums, when encoded, then they are left out`() {
+        // Arrange
+        val message = ConsumerMessage.ComponentMeasured(
+            revision = 4,
+            components = listOf(
+                Measurement(
+                    id = 9,
+                    width = 379.4f,
+                    height = 160f,
+                    slots = mapOf("content" to SlotSpace(maxWidth = 347.4f, maxHeight = null)),
+                ),
+            ),
+        )
+
+        // Act
+        val actual = codec.encode(message = message).decodeToString()
+
+        // Assert
+        assertEquals(
+            expected = Json.parseToJsonElement(string = DEFAULT_SLOT_SPACE_ENCODED),
+            actual = Json.parseToJsonElement(string = actual),
+        )
+    }
+
+    @Test
     fun `given a Switched frame, when it is decoded, then it names the switcher and the variant`() {
         // Arrange
         // language=json
@@ -200,6 +242,66 @@ class MeasurementMessagesTest {
 
         // Assert
         assertEquals(expected = texts.map { null }, actual = actual)
+    }
+
+    @Test
+    fun `given slot minimums at their max or under no max, when decoded, then they are read`() {
+        // Arrange
+        val texts = listOf(
+            slotSpaceWithMinimums(minWidth = MAX, maxWidth = MAX, minHeight = MAX, maxHeight = MAX),
+            slotSpaceWithMinimums(minWidth = DEFAULT_SIZE, maxWidth = null, minHeight = DEFAULT_SIZE, maxHeight = null),
+        )
+
+        // Act
+        val actual = failuresOfTexts(texts = texts)
+
+        // Assert
+        assertEquals(expected = texts.map { null }, actual = actual)
+    }
+
+    @Test
+    fun `given a slot min width above its max width, when decoded, then it is refused`() {
+        // Arrange
+        val texts = listOf(
+            slotSpaceWithMinimums(minWidth = ABOVE_DEFAULT, maxWidth = DEFAULT_SIZE, minHeight = 0f, maxHeight = null),
+        )
+
+        // Act
+        val actual = failuresOfTexts(texts = texts)
+
+        // Assert
+        assertEquals(expected = texts.map { MessageDecodingException::class }, actual = actual)
+    }
+
+    @Test
+    fun `given a slot min height above its max height, when decoded, then it is refused`() {
+        // Arrange
+        val texts = listOf(
+            slotSpaceWithMinimums(minWidth = 0f, maxWidth = null, minHeight = ABOVE_DEFAULT, maxHeight = DEFAULT_SIZE),
+        )
+
+        // Act
+        val actual = failuresOfTexts(texts = texts)
+
+        // Assert
+        assertEquals(expected = texts.map { MessageDecodingException::class }, actual = actual)
+    }
+
+    @Test
+    fun `given a slot minimum negative or above 100,000 dp, when decoded, then it is refused`() {
+        // Arrange
+        val texts = listOf(
+            slotSpaceWithMinimums(minWidth = NEGATIVE, maxWidth = null, minHeight = 0f, maxHeight = null),
+            slotSpaceWithMinimums(minWidth = 0f, maxWidth = null, minHeight = NEGATIVE, maxHeight = null),
+            slotSpaceWithMinimums(minWidth = ABOVE_MAX, maxWidth = null, minHeight = 0f, maxHeight = null),
+            slotSpaceWithMinimums(minWidth = 0f, maxWidth = null, minHeight = ABOVE_MAX, maxHeight = null),
+        )
+
+        // Act
+        val actual = failuresOfTexts(texts = texts)
+
+        // Assert
+        assertEquals(expected = texts.map { MessageDecodingException::class }, actual = actual)
     }
 
     @Test
@@ -333,6 +435,7 @@ class MeasurementMessagesTest {
 
     private companion object {
         const val DEFAULT_SIZE = 10f
+        const val ABOVE_DEFAULT = 10.5f
         const val NEGATIVE = -0.5f
         const val MAX = 100_000f
         const val ABOVE_MAX = 100_000.5f
@@ -343,6 +446,9 @@ class MeasurementMessagesTest {
         // language=json
         const val EXAMPLE_2_MEASURED =
             """{"type":"ComponentMeasured","revision":1,"components":[{"id":7,"width":379.4,"height":120.0,"slots":{}}]}"""
+
+        // language=json
+        const val DEFAULT_SLOT_SPACE_ENCODED = """{"type":"ComponentMeasured","revision":4,"components":[{"id":9,"width":379.4,"height":160.0,"slots":{"content":{"maxWidth":347.4,"maxHeight":null}}}]}"""
 
         // language=json
         const val EXAMPLE_3_MEASURED = """{"type":"ComponentMeasured","revision":4,"components":[{"id":9,"width":379.4,"height":160.0,"slots":{"content":{"maxWidth":347.4,"maxHeight":null}}},{"id":12,"width":120.0,"height":40.0,"slots":{}}]}"""

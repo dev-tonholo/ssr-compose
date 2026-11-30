@@ -13,6 +13,11 @@ internal fun requireMeasure(value: Float, what: String) {
     require(value in 0f..MAX_MEASURE) { "A $what must be from 0 to $MAX_MEASURE dp, was $value" }
 }
 
+/** A minimum is at most its maximum; a null maximum is unbounded. */
+internal fun requireMinWithinMax(min: Float, max: Float?, what: String) {
+    require(max == null || min <= max) { "A $what must be at most its max $max, was $min" }
+}
+
 /** At most [MAX_SLOTS_PER_COMPONENT] slots, each named with at most 64 characters. */
 internal fun requireSlotSpaces(slots: Map<String, SlotSpace>) {
     require(slots.size <= MAX_SLOTS_PER_COMPONENT) {
