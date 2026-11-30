@@ -263,6 +263,40 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given a held value part way into a window, when asked how long until it is due, then the rest is told`() {
+        // Arrange
+        useUpTheLimit()
+        val whenNothingIsHeld = limiter.untilDue()
+        clock += TICK
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+
+        // Act
+        val whileHeld = limiter.untilDue()
+        clock += WINDOW
+        val whenOverdue = limiter.untilDue()
+
+        // Assert
+        assertEquals(expected = null, actual = whenNothingIsHeld)
+        assertEquals(expected = WINDOW - TICK, actual = whileHeld)
+        assertEquals(expected = Duration.ZERO, actual = whenOverdue)
+    }
+
+    @Test
+    fun `given only a measurement is held, when asked how long until it is due, then the rest is told`() {
+        // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID))
+        useUpTheLimit()
+        clock += TICK
+        limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT)))
+
+        // Act
+        val result = limiter.untilDue()
+
+        // Assert
+        assertEquals(expected = WINDOW - TICK, actual = result)
+    }
+
+    @Test
     fun `given 10000 shown components with one slot each, when 118 slots are reported, then one each comes out`() {
         // Arrange
         val ids = (1..SHOWN_COMPONENTS).toList()

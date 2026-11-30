@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -56,6 +57,11 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         }
         merge()
         return due
+    }
+
+    fun untilDue(): Duration? {
+        val start = windowStart?.takeIf { held.isNotEmpty() || heldViewport != null }
+        return start?.let { (WINDOW - it.elapsedNow()).coerceAtLeast(minimumValue = Duration.ZERO) }
     }
 
     fun takeDue(): List<LimitedReport> {
