@@ -1,0 +1,51 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package dev.tonholo.ssrcompose.consumer.internal.measure
+
+import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.ui.unit.Density
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.Measurement
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+
+internal const val RECORDED_REVISION = 4L
+
+internal data class ReportedBatch(val revision: Long, val components: List<Measurement>)
+
+/** A collecting [MeasureCollector] over [nodes], with the batches it sends. */
+internal class RecordingCollector(
+    private val scope: TestScope,
+    nodes: List<DocumentNode.Component>,
+    density: Float,
+) {
+    private val clock = BroadcastFrameClock()
+    private var frameTimeNanos = 0L
+    val batches = mutableListOf<ReportedBatch>()
+    val collector = MeasureCollector(
+        revision = RECORDED_REVISION,
+        document = documentOf(*nodes.toTypedArray()),
+        density = Density(density = density),
+        send = { revision, measured -> batches += ReportedBatch(revision = revision, components = measured) },
+    )
+    val isAwaitingFrame: Boolean get() = clock.hasAwaiters
+
+    init {
+        scope.backgroundScope.launch(context = clock) { collector.collect() }
+        scope.runCurrent()
+    }
+
+    /** Runs the next frame, in which the collector sends what was measured before it. */
+    fun sendFrame() {
+        scope.runCurrent()
+        clock.sendFrame(timeNanos = frameTimeNanos++)
+        scope.runCurrent()
+    }
+
+    operator fun component1(): MeasureCollector = collector
+
+    operator fun component2(): List<ReportedBatch> = batches
+}
