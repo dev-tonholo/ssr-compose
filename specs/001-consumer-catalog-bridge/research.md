@@ -1052,11 +1052,13 @@ The final public signature in [contracts/producer-api.md](contracts/producer-api
 public fun ConsumerComponent(
     catalogVersion: CatalogVersion,
     name: String,
-    values: Map<String, DataValue?> = emptyMap(),
-    callbacks: Map<String, Callback?> = emptyMap(),
-    slots: Map<String, (@Composable () -> Unit)?> = emptyMap(),
+    values: ImmutableMap<String, DataValue?> = persistentMapOf(),
+    callbacks: ImmutableMap<String, Callback?> = persistentMapOf(),
+    slots: ImmutableMap<String, (@Composable () -> Unit)?> = persistentMapOf(),
 )
 ```
+
+The maps were plain `Map`s with `emptyMap()` defaults until [R21](#r21-immutable-collections-for-ui-inputs-294) (#294, [ADR 0033](../../docs/adr/0033-ui-inputs-use-immutable-collections.md)) made them `ImmutableMap`s, so that the call's parameters are stable. R21's slice B changes the code and the bridge body generator, which builds them with `persistentMapOf`.
 
 Because `Callback` does not exist until T065 (US2), T048 Slice 1 deletes the T025 eight-parameter parallel-array stand-in (`valueNames`/`values: Array<String?>`, `actionNames`/`actions: Array<RemoteAction1<String>>`, `slotNames`/`slots`) with no deprecated overload kept, and introduces the map-based entry point with a transitional `actions` map parameter:
 
@@ -1065,15 +1067,16 @@ Because `Callback` does not exist until T065 (US2), T048 Slice 1 deletes the T02
 public fun ConsumerComponent(
     catalogVersion: CatalogVersion,
     name: String,
-    values: Map<String, DataValue?> = emptyMap(),
-    actions: Map<String, RemoteAction1<String>?> = emptyMap(),
-    slots: Map<String, (@Composable () -> Unit)?> = emptyMap(),
+    values: ImmutableMap<String, DataValue?> = persistentMapOf(),
+    actions: ImmutableMap<String, RemoteAction1<String>?> = persistentMapOf(),
+    slots: ImmutableMap<String, (@Composable () -> Unit)?> = persistentMapOf(),
 )
 ```
 
-When T065 and T066 land in US2, `actions: Map<String, RemoteAction1<String>?> = emptyMap()` is replaced in place by `callbacks: Map<String, Callback?> = emptyMap()`. Every requirement from T038 holds immediately in US1:
+When T065 and T066 land in US2, `actions: ImmutableMap<String, RemoteAction1<String>?> = persistentMapOf()` is replaced in place by `callbacks: ImmutableMap<String, Callback?> = persistentMapOf()`. Every requirement from T038 holds immediately in US1:
 
 - `catalogVersion` uses `CatalogVersion` (`@JvmInline value class` in `core`), giving type safety and `CatalogVersion` validation with zero runtime allocation overhead.
+- Each map keeps insertion order, so callers build it with `persistentMapOf` or `toImmutableMap()`, never a hash map (R21).
 - `values` keeps insertion order and drops entries whose value is `null` (an optional parameter not given is absent from `PlacedComponent.values`, FR-062). Entries whose value is `DataValue.None` are kept (a required nullable parameter explicitly given `null` is sent as `DataValue.None`).
 - `actions` (and later `callbacks`) drops entries whose value is `null`, so an optional callback not given is absent (FR-062).
 - `slots` drops entries whose value is `null`, so an optional slot not given emits no `PlacedNode.Slot` child and is absent from `PlacedComponent.slots` (FR-062).
