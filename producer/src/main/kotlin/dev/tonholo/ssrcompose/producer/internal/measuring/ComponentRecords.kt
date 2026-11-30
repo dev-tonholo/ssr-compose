@@ -17,6 +17,9 @@ internal class ComponentRecords {
     /** Whether a component the document shows has no report for what it shows now. */
     val pending: Boolean get() = records.values.any { record -> !record.isMeasured }
 
+    /** Whether a component the document shows has an input that no numbered frame has shown. */
+    val hasUnnumberedInput: Boolean get() = records.values.any { record -> !record.isNumbered }
+
     /** Whether the component [id], showing [input], has a report for it. */
     fun isMeasured(id: Int, input: ComponentInput): Boolean =
         records[id]?.let { record -> record.input == input && record.isMeasured } == true
