@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
+import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,6 +126,31 @@ class ScreenDocumentMessageTest {
     }
 
     @Test
+    fun `given a slot with no space key, when decoded, then it has no space`() {
+        // Arrange
+        val frame = screenFrameHolding(node = Json.parseToJsonElement(string = SLOT_WITHOUT_SPACE_NODE))
+        val expected = screenHolding(
+            node = DocumentNode.Component(
+                id = 7,
+                x = 0f,
+                y = 0f,
+                width = 1f,
+                height = 1f,
+                maxWidth = null,
+                maxHeight = null,
+                name = "Card",
+                slots = mapOf("content" to SlotContent(width = 0f, height = 0f, space = null, nodes = emptyList())),
+            ),
+        )
+
+        // Act
+        val actual = decode(text = frame)
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
     fun `given colors whose first hex digit is 0, when encoded then decoded, then each is equal`() {
         // Arrange
         val screens = listOf(TRANSPARENT, LOW_ALPHA).map { argb ->
@@ -181,7 +207,12 @@ class ScreenDocumentMessageTest {
             name = "Section",
             values = mapOf("title" to DataValue.Text(value = "Today")),
             slots = mapOf(
-                "content" to SlotContent(width = SLOT_WIDTH, height = 64f, nodes = listOf(serverText, payButton)),
+                "content" to SlotContent(
+                    width = SLOT_WIDTH,
+                    height = 64f,
+                    space = SlotSpace(maxWidth = SLOT_WIDTH, maxHeight = null),
+                    nodes = listOf(serverText, payButton),
+                ),
             ),
         )
     }
@@ -204,7 +235,10 @@ class ScreenDocumentMessageTest {
 ]}}}"""
 
         // language=json
-        const val EXAMPLE_3_NODE = """{"type":"Component","id":9,"x":16.0,"y":16.0,"width":379.4,"height":160.0,"maxWidth":379.4,"maxHeight":null,"name":"Section","values":{"title":{"type":"Text","value":"Today"}},"slots":{"content":{"width":347.4,"height":64.0,"nodes":[
+        const val SLOT_WITHOUT_SPACE_NODE = """{"type":"Component","id":7,"x":0.0,"y":0.0,"width":1.0,"height":1.0,"maxWidth":null,"maxHeight":null,"name":"Card","slots":{"content":{"width":0.0,"height":0.0,"nodes":[]}}}"""
+
+        // language=json
+        const val EXAMPLE_3_NODE = """{"type":"Component","id":9,"x":16.0,"y":16.0,"width":379.4,"height":160.0,"maxWidth":379.4,"maxHeight":null,"name":"Section","values":{"title":{"type":"Text","value":"Today"}},"slots":{"content":{"width":347.4,"height":64.0,"space":{"maxWidth":347.4,"maxHeight":null},"nodes":[
   {"type":"Text","id":11,"x":0.0,"y":0.0,"width":347.4,"height":20.0,"text":"Rendered by the server, inside the app's Section","style":{"size":14.0,"weight":400,"color":"#FF000000"}},
   {"type":"Component","id":12,"x":0.0,"y":24.0,"width":120.0,"height":40.0,"maxWidth":347.4,"maxHeight":null,"name":"PayButton","callbacks":{"onClick":"a2"}}
 ]}}}"""
