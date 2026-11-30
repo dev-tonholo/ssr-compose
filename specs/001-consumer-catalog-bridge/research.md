@@ -2993,7 +2993,10 @@ Checked on 2026-11-30:
 - `org.jetbrains.compose.runtime:runtime:1.12.2` depends on `androidx.compose.runtime:runtime:1.12.1`.
 - `androidx.compose.runtime:runtime-annotation:1.12.1` publishes `jvm` and `android` variants.
 
-Not checked: that the Compose compiler reads `@Immutable` on a class from a module it did not compile. Slice D's compiler report is the proof.
+Not checked, and slice A proves both:
+
+- that the Compose compiler reads `@Immutable` on a class from a module it did not compile;
+- that `@file:UseSerializers` reaches type arguments nested inside a property's type.
 
 ### What changes
 
@@ -3031,7 +3034,7 @@ These stay plain:
   - test code.
 - The input of the `*ListValue` helpers. They are plain functions, and an `ImmutableList` is a `List`.
 
-Core's `PlacedComponent` is left as it is, since slice 10 part B deletes it.
+Core's `PlacedComponent` is left as it is. R20 slice 10 deletes it, and in slice 10 part B's workspace no code outside `core` uses it any more. If it is still there when slice C starts, slice C deletes it, so the rule's check does not find its maps.
 
 ### The dependency
 
@@ -3040,7 +3043,7 @@ Core's `PlacedComponent` is left as it is, since slice 10 part B deletes it.
   - `compose-runtime-annotation = "1.12.1"`, for `androidx.compose.runtime:runtime-annotation`.
 - `core` declares both as `api` in `commonMain`.
 - `producer` and `consumer` (`commonMain`) declare `kotlinx-collections-immutable` as `api`, because their own public signatures show it.
-- The annotation version is the AndroidX runtime that `compose-multiplatform` resolves to, and it moves with it. In `producer` and `consumer`, AndroidX's atomic group keeps it equal to the runtime there.
+- The annotation version is the AndroidX runtime that `compose-multiplatform` resolves to, and a person moves it with `compose-multiplatform`. A pin older than that runtime loses in `producer` and `consumer`. A newer pin wins, and through AndroidX's atomic group it raises the runtime there with no warning, as [ADR 0027](../../docs/adr/0027-compose-decides-the-versions-of-libraries-tied-to-it.md) found for Skiko. So slice A adds a Dependabot `ignore` entry for `androidx.compose.runtime:runtime-annotation`. The `kotlin-and-compose` group alone does not stop it from moving ahead of `compose-multiplatform`.
 - The library is Alpha. ADR 0033 records the exception to rule 6 of the add-dependency skill.
 - 0.5.x names: build with the factories `persistentListOf`, `persistentMapOf`, `toImmutableList()` and `toImmutableMap()`. Copy with the participial methods, `adding` and `putting`, never the deprecated `add` and `put`.
 - Maps keep insertion order. Use `persistentMapOf` and `toImmutableMap()`, never `persistentHashMapOf` or `toPersistentHashMap()`. Order is on the wire, and `ConsumerComponent` promises "each map keeps its parameters in the order given".
@@ -3107,42 +3110,44 @@ The T125 slices in flight touch these files:
 
 Slices 6 and 11 come later and handle `Measurement` and `ComponentMeasured`.
 
-1. Slice A, the dependency and serializers, small. Now.
+1. Slice A, the dependency, the serializers and the reports, small. Now.
    - The two catalog entries, and `core`'s `api` declarations.
+   - The compose convention writes the Compose compiler reports to `build/compose-reports`. Nothing fails on them yet. The report attaches today's unstable parameters of `producer` and `consumer`, the baseline for slice F.
+   - `@Immutable` on `DocumentNode.Text` alone, since every field of it is already immutable. The consumer's report shows `DocumentText`'s `node` as stable, which proves the mark crosses modules. Break: remove the mark, and it is unstable.
    - The two serializers, with tests:
      - each encodes the same JSON as the plain serializer for the same data (break: write a map as a list of pairs);
      - each decodes in the JSON's order (break: `toPersistentHashMap()`);
-     - a list of lists round trips.
-   - Only `core` and the catalog change, so nothing conflicts. Slice C uses the serializers.
-2. Slice B, the producer API and the compiler plugin, medium. After A; it can go now.
+     - a test `@Serializable` class, in a file with `@file:UseSerializers`, holds an `ImmutableList<ImmutableList<Int>>` and an `ImmutableMap<String, ImmutableList<String>>`, and round trips (break: drop the file annotation, and it does not compile).
+   - Only `core`, the catalog and the compose convention change, so nothing conflicts. Slice C uses the serializers.
+2. Slice B, the producer API and the compiler plugin, medium. After A and after slice 7 merges.
    - `ConsumerComponent`, `HoleLayout`, `withoutOmitted`, `HoleInfo`, and `RemoteAction1`'s `@Stable`.
    - `producer` declares the library `api`.
    - The compiler plugin changes and tests above.
-   - Tests: a hand-written `ConsumerComponent` call with `persistentMapOf` reads its values in order, and the existing `ConsumerComponentTest`, `HoleLayoutTest` and `HoleCallTest` pass.
-   - Slices 5, 7 and 10 part B do not change these files once they are rebased on main.
+   - Tests: a hand-written `ConsumerComponent` call with `persistentMapOf` reads its values in order, and the existing `ConsumerComponentTest`, `HoleLayoutTest` and `HoleCallTest` pass. The producer's report shows `ConsumerComponent`'s `actions` and `slots` as stable. `values` stays unstable until slice C marks `DataValue`.
+   - Slice 7 adds three lines to `ConsumerComponentTest`, which slice B edits, so B waits for 7. Slices 5 and 10 part B do not change these files once they are rebased on main.
    - It leaves `ComponentHole` to slice D, because slice 5 writes it.
-3. Slice C, core's document types, medium.
-   - `DocumentNode`, `SlotContent` and `ScreenDocument`: their collections, `@file:UseSerializers`, and `@Immutable`.
-   - Every Kotlin site that builds them, in `producer` (the reader), `consumer`, `contract-tests` and the compiler plugin fixtures.
+3. Slice C, core's document and value types, medium.
+   - `DocumentNode`, `SlotContent`, `ScreenDocument` and `DataValue.ListValue`: their collections, `@file:UseSerializers`, and `@Immutable` on them, on `SlotSpace` and on `DataValue`. `DataValue` comes in this slice because `Component` holds it, so no marked type holds a plain collection at any point.
+   - The `*ListValue` helpers, and every Kotlin site that builds these types, in `producer` (the reader), `consumer`, `contract-tests` and the compiler plugin fixtures. Core's `PlacedComponent` goes, if it is still there.
    - The wire stays the same: the existing codec, document and contract tests pass with no expected JSON edited. The report shows `git diff --stat` on the test fixtures and resources. Break: a serializer that writes a map as an array fails them.
+   - The producer's report shows all of `ConsumerComponent`'s parameters as stable.
    - It changes the reader that slices 5 and 7 change, and the consumer files of slice 10 part B. So it starts after those three merge, and before slices 6 and 11 start, or after they merge. Never while they are open.
-4. Slice D, core's measurement and value types, and the producer state, medium. Right after C, in the same window.
-   - `Measurement`, `ComponentMeasured`, `Trigger` and `DataValue.ListValue`, with `@Immutable` on `Measurement` and `DataValue`.
-   - The `*ListValue` helpers.
+4. Slice D, core's measurement and message types, and the producer state, medium. Right after C, in the same window.
+   - `Measurement`, `ComponentMeasured` and `Trigger`, with `@Immutable` on `Measurement`.
    - The `Measurement.copy` in `ReportLimiter`.
    - `ComponentHole.slots` and the measuring code that writes it.
    - The consumer's `onReport` types.
-   - The compiler report for `producer` shows `ConsumerComponent`'s parameters as stable.
 5. Slice E, the consumer composables and reads, small. After D.
    - `PlacedNodes`, `MeasuringDocument`, `ComponentBindings`, `list` and `listOrNull`.
    - Any collection that slice 10 part B added.
-   - Test: a binding that reads `placed.list(name)` into a composable that takes an `ImmutableList` parameter is skipped when a new document holds an equal list. Break: return a `List`.
+   - Test: a binding reads `placed.list(name)` into a child composable that takes an `ImmutableList`, and a text of the same component into another child. A new document changes only the text. The binding runs again, and the list child is skipped. Break: return a `List`, and the list child runs again.
 6. Slice F, the gate, small. Last.
-   - The compose convention turns on the Compose compiler reports in `build/compose-reports` and adds `verifyComposeStability` to `check`.
-   - That task fails on any `unstable` parameter in the reports of `producer` and `consumer`, except `ScaledBasicText`'s `inlineContent`.
-   - Tests in `build-logic` over sample reports: a composable with a `List` parameter fails, and the `inlineContent` entry passes. Break: an empty allow list makes `producer` fail.
+   - `verifyComposeStability` joins `check`. It fails on an `unstable` parameter in the reports of `producer` and `consumer` that is not on its allow list.
+   - The allow list starts as slice A's baseline, less what slices B to E fixed. It holds `ScaledBasicText`'s `inlineContent` and any unstable state holder outside #294, each with its reason. A state holder on that list gets an issue of its own.
+   - Tests in `build-logic` over sample reports: a composable with a `List` parameter fails, and an allowed entry passes. Break: an empty allow list makes `producer` fail.
+   - If the baseline shows many state holders, F is medium.
 
-So A and B can land beside slices 5, 7 and 10 part B now. C and D wait for those three to merge, and land before slice 6 and slice 11 start. E and F follow.
+So A can land now, and B after slice 7 merges. C and D wait for slices 5, 7 and 10 part B to merge, and land before slice 6 and slice 11 start. E and F follow.
 
 ### Rule text
 
