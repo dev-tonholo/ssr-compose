@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -29,6 +28,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.readWithNoReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
@@ -72,7 +72,6 @@ private const val HOLE_MIN_HEIGHT_DP = 40f
 private const val SLOT_MIN_WIDTH_DP = 24f
 private const val SLOT_MIN_HEIGHT_DP = 12f
 private val BLACK = DocumentColor(argb = 0xFF000000u)
-private val TEST_CATALOG = CatalogVersion(value = "1.0.0")
 
 class ScreenReaderHoleTest {
     @Test
@@ -96,6 +95,7 @@ class ScreenReaderHoleTest {
             read = { scene ->
                 scene.read { roots ->
                     readScreen(
+                        catalogVersion = SESSION_CATALOG,
                         roots = roots,
                         density = scene.density,
                         fontScaleCurve = scene.fontScaleCurve,
@@ -126,7 +126,7 @@ class ScreenReaderHoleTest {
                 .padding(start = SECTION_X_DP.dp, top = SECTION_Y_DP.dp),
         ) {
             HoleLayout(
-                catalogVersion = TEST_CATALOG,
+                catalogVersion = SESSION_CATALOG,
                 name = SECTION_NAME,
                 modifier = Modifier.sizeIn(maxWidth = SECTION_WIDTH_DP.dp),
                 values = mapOf(TITLE_KEY to DataValue.Text(value = TITLE_VALUE)),
@@ -135,7 +135,7 @@ class ScreenReaderHoleTest {
                         Column {
                             ScaledBasicText(text = SLOT_TEXT, style = robotoStyle(sizeSp = TEXT_SIZE_SP))
                             HoleLayout(
-                                catalogVersion = TEST_CATALOG,
+                                catalogVersion = SESSION_CATALOG,
                                 name = PAY_BUTTON_NAME,
                                 hole = payButtonHole,
                             )
@@ -192,14 +192,14 @@ class ScreenReaderHoleTest {
         )
         val content: @Composable () -> Unit = {
             HoleLayout(
-                catalogVersion = TEST_CATALOG,
+                catalogVersion = SESSION_CATALOG,
                 name = SECTION_NAME,
                 slots = mapOf(
                     CONTENT_SLOT to {
                         Column {
                             ScaledBasicText(text = SLOT_TEXT, style = robotoStyle(sizeSp = TEXT_SIZE_SP))
                             HoleLayout(
-                                catalogVersion = TEST_CATALOG,
+                                catalogVersion = SESSION_CATALOG,
                                 name = PAY_BUTTON_NAME,
                                 hole = payButtonHole,
                             )
@@ -241,7 +241,7 @@ class ScreenReaderHoleTest {
             spec = spec,
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = SECTION_NAME,
                     slots = mapOf(
                         CONTENT_SLOT to {
@@ -276,7 +276,7 @@ class ScreenReaderHoleTest {
             spec = spec,
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = SECTION_NAME,
                     modifier = Modifier
                         .offset(x = offsetDp.dp, y = offsetDp.dp)
@@ -309,7 +309,7 @@ class ScreenReaderHoleTest {
             spec = spec,
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = SECTION_NAME,
                     slots = mapOf(
                         CONTENT_SLOT to {
@@ -350,7 +350,7 @@ class ScreenReaderHoleTest {
             spec = spec,
             content = {
                 HoleLayout(
-                    catalogVersion = TEST_CATALOG,
+                    catalogVersion = SESSION_CATALOG,
                     name = SECTION_NAME,
                     modifier = Modifier.sizeIn(
                         minWidth = HOLE_MIN_WIDTH_DP.dp,
@@ -398,7 +398,7 @@ class ScreenReaderHoleTest {
         val read = withRenderedScene(
             spec = spec,
             content = {
-                HoleLayout(catalogVersion = TEST_CATALOG, name = SECTION_NAME, hole = sectionHole)
+                HoleLayout(catalogVersion = SESSION_CATALOG, name = SECTION_NAME, hole = sectionHole)
             },
             read = { scene -> scene.readWithNoReports(measuringContext = MEASURING_CONTEXT) },
         )

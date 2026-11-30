@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
@@ -15,6 +16,7 @@ import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHoleKey
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleInfo
 import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
+import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
 
 private const val ROOT_SLOT_LEVEL = 1
 
@@ -22,7 +24,8 @@ private const val ROOT_SLOT_LEVEL = 1
  * Reads what a scene composed, measured and placed into a positioned document, from the unmerged semantics trees
  * under [roots], one per window. A screen that opens a popup or a dialog has several, and is not sendable. A node with
  * nothing to draw, no click and no semantics is left out, and its children are placed in the node it would have been
- * sent in. Clicks are not sent yet.
+ * sent in. Clicks are not sent yet. A hole at any depth from a bridge of a version other than [catalogVersion] gives
+ * [ScreenRead.OtherCatalog].
  *
  * A text must have been laid out by `ScaledBasicText` on [fontScaleCurve] at [density].
  */
@@ -30,23 +33,25 @@ internal fun readScreen(
     roots: List<SemanticsNode>,
     density: Density,
     fontScaleCurve: FontScaleCurve,
+    catalogVersion: CatalogVersion,
     measuringContext: Long,
     isMeasured: (id: Int, input: ComponentInput) -> Boolean,
 ): ScreenRead = try {
-    val root = roots.singleOrNull() ?: refuse(reason = NotSendableReason.SeveralWindows)
-    val reader = NodeReader(
+    val holes = holeCalls(roots = roots).withNestedCalls()
+    holes.findOtherCatalog(session = catalogVersion) ?: NodeReader(
         density = density,
         fontScaleCurve = fontScaleCurve,
         measuringContext = measuringContext,
         isMeasured = isMeasured,
-    )
-    val rootBox = reader.readRoot(root = root)
-    ScreenRead.Document(
-        document = ScreenDocument(root = rootBox),
-        components = reader.components,
-    )
+    ).readDocument(roots = roots)
 } catch (refusal: NotSendableException) {
     ScreenRead.NotSendable(reason = refusal.reason)
+}
+
+private fun NodeReader.readDocument(roots: List<SemanticsNode>): ScreenRead.Document {
+    val root = roots.singleOrNull() ?: refuse(reason = NotSendableReason.SeveralWindows)
+    val rootBox = readRoot(root = root)
+    return ScreenRead.Document(document = ScreenDocument(root = rootBox), components = components)
 }
 
 private class NodeReader(

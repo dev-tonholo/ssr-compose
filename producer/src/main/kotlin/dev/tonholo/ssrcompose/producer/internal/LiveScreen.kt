@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.runtime.Composable
+import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
@@ -45,6 +46,8 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * @param setup the size, density and direction the scene lays the screen out with.
  * @param scaledTextScene the device's font scale curve and font scale, read in composition so a device change
  * recomposes the texts.
+ * @param catalogVersion the session's catalog version. A screen with a component from another version's bridge is not
+ * sent.
  * @param dispatcher creates, drives and closes the scene, and runs its effects. By default the producer's one scene
  * thread; a test may pass its own, which must run one thing at a time. One that resumes the screen inside the call
  * that wakes it, such as `Dispatchers.Unconfined`, is safe only when every state write is applied on that same thread:
@@ -60,6 +63,7 @@ internal class LiveScreen(
     private val content: @Composable () -> Unit,
     private val setup: SceneSetup,
     private val scaledTextScene: () -> ScaledTextScene,
+    private val catalogVersion: CatalogVersion,
     private val dispatcher: CoroutineDispatcher = sceneDispatcher,
     private val notifier: SnapshotNotifier = SnapshotNotifier.shared,
     private val revisions: Revisions = Revisions(),
@@ -169,6 +173,7 @@ internal class LiveScreen(
                 roots = roots,
                 density = scene.density,
                 fontScaleCurve = scene.fontScaleCurve,
+                catalogVersion = catalogVersion,
                 measuringContext = measuringContext.get(),
                 isMeasured = records::isMeasured,
             )

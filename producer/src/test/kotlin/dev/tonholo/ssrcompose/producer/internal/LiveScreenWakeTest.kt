@@ -25,6 +25,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.PlacedBy
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.afterCollectingGarbage
 import dev.tonholo.ssrcompose.producer.testing.describedBySemanticsNode
@@ -426,6 +427,7 @@ class LiveScreenWakeTest {
         fun screen(content: @Composable () -> Unit): CountedScreen {
             val clock = FakeFrameTimeSource()
             val screen = LiveScreen(
+                catalogVersion = SESSION_CATALOG,
                 content = content,
                 setup = liveSetup(),
                 scaledTextScene = liveScaledTextScene(),

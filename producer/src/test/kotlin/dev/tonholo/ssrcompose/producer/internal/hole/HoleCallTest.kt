@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.producer.RemoteAction1
+import dev.tonholo.ssrcompose.producer.testing.OTHER_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import kotlin.test.Test
@@ -20,7 +21,6 @@ private const val TITLE_KEY = "title"
 private const val TITLE_VALUE = "Today"
 private const val ACTION_KEY = "onClick"
 private val FIRST_CATALOG = CatalogVersion(value = "1.0.0")
-private val OTHER_CATALOG = CatalogVersion(value = "2.0.0")
 
 class HoleCallTest {
     @Test

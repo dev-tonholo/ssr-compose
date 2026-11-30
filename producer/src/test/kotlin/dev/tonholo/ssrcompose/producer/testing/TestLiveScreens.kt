@@ -33,6 +33,7 @@ internal fun TestScope.testLiveScreen(
     content = content,
     setup = setup,
     scaledTextScene = scaledTextScene,
+    catalogVersion = SESSION_CATALOG,
     dispatcher = StandardTestDispatcher(scheduler = testScheduler),
     notifier = SnapshotNotifier(dispatcher = StandardTestDispatcher(scheduler = testScheduler)),
     frameTime = options.frameTime,

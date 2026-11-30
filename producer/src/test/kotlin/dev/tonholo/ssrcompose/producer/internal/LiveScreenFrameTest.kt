@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownFrame
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
@@ -152,6 +153,7 @@ class LiveScreenFrameTest {
         frameTime: FakeFrameTimeSource = FakeFrameTimeSource(),
         content: @Composable () -> Unit,
     ) = LiveScreen(
+        catalogVersion = SESSION_CATALOG,
         content = content,
         setup = liveSetup(),
         scaledTextScene = liveScaledTextScene(),

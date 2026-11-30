@@ -42,6 +42,7 @@ class LiveScreenReportThreadTest {
                 content = { HoleLayout(catalogVersion = CATALOG, name = CARD, hole = hole) },
                 setup = liveSetup(),
                 scaledTextScene = liveScaledTextScene(),
+                catalogVersion = CATALOG,
                 dispatcher = sceneThread,
                 notifier = SnapshotNotifier(dispatcher = notifierThread),
                 framePause = { yield() },

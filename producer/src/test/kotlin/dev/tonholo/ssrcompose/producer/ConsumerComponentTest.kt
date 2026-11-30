@@ -20,6 +20,7 @@ import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.SnapshotNotifier
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleCall
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.documentOf
@@ -50,6 +51,7 @@ class ConsumerComponentTest {
         // Act
         val document = documentOf {
             TestComponent(
+                catalogVersion = SESSION_CATALOG,
                 name = FIRST_COMPONENT,
                 values = expectedValues,
             )
@@ -285,6 +287,7 @@ class ConsumerComponentTest {
             var deviceReaderCompositions = 0
             val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
             val screen = LiveScreen(
+                catalogVersion = FIRST_CATALOG_VERSION,
                 scaledTextScene = liveScaledTextScene(),
                 content = {
                     CompositionLocalProvider(LocalConsumer provides consumer) {

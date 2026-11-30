@@ -35,6 +35,7 @@ import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_HEIGHT_PX
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_WIDTH_PX
 import dev.tonholo.ssrcompose.producer.testing.FIRST_MEASURING_CONTEXT
 import dev.tonholo.ssrcompose.producer.testing.READ_DENSITY
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.documentOf
 import dev.tonholo.ssrcompose.producer.testing.noReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
@@ -92,6 +93,7 @@ class ScreenReaderTest {
                     roots = roots,
                     density = scene.density,
                     fontScaleCurve = scene.fontScaleCurve,
+                    catalogVersion = SESSION_CATALOG,
                     measuringContext = FIRST_MEASURING_CONTEXT,
                     isMeasured = noReports,
                 )

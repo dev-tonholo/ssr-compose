@@ -24,6 +24,9 @@ internal class FrameNumbering(
         val frame = when (read) {
             is ScreenRead.Document -> read.toSentFrame()
             is ScreenRead.NotSendable -> ScreenFrame.NotSendable(reason = read.reason).takeIf { it != lastFrame }
+            is ScreenRead.OtherCatalog -> ScreenFrame
+                .OtherCatalog(component = read.component, bridge = read.bridge)
+                .takeIf { it != lastFrame }
         }
         if (frame != null) lastFrame = frame
         return frame
