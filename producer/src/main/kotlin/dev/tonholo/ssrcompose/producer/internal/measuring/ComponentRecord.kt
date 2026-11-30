@@ -21,13 +21,14 @@ internal class ComponentRecord(val input: ComponentInput, private val hole: Comp
     }
 
     /**
-     * Lays the component out with [measurement], unless the input appeared after [revision].
+     * Lays the component out with [measurement], unless the input appeared after [revision]. A space for a slot the
+     * component does not give is not kept.
      *
      * @return whether the measurement was applied.
      */
     fun report(revision: Long, measurement: HoleMeasurement): Boolean {
         if (isStale(revision = revision)) return false
-        hole.measurement = measurement
+        hole.measurement = measurement.copy(slots = measurement.slots.filterKeys { name -> name in input.slots })
         isMeasured = true
         return true
     }
