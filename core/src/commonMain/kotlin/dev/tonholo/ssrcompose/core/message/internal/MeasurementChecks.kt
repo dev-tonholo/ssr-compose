@@ -3,10 +3,15 @@ package dev.tonholo.ssrcompose.core.message.internal
 import dev.tonholo.ssrcompose.core.document.Measurement
 
 private const val MAX_MEASUREMENTS = 10_000
+private const val MAX_SLOT_SPACES = 10_000
 
 internal fun requireMeasurements(components: List<Measurement>) {
     require(components.size <= MAX_MEASUREMENTS) {
         "A ComponentMeasured holds at most $MAX_MEASUREMENTS measurements, was ${components.size}"
+    }
+    val slotSpaces = components.sumOf { measurement -> measurement.slots.size }
+    require(slotSpaces <= MAX_SLOT_SPACES) {
+        "A ComponentMeasured holds at most $MAX_SLOT_SPACES slot spaces, was $slotSpaces"
     }
     val ids = HashSet<Int>()
     components.forEach { measurement ->

@@ -85,15 +85,24 @@ class MeasurementMessagesTest {
         )
     }.toString()
 
-    private fun measuredWithSlots(names: List<String>): String {
-        val slots = buildJsonObject {
-            names.forEach { name -> put(key = name, element = slotSpace(maxWidth = null, maxHeight = null)) }
-        }
-        return measurementFrame(components = listOf(component(width = 1f, height = 1f, slots = slots)))
+    private fun unboundedSlots(names: List<String>): JsonObject = buildJsonObject {
+        names.forEach { name -> put(key = name, element = slotSpace(maxWidth = null, maxHeight = null)) }
     }
+
+    private fun measuredWithSlots(names: List<String>): String = measurementFrame(
+        components = listOf(component(width = 1f, height = 1f, slots = unboundedSlots(names = names))),
+    )
 
     private fun slotNames(count: Int, length: Int): List<String> =
         (1..count).map { index -> index.toString().padStart(length = length, padChar = 's') }
+
+    private fun measurementsWithSlotSpaces(count: Int): String {
+        val components = slotNames(count = count, length = 1).chunked(size = SLOTS_PER_MEASUREMENT)
+            .mapIndexed { index, names ->
+                component(id = index, width = 1f, height = 1f, slots = unboundedSlots(names = names))
+            }
+        return measurementFrame(components = components)
+    }
 
     private fun measurementsOf(count: Int) = ConsumerMessage.ComponentMeasured(
         revision = 1,
@@ -357,6 +366,30 @@ class MeasurementMessagesTest {
     }
 
     @Test
+    fun `given 10,000 slot spaces in one message, when decoded, then they are read`() {
+        // Arrange
+        val texts = listOf(measurementsWithSlotSpaces(count = MAX_SLOT_SPACES))
+
+        // Act
+        val actual = failuresOfTexts(texts = texts)
+
+        // Assert
+        assertEquals(expected = listOf(null), actual = actual)
+    }
+
+    @Test
+    fun `given 10,001 slot spaces in one message, when decoded, then it is refused`() {
+        // Arrange
+        val texts = listOf(measurementsWithSlotSpaces(count = MAX_SLOT_SPACES + 1))
+
+        // Act
+        val actual = failuresOfTexts(texts = texts)
+
+        // Assert
+        assertEquals(expected = listOf(MessageDecodingException::class), actual = actual)
+    }
+
+    @Test
     fun `given a measurement with more than 118 slots, when decoded, then it is refused`() {
         // Arrange
         val texts = listOf(measuredWithSlots(names = slotNames(count = MAX_SLOTS + 1, length = 1)))
@@ -440,6 +473,8 @@ class MeasurementMessagesTest {
         const val MAX = 100_000f
         const val ABOVE_MAX = 100_000.5f
         const val MAX_MEASUREMENTS = 10_000
+        const val MAX_SLOT_SPACES = 10_000
+        const val SLOTS_PER_MEASUREMENT = 100
         const val MAX_SLOTS = 118
         const val MAX_SLOT_NAME_LENGTH = 64
 
