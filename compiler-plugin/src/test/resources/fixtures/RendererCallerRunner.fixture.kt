@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
 import dev.tonholo.ssrcompose.consumer.PlacedComponentScope
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 import kotlin.coroutines.EmptyCoroutineContext
 
 fun renderGreeting(title: String): String? {
@@ -33,11 +32,10 @@ private fun composeWithScope(
     value: String,
     content: @Composable (PlacedComponentScope) -> Unit,
 ) {
-    val placed = PlacedComponent(
+    val scope = PlacedComponentScope(
         name = name,
         values = mapOf(parameter to DataValue.Text(value = value)),
     )
-    val scope = PlacedComponentScope(placed = placed)
     val recomposer = Recomposer(effectCoroutineContext = EmptyCoroutineContext)
     val composition = Composition(applier = NoNodesApplier, parent = recomposer)
     try {
