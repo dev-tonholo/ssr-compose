@@ -255,7 +255,7 @@ The producer no longer builds its own node tree. Each open screen lives in a Com
 | `size` | the size the device reported, as snapshot state, so a report lays the scene out again |
 | `slotSpaces` | the space the device reported for each slot it shows, as snapshot state |
 | `constraints` | the constraints of the hole's latest measure, sent as its minimum and maximum size |
-| `intrinsicsAsked` | whether a layout asked the hole for an intrinsic size; such a screen is not sent |
+| `intrinsicsAsked` | whether a layout asked the hole for an intrinsic size; such a screen is not sent, a current limitation that [#280](https://github.com/dev-tonholo/ssr-compose/issues/280) lifts |
 
 Each non-null slot given to `ConsumerComponent` is a child `Layout` with a slot semantics property, composed at once and measured in its reported space, or within the hole's own maximum before one. `size` and `slotSpaces` live in the composition and go with the hole. The open screen keeps, per component of its latest document, the component's input and the revision it first appeared in, to decide staleness and pending ([research.md R20, "T125, app components as holes (#194)"](research.md#t125-app-components-as-holes-194)). See [contracts/producer-api.md](contracts/producer-api.md#what-a-bridge-function-is).
 
