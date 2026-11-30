@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.composeOnce
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.textOrNull
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
@@ -36,6 +37,7 @@ private const val OTHER_HOLDER_ID = 6
 private const val FIRST_ITEM_ID = 2
 private const val LARGE_SCREEN_COMPONENTS = 10_000
 private const val CHANGED_INDEX = 4_321
+private const val CHANGED_BOX_OFFSET_DP = 16f
 
 private val largeScreenReads = mutableListOf<String>()
 
@@ -362,5 +364,41 @@ class DrawnDocumentBindingsTest {
         // Assert
         assertEquals(expected = List(size = LARGE_SCREEN_COMPONENTS) { index -> "Item$index" }, actual = firstReads)
         assertEquals(expected = listOf(CHANGED_TITLE), actual = largeScreenReads)
+    }
+
+    private var boxSkippedCompositions = 0
+
+    @Composable
+    private fun BoxSkippedRenderer(scope: PlacedComponentScope) {
+        boxSkippedCompositions++
+        scope.textOrNull(name = PARAMETER)
+    }
+
+    @Test
+    fun `given a component whose box changed, when the document recomposes, then the binding is skipped`() {
+        // Arrange
+        boxSkippedCompositions = 0
+        val bindings = ComponentBindings { bind(FIRST) { scope -> BoxSkippedRenderer(scope = scope) } }
+        val initial = componentNode(id = LOW_ID, name = FIRST)
+        var document by mutableStateOf(documentOf(initial))
+
+        // Act
+        composeAndRecompose(
+            content = { BoundDocument(document = document, bindings = bindings, problems = PlacedProblems()) },
+            interact = { recompose ->
+                document = documentOf(
+                    initial.copy(
+                        x = initial.x + CHANGED_BOX_OFFSET_DP,
+                        y = initial.y + CHANGED_BOX_OFFSET_DP,
+                        width = initial.width - CHANGED_BOX_OFFSET_DP,
+                        height = initial.height + CHANGED_BOX_OFFSET_DP,
+                    ),
+                )
+                recompose()
+            },
+        )
+
+        // Assert
+        assertEquals(expected = 1, actual = boxSkippedCompositions)
     }
 }
