@@ -7,7 +7,14 @@ internal class FakeMeasuringObserver : MeasuringObserver {
     var unknownComponents: Int = 0
         private set
 
+    var measurementsTooLarge: Int = 0
+        private set
+
     override fun onUnknownComponent() {
         unknownComponents++
+    }
+
+    override fun onMeasurementTooLarge() {
+        measurementsTooLarge++
     }
 }

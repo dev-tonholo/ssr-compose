@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.unit.Density
+import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 
 /**
  * Applies measurement reports to the components of one hosted screen's [records], and tells [observer] what it had to
@@ -17,18 +18,28 @@ internal class ReportApplier(private val records: ComponentRecords, private val 
         reports.map { report -> applyReport(report = report, density = density) }.any { reached -> reached }
 
     private fun applyReport(report: MeasurementReport, density: Density): Boolean {
-        var namesUnknownComponent = false
-        val reached = Snapshot.withMutableSnapshot {
-            report.components.map { measurement ->
-                val record = records[measurement.id]
-                if (record == null) namesUnknownComponent = true
-                record?.report(
-                    revision = report.revision,
-                    measurement = measurement.toHoleMeasurement(density = density),
-                ) == true
+        val outcomes = Snapshot.withMutableSnapshot {
+            report.components.mapTo(destination = HashSet()) { measurement ->
+                val inPixels = measurement.toHoleMeasurementOrNull(density = density)
+                applyOne(id = measurement.id, inPixels = inPixels, revision = report.revision)
             }
         }
-        if (namesUnknownComponent && report.revision == records.latestRevision) observer.onUnknownComponent()
-        return reached.any { it }
+        if (MeasurementOutcome.MeasurementTooLarge in outcomes) observer.onMeasurementTooLarge()
+        if (MeasurementOutcome.UnknownComponent in outcomes && report.revision == records.latestRevision) {
+            observer.onUnknownComponent()
+        }
+        return MeasurementOutcome.Applied in outcomes
+    }
+
+    private fun applyOne(id: Int, inPixels: HoleMeasurement?, revision: Long): MeasurementOutcome {
+        val record = records[id]
+        return when {
+            inPixels == null -> MeasurementOutcome.MeasurementTooLarge
+            record == null -> MeasurementOutcome.UnknownComponent
+            else -> {
+                val applied = record.report(revision = revision, measurement = inPixels)
+                if (applied) MeasurementOutcome.Applied else MeasurementOutcome.Stale
+            }
+        }
     }
 }

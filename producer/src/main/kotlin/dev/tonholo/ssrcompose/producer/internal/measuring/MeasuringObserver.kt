@@ -7,4 +7,10 @@ internal interface MeasuringObserver {
      * many ids it names that way.
      */
     fun onUnknownComponent() = Unit
+
+    /**
+     * A measurement held a size or a slot space that Compose cannot hold as constraints at the screen's density, and
+     * was ignored on its own. Called once for a report that had any.
+     */
+    fun onMeasurementTooLarge() = Unit
 }
