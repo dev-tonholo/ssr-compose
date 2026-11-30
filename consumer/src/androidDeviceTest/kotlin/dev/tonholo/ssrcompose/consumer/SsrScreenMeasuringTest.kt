@@ -1,0 +1,194 @@
+package dev.tonholo.ssrcompose.consumer
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
+import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
+import dev.tonholo.ssrcompose.consumer.testing.APP
+import dev.tonholo.ssrcompose.consumer.testing.CATALOG_VERSION
+import dev.tonholo.ssrcompose.consumer.testing.FakeConnection
+import dev.tonholo.ssrcompose.consumer.testing.SCREEN
+import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+private const val PENDING_REVISION = 2L
+private const val SHOWN_REVISION = 1L
+private const val DENSITY = 2f
+private const val LARGE_ID = 2
+private const val SMALL_ID = 3
+private const val LARGE_COMPONENT = "LargeBox"
+private const val SMALL_COMPONENT = "SmallBox"
+private const val SHOWN_COMPONENT = "ShownBox"
+private const val PENDING_COMPONENT = "PendingBox"
+private const val MIN_WIDTH_DP = 80f
+private const val MAX_WIDTH_DP = 200f
+private const val MIN_HEIGHT_DP = 30f
+private const val OVERSIZED_WIDTH_DP = 500f
+private const val UNDERSIZED_WIDTH_DP = 20f
+private const val UNDERSIZED_HEIGHT_DP = 10f
+private const val INITIAL_SHOWN_HEIGHT_DP = 40f
+private const val UPDATED_SHOWN_HEIGHT_DP = 120f
+private const val WAIT_TIMEOUT_MILLIS = 5_000L
+private const val OFF_SCREEN_TAG = "off-screen-node"
+
+class SsrScreenMeasuringTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun given_a_pending_component_with_min_and_max__when_measured_off_screen__then_size_is_clamped_and_reported() {
+        // Arrange
+        val reported = mutableListOf<Measurement>()
+        val largeNode = componentNode(id = LARGE_ID, name = LARGE_COMPONENT).copy(
+            minWidth = MIN_WIDTH_DP,
+            maxWidth = MAX_WIDTH_DP,
+            minHeight = MIN_HEIGHT_DP,
+            maxHeight = null,
+            measured = false,
+        )
+        val smallNode = componentNode(id = SMALL_ID, name = SMALL_COMPONENT).copy(
+            minWidth = MIN_WIDTH_DP,
+            maxWidth = MAX_WIDTH_DP,
+            minHeight = MIN_HEIGHT_DP,
+            maxHeight = null,
+            measured = false,
+        )
+        val pending = PendingDocument(revision = PENDING_REVISION, document = documentOf(largeNode, smallNode))
+        val bindings = ComponentBindings {
+            bind(LARGE_COMPONENT) {
+                Box(modifier = Modifier.size(width = OVERSIZED_WIDTH_DP.dp, height = UNDERSIZED_HEIGHT_DP.dp))
+            }
+            bind(SMALL_COMPONENT) {
+                Box(modifier = Modifier.size(width = UNDERSIZED_WIDTH_DP.dp, height = UNDERSIZED_HEIGHT_DP.dp))
+            }
+        }
+
+        // Act
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
+                MeasuringDocument(
+                    pending = pending,
+                    bindings = bindings,
+                    onReport = { _, components -> reported += components },
+                )
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) { reported.size == 2 }
+
+        // Assert
+        val expected = listOf(
+            Measurement(id = LARGE_ID, width = MAX_WIDTH_DP, height = MIN_HEIGHT_DP),
+            Measurement(id = SMALL_ID, width = MIN_WIDTH_DP, height = MIN_HEIGHT_DP),
+        )
+        assertEquals(expected = expected, actual = reported)
+    }
+
+    @Test
+    fun given_a_pending_document__when_measured_off_screen__then_it_draws_nothing_and_clears_semantics() {
+        // Arrange
+        var placedCount = 0
+        val node = componentNode(id = LARGE_ID, name = LARGE_COMPONENT).copy(measured = false)
+        val pending = PendingDocument(revision = PENDING_REVISION, document = documentOf(node))
+        val bindings = ComponentBindings {
+            bind(LARGE_COMPONENT) {
+                Box(
+                    modifier = Modifier
+                        .size(width = MIN_WIDTH_DP.dp, height = MIN_HEIGHT_DP.dp)
+                        .testTag(tag = OFF_SCREEN_TAG)
+                        .onPlaced { placedCount++ },
+                )
+            }
+        }
+
+        // Act
+        composeRule.setContent {
+            MeasuringDocument(pending = pending, bindings = bindings)
+        }
+        composeRule.waitForIdle()
+
+        // Assert
+        composeRule.onNodeWithTag(testTag = OFF_SCREEN_TAG, useUnmergedTree = false).assertDoesNotExist()
+        assertEquals(expected = 0, actual = placedCount)
+    }
+
+    @Test
+    fun given_a_shown_screen__when_a_pending_screen_arrives__then_shown_tree_stops_reporting() {
+        // Arrange
+        var shownHeight by mutableStateOf(INITIAL_SHOWN_HEIGHT_DP.dp)
+        val shownDocument = documentOf(
+            componentNode(id = LARGE_ID, name = SHOWN_COMPONENT).copy(
+                height = INITIAL_SHOWN_HEIGHT_DP,
+                measured = false,
+            ),
+        )
+        val pendingDocument = documentOf(
+            componentNode(id = SMALL_ID, name = PENDING_COMPONENT).copy(
+                minWidth = MIN_WIDTH_DP,
+                maxWidth = MAX_WIDTH_DP,
+                minHeight = MIN_HEIGHT_DP,
+                maxHeight = null,
+                measured = false,
+            ),
+        )
+        val connection = FakeConnection(document = shownDocument)
+        val bindings = ComponentBindings {
+            bind(SHOWN_COMPONENT) {
+                Box(modifier = Modifier.size(width = MIN_WIDTH_DP.dp, height = shownHeight))
+            }
+            bind(PENDING_COMPONENT) {
+                Box(modifier = Modifier.size(width = MIN_WIDTH_DP.dp, height = MIN_HEIGHT_DP.dp))
+            }
+        }
+
+        // Act
+        composeRule.setContent {
+            SsrScreen(
+                screen = SCREEN,
+                bindings = bindings,
+                catalogVersion = CATALOG_VERSION,
+                connection = { connection },
+                app = APP,
+            )
+        }
+        waitForReport(connection = connection, revision = SHOWN_REVISION)
+        val countBeforePending = countReports(connection = connection, revision = SHOWN_REVISION)
+        connection.show(document = pendingDocument, pending = true)
+        waitForReport(connection = connection, revision = PENDING_REVISION)
+        composeRule.runOnUiThread { shownHeight = UPDATED_SHOWN_HEIGHT_DP.dp }
+        composeRule.waitForIdle()
+
+        // Assert
+        val countAfterPending = countReports(connection = connection, revision = SHOWN_REVISION)
+        assertEquals(expected = countBeforePending, actual = countAfterPending)
+        assertTrue(actual = countReports(connection = connection, revision = PENDING_REVISION) > 0)
+    }
+
+    private fun waitForReport(connection: FakeConnection, revision: Long) {
+        composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
+            countReports(connection = connection, revision = revision) > 0
+        }
+    }
+
+    private fun countReports(connection: FakeConnection, revision: Long): Int =
+        connection.sentMessages.count { message ->
+            message is ConsumerMessage.ComponentMeasured && message.revision == revision
+        }
+}

@@ -8,6 +8,7 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.Channel
@@ -30,9 +31,13 @@ class FakeConnection(
         private set
 
     private val offMainFrames = AtomicInteger(0)
+    private val recordedMessages = CopyOnWriteArrayList<ConsumerMessage>()
 
     /** How many frames the session took from [incoming] on a thread other than the main thread. */
     val framesTakenOffMain: Int get() = offMainFrames.get()
+
+    /** Every consumer message decoded from [send], in the order sent. */
+    val sentMessages: List<ConsumerMessage> get() = recordedMessages
 
     override val incoming: Flow<ByteArray> = inbox.receiveAsFlow().onEach {
         if (Looper.myLooper() != Looper.getMainLooper()) offMainFrames.incrementAndGet()
@@ -40,7 +45,13 @@ class FakeConnection(
 
     /** Rejects a frame the codec cannot read by throwing its [MessageDecodingException]. */
     override suspend fun send(frame: ByteArray) {
-        if (introduced) answer(message = codec.decodeConsumerMessage(frame = frame)) else introduce(firstFrame = frame)
+        if (introduced) {
+            val decoded = codec.decodeConsumerMessage(frame = frame)
+            recordedMessages += decoded
+            answer(message = decoded)
+        } else {
+            introduce(firstFrame = frame)
+        }
     }
 
     private fun introduce(firstFrame: ByteArray) {
@@ -65,11 +76,11 @@ class FakeConnection(
     }
 
     /** Sends [document] as the next revision of [screen]. */
-    fun show(document: ScreenDocument, screen: String = SCREEN) {
+    fun show(document: ScreenDocument, screen: String = SCREEN, pending: Boolean = false) {
         val message = ProducerMessage.Screen(
             screen = screen,
             revision = revisions.incrementAndGet(),
-            pending = false,
+            pending = pending,
             content = document,
         )
         deliver(message = message)
