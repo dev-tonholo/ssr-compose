@@ -2765,7 +2765,7 @@ Producer, internal unless named:
 - `LiveScreen` gains `catalogVersion`, `measuringRounds` (4 by default), a `MeasuringObserver` interface (`onUnknownComponent()`, `onLayoutNotSettled()`, empty by default), a clock for the hold of step 6, and `fun measured(revision: Long, components: List<Measurement>)`, callable from any thread: it queues the reports and wakes the screen, which applies them on the scene thread before its next render.
 - `ScreenFrame.Sent` gains `pending: Boolean`, and `ScreenFrame.OtherCatalog(component: String, bridge: CatalogVersion)` is new.
 - `ReportLimiter(perSecond: Int, clock)` in `producer/internal/session/` takes each `ComponentMeasured` and `ViewportChanged`, passes up to `perSecond` messages in each one-second window, and merges the rest into the latest measurement per component id, with the revision it named, and the latest viewport, given out when the next window starts. It holds at most the components of the latest revision and one viewport.
-- Public ([producer-api.md](contracts/producer-api.md#observer)): `ProducerObserver.onMessageRefused(screen: String, reason: String)` for a message refused after acceptance. `onLayoutNotSettled(screen)` keeps its shape: the round limit ran out (step 6).
+- Public ([producer-api.md](contracts/producer-api.md#observer)): `ProducerObserver.onMessageRefused(screen: String?, reason: String)` for a message refused after acceptance that does not end the session; `screen` is null when none is open. `onLayoutNotSettled(screen)` keeps its shape: the round limit ran out (step 6).
 
 Consumer, internal unless named:
 
