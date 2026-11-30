@@ -346,6 +346,30 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given a held viewport, when it is dropped, then only measurements come out and the count stays`() {
+        // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID, SECOND_ID))
+        useUpTheLimit()
+        val first = size(id = FIRST_ID, height = LATEST_HEIGHT)
+        val second = size(id = SECOND_ID, height = OTHER_HEIGHT)
+        limiter.offer(message = measured(revision = REVISION, first))
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+
+        // Act
+        clock += TICK
+        limiter.dropViewport()
+        val atOnce = limiter.offer(message = measured(revision = REVISION, second))
+        clock += WINDOW - TICK
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = atOnce)
+        assertEquals(expected = emptyList(), actual = atNextWindow.filterIsInstance<LimitedReport.ViewportSet>())
+        val released = atNextWindow.filterIsInstance<LimitedReport.Measured>().flatMap { it.components }
+        assertEquals(expected = setOf(first, second), actual = released.toSet())
+    }
+
+    @Test
     fun `given a held viewport, when a frame without components is shown, then the viewport still comes out`() {
         // Arrange
         useUpTheLimit()
