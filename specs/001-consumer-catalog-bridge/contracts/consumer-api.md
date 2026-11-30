@@ -42,7 +42,8 @@ SsrScreen(
 
 - `SsrScreen` introduces the app, waits for the answer, opens the screen and shows it.
 - The library collects density, orientation, screen size, theme, language, font scale and layout direction, and the space the app gives `SsrScreen`, and tells the producer when one changes.
-- The screen is drawn as the producer measured and arranged it ([research.md R20](../research.md#r20-server-rendered-content-194)). The library places each part where the producer put it and arranges nothing itself. It does not show a screen until every app composable on it has been measured and placed by the producer; while a new layout is pending, it keeps showing the last one ([messages.md](messages.md#rules), rule 3b). It reports measurements at most 20 times per second, merging changes in between.
+- The screen is drawn as the producer measured and arranged it ([research.md R20](../research.md#r20-server-rendered-content-194)). The library places each part where the producer put it and arranges nothing itself. It does not show a screen until every app composable on it has been measured and placed by the producer; while a new layout is pending, it keeps showing the last one ([messages.md](messages.md#rules), rule 3b). Each app composable is measured under the constraints the producer's layout gives it, so it can fill a minimum width or height. It reports measurements at most 20 times per second, merging changes in between.
+- To measure a pending screen, the library composes its app composables once more, off screen, where nothing is drawn, touched or read by TalkBack. That composition is thrown away when the screen is shown, so a binding's effects run again and its remembered state starts again in the shown screen (#183).
 - `fonts` gives the app's font version and the font families it declared, by name ([font-bundle.md](font-bundle.md)). The version is sent in the introduction; when `fonts` changes to another version during a session, the library sends `FontVersionChanged` and keeps drawing each document with the fonts of the version it was laid out with ([messages.md](messages.md#rules), rule 3e). A server text in a family it does not have makes the screen `ScreenProblem.Mismatch`. Text with no family is drawn with the library's own Roboto. Its default holds no version and no family; the build creates it from the declared fonts (T055).
 - The catalog version comes from the build. The developer supplies only `app`.
 - The renderers for the marked composables are found by the library. Nothing has to be registered by hand.
@@ -86,7 +87,9 @@ A binding reads a parameter by name from its `PlacedComponentScope`. Each kind h
 | flag | `flag(name): Boolean` | `flagOrNull(name): Boolean?` |
 | choice | `choice<E>(name): E` | `choiceOrNull<E>(name): E?` |
 | list | `list(name): List<DataValue>` | `listOrNull(name): List<DataValue>?` |
+| slot | `slot(name): @Composable () -> Unit` | `slotOrNull(name): (@Composable () -> Unit)?` |
 
+- A slot's composable draws the server content the producer laid out for that slot, at the producer's positions, and reports the space the app gives it. A slot the screen gave but the producer has not laid out yet draws nothing. A slot the screen did not give is absent: `slotOrNull` returns null, so the binding leaves the parameter out and the composable uses its own default, and `slot` fails like the other strict reads, with an empty composable as its stand-in.
 - A parameter the screen did not give is absent. A parameter the screen set to nothing is `DataValue.None`. The strict read fails for both. The `OrNull` read returns null for both.
 - Both reads fail for a value of another kind. There is no conversion: a whole number is not read as a decimal.
 - `choice` and `choiceOrNull` take the enum as a type argument, and fail for an entry the enum does not have.
@@ -95,7 +98,7 @@ A binding reads a parameter by name from its `PlacedComponentScope`. Each kind h
 - Content with a reported problem is never drawn in the screen's window, so the user never sees a stand-in there. Content in a `Dialog` or `Popup` of a failing binding has its own window and can show the stand-in briefly, until the problem replaces the screen (2 draws measured in a `Dialog`, 1 in a `Popup`). #189 removes this limit. The whole screen is replaced by `unavailable` with `ScreenProblem.Mismatch` for the topmost component that failed. The next `Screen` message or a retry clears it.
 - Effects in a binding that failed can run once. Code in the app's own binding that fails on a stand-in, such as `list.first()`, is the app's responsibility (FR-037).
 - A `choice` read on an enum with no entries has no stand-in. The build will reject it (#188). Until then it throws as a last guard.
-- Two scopes over equal placed components are equal, so a binding is skipped when its component did not change.
+- Two scopes are equal when their components have the same name, values, callbacks and given slots, so a binding is skipped when its component did not change. A new position or size, or new content in a slot, does not count: the slot draws its new content on its own.
 
 ## Problems the user can be shown
 
