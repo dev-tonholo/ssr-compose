@@ -1,8 +1,5 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
-import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.unit.Density
-import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
 import dev.tonholo.ssrcompose.producer.internal.reader.ReadComponent
 
@@ -12,6 +9,10 @@ import dev.tonholo.ssrcompose.producer.internal.reader.ReadComponent
  */
 internal class ComponentRecords {
     private var records = emptyMap<Int, ComponentRecord>()
+
+    /** The revision of the latest frame that showed a read, or null before the first. */
+    var latestRevision: Long? = null
+        private set
 
     /** Whether a component the document shows has no report for what it shows now. */
     val pending: Boolean get() = records.values.any { record -> !record.isMeasured }
@@ -27,29 +28,13 @@ internal class ComponentRecords {
             .associate { component -> component.id to recordOf(component = component) }
     }
 
+    /** The record of the component [id], or null when the document shows none. */
+    operator fun get(id: Int): ComponentRecord? = records[id]
+
     /** Says that the frame numbered [revision] shows the latest read. */
     fun numbered(revision: Long) {
+        latestRevision = revision
         records.values.forEach { record -> record.numbered(revision = revision) }
-    }
-
-    /**
-     * Lays out each component [reports] measured with its new size and slot spaces, at [density].
-     *
-     * @return false when every report is applied to no component, so the screen need not be read again.
-     */
-    fun apply(reports: List<MeasurementReport>, density: Density): Boolean =
-        reports.map { report -> applyReport(report = report, density = density) }.any { reached -> reached }
-
-    private fun applyReport(report: MeasurementReport, density: Density): Boolean =
-        Snapshot.withMutableSnapshot {
-            report.components.map { measurement ->
-                applyOne(measurement = measurement, revision = report.revision, density = density)
-            }
-        }.any { reached -> reached }
-
-    private fun applyOne(measurement: Measurement, revision: Long, density: Density): Boolean {
-        val inPixels = measurement.toHoleMeasurement(density = density)
-        return records[measurement.id]?.report(revision = revision, measurement = inPixels) == true
     }
 
     private fun recordOf(component: ReadComponent): ComponentRecord =
