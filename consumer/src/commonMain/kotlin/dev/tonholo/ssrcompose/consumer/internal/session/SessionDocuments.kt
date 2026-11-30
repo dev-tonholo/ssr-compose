@@ -41,8 +41,8 @@ internal class SessionDocuments {
     suspend fun sendReports(send: suspend (ConsumerMessage.ComponentMeasured) -> Unit): Nothing =
         reports.sendPaced(send = send)
 
-    fun isShowing(revision: Long): Boolean =
-        state.value.let { current -> current is SessionState.Showing && current.revision == revision }
-
     fun isHolding(revision: Long): Boolean = isShowing(revision = revision) || pending.value?.revision == revision
+
+    private fun isShowing(revision: Long): Boolean =
+        state.value.let { current -> current is SessionState.Showing && current.revision == revision }
 }

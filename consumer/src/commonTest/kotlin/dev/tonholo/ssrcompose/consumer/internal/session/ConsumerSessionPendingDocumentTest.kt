@@ -141,4 +141,35 @@ class ConsumerSessionPendingDocumentTest {
             assertNull(actual = awaitItem())
         }
     }
+
+    @Test
+    fun `given a pending first document, when reported unreadable, then the conversation ends as AnswerUnreadable`() =
+        runTest {
+            // Arrange
+            val harness = holdingPending(revision = PENDING_REVISION)
+
+            // Act
+            harness.session.reportUnreadable(revision = PENDING_REVISION)
+            runCurrent()
+
+            // Assert
+            assertEquals(expected = ScreenProblem.AnswerUnreadable, actual = harness.problem())
+            assertNull(actual = harness.session.pendingDocument.value)
+        }
+
+    @Test
+    fun `given a pending update, when it is reported unreadable, then the conversation ends as AnswerUnreadable`() =
+        runTest {
+            // Arrange
+            val harness = showingDocument(revision = SHOWN_REVISION)
+            harness.deliverScreen(revision = PENDING_REVISION, pending = true)
+
+            // Act
+            harness.session.reportUnreadable(revision = PENDING_REVISION)
+            runCurrent()
+
+            // Assert
+            assertEquals(expected = ScreenProblem.AnswerUnreadable, actual = harness.problem())
+            assertNull(actual = harness.session.pendingDocument.value)
+        }
 }
