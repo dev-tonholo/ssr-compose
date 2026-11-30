@@ -1,9 +1,8 @@
 package dev.tonholo.ssrcompose.core.message.internal
 
 import dev.tonholo.ssrcompose.core.document.Measurement
-
-private const val MAX_MEASUREMENTS = 10_000
-private const val MAX_SLOT_SPACES = 10_000
+import dev.tonholo.ssrcompose.core.message.MAX_MEASUREMENTS
+import dev.tonholo.ssrcompose.core.message.MAX_SLOT_SPACES
 
 internal fun requireMeasurements(components: List<Measurement>) {
     require(components.size <= MAX_MEASUREMENTS) {
