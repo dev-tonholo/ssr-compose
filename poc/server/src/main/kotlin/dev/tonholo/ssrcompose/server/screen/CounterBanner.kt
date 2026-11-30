@@ -5,6 +5,7 @@ package dev.tonholo.ssrcompose.server.screen
 import androidx.compose.remote.creation.dsl.Modifier
 import androidx.compose.remote.creation.dsl.RcActionScope
 import androidx.compose.remote.creation.dsl.RcScope
+import androidx.compose.remote.creation.dsl.RcShape
 import androidx.compose.remote.creation.dsl.RcSp
 import androidx.compose.remote.creation.dsl.background
 import androidx.compose.remote.creation.dsl.clip
@@ -13,7 +14,6 @@ import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.horizontalWeight
 import androidx.compose.remote.creation.dsl.onClick
 import androidx.compose.remote.creation.dsl.padding
-import androidx.compose.remote.creation.modifiers.RoundedRectShape
 import androidx.compose.runtime.Composable
 import dev.tonholo.ssrcompose.protocol.ActionId
 import dev.tonholo.ssrcompose.server.tree.RemoteFragment
@@ -34,7 +34,7 @@ private const val CORNER_RADIUS = 32f
 private const val COUNT_WEIGHT = 2f
 private const val TOGGLE_WEIGHT = 1f
 
-private val cornerShape = RoundedRectShape(CORNER_RADIUS, CORNER_RADIUS, CORNER_RADIUS, CORNER_RADIUS)
+private val cornerShape = RcShape.roundedCorner(CORNER_RADIUS)
 
 fun bannerText(count: Int): String = "Tapped $count times. Tap me."
 
