@@ -565,7 +565,9 @@ class HoleLayoutTest {
     fun `given a hole with values and actions including nulls, when composed and updated, then HoleInfo reflects non-null entries`() {
         // Arrange
         var count by mutableLongStateOf(value = INITIAL_VALUE)
-        val action = RemoteAction1<String> {}
+        val initialAction = RemoteAction1<String> {}
+        val updatedAction = RemoteAction1<String> {}
+        var action by mutableStateOf(value = initialAction)
         val hole = ComponentHole()
 
         openTestScene(
@@ -594,7 +596,12 @@ class HoleLayoutTest {
             // Act
             count = UPDATED_VALUE
             scene.render()
-            val updatedInfo = scene.read { roots ->
+            val valueUpdatedInfo = scene.read { roots ->
+                findHoleNode(roots = roots).config.getOrNull(key = ComponentHoleKey)
+            }
+            action = updatedAction
+            scene.render()
+            val actionUpdatedInfo = scene.read { roots ->
                 findHoleNode(roots = roots).config.getOrNull(key = ComponentHoleKey)
             }
 
@@ -603,11 +610,15 @@ class HoleLayoutTest {
             assertEquals(expected = HOLE_NAME, actual = resolvedInitial.name)
             assertEquals(expected = TEST_CATALOG, actual = resolvedInitial.catalogVersion)
             assertEquals(expected = mapOf(VALUE_KEY to DataValue.WholeNumber(value = INITIAL_VALUE)), actual = resolvedInitial.values)
-            assertEquals(expected = mapOf(ACTION_KEY to action), actual = resolvedInitial.actions)
+            assertEquals(expected = mapOf(ACTION_KEY to initialAction), actual = resolvedInitial.actions)
             assertEquals(expected = hole, actual = resolvedInitial.hole)
             assertEquals(
                 expected = mapOf(VALUE_KEY to DataValue.WholeNumber(value = UPDATED_VALUE)),
-                actual = assertNotNull(actual = updatedInfo).values,
+                actual = assertNotNull(actual = valueUpdatedInfo).values,
+            )
+            assertEquals(
+                expected = mapOf(ACTION_KEY to updatedAction),
+                actual = assertNotNull(actual = actionUpdatedInfo).actions,
             )
         }
     }
