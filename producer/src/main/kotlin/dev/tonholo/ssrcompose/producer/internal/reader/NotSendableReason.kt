@@ -1,5 +1,8 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
+import dev.tonholo.ssrcompose.core.message.MAX_MEASUREMENTS
+import dev.tonholo.ssrcompose.core.message.MAX_SLOT_SPACES
+
 /**
  * Why the producer cannot send what a screen shows. [description] completes "The screen holds ...".
  */
@@ -28,6 +31,9 @@ internal enum class NotSendableReason(val description: String) {
     ),
     TextField(description = "a text field"),
     SeveralWindows(description = "a popup or a dialog, which opens a second window"),
+    TooManyComponents(
+        description = "more than $MAX_MEASUREMENTS app components, or more than $MAX_SLOT_SPACES slots given to them",
+    ),
     UnsupportedTextStyle(
         description = "a text with letter spacing, a decoration, a brush, a shadow, a baseline shift, an indent, " +
             "its own background color, a stretch or skew, an outline, no soft wrap, or an overflow other than clip " +

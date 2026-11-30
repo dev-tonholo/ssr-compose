@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHoleKey
+import dev.tonholo.ssrcompose.producer.internal.hole.HoleCall
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleInfo
 import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
@@ -37,18 +38,19 @@ internal fun readScreen(
     measuringContext: Long,
     isMeasured: (id: Int, input: ComponentInput) -> Boolean,
 ): ScreenRead = try {
-    val holes = holeCalls(roots = roots).withNestedCalls()
+    val holes = holeCalls(roots = roots).withNestedCalls().toList()
     holes.findOtherCatalog(session = catalogVersion) ?: NodeReader(
         density = density,
         fontScaleCurve = fontScaleCurve,
         measuringContext = measuringContext,
         isMeasured = isMeasured,
-    ).readDocument(roots = roots)
+    ).readDocument(roots = roots, holes = holes)
 } catch (refusal: NotSendableException) {
     ScreenRead.NotSendable(reason = refusal.reason)
 }
 
-private fun NodeReader.readDocument(roots: List<SemanticsNode>): ScreenRead.Document {
+private fun NodeReader.readDocument(roots: List<SemanticsNode>, holes: List<HoleCall>): ScreenRead.Document {
+    holes.refuseTooManyComponents()
     val root = roots.singleOrNull() ?: refuse(reason = NotSendableReason.SeveralWindows)
     val rootBox = readRoot(root = root)
     return ScreenRead.Document(document = ScreenDocument(root = rootBox), components = components)
