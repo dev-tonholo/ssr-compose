@@ -2717,7 +2717,7 @@ The consumer gets one positioned document and places each node at the box the pr
 
 ### T125, app components as holes (#194)
 
-Written on 2026-11-29 in design mode, against `origin/main` at 69510273, where T124 part B is merged. It applies [ADR 0016](../../docs/adr/0016-app-components-measured-on-the-device.md) as refined by [ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md), proposed, which holds the four cases that broke the earlier rules and the owner's choice between showing an update after one round trip (option 2, recommended) or at once in the old box (option 3). If the owner picks option 3, only the pending rule of step 3 in "T125: 3. Data flow" changes.
+Written on 2026-11-29 in design mode, against `origin/main` at 69510273, where T124 part B is merged. It applies [ADR 0016](../../docs/adr/0016-app-components-measured-on-the-device.md) as replaced by [ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md), which holds the four cases that broke the earlier rules. The owner accepted it on 2026-11-29 with option 2: an update that changes an app component is shown after one round trip, with the box the device measured.
 
 #### T125 and text measured on the device
 
@@ -2780,7 +2780,7 @@ Consumer, internal unless named:
 
 1. The producer composes the screen. A hole with no report is laid out at its minimum size, and its slots within its maximum, as a guess nobody sees.
 2. The reader reads the document. `LiveScreen` records, per component id, its input and the revision in which that input first appeared (`inputSince`), and drops the records of ids that left the document.
-3. Pending: a document is pending while a component in it, outside a slot with no space, has no applied report from a revision at or after its `inputSince` (ADR 0031, option 2). Such a component is sent with `measured = false`. `LiveScreen` sends a frame when its document or its `pending` differs from the last one.
+3. Pending: a document is pending while a component in it, outside a slot with no space, has no applied report from a revision at or after its `inputSince` (ADR 0031). Such a component is sent with `measured = false`. `LiveScreen` sends a frame when its document or its `pending` differs from the last one.
 4. The consumer shows a document that is not pending and keeps a pending one aside (T124). The tree of the latest document it holds measures: the off-screen tree for a pending document, else the shown one. It reports what differs at most once per frame, and its session sends at most 20 report messages per second, merging.
 5. The producer's session passes each report through the limiter (30 per second, merging, never dropping) into `LiveScreen.measured`. On the scene thread, for each measurement:
    - an id that is not a component of the latest read is ignored; `onUnknownComponent` is called only when the report names the latest revision, since an older one may name a component removed since;
@@ -2841,7 +2841,7 @@ The four cases of ADR 0031, run through these rules:
 
 #### T125: 7. Rejected alternatives
 
-- Showing an update at once in the old box: ADR 0031, option 3. The owner may still choose it.
+- Showing an update at once in the old box: ADR 0031, option 3, turned down by the owner on 2026-11-29.
 - Composing slot content only once its space is reported: it saves work for slots the app does not show, but server state in a slot would start again each time the app hides and shows it, the guard could not see the components inside, and the compiler plugin's fixtures would need a fake device to see slot nesting.
 - Ignoring every report for an older revision (R20 as first written): a screen that changes faster than a round trip never settles.
 - The device keeping what it sent across revisions, instead of reading `measured` and `space` from the document: a report the producer ignored is never sent again.
@@ -2857,7 +2857,7 @@ Each is tests first, one mechanism, compile and detekt on every commit, the test
 2. The hole, medium. In `producer/internal/hole/`: `ComponentHole`, `HoleInfo`, the keys, `HoleMeasurePolicy`, `SlotLayout`, and an internal `HoleLayout` composable that `ConsumerComponent` does not call yet. Tests in a `ScreenScene`: with no report the hole is its minimum size; with one it is that size coerced into its constraints; a slot is laid out in its space, and composed before it has one; intrinsics answer the report; a measurement written in a snapshot lays it out again and wakes the scene. Break per test.
 3. The reader reads holes, medium. `Component` nodes with constraints, `measured` passed in, slots with and without a space; per component its input, level and whether it is inside a slot with no space; `holeCalls`. Tests: example 3's shape read from a `HoleLayout` with a report; a slot with no space is sent empty with `space = null`; the input changes when a slot's content grows and not when the hole moves. Break per test.
 4. The switch, medium. `ConsumerComponent` calls `HoleLayout`; in the same commit, since a composition has one applier, `ConsumerComponentTest`, `testing/Label.kt`, `BridgeCompositionRunner.fixture.kt` and `TwoModuleBridgeTest` move to a `ScreenScene` and `holeCalls`, and `PlacedNodeContentTest` goes. The next commit deletes `ScreenApplier`, `PlacedNode` and `PlacedNodeContent`. Test first: `ConsumerComponent` reads as a `Component` node with its values. Break: drop the semantics property.
-5. Measuring in `LiveScreen`, complex. `measured()`, the records, `inputSince`, staleness, pending, `ScreenFrame.Sent.pending` and the unknown id rule. Tests: a report lays the screen out again and sends `pending = false`; example 3 from an empty document settles at revision 3; three levels stay pending until all are reported; the crossing case both ways; an unknown id is ignored, and reported only for the latest revision; a slot left out of a report holds nothing pending. Complex: untrusted input on the scene thread, on the path of every screen with app components. It waits for the owner's answer on ADR 0031.
+5. Measuring in `LiveScreen`, complex. `measured()`, the records, `inputSince`, staleness, pending, `ScreenFrame.Sent.pending` and the unknown id rule. Tests: a report lays the screen out again and sends `pending = false`; example 3 from an empty document settles at revision 3; three levels stay pending until all are reported; the crossing case both ways; an unknown id is ignored, and reported only for the latest revision; a slot left out of a report holds nothing pending. Complex: untrusted input on the scene thread, on the path of every screen with app components.
 6. The round limit, medium. The count, the limit of nesting plus `measuringRounds`, the hold and its release after one second with a manual clock, and `MeasuringObserver.onLayoutNotSettled`. Tests: the four cases of invariant 5. Break per test.
 7. The guard and the caps, small. `OtherCatalog` from every hole, `TooManyComponents`. Tests: invariant 7, and 10,001 holes. Break: skip holes in slots with no space.
 8. `ReportLimiter`, small. Tests: invariant 6 with a manual clock; merged reports from two revisions keep each one's revision. Break: drop the 31st.
@@ -2866,16 +2866,13 @@ Each is tests first, one mechanism, compile and detekt on every commit, the test
 11. Session wiring, small, with or after T051: the routes, `ProducerLimits.measuringRounds` and `measurementsPerSecond`, `onMessageRefused`, `onComponentFromOtherCatalog` and `onLayoutNotSettled`, and a frame the session cannot read after acceptance refused without ending the session. Tests in `ProducerSessionTest` (T038): a frame of 10,001 measurements is refused and reported and the session carries on; the guard in a slot gives `ScreenUnavailable`.
 
 Order: 1, then 2 to 4 in order, then 5 to 8 in any order, 9 at any time, 10 after 1 and 9, and 11 after T051 and slices 5 to 8. T129's contract test then runs R20's examples 2 and 3 across the wire.
-
-What waits for the owner's answer on ADR 0031. Options 2 and 3 share every slice except the pending rule of slice 5. If the owner rejects ADR 0031 and keeps ADR 0016's rules (option 1), slices 2, 4, 7, 8 and 9 and the slot cap of slice 1 still hold, while the other fields of slice 1 and slices 3, 5, 6 and 10 need a new design, and slice 4 then needs a smaller slice 3. So the safe start before the answer is slices 2, 7, 8 and 9; slice 1 and everything after it wait for it.
-
 #### T125: 9. Validation checklist
 
 1. The core fields, their defaults left off the wire, their checks and both 10,000 caps exist, each with a test.
 2. `ConsumerComponent` keeps its signature; its body is one hole `Layout` with `ComponentHoleKey` and one `SlotLayout` per non-null slot; slot content is composed before its space arrives.
 3. The reader reads holes into `Component` nodes with minimum and maximum constraints, `measured` and each slot's `space`; a slot with no space is sent empty.
 4. `LiveScreen` applies a report only on the scene thread, ignores it only for a component changed after the revision it names, and reports an unknown id only for the latest revision.
-5. Pending follows step 3 of "T125: 3. Data flow", or the owner's option 3 if chosen, and a slot left out of a report holds nothing pending.
+5. Pending follows step 3 of "T125: 3. Data flow", and a slot left out of a report holds nothing pending.
 6. The round limit is the nesting plus `measuringRounds`, counts only once every component has a report, holds after it, and releases one second after the last report, with an injected clock.
 7. `ReportLimiter` never drops, and holds at most the latest revision's components and one viewport.
 8. The guard checks every hole, `OtherCatalog` carries the component and the bridge's version, and more than 10,000 components or slots is not sendable.
@@ -2896,7 +2893,7 @@ What waits for the owner's answer on ADR 0031. Options 2 and 3 share every slice
 
 tasks.md is outside the system-architect's scope, so these are proposed only:
 
-- T125: point to this section and ADR 0031, list slices 1 to 11, and say that slice 5 waits for the owner's answer on ADR 0031 and slice 11 lands with or after T051.
+- T125: point to this section and ADR 0031, list slices 1 to 11, and say that slice 11 lands with or after T051.
 - T051: unless T125's slice 11 does it, route `ComponentMeasured` through `ReportLimiter` into `LiveScreen.measured`, map `ScreenFrame.OtherCatalog`, add `onMessageRefused`, and refuse and report a frame it cannot read after acceptance without ending the session.
 - T038: `ProducerSessionTest` takes ADR 0031's stale report rule in place of "one for an older revision is ignored".
 - T040: `ConsumerSessionTest` sends `ComponentMeasured` for the latest revision it holds, at most 20 report messages per second.

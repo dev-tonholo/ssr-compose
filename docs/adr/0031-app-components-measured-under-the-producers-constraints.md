@@ -1,6 +1,6 @@
 # 0031. App components are measured under the producer's constraints, against what the document holds
 
-- Status: Proposed. Once accepted it replaces [ADR 0016](0016-app-components-measured-on-the-device.md), whose status line then becomes "Superseded by 0031".
+- Status: Accepted on 2026-11-29 by the owner, with option 2. It replaces [ADR 0016](0016-app-components-measured-on-the-device.md).
 - Date: 2026-11-29
 - Modules: `core`, `producer`, `consumer`
 
@@ -26,7 +26,7 @@
 
 ## Decision
 
-Proposed: option 2. It keeps ADR 0016's split (the device measures, the producer places), makes the device measure as a Compose parent would, and gives one rule tests can check on both sides: a shown component's box is the device's measurement of exactly what the document shows, except after the round limit, which is reported. It costs one round trip before an update that changes an app component is shown, the same rule the owner chose for text in [ADR 0025](0025-device-measures-server-text.md) option (a) for control and testability. The choice between options 2 and 3 is the owner's.
+Option 2, chosen by the owner on 2026-11-29. It keeps ADR 0016's split (the device measures, the producer places), makes the device measure as a Compose parent would, and gives one rule tests can check on both sides: a shown component's box is the device's measurement of exactly what the document shows, except after the round limit, which is reported. It costs one round trip before an update that changes an app component is shown, the same rule the owner chose for text in [ADR 0025](0025-device-measures-server-text.md) option (a) for control and testability. Option 3 was turned down: it would show boxes the device did not measure for one round trip on every such update.
 
 ## Consequences
 
