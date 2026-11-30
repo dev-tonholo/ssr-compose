@@ -1,7 +1,10 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.runtime.Composable
+import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
+import dev.tonholo.ssrcompose.producer.internal.measuring.MeasurementReport
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 
 private val FRAME_INTERVAL = 16.milliseconds
 
@@ -50,6 +54,8 @@ internal class LiveScreen(
     private val frameTime: FrameTimeSource = FrameTimeSource.Monotonic,
     private val framePause: suspend () -> Unit = { delay(FRAME_INTERVAL) },
 ) {
+    private val reports = Channel<MeasurementReport>(capacity = Channel.UNLIMITED)
+
     /**
      * Lays the screen out for each collector and emits what it shows, then again whenever a state it reads changes
      * or an effect asks for a frame, and what it shows differs from the last frame. Another screen's change renders
@@ -62,6 +68,18 @@ internal class LiveScreen(
         channelFlow { host() }
             .buffer(Channel.CONFLATED)
             .flowOn(dispatcher)
+
+    /**
+     * Gives the screen what the device measured in the document it holds at [revision]. Call it from any thread. The
+     * screen applies it on its scene thread before it renders again, so everything given before a render costs one
+     * layout. A report that is applied to no component costs no layout. [components] is kept and read later on that
+     * thread, so the caller must not change it. Only one collector of [frames] at a time takes the reports.
+     *
+     * @param revision at most the latest revision the session gave a `Screen`.
+     */
+    fun measured(revision: Long, components: List<Measurement>) {
+        reports.trySend(element = MeasurementReport(revision = revision, components = components))
+    }
 
     private suspend fun ProducerScope<ScreenFrame>.host() {
         val changes = Channel<Unit>(capacity = Channel.CONFLATED)
@@ -87,7 +105,8 @@ internal class LiveScreen(
         reads: WatchedReads,
         changes: Channel<Unit>,
     ): Nothing {
-        val numbering = FrameNumbering(revisions = revisions)
+        val records = ComponentRecords()
+        val numbering = FrameNumbering(revisions = revisions, records = records)
         while (true) {
             scene.render()
             val read = reads.read {
@@ -97,20 +116,39 @@ internal class LiveScreen(
                         density = scene.density,
                         fontScaleCurve = scene.fontScaleCurve,
                         measuringContext = 0L,
-                        isMeasured = { _, _ -> false },
+                        isMeasured = records::isMeasured,
                     )
                 }
             }
             numbering.frameToSend(read = read)?.let { frame -> send(element = frame) }
-            awaitWork(changes = changes) { reads.haveChanged || scene.hasInvalidations() }
+            awaitWork(
+                changes = changes,
+                applyReports = { arrived -> records.apply(reports = arrived, density = scene.density) },
+                hasOtherWork = { reads.haveChanged || scene.hasInvalidations() },
+            )
         }
     }
 
-    private suspend fun awaitWork(changes: Channel<Unit>, hasWork: () -> Boolean) {
+    private suspend fun awaitWork(
+        changes: Channel<Unit>,
+        applyReports: (List<MeasurementReport>) -> Boolean,
+        hasOtherWork: () -> Boolean,
+    ) {
         changes.dropLeftoverSignal()
-        if (hasWork()) framePause()
-        while (!hasWork()) changes.receive()
+        if (hasOtherWork()) framePause()
+        var received: MeasurementReport? = null
+        while (true) {
+            val needsARead = applyReports(listOfNotNull(element = received) + reports.takeWaiting())
+            if (needsARead || hasOtherWork()) return
+            received = select {
+                changes.onReceive { null }
+                reports.onReceive { report -> report }
+            }
+        }
     }
+
+    private fun Channel<MeasurementReport>.takeWaiting(): List<MeasurementReport> =
+        generateSequence { tryReceive().getOrNull() }.toList()
 
     private fun Channel<Unit>.dropLeftoverSignal() {
         tryReceive()
