@@ -36,6 +36,9 @@ class FakeConnection(
     /** How many frames the session took from [incoming] on a thread other than the main thread. */
     val framesTakenOffMain: Int get() = offMainFrames.get()
 
+    /** The revision of the last document [show] sent, or 0 before the first. */
+    val lastRevision: Long get() = revisions.get()
+
     /** Every consumer message decoded from [send], in the order sent. */
     val sentMessages: List<ConsumerMessage> get() = recordedMessages
 
@@ -76,6 +79,7 @@ class FakeConnection(
     }
 
     /** Sends [document] as the next revision of [screen]. */
+    @Synchronized
     fun show(document: ScreenDocument, screen: String = SCREEN, pending: Boolean = false) {
         val message = ProducerMessage.Screen(
             screen = screen,

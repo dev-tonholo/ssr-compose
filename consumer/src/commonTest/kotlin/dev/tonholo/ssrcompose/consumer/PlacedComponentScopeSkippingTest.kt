@@ -4,8 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
+import dev.tonholo.ssrcompose.consumer.testing.FakeSlotHost
 import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
+import dev.tonholo.ssrcompose.consumer.testing.emptyComponentSlots
 import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.message.ActionId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +24,15 @@ private const val SECOND_RENDER = 2
 private const val FAREWELL = "Farewell"
 private const val ON_CLICK = "onClick"
 private const val ACTION = "a1"
+private const val FIRST_SLOT_SIDE_DP = 10f
+private const val SECOND_SLOT_SIDE_DP = 20f
+
+private fun slotsHolding(side: Float) = emptyComponentSlots().apply {
+    val content = SlotContent(width = side, height = side, nodes = emptyList())
+    update(next = mapOf(CONTENT_SLOT to content), host = FakeSlotHost())
+}
+
+private fun scopeOf(call: ComponentCall) = PlacedComponentScope(call = call, slots = emptyComponentSlots())
 
 private fun greeting(text: String, slotNames: Set<String> = emptySet()) = ComponentCall(
     name = GREETING,
@@ -45,7 +57,7 @@ class PlacedComponentScopeSkippingTest {
         composeAndRecompose(
             content = {
                 tick.intValue
-                CountRenders(scope = PlacedComponentScope(call = greeting(text = FIRST_TEXT)))
+                CountRenders(scope = scopeOf(call = greeting(text = FIRST_TEXT)))
             },
         ) { recompose ->
             // Act
@@ -63,7 +75,7 @@ class PlacedComponentScopeSkippingTest {
         val call = mutableStateOf(value = greeting(text = FIRST_TEXT))
 
         composeAndRecompose(
-            content = { CountRenders(scope = PlacedComponentScope(call = call.value)) },
+            content = { CountRenders(scope = scopeOf(call = call.value)) },
         ) { recompose ->
             // Act
             call.value = greeting(text = SECOND_TEXT)
@@ -80,7 +92,7 @@ class PlacedComponentScopeSkippingTest {
         val call = mutableStateOf(value = greeting(text = FIRST_TEXT))
 
         composeAndRecompose(
-            content = { CountRenders(scope = PlacedComponentScope(call = call.value)) },
+            content = { CountRenders(scope = scopeOf(call = call.value)) },
         ) { recompose ->
             // Act
             call.value = greeting(text = FIRST_TEXT, slotNames = setOf(CONTENT_SLOT))
@@ -97,8 +109,8 @@ class PlacedComponentScopeSkippingTest {
         val call = greeting(text = FIRST_TEXT)
 
         // Act
-        val first = PlacedComponentScope(call = call)
-        val second = PlacedComponentScope(call = call.copy(name = FAREWELL))
+        val first = scopeOf(call = call)
+        val second = scopeOf(call = call.copy(name = FAREWELL))
 
         // Assert
         assertNotEquals<PlacedComponentScope>(illegal = first, actual = second)
@@ -110,10 +122,26 @@ class PlacedComponentScopeSkippingTest {
         val call = greeting(text = FIRST_TEXT)
 
         // Act
-        val first = PlacedComponentScope(call = call)
-        val second = PlacedComponentScope(call = call.copy(callbacks = mapOf(ON_CLICK to ActionId(value = ACTION))))
+        val first = scopeOf(call = call)
+        val second = scopeOf(call = call.copy(callbacks = mapOf(ON_CLICK to ActionId(value = ACTION))))
 
         // Assert
         assertNotEquals<PlacedComponentScope>(illegal = first, actual = second)
+    }
+
+    @Test
+    fun `given equal calls with different slot contents, when scopes are compared, then they are equal`() {
+        // Arrange
+        val call = greeting(text = FIRST_TEXT, slotNames = setOf(CONTENT_SLOT))
+        val firstSlots = slotsHolding(side = FIRST_SLOT_SIDE_DP)
+        val secondSlots = slotsHolding(side = SECOND_SLOT_SIDE_DP)
+
+        // Act
+        val firstScope = PlacedComponentScope(call = call, slots = firstSlots)
+        val secondScope = PlacedComponentScope(call = call, slots = secondSlots)
+
+        // Assert
+        assertEquals(expected = firstScope, actual = secondScope)
+        assertEquals(expected = firstScope.hashCode(), actual = secondScope.hashCode())
     }
 }

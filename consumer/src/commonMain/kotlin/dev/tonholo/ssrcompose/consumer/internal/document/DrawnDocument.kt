@@ -25,7 +25,7 @@ internal fun DrawnDocument(
 }
 
 @Composable
-private fun DrawnNode(
+internal fun DrawnNode(
     node: DocumentNode,
     fonts: DocumentFonts,
     component: @Composable (node: DocumentNode.Component) -> Unit,

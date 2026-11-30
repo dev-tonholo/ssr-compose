@@ -12,13 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
-import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
-import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredComponent
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
@@ -73,6 +73,7 @@ public fun SsrScreen(
     LaunchedEffect(session) { withContext(context = Dispatchers.Main.immediate) { session.run() } }
     val state by session.state.collectAsState()
     val pending by session.pendingDocument.collectAsState()
+    val fonts = rememberBundledFonts()
 
     Box(modifier = modifier) {
         when (val current = state) {
@@ -82,6 +83,7 @@ public fun SsrScreen(
                 shown = current,
                 hasPending = pending != null,
                 bindings = bindings,
+                fonts = fonts,
                 onReport = session::reportMeasurements,
                 onMismatch = session::reportMismatch,
                 onUnreadable = session::reportUnreadable,
@@ -91,6 +93,7 @@ public fun SsrScreen(
             MeasuringDocument(
                 pending = currentPending,
                 bindings = bindings,
+                fonts = fonts,
                 onReport = session::reportMeasurements,
                 onMismatch = session::reportMismatch,
                 onUnreadable = session::reportUnreadable,
@@ -104,6 +107,7 @@ private fun ShownScreen(
     shown: SessionState.Showing,
     hasPending: Boolean,
     bindings: ComponentBindings,
+    fonts: DocumentFonts,
     modifier: Modifier = Modifier,
     onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
     onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
@@ -116,6 +120,7 @@ private fun ShownScreen(
             shown = shown,
             hasPending = hasPending,
             bindings = bindings,
+            fonts = fonts,
             onReport = onReport,
             onMismatch = onMismatch,
             modifier = modifier,
@@ -131,9 +136,10 @@ private fun MeasurableScreen(
     shown: SessionState.Showing,
     hasPending: Boolean,
     bindings: ComponentBindings,
-    onReport: (revision: Long, components: List<Measurement>) -> Unit,
-    onMismatch: (revision: Long, component: String) -> Unit,
+    fonts: DocumentFonts,
     modifier: Modifier = Modifier,
+    onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
+    onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
 ) {
     val collector = rememberDocumentCollector(
         revision = shown.revision,
@@ -146,15 +152,13 @@ private fun MeasurableScreen(
         document = shown.document,
         onMismatch = onMismatch,
     )
+    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
     DrawnDocument(
         document = shown.document,
-        fonts = rememberBundledFonts(),
+        fonts = fonts,
         modifier = modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document),
     ) { node ->
-        val reporter = remember(problems, node.id) { problems.reporterFor(id = node.id) }
-        MeasuredComponent(node = node, collector = collector) {
-            BoundComponent(node = node, bindings = bindings, reporter = reporter)
-        }
+        tree.Component(node = node)
     }
 }
 

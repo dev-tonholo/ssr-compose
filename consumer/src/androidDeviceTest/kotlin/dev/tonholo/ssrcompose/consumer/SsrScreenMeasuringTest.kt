@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.APP
@@ -87,6 +88,7 @@ class SsrScreenMeasuringTest {
                 MeasuringDocument(
                     pending = pending,
                     bindings = bindings,
+                    fonts = rememberBundledFonts(),
                     onReport = { _, components -> reported += components },
                 )
             }
@@ -120,7 +122,7 @@ class SsrScreenMeasuringTest {
 
         // Act
         composeRule.setContent {
-            MeasuringDocument(pending = pending, bindings = bindings)
+            MeasuringDocument(pending = pending, bindings = bindings, fonts = rememberBundledFonts())
         }
         composeRule.waitForIdle()
 

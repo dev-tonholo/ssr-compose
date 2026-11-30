@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.testing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
@@ -11,19 +12,31 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
-import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
-import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
+import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlin.math.roundToInt
 import kotlin.test.assertNotNull
 
-/** Draws [document] with the bundled fonts, and draws its app components with [bindings]. */
+private const val DRAWN_REVISION = 0L
+
+/** Draws [document] with the bundled fonts, and draws its app components with [bindings] as `SsrScreen` does. */
 @Composable
 fun DrawnTestDocument(document: ScreenDocument, bindings: ComponentBindings = ComponentBindings {}) {
-    DrawnDocument(document = document, fonts = rememberBundledFonts()) { node ->
-        BoundComponent(node = node, bindings = bindings, reporter = {})
+    val fonts = rememberBundledFonts()
+    val collector = rememberDocumentCollector(
+        revision = DRAWN_REVISION,
+        document = document,
+        enabled = false,
+        onReport = { _, _ -> },
+    )
+    val problems = remember { PlacedProblems() }
+    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
+    DrawnDocument(document = document, fonts = fonts) { node ->
+        tree.Component(node = node)
     }
 }
 

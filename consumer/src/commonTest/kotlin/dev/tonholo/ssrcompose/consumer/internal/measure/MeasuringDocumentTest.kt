@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.NoopApplier
@@ -76,6 +77,7 @@ class MeasuringDocumentTest {
                     MeasuringDocument(
                         pending = pending,
                         bindings = bindings,
+                        fonts = DocumentFonts { null },
                         onUnreadable = { revision -> unreadableRevisions += revision },
                     )
                 }
@@ -104,6 +106,7 @@ class MeasuringDocumentTest {
                         MeasuringDocument(
                             pending = pending,
                             bindings = bindings,
+                            fonts = DocumentFonts { null },
                             onUnreadable = { revision -> unreadableRevisions += revision },
                         )
                     }
@@ -133,6 +136,7 @@ class MeasuringDocumentTest {
                     MeasuringDocument(
                         pending = pending,
                         bindings = ComponentBindings {},
+                        fonts = DocumentFonts { null },
                         onMismatch = { revision, component -> mismatches += revision to component },
                     )
                 }

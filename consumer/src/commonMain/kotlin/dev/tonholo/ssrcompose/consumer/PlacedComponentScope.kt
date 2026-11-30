@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.consumer
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import dev.tonholo.ssrcompose.consumer.internal.document.ComponentSlots
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.KindName
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
@@ -27,13 +29,14 @@ private const val FLAG_STAND_IN = false
  * until the problem replaces the screen (2 draws measured in a `Dialog`, 1 in a `Popup`). #189 removes this limit.
  * A choice read on an enum with no entries still throws, because no stand-in exists.
  *
- * Two scopes are equal when they wrap equal placed components,
- * so a binding is skipped when its component did not change.
- * The placed component and its maps and lists must not change after the scope is made.
+ * Two scopes are equal when their components have the same name, values, callbacks and given slot names,
+ * so a binding is skipped when only its box or the content of a slot changed. A slot draws its new content on its own.
+ * The values and callbacks, and their maps and lists, must not change after the scope is made.
  */
 @Immutable
 public class PlacedComponentScope internal constructor(
     internal val call: ComponentCall,
+    internal val slots: ComponentSlots,
     internal val problems: PlacedProblemReporter? = null,
 ) {
     /**
@@ -83,6 +86,14 @@ public class PlacedComponentScope internal constructor(
      */
     public fun list(name: String): List<DataValue> =
         listOrNull(name = name) ?: absent(name = name, expected = KindName.LIST, standIn = emptyList())
+
+    /**
+     * A composable that draws the server content laid out for the slot [name], and reports the space the app gives it.
+     *
+     * @throws PlacedValueException when the screen did not give the slot.
+     */
+    public fun slot(name: String): @Composable () -> Unit =
+        slotOrNull(name = name) ?: absent(name = name, expected = KindName.SLOT, standIn = {})
 
     override fun equals(other: Any?): Boolean = other is PlacedComponentScope && other.call == call
 

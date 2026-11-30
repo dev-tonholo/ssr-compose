@@ -17,14 +17,18 @@ internal fun BoundComponent(
     node: DocumentNode.Component,
     bindings: ComponentBindings,
     reporter: PlacedProblemReporter,
+    host: SlotHost,
 ) {
     val binding = bindings.find(name = node.name)
     if (binding == null) {
         reporter.report(call = node.toComponentCall())
         return
     }
-    val scope = remember(node, reporter) {
-        PlacedComponentScope(call = node.toComponentCall(), problems = reporter)
+    val slots = remember(node.id) { ComponentSlots(componentId = node.id, host = host) }
+    slots.update(next = node.slots, host = host)
+    val call = node.toComponentCall()
+    val scope = remember(call, reporter, slots) {
+        PlacedComponentScope(call = call, problems = reporter, slots = slots)
     }
     binding(scope)
 }
