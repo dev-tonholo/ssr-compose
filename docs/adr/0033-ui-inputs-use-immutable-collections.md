@@ -1,6 +1,6 @@
 # 0033. UI inputs use immutable collections, and core marks its UI types immutable
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Modules: `core`, `producer`, `consumer`, `compiler-plugin`
 
@@ -47,10 +47,17 @@ Two rules apply to the `@Immutable` mark:
 - A core type is marked only when every field is a `val` of an immutable type.
 - The mark goes on each type a composable takes, or that is a type argument of a collection a composable takes. The cases of a sealed type are each marked too.
 
-This is an exception to rule 6 of the add-dependency skill, for `ImmutableList`, `ImmutableMap` and `ImmutableSet` only.
+This is an exception to rule 6 of the add-dependency skill. It covers only the `Immutable*` interfaces (`ImmutableList`, `ImmutableMap` and `ImmutableSet`) and the `persistent*Of` factories.
 
 - Signatures show only these read-only interfaces, never the `Persistent*` types.
 - 0.5.0 renamed only the copy methods of the `Persistent*` types (KEEP-0459). It did not change these interfaces or the `persistent*Of` factories.
+
+The owner approved these decisions on 2026-11-30:
+
+1. The exception to rule 6 of the add-dependency skill, limited to the `Immutable*` interfaces and the `persistent*Of` factories.
+2. `androidx.compose.runtime:runtime-annotation` in `core`, at a pinned version.
+3. Bridge list parameters become `ImmutableList`.
+4. Rule 8 of `.ai/rules/ui-compose.md`, with the `verifyComposeStability` check and `compose-stability-diagnostics` in the required skills table.
 
 The wire format does not change. [research.md R21](../../specs/001-consumer-catalog-bridge/research.md#r21-immutable-collections-for-ui-inputs-294) says how core encodes these types, and it gives the slices and the rule text.
 
@@ -64,4 +71,4 @@ The wire format does not change. [research.md R21](../../specs/001-consumer-cata
 - Bad: the annotation version is a pin, which ADR 0027 avoids for other libraries tied to Compose. Core has no Compose to supply the version. A pin newer than the runtime that `compose-multiplatform` resolves to wins, and through AndroidX's atomic group it raises that runtime in `producer` and `consumer` with no warning. The Dependabot `ignore` entry stops automatic bumps. A person's bump is caught only in review.
 - Bad: `DataValue.Bytes` holds a `ByteArray`, which can change. It is marked with the rest of `DataValue`, and its KDoc says the array must not change after the value is made. It exists only as a callback argument.
 - Follow-up: T065 makes `Callback` stable, since it is a value of `ConsumerComponent`'s `callbacks` map.
-- Follow-up: the rule text in R21 goes into `.ai/rules/ui-compose.md` once the owner approves it.
+- Follow-up: slice F of R21 builds `verifyComposeStability`, which rule 8 of `.ai/rules/ui-compose.md` names as its check.
