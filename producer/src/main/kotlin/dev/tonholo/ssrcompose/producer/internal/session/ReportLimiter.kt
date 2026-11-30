@@ -21,6 +21,10 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
 
     fun showing(components: Map<Int, Set<String>>) {
         shownSlots = components
+        held.keys.retainAll(components.keys)
+        held.replaceAll { id, old ->
+            old.copy(measurement = old.measurement.keepingSlots(names = components.getValue(id)))
+        }
     }
 
     fun offer(message: ComponentMeasured): List<LimitedReport> =
