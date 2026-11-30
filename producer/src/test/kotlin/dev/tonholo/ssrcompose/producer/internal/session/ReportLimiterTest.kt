@@ -104,7 +104,7 @@ class ReportLimiterTest {
     @Test
     fun `given the limit is used up, when several viewports arrive, then only the latest one comes out`() {
         // Arrange
-        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
+        useUpTheLimit()
 
         // Act
         val atOnce = listOf(OTHER_HEIGHT, LATEST_HEIGHT).flatMap {
@@ -125,9 +125,32 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given the limit is used up, when two revisions name components, then each keeps its own revision`() {
+        // Arrange
+        useUpTheLimit()
+        val first = size(id = FIRST_ID, height = LATEST_HEIGHT)
+        val second = size(id = SECOND_ID, height = OTHER_HEIGHT)
+
+        // Act
+        limiter.offer(message = measured(revision = REVISION, first, size(id = SECOND_ID, height = LATEST_HEIGHT)))
+        limiter.offer(message = measured(revision = NEXT_REVISION, second))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(
+            expected = setOf<LimitedReport>(
+                LimitedReport.Measured(revision = REVISION, components = listOf(first)),
+                LimitedReport.Measured(revision = NEXT_REVISION, components = listOf(second)),
+            ),
+            actual = atNextWindow.toSet(),
+        )
+    }
+
+    @Test
     fun `given a held viewport, when a measurement is held after it, then both come out`() {
         // Arrange
-        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
+        useUpTheLimit()
         limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
         val message = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT))
 
@@ -168,6 +191,10 @@ class ReportLimiterTest {
         assertEquals(expected = listOf(reportOf(message = latest)), actual = atNextCall)
     }
 
+    private fun useUpTheLimit() {
+        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
+    }
+
     private fun viewport(height: Float) = Viewport(width = WIDTH, height = height)
 
     private fun viewportChanged(height: Float) = ViewportChanged(viewport = viewport(height = height))
@@ -196,6 +223,7 @@ class ReportLimiterTest {
         val WINDOW = 1.seconds
         val TICK = 1.milliseconds
         const val REVISION = 5L
+        const val NEXT_REVISION = 6L
         const val FIRST_ID = 1
         const val SECOND_ID = 2
         const val WIDTH = 100f
