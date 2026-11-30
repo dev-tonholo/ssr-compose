@@ -73,6 +73,9 @@ class ScreenDocumentMessageTest {
             height = 120f,
             maxWidth = CONTENT_WIDTH,
             maxHeight = null,
+            minWidth = 0f,
+            minHeight = 0f,
+            measured = true,
             name = "Greeting",
             values = mapOf("title" to DataValue.Text(value = "Hi")),
         )
@@ -113,10 +116,13 @@ class ScreenDocumentMessageTest {
     }
 
     @Test
-    fun `given each R20 example screen with app components, when it is encoded then decoded, then it is equal`() {
+    fun `given each screen with app components, when it is encoded then decoded, then it is equal`() {
         // Arrange
-        val screens = listOf(decode(text = EXAMPLE_2)) +
-            screenHolding(node = exampleThreeSection())
+        val screens = listOf(
+            decode(text = EXAMPLE_2),
+            screenHolding(node = exampleThreeSection()),
+            screenHolding(node = unmeasuredCard()),
+        )
 
         // Act
         val actual = screens.map { screen -> roundTrip(message = screen) }
@@ -128,26 +134,92 @@ class ScreenDocumentMessageTest {
     @Test
     fun `given a slot with no space key, when decoded, then it has no space`() {
         // Arrange
-        val frame = screenFrameHolding(node = Json.parseToJsonElement(string = SLOT_WITHOUT_SPACE_NODE))
-        val expected = screenHolding(
-            node = DocumentNode.Component(
-                id = 7,
-                x = 0f,
-                y = 0f,
-                width = 1f,
-                height = 1f,
-                maxWidth = null,
-                maxHeight = null,
-                name = "Card",
-                slots = mapOf("content" to SlotContent(width = 0f, height = 0f, space = null, nodes = emptyList())),
-            ),
-        )
+        val frame = screenFrameHolding(node = Json.parseToJsonElement(string = DEFAULT_CARD_NODE))
+        val expected = screenHolding(node = defaultCard())
 
         // Act
         val actual = decode(text = frame)
 
         // Assert
         assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given an unmeasured component, when decoded, then every field is read`() {
+        // Arrange
+        val frame = screenFrameHolding(node = Json.parseToJsonElement(string = UNMEASURED_NODE))
+        val expected = screenHolding(node = unmeasuredCard())
+
+        // Act
+        val actual = decode(text = frame)
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    private fun unmeasuredCard() = DocumentNode.Component(
+        id = 7,
+        x = INSET,
+        y = INSET,
+        width = 100f,
+        height = 40f,
+        minWidth = 100f,
+        minHeight = 40f,
+        maxWidth = 200f,
+        maxHeight = 80f,
+        measured = false,
+        name = "Card",
+        slots = mapOf(
+            "content" to SlotContent(
+                width = 90f,
+                height = 30f,
+                space = SlotSpace(minWidth = 50f, maxWidth = 90f, minHeight = 20f, maxHeight = 30f),
+                nodes = emptyList(),
+            ),
+        ),
+    )
+
+    private fun defaultCard() = DocumentNode.Component(
+        id = 7,
+        x = 0f,
+        y = 0f,
+        width = 1f,
+        height = 1f,
+        maxWidth = null,
+        maxHeight = null,
+        name = "Card",
+        slots = mapOf("content" to SlotContent(width = 0f, height = 0f, space = null, nodes = emptyList())),
+    )
+
+    @Test
+    fun `given a screen with no app component, when it is encoded, then its JSON has no new key`() {
+        // Arrange
+        val screen = ExampleOneScreen.message
+
+        // Act
+        val actual = codec.encode(message = screen).decodeToString()
+
+        // Assert
+        assertEquals(
+            expected = Json.parseToJsonElement(string = ExampleOneScreen.FRAME),
+            actual = Json.parseToJsonElement(string = actual),
+        )
+    }
+
+    @Test
+    fun `given a component and a slot at their defaults, when encoded, then the defaulted keys are left out`() {
+        // Arrange
+        val screen = screenHolding(node = defaultCard())
+        val expected = screenFrameHolding(node = Json.parseToJsonElement(string = DEFAULT_CARD_NODE))
+
+        // Act
+        val actual = codec.encode(message = screen).decodeToString()
+
+        // Assert
+        assertEquals(
+            expected = Json.parseToJsonElement(string = expected),
+            actual = Json.parseToJsonElement(string = actual),
+        )
     }
 
     @Test
@@ -235,7 +307,10 @@ class ScreenDocumentMessageTest {
 ]}}}"""
 
         // language=json
-        const val SLOT_WITHOUT_SPACE_NODE = """{"type":"Component","id":7,"x":0.0,"y":0.0,"width":1.0,"height":1.0,"maxWidth":null,"maxHeight":null,"name":"Card","slots":{"content":{"width":0.0,"height":0.0,"nodes":[]}}}"""
+        const val DEFAULT_CARD_NODE = """{"type":"Component","id":7,"x":0.0,"y":0.0,"width":1.0,"height":1.0,"maxWidth":null,"maxHeight":null,"name":"Card","slots":{"content":{"width":0.0,"height":0.0,"nodes":[]}}}"""
+
+        // language=json
+        const val UNMEASURED_NODE = """{"type":"Component","id":7,"x":16.0,"y":16.0,"width":100.0,"height":40.0,"minWidth":100.0,"minHeight":40.0,"maxWidth":200.0,"maxHeight":80.0,"measured":false,"name":"Card","slots":{"content":{"width":90.0,"height":30.0,"space":{"minWidth":50.0,"maxWidth":90.0,"minHeight":20.0,"maxHeight":30.0},"nodes":[]}}}"""
 
         // language=json
         const val EXAMPLE_3_NODE = """{"type":"Component","id":9,"x":16.0,"y":16.0,"width":379.4,"height":160.0,"maxWidth":379.4,"maxHeight":null,"name":"Section","values":{"title":{"type":"Text","value":"Today"}},"slots":{"content":{"width":347.4,"height":64.0,"space":{"maxWidth":347.4,"maxHeight":null},"nodes":[
