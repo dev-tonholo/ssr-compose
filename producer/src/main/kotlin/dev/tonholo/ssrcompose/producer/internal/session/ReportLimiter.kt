@@ -14,6 +14,15 @@ private const val MERGED_BATCH_COST = 1
 
 private fun Measurement.keepingSlots(names: Set<String>): Measurement = copy(slots = slots.filterKeys { it in names })
 
+/**
+ * Lets at most [perSecond] measurement and viewport messages of a session through in each window of one second.
+ * What arrives over the limit is merged, keeping the latest viewport and the latest measurement of each shown
+ * component with the revision it named, keeping only the spaces of its shown slots. The merged reports are due
+ * when the next window starts, and together they count as one message of that window. Each merged component is in
+ * one of them, so the order between the merged revisions carries no meaning.
+ *
+ * Not safe for concurrent use: the caller makes one call at a time.
+ */
 internal class ReportLimiter(private val perSecond: Int, private val clock: TimeSource) {
     private var windowStart: TimeMark? = null
     private var passedInWindow = 0
@@ -21,6 +30,11 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
     private val held = HashMap<Int, HeldMeasurement>()
     private var heldViewport: Viewport? = null
 
+    /**
+     * Call before sending each frame, with the ids of its [components], each with the names of the slots the frame
+     * gives it. Only these components and slot spaces are merged; before the first call, none is. [components] and
+     * its sets must not change afterwards.
+     */
     fun showing(components: Map<Int, Set<String>>) {
         shownSlots = components
         held.keys.retainAll(components.keys)
@@ -29,15 +43,21 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         }
     }
 
+    /**
+     * Forgets the merged viewport, for when a newer one reaches the screen without passing through this limiter.
+     * The window and its count stay.
+     */
     fun dropViewport() {
         heldViewport = null
     }
 
+    /** What to apply now, in order: any merged reports that are due, then [message] if it is within the limit. */
     fun offer(message: ComponentMeasured): List<LimitedReport> =
         passOrMerge(report = LimitedReport.Measured(revision = message.revision, components = message.components)) {
             mergeMeasurements(revision = message.revision, components = message.components)
         }
 
+    /** What to apply now, in order: any merged reports that are due, then [message] if it is within the limit. */
     fun offer(message: ViewportChanged): List<LimitedReport> =
         passOrMerge(report = LimitedReport.ViewportSet(viewport = message.viewport)) {
             heldViewport = message.viewport
@@ -63,11 +83,13 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         return due
     }
 
+    /** The time left until [takeDue] gives out the merged reports, or null when there is none. */
     fun untilDue(): Duration? {
         val start = windowStart?.takeIf { held.isNotEmpty() || heldViewport != null }
         return start?.let { (WINDOW - it.elapsedNow()).coerceAtLeast(minimumValue = Duration.ZERO) }
     }
 
+    /** The merged reports whose window has started, each given out once; empty when none is due. */
     fun takeDue(): List<LimitedReport> {
         val start = windowStart
         if (start != null && start.elapsedNow() < WINDOW) return emptyList()
