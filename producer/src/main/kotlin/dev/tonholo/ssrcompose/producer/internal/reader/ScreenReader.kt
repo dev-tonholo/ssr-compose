@@ -129,6 +129,7 @@ private class NodeReader(
         inUnspacedSlot: Boolean,
     ): DocumentNode.Component {
         val info = config[ComponentHoleKey]
+        if (info.hole.intrinsicsAsked) refuse(reason = NotSendableReason.ComponentIntrinsicSize)
         val constraints = info.hole.constraints ?: Constraints()
         val reportedSlots = info.hole.measurement?.slots.orEmpty()
         val slotContents = readSlots(reportedSlots = reportedSlots, level = level, inUnspacedSlot = inUnspacedSlot)
