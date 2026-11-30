@@ -34,6 +34,11 @@ internal enum class NotSendableReason(val description: String) {
     TooManyComponents(
         description = "more than $MAX_MEASUREMENTS app components, or more than $MAX_SLOT_SPACES slots given to them",
     ),
+    ComponentIntrinsicSize(
+        description = "an app component asked for its intrinsic size, such as inside IntrinsicSize.Min or " +
+            "IntrinsicSize.Max; this is a current limitation, see " +
+            "https://github.com/dev-tonholo/ssr-compose/issues/280",
+    ),
     UnsupportedTextStyle(
         description = "a text with letter spacing, a decoration, a brush, a shadow, a baseline shift, an indent, " +
             "its own background color, a stretch or skew, an outline, no soft wrap, or an overflow other than clip " +
