@@ -26,6 +26,8 @@ internal class FrameNumbering(private val revisions: Revisions, private val reco
         val pending = records.pending
         val last = lastFrame as? ScreenFrame.Sent
         if (last != null && last.document == document && last.pending == pending) return null
-        return ScreenFrame.Sent(revision = revisions.next(), document = document, pending = pending)
+        val revision = revisions.next()
+        records.numbered(revision = revision)
+        return ScreenFrame.Sent(revision = revision, document = document, pending = pending)
     }
 }

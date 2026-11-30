@@ -27,6 +27,11 @@ internal class ComponentRecords {
             .associate { component -> component.id to recordOf(component = component) }
     }
 
+    /** Says that the frame numbered [revision] shows the latest read. */
+    fun numbered(revision: Long) {
+        records.values.forEach { record -> record.numbered(revision = revision) }
+    }
+
     /**
      * Lays out each component [reports] measured with its new size and slot spaces, at [density].
      *
@@ -38,15 +43,13 @@ internal class ComponentRecords {
     private fun applyReport(report: MeasurementReport, density: Density): Boolean =
         Snapshot.withMutableSnapshot {
             report.components.map { measurement ->
-                applyOne(measurement = measurement, density = density)
+                applyOne(measurement = measurement, revision = report.revision, density = density)
             }
         }.any { reached -> reached }
 
-    private fun applyOne(measurement: Measurement, density: Density): Boolean {
-        val record = records[measurement.id] ?: return false
-        record.hole.measurement = measurement.toHoleMeasurement(density = density)
-        record.isMeasured = true
-        return true
+    private fun applyOne(measurement: Measurement, revision: Long, density: Density): Boolean {
+        val inPixels = measurement.toHoleMeasurement(density = density)
+        return records[measurement.id]?.report(revision = revision, measurement = inPixels) == true
     }
 
     private fun recordOf(component: ReadComponent): ComponentRecord =
