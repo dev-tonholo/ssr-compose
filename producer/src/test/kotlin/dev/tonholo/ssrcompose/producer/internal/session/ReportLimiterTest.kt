@@ -243,6 +243,26 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given merged values given out, when 30 messages follow in that window, then the last one is held`() {
+        // Arrange
+        useUpTheLimit()
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+        clock += WINDOW
+        limiter.takeDue()
+        val following = List(MESSAGES_PER_SECOND) { viewportChanged(height = OTHER_HEIGHT + it) }
+
+        // Act
+        val passed = following.flatMap { limiter.offer(message = it) }
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        val reports = following.map { LimitedReport.ViewportSet(viewport = it.viewport) }
+        assertEquals(expected = reports.dropLast(n = 1), actual = passed)
+        assertEquals<List<LimitedReport>>(expected = reports.takeLast(n = 1), actual = atNextWindow)
+    }
+
+    @Test
     fun `given 10000 shown components with one slot each, when 118 slots are reported, then one each comes out`() {
         // Arrange
         val ids = (1..SHOWN_COMPONENTS).toList()

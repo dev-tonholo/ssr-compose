@@ -9,6 +9,7 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 private val WINDOW = 1.seconds
+private const val MERGED_BATCH_COST = 1
 
 private fun Measurement.keepingSlots(names: Set<String>): Measurement = copy(slots = slots.filterKeys { it in names })
 
@@ -62,7 +63,7 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         if (start != null && start.elapsedNow() < WINDOW) return emptyList()
         val released = release()
         windowStart = if (released.isEmpty()) null else clock.markNow()
-        passedInWindow = 0
+        passedInWindow = if (released.isEmpty()) 0 else MERGED_BATCH_COST
         return released
     }
 
