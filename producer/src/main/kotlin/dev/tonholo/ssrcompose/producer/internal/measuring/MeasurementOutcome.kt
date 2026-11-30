@@ -13,4 +13,7 @@ internal enum class MeasurementOutcome {
 
     /** Its component is laid out with it. */
     Applied,
+
+    /** Held until the quiet period after the round limit ends. */
+    Held,
 }

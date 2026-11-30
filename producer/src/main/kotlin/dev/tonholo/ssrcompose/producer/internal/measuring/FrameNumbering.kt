@@ -8,7 +8,11 @@ import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
  * Turns the reads of one hosted screen into the frames to send, numbering each document with [revisions] and keeping
  * [records] up to date with it. Not safe for concurrent use.
  */
-internal class FrameNumbering(private val revisions: Revisions, private val records: ComponentRecords) {
+internal class FrameNumbering(
+    private val revisions: Revisions,
+    private val records: ComponentRecords,
+    private val rounds: MeasuringRounds? = null,
+) {
     private var lastFrame: ScreenFrame? = null
 
     /**
@@ -27,12 +31,14 @@ internal class FrameNumbering(private val revisions: Revisions, private val reco
 
     private fun ScreenRead.Document.toSentFrame(): ScreenFrame.Sent? {
         records.show(components = components)
-        val pending = records.pending
+        rounds?.pruneHeld(records = records)
+        val pending = records.pending(holding = rounds?.isHolding == true)
         val last = lastFrame as? ScreenFrame.Sent
         val repeatsLast = last != null && last.document == document && last.pending == pending
         if (repeatsLast && !records.hasUnnumberedInput) return null
         val revision = revisions.next()
         records.numbered(revision = revision)
+        rounds?.onFrameSent(pending = pending)
         return ScreenFrame.Sent(revision = revision, document = document, pending = pending)
     }
 }

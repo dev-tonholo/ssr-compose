@@ -16,6 +16,9 @@ internal class ComponentRecord(val input: ComponentInput, private val hole: Comp
     var isMeasured: Boolean = false
         private set
 
+    /** Whether any report has ever been applied to this component's hole. */
+    val hasAnyReport: Boolean get() = hole.measurement != null
+
     /** Whether a numbered frame shows the input. */
     val isNumbered: Boolean get() = inputSince != null
 

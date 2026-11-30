@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
+import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
 import dev.tonholo.ssrcompose.producer.testing.component
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
@@ -36,7 +37,9 @@ class LiveScreenRenderCostTest {
         // Arrange
         val clock = FakeFrameTimeSource()
         val observer = FakeMeasuringObserver()
-        val screen = testLiveScreen(frameTime = clock, measuringObserver = observer) {
+        val screen = testLiveScreen(
+            options = LiveScreenTestOptions(frameTime = clock, measuringObserver = observer),
+        ) {
             ConsumerComponent(catalogVersion = CATALOG, name = CARD)
         }
 
@@ -63,7 +66,7 @@ class LiveScreenRenderCostTest {
         // Arrange
         var label by mutableStateOf(value = FIRST_LABEL)
         val clock = FakeFrameTimeSource()
-        val screen = testLiveScreen(frameTime = clock) {
+        val screen = testLiveScreen(options = LiveScreenTestOptions(frameTime = clock)) {
             ConsumerComponent(
                 catalogVersion = CATALOG,
                 name = CARD,

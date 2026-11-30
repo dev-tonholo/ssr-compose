@@ -14,8 +14,20 @@ internal class ComponentRecords {
     var latestRevision: Long? = null
         private set
 
-    /** Whether a component the document shows has no report for what it shows now. */
-    val pending: Boolean get() = records.values.any { record -> !record.isMeasured }
+    /** Deepest slot nesting level among components shown in the latest read, or 0 when there are none. */
+    var deepestNesting: Int = 0
+        private set
+
+    /**
+     * Whether any component the document shows has no applied report for what it shows now, or none at all when
+     * [holding].
+     */
+    fun pending(holding: Boolean = false): Boolean = records.values.any { record ->
+        if (holding) !record.hasAnyReport else !record.isMeasured
+    }
+
+    /** Whether every component in the latest read has some applied report. */
+    val allHaveReport: Boolean get() = records.isNotEmpty() && records.values.all { record -> record.hasAnyReport }
 
     /** Whether a component the document shows has an input that no numbered frame has shown. */
     val hasUnnumberedInput: Boolean get() = records.values.any { record -> !record.isNumbered }
@@ -26,9 +38,9 @@ internal class ComponentRecords {
 
     /** Takes the [components] of the latest read. */
     fun show(components: List<ReadComponent>) {
-        records = components
-            .filterNot { component -> component.inUnspacedSlot }
-            .associate { component -> component.id to recordOf(component = component) }
+        val shown = components.filterNot { component -> component.inUnspacedSlot }
+        deepestNesting = shown.maxOfOrNull { component -> component.level } ?: 0
+        records = shown.associate { component -> component.id to recordOf(component = component) }
     }
 
     /** The record of the component [id], or null when the document shows none. */

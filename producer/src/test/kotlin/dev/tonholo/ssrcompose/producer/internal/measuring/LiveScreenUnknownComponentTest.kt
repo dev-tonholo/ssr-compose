@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
+import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.component
 import dev.tonholo.ssrcompose.producer.testing.reportOf
@@ -41,7 +42,7 @@ class LiveScreenUnknownComponentTest {
             // Arrange
             var text by mutableStateOf(value = FIRST_TEXT)
             val observer = FakeMeasuringObserver()
-            val screen = testLiveScreen(measuringObserver = observer) {
+            val screen = testLiveScreen(options = LiveScreenTestOptions(measuringObserver = observer)) {
                 Box {
                     ConsumerComponent(catalogVersion = CATALOG, name = CARD)
                     ShownText(text = text)
@@ -70,7 +71,7 @@ class LiveScreenUnknownComponentTest {
     fun `given unknown ids in a report for the latest revision, when applied, then they are reported once`() = runTest {
         // Arrange
         val observer = FakeMeasuringObserver()
-        val screen = testLiveScreen(measuringObserver = observer) {
+        val screen = testLiveScreen(options = LiveScreenTestOptions(measuringObserver = observer)) {
             ConsumerComponent(catalogVersion = CATALOG, name = CARD)
         }
 
@@ -94,7 +95,7 @@ class LiveScreenUnknownComponentTest {
     fun `given a component in a slot with no space, when the latest report names it, then it is unknown`() = runTest {
         // Arrange
         val observer = FakeMeasuringObserver()
-        val screen = testLiveScreen(measuringObserver = observer) {
+        val screen = testLiveScreen(options = LiveScreenTestOptions(measuringObserver = observer)) {
             ConsumerComponent(
                 catalogVersion = CATALOG,
                 name = SECTION,
