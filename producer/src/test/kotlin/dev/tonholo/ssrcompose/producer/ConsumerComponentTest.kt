@@ -1,9 +1,7 @@
 package dev.tonholo.ssrcompose.producer
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,37 +9,59 @@ import androidx.compose.runtime.snapshots.Snapshot
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.core.handshake.FontScalePoint
 import dev.tonholo.ssrcompose.core.handshake.LayoutDirection
 import dev.tonholo.ssrcompose.core.handshake.Theme
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
-import dev.tonholo.ssrcompose.producer.internal.PlacedNode
-import dev.tonholo.ssrcompose.producer.internal.ScreenApplier
 import dev.tonholo.ssrcompose.producer.internal.SnapshotNotifier
-import dev.tonholo.ssrcompose.producer.internal.content.toPlacedComponents
-import dev.tonholo.ssrcompose.producer.internal.frame.ImmediateFrameClock
+import dev.tonholo.ssrcompose.producer.internal.hole.HoleCall
+import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
+import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.ShownText
+import dev.tonholo.ssrcompose.producer.testing.documentOf
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
+import dev.tonholo.ssrcompose.producer.testing.openTestScene
 import dev.tonholo.ssrcompose.producer.testing.shown
-import kotlin.coroutines.EmptyCoroutineContext
+import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 
 class ConsumerComponentTest {
+    @Test
+    fun `given a ConsumerComponent with values, when read from a scene, then it reads as a Component node with its values`() {
+        // Arrange
+        val expectedValues = mapOf(
+            TITLE_PARAMETER to FIRST_TITLE_VALUE,
+            SUBTITLE_PARAMETER to FIRST_SUBTITLE_VALUE,
+        )
+
+        // Act
+        val document = documentOf {
+            TestComponent(
+                name = FIRST_COMPONENT,
+                values = expectedValues,
+            )
+        }
+
+        // Assert
+        val rootBox = assertIs<DocumentNode.Box>(value = document.root)
+        val component = assertIs<DocumentNode.Component>(value = rootBox.children.single())
+        assertEquals(expected = FIRST_COMPONENT, actual = component.name)
+        assertEquals(expected = expectedValues, actual = component.values)
+    }
+
     @Test
     fun `given components placed in order, when composed, then nodes carry names and values in call order`() {
         // Arrange
@@ -52,7 +72,7 @@ class ConsumerComponentTest {
         )
 
         // Act
-        val components = composeOnce(
+        val components = withRenderedScene(
             content = {
                 TestComponent(
                     name = FIRST_COMPONENT,
@@ -60,7 +80,7 @@ class ConsumerComponentTest {
                 )
                 TestComponent(name = SECOND_COMPONENT, values = mapOf(TITLE_PARAMETER to SECOND_TITLE_VALUE))
             },
-            observe = { root -> root.children.filterIsInstance<PlacedNode.Component>() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots) } },
         )
 
         // Assert
@@ -77,7 +97,7 @@ class ConsumerComponentTest {
         val expectedVersions = listOf(FIRST_CATALOG_VERSION, SECOND_CATALOG_VERSION)
 
         // Act
-        val components = composeOnce(
+        val components = withRenderedScene(
             content = {
                 TestComponent(
                     catalogVersion = FIRST_CATALOG_VERSION,
@@ -90,7 +110,7 @@ class ConsumerComponentTest {
                     values = mapOf(TITLE_PARAMETER to SECOND_TITLE_VALUE),
                 )
             },
-            observe = { root -> root.children.filterIsInstance<PlacedNode.Component>() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots) } },
         )
 
         // Assert
@@ -103,14 +123,14 @@ class ConsumerComponentTest {
         val expectedValues = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE)
 
         // Act
-        val component = composeOnce(
+        val component = withRenderedScene(
             content = {
                 TestComponent(
                     name = FIRST_COMPONENT,
                     values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE, SUBTITLE_PARAMETER to null),
                 )
             },
-            observe = { root -> root.children.filterIsInstance<PlacedNode.Component>().single() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots).single() } },
         )
 
         // Assert
@@ -118,24 +138,27 @@ class ConsumerComponentTest {
     }
 
     @Test
-    fun `given a required nullable value given null, when converted to placed components, then it is sent as None`() {
+    fun `given a required nullable value given null, when read as hole calls, then it is sent as None`() {
         // Arrange
         val expected = listOf(
-            PlacedComponent(
+            HoleCall(
                 name = FIRST_COMPONENT,
+                catalogVersion = FIRST_CATALOG_VERSION,
                 values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE, SUBTITLE_PARAMETER to DataValue.None),
+                actions = emptyMap(),
+                slots = emptyMap(),
             ),
         )
 
         // Act
-        val actual = composeOnce(
+        val actual = withRenderedScene(
             content = {
                 TestComponent(
                     name = FIRST_COMPONENT,
                     values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE, SUBTITLE_PARAMETER to DataValue.None),
                 )
             },
-            observe = { root -> root.toPlacedComponents() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots) } },
         )
 
         // Assert
@@ -148,14 +171,14 @@ class ConsumerComponentTest {
         val expectedActions = listOf(SELECT_ACTION)
 
         // Act
-        val component = composeOnce(
+        val component = withRenderedScene(
             content = {
                 TestComponent(
                     name = FIRST_COMPONENT,
                     actions = mapOf(SELECT_ACTION to RemoteAction1 {}, CLOSE_ACTION to null),
                 )
             },
-            observe = { root -> root.children.filterIsInstance<PlacedNode.Component>().single() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots).single() } },
         )
 
         // Assert
@@ -168,32 +191,29 @@ class ConsumerComponentTest {
         val expectedSlots = listOf(HEADER_SLOT)
 
         // Act
-        val component = composeOnce(
+        val component = withRenderedScene(
             content = {
                 TestComponent(
                     name = FIRST_COMPONENT,
                     slots = mapOf(HEADER_SLOT to { DoneFooter() }, FOOTER_SLOT to null),
                 )
             },
-            observe = { root -> root.children.filterIsInstance<PlacedNode.Component>().single() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots).single() } },
         )
 
         // Assert
-        assertEquals(
-            expected = expectedSlots,
-            actual = component.children.filterIsInstance<PlacedNode.Slot>().map { it.name },
-        )
+        assertEquals(expected = expectedSlots, actual = component.slots.keys.toList())
     }
 
     @Test
-    fun `given placed components, when converted to a list, then order is kept and omitted ones are absent`() {
+    fun `given placed components, when read as hole calls, then order is kept and omitted ones are absent`() {
         // Arrange
         val expected = expectedMultiComponentScreen()
 
         // Act
-        val actual = composeOnce(
+        val actual = withRenderedScene(
             content = { MultiComponentScreen() },
-            observe = { root -> root.toPlacedComponents() },
+            read = { scene -> scene.read { roots -> holeCalls(roots = roots) } },
         )
 
         // Assert
@@ -218,13 +238,13 @@ class ConsumerComponentTest {
 
         // Act
         var actual: Consumer? = null
-        composeOnce(
+        withRenderedScene(
             content = {
                 CompositionLocalProvider(LocalConsumer provides consumer) {
                     actual = LocalConsumer.current
                 }
             },
-            observe = {},
+            read = {},
         )
 
         // Assert
@@ -241,9 +261,9 @@ class ConsumerComponentTest {
 
         // Act
         val failure = assertFailsWith<IllegalStateException> {
-            composeOnce(
+            withRenderedScene(
                 content = { LocalConsumer.current },
-                observe = {},
+                read = {},
             )
         }
 
@@ -300,8 +320,11 @@ class ConsumerComponentTest {
     fun `given an optional slot that becomes given, when recomposed, then each slot keeps its own name and content`() {
         // Arrange
         val expected = listOf(
-            PlacedComponent(
+            HoleCall(
                 name = FIRST_COMPONENT,
+                catalogVersion = FIRST_CATALOG_VERSION,
+                values = emptyMap(),
+                actions = emptyMap(),
                 slots = mapOf(
                     HEADER_SLOT to listOf(UNTITLED_HEADER),
                     FOOTER_SLOT to listOf(DONE_FOOTER),
@@ -324,8 +347,11 @@ class ConsumerComponentTest {
     fun `given a given slot that becomes omitted, when recomposed, then the other slot keeps its name and content`() {
         // Arrange
         val expected = listOf(
-            PlacedComponent(
+            HoleCall(
                 name = FIRST_COMPONENT,
+                catalogVersion = FIRST_CATALOG_VERSION,
+                values = emptyMap(),
+                actions = emptyMap(),
                 slots = mapOf(FOOTER_SLOT to listOf(DONE_FOOTER)),
             ),
         )
@@ -353,19 +379,6 @@ class ConsumerComponentTest {
     private val untitledHeaderSlot: @Composable () -> Unit = { UntitledHeader() }
     private val doneFooterSlot: @Composable () -> Unit = { DoneFooter() }
 
-    private fun <T> composeOnce(content: @Composable () -> Unit, observe: (PlacedNode.Root) -> T): T {
-        val root = PlacedNode.Root()
-        val recomposer = Recomposer(effectCoroutineContext = EmptyCoroutineContext)
-        val composition = Composition(applier = ScreenApplier(root = root), parent = recomposer)
-        try {
-            composition.setContent(content = content)
-            return observe(root)
-        } finally {
-            composition.dispose()
-            recomposer.cancel()
-        }
-    }
-
     @Composable
     private fun AppVersionText(onComposed: () -> Unit) {
         SideEffect { onComposed() }
@@ -378,27 +391,15 @@ class ConsumerComponentTest {
         ShownText(text = LocalConsumer.current.device.theme.name)
     }
 
-    /** Composes [content] on the applier `ConsumerComponent` still uses until T125, then recomposes after [change]. */
     private fun recomposedAfter(
         content: @Composable () -> Unit,
         change: () -> Unit,
-    ): List<PlacedComponent> = runBlocking {
-        val root = PlacedNode.Root()
-        val recomposer = Recomposer(effectCoroutineContext = coroutineContext)
-        val recomposing = launch(context = ImmediateFrameClock) { recomposer.runRecomposeAndApplyChanges() }
-        val composition = Composition(applier = ScreenApplier(root = root), parent = recomposer)
-        try {
-            composition.setContent(content = content)
-            change()
-            Snapshot.sendApplyNotifications()
-            yield()
-            recomposer.awaitIdle()
-            root.toPlacedComponents()
-        } finally {
-            composition.dispose()
-            recomposer.cancel()
-            recomposing.cancel()
-        }
+    ): List<HoleCall> = openTestScene(spec = SceneSpec(), content = content).use { scene ->
+        scene.render()
+        change()
+        Snapshot.sendApplyNotifications()
+        scene.render()
+        scene.read { roots -> holeCalls(roots = roots) }
     }
 
     @Composable
@@ -446,23 +447,31 @@ class ConsumerComponentTest {
         )
     }
 
-    private fun expectedMultiComponentScreen(): List<PlacedComponent> =
+    private fun expectedMultiComponentScreen(): List<HoleCall> =
         listOf(
-            PlacedComponent(
+            HoleCall(
                 name = FIRST_COMPONENT,
+                catalogVersion = FIRST_CATALOG_VERSION,
                 values = mapOf(
                     TITLE_PARAMETER to DataValue.Text(value = FIRST_TITLE),
                     SUBTITLE_PARAMETER to DataValue.Text(value = FIRST_SUBTITLE),
                 ),
+                actions = emptyMap(),
+                slots = emptyMap(),
             ),
-            PlacedComponent(
+            HoleCall(
                 name = SECOND_COMPONENT,
+                catalogVersion = SECOND_CATALOG_VERSION,
                 values = mapOf(TITLE_PARAMETER to DataValue.Text(value = SECOND_TITLE)),
+                actions = emptyMap(),
                 slots = mapOf(
                     HEADER_SLOT to listOf(
-                        PlacedComponent(
+                        HoleCall(
                             name = FIRST_COMPONENT,
+                            catalogVersion = FIRST_CATALOG_VERSION,
                             values = mapOf(TITLE_PARAMETER to DataValue.Text(value = FIRST_TITLE)),
+                            actions = emptyMap(),
+                            slots = emptyMap(),
                         ),
                     ),
                 ),
@@ -525,13 +534,19 @@ class ConsumerComponentTest {
         val FIRST_TITLE_VALUE = DataValue.Text(value = FIRST_TITLE)
         val FIRST_SUBTITLE_VALUE = DataValue.Text(value = FIRST_SUBTITLE)
         val SECOND_TITLE_VALUE = DataValue.Text(value = SECOND_TITLE)
-        val UNTITLED_HEADER = PlacedComponent(
+        val UNTITLED_HEADER = HoleCall(
             name = FIRST_COMPONENT,
+            catalogVersion = FIRST_CATALOG_VERSION,
             values = mapOf(TITLE_PARAMETER to FIRST_TITLE_VALUE),
+            actions = emptyMap(),
+            slots = emptyMap(),
         )
-        val DONE_FOOTER = PlacedComponent(
+        val DONE_FOOTER = HoleCall(
             name = SECOND_COMPONENT,
+            catalogVersion = FIRST_CATALOG_VERSION,
             values = mapOf(TITLE_PARAMETER to SECOND_TITLE_VALUE),
+            actions = emptyMap(),
+            slots = emptyMap(),
         )
     }
 }

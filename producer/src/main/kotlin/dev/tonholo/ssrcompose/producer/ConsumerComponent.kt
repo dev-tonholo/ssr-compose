@@ -1,14 +1,10 @@
 package dev.tonholo.ssrcompose.producer
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ComposeNode
-import androidx.compose.runtime.key
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.producer.internal.PlacedNode
-import dev.tonholo.ssrcompose.producer.internal.ScreenApplier
-import dev.tonholo.ssrcompose.producer.internal.hole.withoutOmitted
+import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
 
 /**
  * Places one component of a catalog. A bridge function calls this with its own catalog version.
@@ -31,27 +27,11 @@ public fun ConsumerComponent(
     actions: Map<String, RemoteAction1<String>?> = emptyMap(),
     slots: Map<String, (@Composable () -> Unit)?> = emptyMap(),
 ) {
-    val givenValues = values.withoutOmitted()
-    val givenActions = actions.withoutOmitted()
-    ComposeNode<PlacedNode.Component, ScreenApplier>(
-        factory = { PlacedNode.Component(name = name, catalogVersion = catalogVersion) },
-        update = {
-            set(givenValues) { this.values = it }
-            set(givenActions) { this.actions = it }
-        },
-        content = {
-            slots.withoutOmitted().forEach { (slotName, content) ->
-                key(slotName) { PlacedSlot(name = slotName, content = content) }
-            }
-        },
-    )
-}
-
-@Composable
-private fun PlacedSlot(name: String, content: @Composable () -> Unit) {
-    ComposeNode<PlacedNode.Slot, ScreenApplier>(
-        factory = { PlacedNode.Slot(name = name) },
-        update = {},
-        content = { content() },
+    HoleLayout(
+        catalogVersion = catalogVersion,
+        name = name,
+        values = values,
+        actions = actions,
+        slots = slots,
     )
 }

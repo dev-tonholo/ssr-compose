@@ -92,22 +92,44 @@ class TwoModuleBridgeTest {
 
         package $callerPackage
 
-        import androidx.compose.runtime.Composition
-        import androidx.compose.runtime.Recomposer
+        import androidx.compose.ui.unit.Density
+        import androidx.compose.ui.unit.LayoutDirection
         import app.bridge.$COMPONENT
-        import dev.tonholo.ssrcompose.producer.internal.PlacedNode
-        import dev.tonholo.ssrcompose.producer.internal.ScreenApplier
-        import kotlin.coroutines.EmptyCoroutineContext
+        import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
+        import dev.tonholo.ssrcompose.core.handshake.FontScalePoint
+        import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
+        import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
+        import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
+        import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
+        import kotlinx.coroutines.Dispatchers
 
-        fun $RUNNER_FUNCTION(): String {
-            val root = PlacedNode.Root()
-            val recomposer = Recomposer(EmptyCoroutineContext)
-            val composition = Composition(ScreenApplier(root), recomposer)
-            composition.setContent { $COMPONENT(title = "text") }
-            val placed = root.children.single() as PlacedNode.Component
-            composition.dispose()
-            recomposer.cancel()
-            return placed.catalogVersion.value
+        private const val SCENE_WIDTH_PX = 400
+        private const val SCENE_HEIGHT_PX = 800
+        private const val DEFAULT_DENSITY = 1f
+        private const val DEFAULT_FONT_SCALE = 1f
+
+        fun $RUNNER_FUNCTION(): String = ScreenScene(
+            setup = SceneSetup(
+                widthPx = SCENE_WIDTH_PX,
+                heightPx = SCENE_HEIGHT_PX,
+                density = Density(density = DEFAULT_DENSITY, fontScale = DEFAULT_FONT_SCALE),
+                layoutDirection = LayoutDirection.Ltr,
+            ),
+            coroutineContext = Dispatchers.Unconfined,
+            readScaledTextScene = {
+                ScaledTextScene(
+                    curve = FontScaleCurve(
+                        points = FontScaleCurve.SAMPLED_SIZES.map { sp ->
+                            FontScalePoint(sp = sp, dp = sp * DEFAULT_FONT_SCALE)
+                        },
+                    ),
+                    fontScale = DEFAULT_FONT_SCALE,
+                )
+            },
+        ).use { scene ->
+            scene.setContent { $COMPONENT(title = "text") }
+            scene.render()
+            scene.read { roots -> holeCalls(roots = roots).single().catalogVersion.value }
         }
         """.trimIndent()
 
@@ -138,7 +160,7 @@ class TwoModuleBridgeTest {
         const val RUNNER_FILE = "Runner.kt"
         const val RUNNER_CLASS = "ModuleRunner"
         const val RUNNER_FUNCTION = "placedVersion"
-        const val PRODUCER_CLASS = "dev.tonholo.ssrcompose.producer.internal.ScreenApplier"
+        const val PRODUCER_CLASS = "dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene"
         val ALPHA_COMPONENT = ComponentDescriptor(name = COMPONENT, parameters = listOf(TestCatalogs.requiredTitle))
         val CATALOG = TestCatalogs.catalogOf(version = "1", ALPHA_COMPONENT)
         val SECOND_CATALOG = TestCatalogs.catalogOf(version = "2", ALPHA_COMPONENT)
