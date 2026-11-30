@@ -128,6 +128,7 @@ class LiveScreenTest {
         // Arrange
         val expected = ScreenFrame.Sent(
             revision = 1,
+            pending = false,
             document = ScreenDocument(
                 root = DocumentNode.Box(
                     id = 0,
@@ -172,6 +173,36 @@ class LiveScreenTest {
                 // Assert
                 assertEquals(expected = ScreenFrame.NotSendable(reason = NotSendableReason.Image), actual = notSendable)
                 assertEquals(expected = ShownFrame(revision = 1, texts = listOf(FIRST_TEXT)), actual = sent)
+            }
+        }
+
+    @Test
+    fun `given a sent screen that became not sendable, when it shows the same again, then it is sent again`() =
+        runTest {
+            // Arrange
+            var showImage by mutableStateOf(value = false)
+            val screen = testScreen {
+                ShownText(text = FIRST_TEXT)
+                if (showImage) {
+                    Image(
+                        painter = ColorPainter(color = Color.Red),
+                        contentDescription = null,
+                        modifier = Modifier.size(size = SMALL_IMAGE_SIDE_DP.dp),
+                    )
+                }
+            }
+
+            screen.frames().test {
+                awaitItem()
+                showImage = true
+                awaitItem()
+
+                // Act
+                showImage = false
+                val again = awaitItem().shown()
+
+                // Assert
+                assertEquals(expected = ShownFrame(revision = 2, texts = listOf(FIRST_TEXT)), actual = again)
             }
         }
 
@@ -499,6 +530,7 @@ class LiveScreenTest {
         const val THIRD_TEXT = "Updated again"
         const val COMPOSITIONS_AFTER_RECOMPOSING = 2
         const val BOX_SIZE_DP = 10
+        const val SMALL_IMAGE_SIDE_DP = 1
         const val LAYER_SHIFT_PX = 50
         const val COMPOSITION_ERROR = "the first composition failed"
         const val EFFECT_ERROR = "the effect failed"

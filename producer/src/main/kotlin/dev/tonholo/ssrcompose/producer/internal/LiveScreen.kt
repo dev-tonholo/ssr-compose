@@ -1,7 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.runtime.Composable
-import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
+import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
@@ -87,7 +87,7 @@ internal class LiveScreen(
         reads: WatchedReads,
         changes: Channel<Unit>,
     ): Nothing {
-        var lastRead: ScreenRead? = null
+        val numbering = FrameNumbering(revisions = revisions)
         while (true) {
             scene.render()
             val read = reads.read {
@@ -101,8 +101,7 @@ internal class LiveScreen(
                     )
                 }
             }
-            if (read != lastRead) send(read.toFrame())
-            lastRead = read
+            numbering.frameToSend(read = read)?.let { frame -> send(element = frame) }
             awaitWork(changes = changes) { reads.haveChanged || scene.hasInvalidations() }
         }
     }
@@ -115,10 +114,5 @@ internal class LiveScreen(
 
     private fun Channel<Unit>.dropLeftoverSignal() {
         tryReceive()
-    }
-
-    private fun ScreenRead.toFrame(): ScreenFrame = when (this) {
-        is ScreenRead.Document -> ScreenFrame.Sent(revision = revisions.next(), document = document)
-        is ScreenRead.NotSendable -> ScreenFrame.NotSendable(reason = reason)
     }
 }
