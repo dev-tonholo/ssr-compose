@@ -24,6 +24,7 @@ internal data class SceneSpec(
     val fontScaleCurve: () -> FontScaleCurve = { linearCurve(scale = density.fontScale) },
     val fontScale: () -> Float = { density.fontScale },
     val dispatcher: CoroutineContext = Dispatchers.Unconfined,
+    val onInvalidated: () -> Unit = {},
 )
 
 internal fun openTestScene(spec: SceneSpec, content: @Composable () -> Unit): ScreenScene = ScreenScene(
@@ -35,6 +36,7 @@ internal fun openTestScene(spec: SceneSpec, content: @Composable () -> Unit): Sc
     ),
     coroutineContext = spec.dispatcher,
     readScaledTextScene = { ScaledTextScene(curve = spec.fontScaleCurve(), fontScale = spec.fontScale()) },
+    onInvalidated = spec.onInvalidated,
 ).apply { setContent(content = content) }
 
 internal fun <T> withRenderedScene(

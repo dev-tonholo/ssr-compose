@@ -8,6 +8,7 @@ import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.producer.internal.PlacedNode
 import dev.tonholo.ssrcompose.producer.internal.ScreenApplier
+import dev.tonholo.ssrcompose.producer.internal.hole.withoutOmitted
 
 /**
  * Places one component of a catalog. A bridge function calls this with its own catalog version.
@@ -53,8 +54,4 @@ private fun PlacedSlot(name: String, content: @Composable () -> Unit) {
         update = {},
         content = { content() },
     )
-}
-
-private fun <V : Any> Map<String, V?>.withoutOmitted(): Map<String, V> = buildMap {
-    this@withoutOmitted.forEach { (key, value) -> if (value != null) put(key, value) }
 }
