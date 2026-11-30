@@ -222,13 +222,13 @@ A sealed type. Every case has `id` (an `Int`, unique in the document, the produc
 | `Text` | `text`, `style` (`TextStyleSpec`), `maxLines` (at least 1, optional), `overflow` (`Clip` or `Ellipsis`), `click`, `semantics` |
 | `Scroll` | `orientation` (`Vertical` or `Horizontal`), `contentWidth`, `contentHeight`, `children` |
 | `Switcher` | `selected` (the variant the producer laid the screen out with; the box is its size), `largestWidth`, `largestHeight` (the size of the largest variant), `variants`: 2 to 16 lists of `DocumentNode` |
-| `Component` | `name`, `values` (`Map<String, DataValue>`), `callbacks` (`Map<String, ActionId>`), `slots` (`Map<String, SlotContent>`), `maxWidth`, `maxHeight` (null when unbounded). `width` and `height` are the size the device last reported, or 0. |
+| `Component` | `name`, `values` (`Map<String, DataValue>`), `callbacks` (`Map<String, ActionId>`), `slots` (`Map<String, SlotContent>`), the constraints the producer measured it with: `minWidth`, `minHeight` (0 by default) and `maxWidth`, `maxHeight` (null when unbounded), each minimum at most its maximum, and `measured` (true by default; false while the producer holds no report for what it shows now). `width` and `height` are the size the device last reported, within those constraints, or the minimum. |
 
-A parameter the screen did not give is absent from `values`, `callbacks` and `slots`, and the app's composable uses its own default. The consumer reads a `Component` through `PlacedComponentScope`, its own type in `consumer`. There is no separate `PlacedComponent` wire type any more.
+A parameter the screen did not give is absent from `values`, `callbacks` and `slots`, and the app's composable uses its own default. The consumer reads a `Component` through `PlacedComponentScope`, its own type in `consumer`. There is no `PlacedComponent` type any more, on the wire or in `core` (T125).
 
 ### SlotContent (`core`, on the wire)
 
-`width`, `height` and `nodes` (a list of `DocumentNode`, any case, positioned from the slot's top-left corner). The producer lays it out in the space the device reported for the slot.
+`width`, `height`, `nodes` (a list of `DocumentNode`, any case, positioned from the slot's top-left corner) and `space` (a `SlotSpace`, absent when the device reported none). The producer lays it out in the space the device reported for the slot, and `space` repeats that space. A slot given but not laid out yet, or one the app does not show, is sent with no nodes and no `space` ([ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md)).
 
 ### Document values (`core`, on the wire)
 
@@ -238,9 +238,9 @@ A parameter the screen did not give is absent from `values`, `callbacks` and `sl
 - `NodeSemantics`: `description`, `heading`, `role`, each optional.
 - `TextStyleSpec`: `family` (a family name from the session's font bundle, absent for the default family, the bundled Roboto; the producer refuses a server text that names no family), `size` in sp (above 0, at most 1,000), `weight` (1 to 1,000), `italic` (the producer only sends a weight and italic its family has a file for, [ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md)), `color`, `lineHeight` in sp (optional, above 0, at most 1,000), `align` (`Start`, `Center`, `End`, `Justify`).
 - `Viewport`: `width` and `height` in dp, each above 0 and at most 100,000.
-- `Measurement`: `id`, `width`, `height`, `slots` (slot name to `SlotSpace`: `maxWidth`, `maxHeight`, null when unbounded). At most 118 slots, each name at most 64 characters. A `ComponentMeasured` holds at most one per app component and at most 10,000 ([contracts/messages.md](contracts/messages.md#rules), rule 5a).
+- `Measurement`: `id`, `width`, `height`, `slots` (the name of each slot the app shows, to its `SlotSpace`: `minWidth` and `minHeight`, 0 by default, and `maxWidth` and `maxHeight`, null when unbounded, each minimum at most its maximum). At most 118 slots, each name at most 64 characters. A `ComponentMeasured` holds at most one per app component, at most 10,000, and at most 10,000 slot spaces in all ([contracts/messages.md](contracts/messages.md#rules), rule 5a).
 
-Rules checked while decoding, so a document that breaks one is unreadable: sizes finite and not negative, positions finite and within 100,000 dp either way (a position can be negative, where Compose placed a node past its parent's top or left edge), ids unique, a `Local` click names a switcher and a variant the document has, a switcher's `selected` variant exists, and its largest size is at least each variant's box. See [contracts/messages.md](contracts/messages.md#rules), rule 3a.
+Rules checked while decoding, so a document that breaks one is unreadable: sizes finite and not negative, a component's or a slot space's minimum at most its maximum, positions finite and within 100,000 dp either way (a position can be negative, where Compose placed a node past its parent's top or left edge), ids unique, a `Local` click names a switcher and a variant the document has, a switcher's `selected` variant exists, and its largest size is at least each variant's box. See [contracts/messages.md](contracts/messages.md#rules), rule 3a.
 
 ### Hole and reader (`producer`, internal)
 
@@ -253,9 +253,10 @@ The producer no longer builds its own node tree. Each open screen lives in a Com
 | `values` | `Map<String, DataValue>` in parameter order; `null` entries given to `ConsumerComponent` are dropped (omitted optional parameters), while `DataValue.None` entries are kept |
 | `callbacks` | the non-null callbacks given to `ConsumerComponent` (until T065/T067 introduces `Callback`, held as `actions: Map<String, RemoteAction1<String>>`) |
 | `size` | the size the device reported, as snapshot state, so a report lays the scene out again |
-| `slotSpaces` | the space the device reported for each slot, as snapshot state |
+| `slotSpaces` | the space the device reported for each slot it shows, as snapshot state |
+| `constraints` | the constraints of the hole's latest measure, sent as its minimum and maximum size |
 
-Each non-null slot given to `ConsumerComponent` is a child `Layout` with a slot semantics property, measured in its reported space. See [contracts/producer-api.md](contracts/producer-api.md#what-a-bridge-function-is).
+Each non-null slot given to `ConsumerComponent` is a child `Layout` with a slot semantics property, composed at once and measured in its reported space, or within the hole's own maximum before one. `size` and `slotSpaces` live in the composition and go with the hole. The open screen keeps, per component of its latest document, the component's input and the revision it first appeared in, to decide staleness and pending ([research.md R20, "T125, app components as holes (#194)"](research.md#t125-app-components-as-holes-194)). See [contracts/producer-api.md](contracts/producer-api.md#what-a-bridge-function-is).
 
 ### Callback (`producer`)
 
@@ -318,8 +319,10 @@ Connected -> Accepted -> Open(screen) -> Closed
 | Open | `FontVersionChanged` with a font version the producer holds | Open | the session's fonts switch to that bundle, the screen is laid out again with its state kept, and sent naming the new `fontVersion` |
 | Open or Accepted | `FontVersionChanged` with a font version the producer does not hold | Refused | `Refused` with the kind "font version not supported" is sent and the session closes |
 | Open | a device change or a viewport change | Open | the scene's size, density, font scale or direction changes, the screen is laid out again and sent, state is kept |
-| Open | `ComponentMeasured` for the latest revision | Open | the reported sizes and slot spaces are written into the holes, the screen is laid out again and sent; it stays pending until every app component has a reported size and every slot a reported space; once all are measured, sizes that keep changing stop after the measuring round limit for one change, the latest reported sizes are sent, not pending, and `onLayoutNotSettled` is called |
-| Open | `ComponentMeasured` for an older revision | Open | ignored |
+| Open | `ComponentMeasured` | Open | each measurement for a component that has not changed since the revision the message names is written into its hole, and the screen is laid out again and sent; it stays pending while a component it shows has no report for what it shows now; one change may take the deepest nesting of components plus the measuring round limit in rounds, after which the latest reported sizes are sent, not pending, `onLayoutNotSettled` is called, and later reports for components that have one are held until none has come for one second |
+| Open | `ComponentMeasured` naming a component that changed after its revision | Open | that measurement is ignored |
+| Open | `ComponentMeasured` naming an id that is not a component of the latest revision | Open | ignored; reported through `onMessageRefused` only when the message names the latest revision |
+| Open | a frame that cannot be decoded, or a `ComponentMeasured` or `ViewportChanged` that fails its checks | Open | refused, nothing is laid out, and `onMessageRefused` is called |
 | Open | `Switched` for a switcher of the open screen | Open | the switcher's selected variant becomes the one sent, the screen is laid out again and sent with the content around the switcher placed for it; counts against the trigger limit, and over it the latest variant of each switcher is kept and applied when the next second starts, never dropped |
 | Open | `Switched` for a switcher the screen no longer has, or a variant it does not have | Open | ignored or refused, and reported |
 | Open | `ComponentMeasured` or `ViewportChanged` over their own limit (30 per second by default) | Open | nothing is dropped: the latest size of each component and the latest viewport are kept and applied when the next second starts |
