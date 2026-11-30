@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.core.document
 
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.internal.requireMinWithinMax
 import dev.tonholo.ssrcompose.core.document.internal.requirePlacement
 import dev.tonholo.ssrcompose.core.document.internal.requireSize
 import dev.tonholo.ssrcompose.core.document.internal.requireSwitcherSizes
@@ -126,8 +127,13 @@ public sealed interface DocumentNode {
     }
 
     /**
-     * An app component, drawn by the app within [maxWidth] by [maxHeight] (null when unbounded). Its size is the one
-     * the device last reported, or 0 before that. A parameter the screen did not give is absent from the maps.
+     * An app component, measured by the app from [minWidth] by [minHeight] to [maxWidth] by [maxHeight] (a null
+     * maximum is unbounded). Its size is the one the device last reported, kept within those, or the minimum before
+     * that. [measured] is false while the producer holds no report for what the component shows now. A parameter the
+     * screen did not give is absent from the maps.
+     *
+     * @throws IllegalArgumentException when a minimum or maximum is not finite or negative, or a minimum is above its
+     * maximum.
      */
     @Serializable
     @SerialName("Component")
@@ -143,11 +149,18 @@ public sealed interface DocumentNode {
         val values: Map<String, DataValue> = emptyMap(),
         val callbacks: Map<String, ActionId> = emptyMap(),
         val slots: Map<String, SlotContent> = emptyMap(),
+        val minWidth: Float = 0f,
+        val minHeight: Float = 0f,
+        val measured: Boolean = true,
     ) : DocumentNode {
         init {
             requirePlacement(node = this)
             maxWidth?.let { requireSize(value = it, what = "max width") }
             maxHeight?.let { requireSize(value = it, what = "max height") }
+            requireSize(value = minWidth, what = "min width")
+            requireSize(value = minHeight, what = "min height")
+            requireMinWithinMax(min = minWidth, max = maxWidth, what = "min width")
+            requireMinWithinMax(min = minHeight, max = maxHeight, what = "min height")
         }
     }
 }

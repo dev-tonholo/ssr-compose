@@ -15,6 +15,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentFrames.with
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import kotlin.reflect.KClass
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,6 +43,8 @@ class DocumentRulesTest {
             screen(scroll(id = 2).with(key = "contentHeight", value = NEGATIVE)),
             screen(component(id = 2).with(key = "maxWidth", value = NEGATIVE)),
             screen(component(id = 2).with(key = "maxHeight", value = NEGATIVE)),
+            screen(component(id = 2).with(key = "minWidth", value = NEGATIVE)),
+            screen(component(id = 2).with(key = "minHeight", value = NEGATIVE)),
             screen(component(id = 2, slots = mapOf("content" to emptySlot.with(key = "width", value = NEGATIVE)))),
             screen(component(id = 2, slots = mapOf("content" to emptySlot.with(key = "height", value = NEGATIVE)))),
             screen(box(id = 2).with(key = "decoration", value = roundedDecoration(radius = NEGATIVE, borderWidth = 1))),
@@ -93,6 +96,22 @@ class DocumentRulesTest {
 
         // Assert
         assertEquals(expected = sizes.map { IllegalArgumentException::class }, actual = actual)
+    }
+
+    @Test
+    fun `given a non-finite component minimum under no maximum, when a node is built, then it is rejected`() {
+        // Arrange
+        val infinite = Float.POSITIVE_INFINITY
+        val minimums = listOf(infinite to 0f, 0f to infinite)
+
+        // Act
+        val actual = minimums.map { (minWidth, minHeight) ->
+            runCatching { unboundedComponentNode(minWidth = minWidth, minHeight = minHeight) }
+                .exceptionOrNull()?.let { it::class }
+        }
+
+        // Assert
+        assertEquals(expected = minimums.map { IllegalArgumentException::class }, actual = actual)
     }
 
     @Test
@@ -308,6 +327,61 @@ class DocumentRulesTest {
         assertEquals(expected = frames.map { null }, actual = actual)
     }
 
+    @Test
+    fun `given component minimums at their max or under no max, when decoded, then they are read`() {
+        // Arrange
+        val frames = listOf(
+            screen(
+                component(id = 2).with(key = "maxHeight", value = NODE_SIZE)
+                    .with(key = "minWidth", value = NODE_SIZE)
+                    .with(key = "minHeight", value = NODE_SIZE),
+            ),
+            screen(
+                component(id = 2).withUnbounded(key = "maxWidth")
+                    .with(key = "minWidth", value = NODE_SIZE)
+                    .with(key = "minHeight", value = NODE_SIZE),
+            ),
+        )
+
+        // Act
+        val actual = failuresOf(frames = frames)
+
+        // Assert
+        assertEquals(expected = frames.map { null }, actual = actual)
+    }
+
+    @Test
+    fun `given a component min width above its max width, when decoded, then only a decoding error is thrown`() {
+        // Arrange
+        val frames = listOf(screen(component(id = 2).with(key = "minWidth", value = NODE_SIZE + STEP)))
+
+        // Act
+        val actual = failuresOf(frames = frames)
+
+        // Assert
+        assertEquals(expected = allRefused(frames = frames), actual = actual)
+    }
+
+    @Test
+    fun `given a component min height above its max height, when decoded, then only a decoding error is thrown`() {
+        // Arrange
+        val frames = listOf(
+            screen(
+                component(id = 2).withUnbounded(key = "maxWidth")
+                    .with(key = "maxHeight", value = NODE_SIZE)
+                    .with(key = "minHeight", value = NODE_SIZE + STEP),
+            ),
+        )
+
+        // Act
+        val actual = failuresOf(frames = frames)
+
+        // Assert
+        assertEquals(expected = allRefused(frames = frames), actual = actual)
+    }
+
+    private fun JsonObject.withUnbounded(key: String): JsonObject = with(key = key, value = JsonNull)
+
     private fun textNode(width: Float, x: Float) = DocumentNode.Text(
         id = 2,
         x = x,
@@ -316,6 +390,19 @@ class DocumentRulesTest {
         height = 1f,
         text = "Hi",
         style = TextStyleSpec(size = 14f, weight = 400, color = DocumentColor(argb = 0xFF000000u)),
+    )
+
+    private fun unboundedComponentNode(minWidth: Float, minHeight: Float) = DocumentNode.Component(
+        id = 2,
+        x = 0f,
+        y = 0f,
+        width = 1f,
+        height = 1f,
+        minWidth = minWidth,
+        minHeight = minHeight,
+        maxWidth = null,
+        maxHeight = null,
+        name = "Card",
     )
 
     private fun switcherNode(largestWidth: Float, largestHeight: Float) = DocumentNode.Switcher(
