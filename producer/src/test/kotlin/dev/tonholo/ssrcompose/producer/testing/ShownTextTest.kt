@@ -53,7 +53,7 @@ class ShownTextTest {
             variants = listOf(listOf(textNode(id = 2, text = VISIBLE)), listOf(textNode(id = 3, text = HIDDEN))),
         )
         val root = DocumentNode.Box(id = 0, x = 0f, y = 0f, width = SIDE, height = SIDE, children = listOf(switcher))
-        return ScreenFrame.Sent(revision = 1, document = ScreenDocument(root = root))
+        return ScreenFrame.Sent(revision = 1, document = ScreenDocument(root = root), pending = false)
     }
 
     private fun textNode(id: Int, text: String) = DocumentNode.Text(
