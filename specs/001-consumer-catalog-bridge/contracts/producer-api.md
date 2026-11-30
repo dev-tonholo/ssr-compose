@@ -81,7 +81,7 @@ Server content:
 App components through the bridge:
 
 - Choice enums live in a subpackage of the bridge package named after the server module, `<bridgePackage>.<moduleSegment>.<ChoiceName>` (above, `server`), and are `internal` to that module ([ADR 0010](../../../docs/adr/0010-per-module-choice-enums-in-bridge-subpackage.md), [research.md R18](../research.md#r18-server-bridge-kinds-choice-enums-and-consumercomponent-t048-design)). A screen's `main` and `test` compilations share the same import and enum types.
-- Because the catalog collapses `Int` and `Long` into `whole`, and `Float` and `Double` into `decimal`, bridge parameters use `Long` for whole numbers and `Double` for decimal numbers. List parameters use `List<String>`, `List<Long>`, `List<Double>`, `List<Boolean>` or `List<<ChoiceEnum>>`.
+- Because the catalog collapses `Int` and `Long` into `whole`, and `Float` and `Double` into `decimal`, bridge parameters use `Long` for whole numbers and `Double` for decimal numbers. List parameters use `ImmutableList<String>`, `ImmutableList<Long>`, `ImmutableList<Double>`, `ImmutableList<Boolean>` or `ImmutableList<<ChoiceEnum>>` from kotlinx-collections-immutable, so Compose sees them as stable ([ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)).
 - State held with `remember` lives on the server, in that app's session, and is gone when the session ends.
 - A lambda that throws changes nothing: what it wrote is thrown away, the screen stays as it was, and `onActionFailed` is called.
 - `onPayClick = { ... }` is a `RemoteAction0`. It runs on the server when the user taps. A callback that carries a scan result is a `RemoteAction1<ByteArray>`. The pattern follows Kotlin's function types: `RemoteAction0`, `RemoteAction1<A>`, up to `RemoteAction4<A, B, C, D>`, one per number of arguments the app's callback has. There is no result type, because the app's callback returns at once and cannot wait for the server. Each is a function interface, so a lambda is enough.
@@ -125,13 +125,13 @@ Each one has no logic of its own. Its body is one call to `ConsumerComponent`, p
 public fun ConsumerComponent(
     catalogVersion: CatalogVersion,
     name: String,
-    values: Map<String, DataValue?> = emptyMap(),
-    callbacks: Map<String, Callback?> = emptyMap(),
-    slots: Map<String, (@Composable () -> Unit)?> = emptyMap(),
+    values: ImmutableMap<String, DataValue?> = persistentMapOf(),
+    callbacks: ImmutableMap<String, Callback?> = persistentMapOf(),
+    slots: ImmutableMap<String, (@Composable () -> Unit)?> = persistentMapOf(),
 )
 ```
 
-Before T065 introduces `Callback`, US1 uses a transitional `actions: Map<String, RemoteAction1<String>?> = emptyMap()` parameter in place of `callbacks` ([research.md R18](../research.md#2-interfaces-and-contracts)).
+Before T065 introduces `Callback`, US1 uses a transitional `actions: ImmutableMap<String, RemoteAction1<String>?> = persistentMapOf()` parameter in place of `callbacks` ([research.md R18](../research.md#2-interfaces-and-contracts)). Each map keeps its entries in the order given, so build it with `persistentMapOf` or `toImmutableMap()`, never a hash map. The maps are `ImmutableMap` so the call's parameters are stable ([research.md R21](../research.md#r21-immutable-collections-for-ui-inputs-294)).
 
 Example bridge function (compiler-generated bridges attach `@OptIn(InternalSsrComposeApi::class)` in FIR so server callers never need their own opt-in; a hand-written bridge writes `@OptIn(InternalSsrComposeApi::class)` itself):
 
@@ -140,24 +140,24 @@ Example bridge function (compiler-generated bridges attach `@OptIn(InternalSsrCo
 @Composable
 internal fun PaymentSection(
     title: String,
-    tags: List<String>? = null,
+    tags: ImmutableList<String>? = null,
     onPayClick: RemoteAction0,
     content: (@Composable () -> Unit)? = null,
 ) {
     ConsumerComponent(
         catalogVersion = CatalogVersion("3"),
         name = "PaymentSection",
-        values = mapOf(
+        values = persistentMapOf(
             "title" to DataValue.Text(title),
             "tags" to tags?.let(::textListValue),
         ),
-        callbacks = mapOf("onPayClick" to Callback(arguments = emptyList(), convert = { { onPayClick() } })),
-        slots = mapOf("content" to content),
+        callbacks = persistentMapOf("onPayClick" to Callback(arguments = emptyList(), convert = { { onPayClick() } })),
+        slots = persistentMapOf("content" to content),
     )
 }
 ```
 
-For list parameters, `producer` provides five list-to-`DataValue.ListValue` helpers (`textListValue`, `wholeListValue`, `decimalListValue`, `flagListValue`, `choiceListValue`) marked with `@InternalSsrComposeApi` for generated and hand-written bridges. The full kind mapping table lives in [research.md R18](../research.md#parameter-kind-mapping).
+For list parameters, `producer` provides five list-to-`DataValue.ListValue` helpers (`textListValue`, `wholeListValue`, `decimalListValue`, `flagListValue`, `choiceListValue`) marked with `@InternalSsrComposeApi` for generated and hand-written bridges. Each takes a `List`, so an `ImmutableList` works, and gives a `DataValue.ListValue` whose `items` is an `ImmutableList`. The full kind mapping table lives in [research.md R18](../research.md#parameter-kind-mapping).
 
 ### What a bridge gives the producer for one callback
 
