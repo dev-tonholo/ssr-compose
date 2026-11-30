@@ -46,7 +46,8 @@ public sealed interface ConsumerMessage {
     /**
      * The sizes the device measured for the app components of the document of [revision].
      *
-     * @throws IllegalArgumentException when it holds more than 10,000 measurements or two for one component.
+     * @throws IllegalArgumentException when it holds more than 10,000 measurements, more than 10,000 slot spaces in
+     * all, or two measurements for one component.
      */
     @Serializable
     @SerialName("ComponentMeasured")
