@@ -5,17 +5,17 @@ import dev.tonholo.ssrcompose.consumer.PlacedValueException
 import dev.tonholo.ssrcompose.core.data.DataValue
 
 internal inline fun <reified V : DataValue> PlacedComponentScope.valueOrNull(name: String, expected: String): V? =
-    when (val value = placed.values[name]) {
+    when (val value = call.values[name]) {
         null, DataValue.None -> null
         is V -> value
         else -> failedRead(
-            problem = wrongKind(component = placed.name, parameter = name, expected = expected, found = value),
+            problem = wrongKind(component = call.name, parameter = name, expected = expected, found = value),
             standIn = null,
         )
     }
 
 internal fun <T> PlacedComponentScope.absent(name: String, expected: String, standIn: T): T = failedRead(
-    problem = absentValue(component = placed.name, parameter = name, expected = expected),
+    problem = absentValue(component = call.name, parameter = name, expected = expected),
     standIn = standIn,
 )
 
@@ -29,10 +29,10 @@ internal fun PlacedComponentScope.choiceEntryOrNull(name: String): String? =
  */
 @PublishedApi
 internal fun <E : Enum<E>> PlacedComponentScope.absentChoice(name: String, entries: Array<E>): E {
-    val problem = absentValue(component = placed.name, parameter = name, expected = KindName.CHOICE)
+    val problem = absentValue(component = call.name, parameter = name, expected = KindName.CHOICE)
     val standIn = entries.firstOrNull()
     if (standIn == null) {
-        problems?.report(placed = placed)
+        problems?.report(call = call)
         throw problem
     }
     return failedRead(problem = problem, standIn = standIn)
@@ -45,13 +45,13 @@ internal fun <E : Enum<E>> PlacedComponentScope.entryOf(
     entries: Array<E>,
     enumName: String,
 ): E? = entries.firstOrNull { it.name == entry } ?: failedRead(
-    problem = unknownEntry(component = placed.name, parameter = name, entry = entry, enumName = enumName),
+    problem = unknownEntry(component = call.name, parameter = name, entry = entry, enumName = enumName),
     standIn = null,
 )
 
 /** Throws [problem] outside a session. Inside one, it reports the component and gives [standIn] to the binding. */
 internal fun <T> PlacedComponentScope.failedRead(problem: PlacedValueException, standIn: T): T {
     val reporter = problems ?: throw problem
-    reporter.report(placed = placed)
+    reporter.report(call = call)
     return standIn
 }

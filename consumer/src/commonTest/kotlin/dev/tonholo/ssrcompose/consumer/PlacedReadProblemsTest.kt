@@ -1,8 +1,8 @@
 package dev.tonholo.ssrcompose.consumer
 
+import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,15 +25,15 @@ private enum class NoEntries
 private class FakePlacedProblemReporter : PlacedProblemReporter {
     val components = mutableListOf<String>()
 
-    override fun report(placed: PlacedComponent) {
-        components += placed.name
+    override fun report(call: ComponentCall) {
+        components += call.name
     }
 }
 
 private fun sessionScope(
     reporter: PlacedProblemReporter,
     values: Map<String, DataValue> = emptyMap(),
-) = PlacedComponentScope(placed = PlacedComponent(name = COMPONENT, values = values), problems = reporter)
+) = PlacedComponentScope(call = ComponentCall(name = COMPONENT, values = values), problems = reporter)
 
 class PlacedReadProblemsTest {
     @Test

@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.PlacedComponentScope
+import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
 import dev.tonholo.ssrcompose.core.document.DocumentNode
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 
 /**
  * Draws the app component [node] with its binding from [bindings], or draws nothing when no binding has its name.
@@ -20,14 +20,14 @@ internal fun BoundComponent(
 ) {
     val binding = bindings.find(name = node.name)
     if (binding == null) {
-        reporter.report(placed = node.toPlacedComponent())
+        reporter.report(call = node.toComponentCall())
         return
     }
     val scope = remember(node, reporter) {
-        PlacedComponentScope(placed = node.toPlacedComponent(), problems = reporter)
+        PlacedComponentScope(call = node.toComponentCall(), problems = reporter)
     }
     binding(scope)
 }
 
-internal fun DocumentNode.Component.toPlacedComponent() =
-    PlacedComponent(name = name, values = values, callbacks = callbacks)
+internal fun DocumentNode.Component.toComponentCall(): ComponentCall =
+    ComponentCall(name = name, values = values, callbacks = callbacks, slotNames = slots.keys)

@@ -1,8 +1,8 @@
 package dev.tonholo.ssrcompose.consumer
 
+import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.testing.composeOnce
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -79,18 +79,18 @@ private val valueReads = listOf(
     ),
 )
 
-private fun <T> readFrom(placed: PlacedComponent, read: PlacedComponentScope.() -> T): Result<T> {
+private fun <T> readFrom(call: ComponentCall, read: PlacedComponentScope.() -> T): Result<T> {
     var result: Result<T>? = null
     val bindings = ComponentBindings {
-        bind(name = placed.name) { scope -> result = runCatching { scope.read() } }
+        bind(name = call.name) { scope -> result = runCatching { scope.read() } }
     }
-    val binding = assertNotNull(bindings.find(name = placed.name))
-    composeOnce { binding(PlacedComponentScope(placed = placed)) }
+    val binding = assertNotNull(actual = bindings.find(name = call.name))
+    composeOnce { binding(PlacedComponentScope(call = call)) }
     return assertNotNull(result)
 }
 
-private fun greetingWith(value: DataValue?): PlacedComponent =
-    PlacedComponent(name = GREETING, values = if (value == null) emptyMap() else mapOf(PARAMETER to value))
+private fun greetingWith(value: DataValue?): ComponentCall =
+    ComponentCall(name = GREETING, values = if (value == null) emptyMap() else mapOf(PARAMETER to value))
 
 class ComponentBindingsTest {
     @Test
@@ -101,11 +101,11 @@ class ComponentBindingsTest {
             bind(name = GREETING) { ran += GREETING }
             bind(name = PAYMENT_SECTION) { ran += PAYMENT_SECTION }
         }
-        val placed = PlacedComponent(name = GREETING)
+        val call = ComponentCall(name = GREETING)
 
         // Act
         val binding = assertNotNull(bindings.find(name = GREETING))
-        composeOnce { binding(PlacedComponentScope(placed = placed)) }
+        composeOnce { binding(PlacedComponentScope(call = call)) }
 
         // Assert
         assertEquals(expected = listOf(GREETING), actual = ran)
@@ -146,8 +146,8 @@ class ComponentBindingsTest {
         val placed = greetingWith(value = DataValue.Text(value = TEXT_VALUE))
 
         // Act
-        val strict = readFrom(placed = placed) { text(name = PARAMETER) }
-        val orNull = readFrom(placed = placed) { textOrNull(name = PARAMETER) }
+        val strict = readFrom(call = placed) { text(name = PARAMETER) }
+        val orNull = readFrom(call = placed) { textOrNull(name = PARAMETER) }
 
         // Assert
         assertEquals(expected = TEXT_VALUE, actual = strict.getOrThrow())
@@ -160,8 +160,8 @@ class ComponentBindingsTest {
         val placed = greetingWith(value = DataValue.WholeNumber(value = WHOLE_VALUE))
 
         // Act
-        val strict = readFrom(placed = placed) { whole(name = PARAMETER) }
-        val orNull = readFrom(placed = placed) { wholeOrNull(name = PARAMETER) }
+        val strict = readFrom(call = placed) { whole(name = PARAMETER) }
+        val orNull = readFrom(call = placed) { wholeOrNull(name = PARAMETER) }
 
         // Assert
         assertEquals(expected = WHOLE_VALUE, actual = strict.getOrThrow())
@@ -174,8 +174,8 @@ class ComponentBindingsTest {
         val placed = greetingWith(value = DataValue.DecimalNumber(value = DECIMAL_VALUE))
 
         // Act
-        val strict = readFrom(placed = placed) { decimal(name = PARAMETER) }
-        val orNull = readFrom(placed = placed) { decimalOrNull(name = PARAMETER) }
+        val strict = readFrom(call = placed) { decimal(name = PARAMETER) }
+        val orNull = readFrom(call = placed) { decimalOrNull(name = PARAMETER) }
 
         // Assert
         assertEquals(expected = DECIMAL_VALUE, actual = strict.getOrThrow())
@@ -189,8 +189,8 @@ class ComponentBindingsTest {
             val placed = greetingWith(value = DataValue.Flag(value = flag))
 
             // Act
-            val strict = readFrom(placed = placed) { flag(name = PARAMETER) }
-            val orNull = readFrom(placed = placed) { flagOrNull(name = PARAMETER) }
+            val strict = readFrom(call = placed) { flag(name = PARAMETER) }
+            val orNull = readFrom(call = placed) { flagOrNull(name = PARAMETER) }
 
             // Assert
             assertEquals(expected = flag, actual = strict.getOrThrow())
@@ -205,8 +205,8 @@ class ComponentBindingsTest {
             val placed = greetingWith(value = DataValue.Choice(entry = entry))
 
             // Act
-            val strict = readFrom(placed = placed) { choice<Style>(name = PARAMETER) }
-            val orNull = readFrom(placed = placed) { choiceOrNull<Style>(name = PARAMETER) }
+            val strict = readFrom(call = placed) { choice<Style>(name = PARAMETER) }
+            val orNull = readFrom(call = placed) { choiceOrNull<Style>(name = PARAMETER) }
 
             // Assert
             assertEquals(expected = expected, actual = strict.getOrThrow())
@@ -220,8 +220,8 @@ class ComponentBindingsTest {
         val placed = greetingWith(value = DataValue.Choice(entry = UNKNOWN_ENTRY))
 
         // Act
-        val strict = readFrom(placed = placed) { choice<Style>(name = PARAMETER) }
-        val orNull = readFrom(placed = placed) { choiceOrNull<Style>(name = PARAMETER) }
+        val strict = readFrom(call = placed) { choice<Style>(name = PARAMETER) }
+        val orNull = readFrom(call = placed) { choiceOrNull<Style>(name = PARAMETER) }
 
         // Assert
         listOf(strict, orNull).forEach { result ->
@@ -240,8 +240,8 @@ class ComponentBindingsTest {
         val placed = greetingWith(value = DataValue.ListValue(items = items))
 
         // Act
-        val strict = readFrom(placed = placed) { list(name = PARAMETER) }
-        val orNull = readFrom(placed = placed) { listOrNull(name = PARAMETER) }
+        val strict = readFrom(call = placed) { list(name = PARAMETER) }
+        val orNull = readFrom(call = placed) { listOrNull(name = PARAMETER) }
 
         // Assert
         assertEquals(expected = items, actual = strict.getOrThrow())
@@ -254,8 +254,8 @@ class ComponentBindingsTest {
         val placed = greetingWith(value = DataValue.ListValue(items = emptyList()))
 
         // Act
-        val strict = readFrom(placed = placed) { list(name = PARAMETER) }
-        val orNull = readFrom(placed = placed) { listOrNull(name = PARAMETER) }
+        val strict = readFrom(call = placed) { list(name = PARAMETER) }
+        val orNull = readFrom(call = placed) { listOrNull(name = PARAMETER) }
 
         // Assert
         assertEquals(expected = emptyList(), actual = strict.getOrThrow())
@@ -269,8 +269,8 @@ class ComponentBindingsTest {
 
         valueReads.forEach { read ->
             // Act
-            val strict = readFrom(placed = placed, read = read.strict)
-            val orNull = readFrom(placed = placed, read = read.orNull)
+            val strict = readFrom(call = placed, read = read.strict)
+            val orNull = readFrom(call = placed, read = read.orNull)
 
             // Assert
             val failure = assertIs<PlacedValueException>(value = strict.exceptionOrNull(), message = read.expectedKind)
@@ -286,8 +286,8 @@ class ComponentBindingsTest {
 
         valueReads.forEach { read ->
             // Act
-            val strict = readFrom(placed = placed, read = read.strict)
-            val orNull = readFrom(placed = placed, read = read.orNull)
+            val strict = readFrom(call = placed, read = read.strict)
+            val orNull = readFrom(call = placed, read = read.orNull)
 
             // Assert
             assertIs<PlacedValueException>(value = strict.exceptionOrNull(), message = read.expectedKind)
@@ -302,8 +302,8 @@ class ComponentBindingsTest {
             val placed = greetingWith(value = read.wrongValue)
 
             // Act
-            val strict = readFrom(placed = placed, read = read.strict)
-            val orNull = readFrom(placed = placed, read = read.orNull)
+            val strict = readFrom(call = placed, read = read.strict)
+            val orNull = readFrom(call = placed, read = read.orNull)
 
             // Assert
             listOf(strict, orNull).forEach { result ->
