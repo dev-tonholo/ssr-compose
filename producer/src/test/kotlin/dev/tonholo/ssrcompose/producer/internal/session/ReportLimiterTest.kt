@@ -1,7 +1,9 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -100,6 +102,51 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given the limit is used up, when several viewports arrive, then only the latest one comes out`() {
+        // Arrange
+        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
+
+        // Act
+        val atOnce = listOf(OTHER_HEIGHT, LATEST_HEIGHT).flatMap {
+            limiter.offer(message = viewportChanged(height = it))
+        }
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+        clock += WINDOW
+        val afterwards = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = atOnce)
+        assertEquals(
+            expected = listOf<LimitedReport>(LimitedReport.ViewportSet(viewport = viewport(height = LATEST_HEIGHT))),
+            actual = atNextWindow,
+        )
+        assertEquals(expected = emptyList(), actual = afterwards)
+    }
+
+    @Test
+    fun `given a held viewport, when a measurement is held after it, then both come out`() {
+        // Arrange
+        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+        val message = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT))
+
+        // Act
+        limiter.offer(message = message)
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(
+            expected = setOf(
+                LimitedReport.ViewportSet(viewport = viewport(height = LATEST_HEIGHT)),
+                reportOf(message = message),
+            ),
+            actual = atNextWindow.toSet(),
+        )
+    }
+
+    @Test
     fun `given the window ends during a call, when the next call comes, then the held reports are given out`() {
         // Arrange
         val steppingClock = SteppingTimeSource(clock = clock)
@@ -120,6 +167,10 @@ class ReportLimiterTest {
         assertEquals(expected = emptyList(), actual = duringTheCall)
         assertEquals(expected = listOf(reportOf(message = latest)), actual = atNextCall)
     }
+
+    private fun viewport(height: Float) = Viewport(width = WIDTH, height = height)
+
+    private fun viewportChanged(height: Float) = ViewportChanged(viewport = viewport(height = height))
 
     private fun measured(revision: Long, vararg components: Measurement) =
         ComponentMeasured(revision = revision, components = components.toList())
