@@ -31,7 +31,7 @@ internal class PlacedProblems {
     fun reporterFor(id: Int) = PlacedProblemReporter { placed -> failed[id] = placed }
 }
 
-private val DocumentNode.drawnChildren: List<DocumentNode>
+internal val DocumentNode.drawnChildren: List<DocumentNode>
     get() = when (this) {
         is DocumentNode.Box -> children
         is DocumentNode.Scroll -> children

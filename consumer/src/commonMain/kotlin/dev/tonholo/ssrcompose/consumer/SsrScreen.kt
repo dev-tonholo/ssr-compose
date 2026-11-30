@@ -8,7 +8,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -17,17 +16,21 @@ import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredComponent
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
 
 /**
@@ -69,6 +72,7 @@ public fun SsrScreen(
     }
     LaunchedEffect(session) { withContext(context = Dispatchers.Main.immediate) { session.run() } }
     val state by session.state.collectAsState()
+    val pending by session.pendingDocument.collectAsState()
 
     Box(modifier = modifier) {
         when (val current = state) {
@@ -76,7 +80,18 @@ public fun SsrScreen(
             is SessionState.Problem -> unavailable(current.problem, session::retry)
             is SessionState.Showing -> ShownScreen(
                 shown = current,
+                hasPending = pending != null,
                 bindings = bindings,
+                onReport = session::reportMeasurements,
+                onMismatch = session::reportMismatch,
+                onUnreadable = session::reportUnreadable,
+            )
+        }
+        pending?.let { currentPending ->
+            MeasuringDocument(
+                pending = currentPending,
+                bindings = bindings,
+                onReport = session::reportMeasurements,
                 onMismatch = session::reportMismatch,
                 onUnreadable = session::reportUnreadable,
             )
@@ -87,15 +102,24 @@ public fun SsrScreen(
 @Composable
 private fun ShownScreen(
     shown: SessionState.Showing,
+    hasPending: Boolean,
     bindings: ComponentBindings,
     modifier: Modifier = Modifier,
+    onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
     onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
     onUnreadable: (revision: Long) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val measurable = remember(shown.document, density) { shown.document.isMeasurableAt(density = density) }
     if (measurable) {
-        MeasurableScreen(shown = shown, bindings = bindings, onMismatch = onMismatch, modifier = modifier)
+        MeasurableScreen(
+            shown = shown,
+            hasPending = hasPending,
+            bindings = bindings,
+            onReport = onReport,
+            onMismatch = onMismatch,
+            modifier = modifier,
+        )
     } else {
         val latestOnUnreadable by rememberUpdatedState(newValue = onUnreadable)
         LaunchedEffect(shown) { latestOnUnreadable(shown.revision) }
@@ -105,24 +129,32 @@ private fun ShownScreen(
 @Composable
 private fun MeasurableScreen(
     shown: SessionState.Showing,
+    hasPending: Boolean,
     bindings: ComponentBindings,
+    onReport: (revision: Long, components: List<Measurement>) -> Unit,
     onMismatch: (revision: Long, component: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val problems = remember { PlacedProblems() }
-    val latestOnMismatch by rememberUpdatedState(newValue = onMismatch)
-    LaunchedEffect(problems, shown) {
-        snapshotFlow { problems.firstComponent(document = shown.document) }
-            .filterNotNull()
-            .collect { component -> latestOnMismatch(shown.revision, component) }
-    }
+    val collector = rememberDocumentCollector(
+        revision = shown.revision,
+        document = shown.document,
+        enabled = !hasPending,
+        onReport = onReport,
+    )
+    val problems = rememberPlacedProblems(
+        revision = shown.revision,
+        document = shown.document,
+        onMismatch = onMismatch,
+    )
     DrawnDocument(
         document = shown.document,
         fonts = rememberBundledFonts(),
         modifier = modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document),
     ) { node ->
         val reporter = remember(problems, node.id) { problems.reporterFor(id = node.id) }
-        BoundComponent(node = node, bindings = bindings, reporter = reporter)
+        MeasuredComponent(node = node, collector = collector) {
+            BoundComponent(node = node, bindings = bindings, reporter = reporter)
+        }
     }
 }
 
