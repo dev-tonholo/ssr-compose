@@ -29,6 +29,10 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         }
     }
 
+    fun dropViewport() {
+        heldViewport = null
+    }
+
     fun offer(message: ComponentMeasured): List<LimitedReport> =
         passOrMerge(report = LimitedReport.Measured(revision = message.revision, components = message.components)) {
             mergeMeasurements(revision = message.revision, components = message.components)
@@ -73,10 +77,11 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         return released
     }
 
-    private fun release(): List<LimitedReport> = listOfNotNull(releaseViewport()) + releaseMeasured()
-
-    private fun releaseViewport(): LimitedReport? =
-        heldViewport?.let { LimitedReport.ViewportSet(viewport = it) }.also { heldViewport = null }
+    private fun release(): List<LimitedReport> {
+        val viewport = heldViewport?.let { LimitedReport.ViewportSet(viewport = it) }
+        dropViewport()
+        return listOfNotNull(viewport) + releaseMeasured()
+    }
 
     private fun releaseMeasured(): List<LimitedReport> {
         val released = held.values
