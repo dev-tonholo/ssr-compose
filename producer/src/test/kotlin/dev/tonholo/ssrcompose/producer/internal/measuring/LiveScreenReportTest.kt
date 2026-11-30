@@ -12,6 +12,7 @@ import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.component
+import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
 import kotlin.test.Test
@@ -95,5 +96,5 @@ class LiveScreenReportTest {
         }
 
     private fun ScreenFrame.cardReport(name: String): Measurement =
-        Measurement(id = component(name = name).id, width = CARD_WIDTH_DP, height = CARD_HEIGHT_DP)
+        reportOf(name = name, width = CARD_WIDTH_DP, height = CARD_HEIGHT_DP)
 }

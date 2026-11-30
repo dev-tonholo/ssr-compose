@@ -52,6 +52,30 @@ class LiveScreenNotSendableTest {
             }
         }
 
+    @Test
+    fun `given a pending screen back from not sendable, when the revision sent before is reported, then it applies`() =
+        runTest {
+            // Arrange
+            var showImage by mutableStateOf(value = false)
+            val screen = testLiveScreen { CardAndMaybeAnImage(showImage = showImage) }
+
+            screen.frames().test {
+                val first = awaitItem()
+                showImage = true
+                awaitItem()
+                showImage = false
+                awaitItem()
+                val report = Measurement(id = first.component(name = CARD).id, width = WIDTH_DP, height = HEIGHT_DP)
+
+                // Act
+                screen.measured(revision = first.sent().revision, components = listOf(report))
+                val settled = awaitItem()
+
+                // Assert
+                assertFalse(actual = settled.sent().pending)
+            }
+        }
+
     @Composable
     private fun CardAndMaybeAnImage(showImage: Boolean) {
         ConsumerComponent(catalogVersion = CATALOG, name = CARD)
