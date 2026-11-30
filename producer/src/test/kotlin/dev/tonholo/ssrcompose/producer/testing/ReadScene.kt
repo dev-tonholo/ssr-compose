@@ -8,20 +8,36 @@ import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
+import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
+import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import kotlin.test.assertIs
 
 internal const val READ_DENSITY = 2f
+internal const val FIRST_MEASURING_CONTEXT = 0L
+
+/** What a live screen with no report answers about every component. */
+internal val noReports: (id: Int, input: ComponentInput) -> Boolean = { _, _ -> false }
 
 internal fun readSceneOf(
     spec: SceneSpec = SceneSpec(density = Density(density = READ_DENSITY)),
     content: @Composable () -> Unit,
 ): ScreenRead = withRenderedScene(spec = spec, content = content) { scene ->
-    scene.read { roots ->
-        readScreen(roots = roots, density = scene.density, fontScaleCurve = scene.fontScaleCurve)
-    }
+    scene.readWithNoReports()
 }
+
+/** Reads the rendered screen as a live screen reads one it has no report for. */
+internal fun ScreenScene.readWithNoReports(measuringContext: Long = FIRST_MEASURING_CONTEXT): ScreenRead =
+    read { roots ->
+        readScreen(
+            roots = roots,
+            density = density,
+            fontScaleCurve = fontScaleCurve,
+            measuringContext = measuringContext,
+            isMeasured = noReports,
+        )
+    }
 
 internal fun documentOf(
     spec: SceneSpec = SceneSpec(density = Density(density = READ_DENSITY)),

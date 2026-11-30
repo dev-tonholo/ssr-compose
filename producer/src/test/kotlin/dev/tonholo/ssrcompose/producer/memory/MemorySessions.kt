@@ -20,7 +20,9 @@ import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.withSceneLock
 import dev.tonholo.ssrcompose.producer.internal.text.LocalScaledTextScene
+import dev.tonholo.ssrcompose.producer.testing.FIRST_MEASURING_CONTEXT
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
+import dev.tonholo.ssrcompose.producer.testing.noReports
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -158,6 +160,8 @@ private fun readMemoryScreen(roots: List<SemanticsNode>): ScreenRead {
         roots = roots,
         density = memoryScreenSetup.density,
         fontScaleCurve = liveScaledTextScene()().curve,
+        measuringContext = FIRST_MEASURING_CONTEXT,
+        isMeasured = noReports,
     )
     check(read is ScreenRead.Document) { "The memory screen cannot be sent: $read" }
     return read

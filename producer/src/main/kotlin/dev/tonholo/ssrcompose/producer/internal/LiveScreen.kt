@@ -92,7 +92,13 @@ internal class LiveScreen(
             scene.render()
             val read = reads.read {
                 scene.read { roots ->
-                    readScreen(roots = roots, density = scene.density, fontScaleCurve = scene.fontScaleCurve)
+                    readScreen(
+                        roots = roots,
+                        density = scene.density,
+                        fontScaleCurve = scene.fontScaleCurve,
+                        measuringContext = 0L,
+                        isMeasured = { _, _ -> false },
+                    )
                 }
             }
             if (read != lastRead) send(read.toFrame())

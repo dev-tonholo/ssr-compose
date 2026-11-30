@@ -30,6 +30,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
+import dev.tonholo.ssrcompose.producer.testing.readWithNoReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import dev.tonholo.ssrcompose.producer.testing.withoutIds
@@ -210,15 +211,7 @@ class ScreenReaderHoleTest {
         }
 
         // Act
-        val read = withRenderedScene(spec = spec, content = content) { scene ->
-            scene.read { roots ->
-                readScreen(
-                    roots = roots,
-                    density = scene.density,
-                    fontScaleCurve = scene.fontScaleCurve,
-                )
-            }
-        }
+        val read = withRenderedScene(spec = spec, content = content) { scene -> scene.readWithNoReports() }
 
         // Assert
         val documentRead = assertIs<ScreenRead.Document>(value = read)
@@ -372,11 +365,7 @@ class ScreenReaderHoleTest {
                     hole = sectionHole,
                 )
             },
-            read = { scene ->
-                scene.read { roots ->
-                    readScreen(roots = roots, density = scene.density, fontScaleCurve = scene.fontScaleCurve)
-                }
-            },
+            read = { scene -> scene.readWithNoReports() },
         )
 
         // Assert
@@ -411,16 +400,7 @@ class ScreenReaderHoleTest {
             content = {
                 HoleLayout(catalogVersion = TEST_CATALOG, name = SECTION_NAME, hole = sectionHole)
             },
-            read = { scene ->
-                scene.read { roots ->
-                    readScreen(
-                        roots = roots,
-                        density = scene.density,
-                        fontScaleCurve = scene.fontScaleCurve,
-                        measuringContext = MEASURING_CONTEXT,
-                    )
-                }
-            },
+            read = { scene -> scene.readWithNoReports(measuringContext = MEASURING_CONTEXT) },
         )
 
         // Assert
@@ -459,13 +439,8 @@ class ScreenReaderHoleTest {
 
     private fun ScreenScene.readComponentInput(
         hole: ComponentHole,
-    ): ComponentInput = read { roots ->
-        val screenRead = readScreen(
-            roots = roots,
-            density = density,
-            fontScaleCurve = fontScaleCurve,
-        )
-        val document = assertIs<ScreenRead.Document>(value = screenRead)
-        document.components.single { it.hole == hole }.input
+    ): ComponentInput {
+        val document = assertIs<ScreenRead.Document>(value = readWithNoReports())
+        return document.components.single { it.hole == hole }.input
     }
 }
