@@ -33,8 +33,10 @@ import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 import dev.tonholo.ssrcompose.producer.internal.text.DEFAULT_FONT_SIZE_SP
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_HEIGHT_PX
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_WIDTH_PX
+import dev.tonholo.ssrcompose.producer.testing.FIRST_MEASURING_CONTEXT
 import dev.tonholo.ssrcompose.producer.testing.READ_DENSITY
 import dev.tonholo.ssrcompose.producer.testing.documentOf
+import dev.tonholo.ssrcompose.producer.testing.noReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import dev.tonholo.ssrcompose.producer.testing.withoutIds
@@ -86,7 +88,13 @@ class ScreenReaderTest {
         // Act
         val (expected, actual) = withRenderedScene(content = content) { scene ->
             scene.read { roots ->
-                val read = readScreen(roots = roots, density = scene.density, fontScaleCurve = scene.fontScaleCurve)
+                val read = readScreen(
+                    roots = roots,
+                    density = scene.density,
+                    fontScaleCurve = scene.fontScaleCurve,
+                    measuringContext = FIRST_MEASURING_CONTEXT,
+                    isMeasured = noReports,
+                )
                 val document = assertIs<ScreenRead.Document>(value = read)
                 val root = roots.single()
                 listOf(root.id, root.children.single().id) to

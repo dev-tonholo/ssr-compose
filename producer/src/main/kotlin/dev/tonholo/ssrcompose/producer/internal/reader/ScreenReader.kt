@@ -30,8 +30,8 @@ internal fun readScreen(
     roots: List<SemanticsNode>,
     density: Density,
     fontScaleCurve: FontScaleCurve,
-    measuringContext: Long = 0L,
-    isMeasured: (id: Int, input: ComponentInput) -> Boolean = { _, _ -> false },
+    measuringContext: Long,
+    isMeasured: (id: Int, input: ComponentInput) -> Boolean,
 ): ScreenRead = try {
     val root = roots.singleOrNull() ?: refuse(reason = NotSendableReason.SeveralWindows)
     val reader = NodeReader(
