@@ -10,21 +10,37 @@ import kotlin.time.TimeSource
 
 private val WINDOW = 1.seconds
 
+private fun Measurement.keepingSlots(names: Set<String>): Measurement = copy(slots = slots.filterKeys { it in names })
+
 internal class ReportLimiter(private val perSecond: Int, private val clock: TimeSource) {
     private var windowStart: TimeMark? = null
     private var passedInWindow = 0
+    private var shownSlots = emptyMap<Int, Set<String>>()
     private val held = HashMap<Int, HeldMeasurement>()
     private var heldViewport: Viewport? = null
 
+    fun showing(components: Map<Int, Set<String>>) {
+        shownSlots = components
+    }
+
     fun offer(message: ComponentMeasured): List<LimitedReport> =
         passOrMerge(report = LimitedReport.Measured(revision = message.revision, components = message.components)) {
-            message.components.forEach { held[it.id] = HeldMeasurement(revision = message.revision, measurement = it) }
+            mergeMeasurements(revision = message.revision, components = message.components)
         }
 
     fun offer(message: ViewportChanged): List<LimitedReport> =
         passOrMerge(report = LimitedReport.ViewportSet(viewport = message.viewport)) {
             heldViewport = message.viewport
         }
+
+    private fun mergeMeasurements(revision: Long, components: List<Measurement>) {
+        components.forEach { reported ->
+            shownSlots[reported.id]?.let { names ->
+                val kept = reported.keepingSlots(names = names)
+                held[reported.id] = HeldMeasurement(revision = revision, measurement = kept)
+            }
+        }
+    }
 
     private inline fun passOrMerge(report: LimitedReport, merge: () -> Unit): List<LimitedReport> {
         val due = takeDue()

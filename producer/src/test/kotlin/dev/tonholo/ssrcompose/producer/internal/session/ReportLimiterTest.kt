@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
@@ -20,6 +21,7 @@ class ReportLimiterTest {
     @Test
     fun `given 31 messages in one window, when the next window starts, then the merged latest of each comes out`() {
         // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID, SECOND_ID))
         val withinLimit = List(MESSAGES_PER_SECOND) { index ->
             measured(revision = REVISION, size(id = FIRST_ID, height = index.toFloat()))
         }
@@ -52,6 +54,7 @@ class ReportLimiterTest {
     @Test
     fun `given a held value is overdue, when a new message arrives, then the held one comes out first`() {
         // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID))
         repeat(MESSAGES_PER_SECOND) {
             limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat())))
         }
@@ -127,6 +130,7 @@ class ReportLimiterTest {
     @Test
     fun `given the limit is used up, when two revisions name components, then each keeps its own revision`() {
         // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID, SECOND_ID))
         useUpTheLimit()
         val first = size(id = FIRST_ID, height = LATEST_HEIGHT)
         val second = size(id = SECOND_ID, height = OTHER_HEIGHT)
@@ -148,8 +152,167 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given a device naming new ids in every message, when the window ends, then only shown ids come out`() {
+        // Arrange
+        val shown = (1..SHOWN_COMPONENTS).toSet()
+        limiter.showing(components = shown.associateWith { emptySet() })
+        useUpTheLimit()
+        val named = (1..SHOWN_COMPONENTS * NAMED_PER_SHOWN).chunked(size = IDS_PER_MESSAGE)
+
+        // Act
+        named.forEach { ids ->
+            val components = ids.map { size(id = it, height = OTHER_HEIGHT) }
+            limiter.offer(message = ComponentMeasured(revision = REVISION, components = components))
+        }
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        val released = atNextWindow.filterIsInstance<LimitedReport.Measured>().flatMap { it.components }
+        assertEquals(expected = SHOWN_COMPONENTS, actual = released.size)
+        assertEquals(expected = shown, actual = released.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `given no screen was shown, when measurements arrive over the limit, then none is held`() {
+        // Arrange
+        useUpTheLimit()
+
+        // Act
+        limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT)))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = atNextWindow)
+    }
+
+    @Test
+    fun `given a component left the screen, when it is reported over the limit, then it is not held`() {
+        // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID, SECOND_ID))
+        limiter.showing(components = withoutSlots(FIRST_ID))
+        useUpTheLimit()
+
+        // Act
+        limiter.offer(message = measured(revision = REVISION, size(id = SECOND_ID, height = OTHER_HEIGHT)))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = atNextWindow)
+    }
+
+    @Test
+    fun `given a component is not shown, when it is reported within the limit, then the report passes whole`() {
+        // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID))
+        val message = measured(
+            revision = REVISION,
+            size(id = FIRST_ID, height = LATEST_HEIGHT).copy(slots = mapOf(UNNAMED_SLOT to SPACE)),
+            size(id = SECOND_ID, height = OTHER_HEIGHT),
+        )
+
+        // Act
+        val result = limiter.offer(message = message)
+
+        // Assert
+        assertEquals(expected = listOf(reportOf(message = message)), actual = result)
+    }
+
+    @Test
+    fun `given 10000 shown components with one slot each, when 118 slots are reported, then one each comes out`() {
+        // Arrange
+        val ids = (1..SHOWN_COMPONENTS).toList()
+        limiter.showing(components = ids.associateWith { setOf(STAYING_SLOT) })
+        useUpTheLimit()
+        val otherSlots = List(SLOTS_PER_COMPONENT - 1) { "other$it" }
+        val slots = (otherSlots + STAYING_SLOT).associateWith { SPACE }
+
+        // Act
+        ids.chunked(size = COMPONENTS_PER_FULL_MESSAGE).forEach { chunk ->
+            val components = chunk.map { size(id = it, height = OTHER_HEIGHT).copy(slots = slots) }
+            limiter.offer(message = ComponentMeasured(revision = REVISION, components = components))
+        }
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        val released = atNextWindow.filterIsInstance<LimitedReport.Measured>().flatMap { it.components }
+        val slotCount = released.sumOf { it.slots.size }
+        val slotNames = released.flatMap { it.slots.keys }.toSet()
+        assertEquals(expected = SHOWN_COMPONENTS, actual = slotCount)
+        assertEquals(expected = setOf(STAYING_SLOT), actual = slotNames)
+    }
+
+    @Test
+    fun `given a held viewport, when a frame without components is shown, then the viewport still comes out`() {
+        // Arrange
+        useUpTheLimit()
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+
+        // Act
+        limiter.showing(components = emptyMap())
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(
+            expected = listOf<LimitedReport>(LimitedReport.ViewportSet(viewport = viewport(height = LATEST_HEIGHT))),
+            actual = atNextWindow,
+        )
+    }
+
+    @Test
+    fun `given a slot left before the report, when it is reported over the limit, then it is not held`() {
+        // Arrange
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT, LEAVING_SLOT)))
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT)))
+        useUpTheLimit()
+        val measurement = size(id = FIRST_ID, height = LATEST_HEIGHT)
+
+        // Act
+        limiter.offer(message = measured(revision = REVISION, measurement.copy(slots = bothSlots())))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = stayingSlotOnly(measurement), actual = atNextWindow)
+    }
+
+    @Test
+    fun `given a slot named for another component, when it is reported over the limit, then it is not held`() {
+        // Arrange
+        limiter.showing(components = mapOf(FIRST_ID to setOf(STAYING_SLOT), SECOND_ID to setOf(LEAVING_SLOT)))
+        useUpTheLimit()
+        val measurement = size(id = FIRST_ID, height = LATEST_HEIGHT)
+
+        // Act
+        limiter.offer(message = measured(revision = REVISION, measurement.copy(slots = bothSlots())))
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = stayingSlotOnly(measurement), actual = atNextWindow)
+    }
+
+    @Test
+    fun `given the limit is used up, when a frame is shown, then the next message is still over the limit`() {
+        // Arrange
+        useUpTheLimit()
+
+        // Act
+        limiter.showing(components = emptyMap())
+        val atOnce = limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = atOnce)
+    }
+
+    @Test
     fun `given a held viewport, when a measurement is held after it, then both come out`() {
         // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID))
         useUpTheLimit()
         limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
         val message = measured(revision = REVISION, size(id = FIRST_ID, height = LATEST_HEIGHT))
@@ -170,10 +333,28 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given a component new in a later frame, when it is reported over the limit, then it is held`() {
+        // Arrange
+        limiter.showing(components = withoutSlots(FIRST_ID))
+        limiter.showing(components = withoutSlots(FIRST_ID, SECOND_ID))
+        useUpTheLimit()
+        val message = measured(revision = REVISION, size(id = SECOND_ID, height = OTHER_HEIGHT))
+
+        // Act
+        limiter.offer(message = message)
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = listOf(reportOf(message = message)), actual = atNextWindow)
+    }
+
+    @Test
     fun `given the window ends during a call, when the next call comes, then the held reports are given out`() {
         // Arrange
         val steppingClock = SteppingTimeSource(clock = clock)
         val limiter = ReportLimiter(perSecond = MESSAGES_PER_SECOND, clock = steppingClock)
+        limiter.showing(components = withoutSlots(FIRST_ID))
         repeat(MESSAGES_PER_SECOND) {
             limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat())))
         }
@@ -207,6 +388,17 @@ class ReportLimiterTest {
     private fun reportOf(message: ComponentMeasured): LimitedReport =
         LimitedReport.Measured(revision = message.revision, components = message.components)
 
+    private fun withoutSlots(vararg ids: Int): Map<Int, Set<String>> = ids.associate { it to emptySet() }
+
+    private fun bothSlots() = mapOf(STAYING_SLOT to SPACE, LEAVING_SLOT to SPACE)
+
+    private fun stayingSlotOnly(measurement: Measurement) = listOf<LimitedReport>(
+        LimitedReport.Measured(
+            revision = REVISION,
+            components = listOf(measurement.copy(slots = mapOf(STAYING_SLOT to SPACE))),
+        ),
+    )
+
     private class SteppingTimeSource(private val clock: TestTimeSource) : TimeSource {
         var stepPerReading = Duration.ZERO
 
@@ -224,10 +416,19 @@ class ReportLimiterTest {
         val TICK = 1.milliseconds
         const val REVISION = 5L
         const val NEXT_REVISION = 6L
+        const val SHOWN_COMPONENTS = 10_000
+        const val NAMED_PER_SHOWN = 10
+        const val IDS_PER_MESSAGE = 1_000
         const val FIRST_ID = 1
         const val SECOND_ID = 2
         const val WIDTH = 100f
         const val LATEST_HEIGHT = 500f
         const val OTHER_HEIGHT = 700f
+        const val SLOTS_PER_COMPONENT = 118
+        const val COMPONENTS_PER_FULL_MESSAGE = 84
+        const val STAYING_SLOT = "staying"
+        const val LEAVING_SLOT = "leaving"
+        const val UNNAMED_SLOT = "unnamed"
+        val SPACE = SlotSpace(maxWidth = WIDTH, maxHeight = null)
     }
 }
