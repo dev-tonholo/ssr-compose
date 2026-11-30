@@ -91,9 +91,9 @@ internal class ConsumerSession(
         documents.report(revision = revision, components = components)
     }
 
-    /** Ends the conversation as unreadable when the screen of [revision] is still shown. */
+    /** Ends the conversation as unreadable when [revision] is shown or pending. */
     fun reportUnreadable(revision: Long) {
-        if (documents.isShowing(revision = revision)) unreadableReports.trySend(element = revision)
+        if (documents.isHolding(revision = revision)) unreadableReports.trySend(element = revision)
     }
 
     suspend fun run(): Nothing {
@@ -135,12 +135,12 @@ internal class ConsumerSession(
         ending ?: ScreenProblem.ConnectionEnded
     }
 
-    /** A report for a screen that is no longer shown is dropped. */
+    /** A report for a screen that is neither shown nor pending is dropped. */
     private suspend fun endingOf(talking: Deferred<ScreenProblem?>): ScreenProblem? = select {
         talking.onAwait { problem -> problem }
         unreadableReports.onReceive { revision ->
-            val stillShown = documents.isShowing(revision = revision)
-            if (stillShown) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
+            val stillHeld = documents.isHolding(revision = revision)
+            if (stillHeld) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
         }
     }
 
