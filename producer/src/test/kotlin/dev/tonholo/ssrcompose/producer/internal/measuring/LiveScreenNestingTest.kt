@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -18,6 +20,8 @@ import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
+import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
+import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
 import dev.tonholo.ssrcompose.producer.testing.component
 import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.reportUnmeasured
@@ -27,7 +31,9 @@ import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
 import dev.tonholo.ssrcompose.producer.testing.unmeasuredNames
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 private const val SECTION = "Section"
@@ -52,6 +58,12 @@ private const val OUTER_SLOT_CONTENT_WIDTH_DP = 200
 private const val OUTER_SLOT_CONTENT_HEIGHT_DP = 100
 private const val MIDDLE_SLOT_CONTENT_WIDTH_DP = 100
 private const val MIDDLE_SLOT_CONTENT_HEIGHT_DP = 50
+private const val FIRST_SIBLING = "FirstSibling"
+private const val SECOND_SIBLING = "SecondSibling"
+private const val COLUMN_HEIGHT_DP = 200
+private const val SIBLING_WIDTH_DP = 100f
+private const val FIRST_SIBLING_HEIGHT_DP = 40f
+private const val SECOND_SIBLING_HEIGHT_DP = 30f
 private val CATALOG = CatalogVersion(value = "1.0.0")
 
 class LiveScreenNestingTest {
@@ -105,7 +117,8 @@ class LiveScreenNestingTest {
     fun `given components three slots deep, when each is reported, then the screen stays pending until the last`() =
         runTest {
             // Arrange
-            val screen = testLiveScreen { ThreeLevels() }
+            val observer = FakeMeasuringObserver()
+            val screen = testLiveScreen(options = LiveScreenTestOptions(measuringObserver = observer)) { ThreeLevels() }
 
             screen.frames().test {
                 val first = awaitItem()
@@ -133,6 +146,49 @@ class LiveScreenNestingTest {
                     actual = frames.map { frame -> frame.unmeasuredNames() },
                 )
                 assertEquals(expected = listOf(true, true, true, true, false), actual = frames.pendings())
+                assertEquals(expected = 0, actual = observer.layoutNotSettled)
+            }
+        }
+
+    @Test
+    fun `given a bounded column with two siblings, when both report at revision 1, then revision 3 settles`() =
+        runTest {
+            // Arrange
+            val observer = FakeMeasuringObserver()
+            val screen = testLiveScreen(options = LiveScreenTestOptions(measuringObserver = observer)) {
+                Column(modifier = Modifier.height(height = COLUMN_HEIGHT_DP.dp)) {
+                    ConsumerComponent(catalogVersion = CATALOG, name = FIRST_SIBLING)
+                    ConsumerComponent(catalogVersion = CATALOG, name = SECOND_SIBLING)
+                }
+            }
+
+            screen.frames().test {
+                val first = awaitItem()
+
+                // Act
+                screen.measured(
+                    revision = first.sent().revision,
+                    components = listOf(
+                        siblingReport(frame = first, name = FIRST_SIBLING, height = FIRST_SIBLING_HEIGHT_DP),
+                        siblingReport(frame = first, name = SECOND_SIBLING, height = SECOND_SIBLING_HEIGHT_DP),
+                    ),
+                )
+                val second = awaitItem()
+                screen.measured(
+                    revision = second.sent().revision,
+                    components = listOf(
+                        siblingReport(frame = second, name = SECOND_SIBLING, height = SECOND_SIBLING_HEIGHT_DP),
+                    ),
+                )
+                val third = awaitItem()
+
+                // Assert
+                assertTrue(actual = second.sent().pending)
+                assertTrue(actual = second.component(name = FIRST_SIBLING).measured)
+                assertFalse(actual = second.component(name = SECOND_SIBLING).measured)
+                assertFalse(actual = third.sent().pending)
+                assertEquals(expected = SETTLED_REVISION, actual = third.sent().revision)
+                assertEquals(expected = 0, actual = observer.layoutNotSettled)
             }
         }
 
@@ -207,6 +263,9 @@ class LiveScreenNestingTest {
         density = Density(density = EXAMPLE_DENSITY, fontScale = 1f),
         layoutDirection = LayoutDirection.Ltr,
     )
+
+    private fun siblingReport(frame: ScreenFrame, name: String, height: Float) =
+        frame.reportOf(name = name, width = SIBLING_WIDTH_DP, height = height)
 
     private fun List<ScreenFrame>.pendings(): List<Boolean> = map { frame -> frame.sent().pending }
 }
