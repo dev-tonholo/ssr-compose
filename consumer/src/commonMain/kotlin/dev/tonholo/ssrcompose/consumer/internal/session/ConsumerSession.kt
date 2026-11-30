@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.windowViewport
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
@@ -45,7 +46,7 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  *
  * [run] waits for a window size, opens a connection with [openConnection], introduces the app, opens [screen] and
  * publishes what the producer sends in [state]. It runs until its coroutine is cancelled, which closes the connection.
- * Decoding happens in [decodingContext], so a large screen does not hold up the caller's thread.
+ * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
  * [run] and the report and retry functions must be called on the main thread.
  */
 internal class ConsumerSession(
@@ -80,6 +81,14 @@ internal class ConsumerSession(
             val mismatch = SessionState.Problem(problem = ScreenProblem.Mismatch(component = component))
             documents.replace(next = mismatch)
         }
+    }
+
+    /**
+     * Sends the measured [components] of [revision], merged with others waiting, in at most 20 messages per second.
+     * Only the pending revision, else the shown one, is reported. What still waits when that changes is dropped.
+     */
+    fun reportMeasurements(revision: Long, components: List<Measurement>) {
+        documents.report(revision = revision, components = components)
     }
 
     /** Ends the conversation as unreadable when the screen of [revision] is still shown. */
@@ -199,6 +208,12 @@ internal class ConsumerSession(
             openScreen()
             scope.launchSending { followDevice() }
             scope.launchSending { answerRetries() }
+            scope.launchSending {
+                documents.sendReports { report ->
+                    val frame = withContext(context = decodingContext) { codec.encode(message = report) }
+                    connection.send(frame = frame)
+                }
+            }
         }
 
         private suspend fun openScreen() {

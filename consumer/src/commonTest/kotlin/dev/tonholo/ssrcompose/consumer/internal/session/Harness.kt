@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.Continuation
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.test.assertIs
@@ -28,6 +29,7 @@ internal class Harness(
     private val connections: MutableList<FakeConnection> = mutableListOf(FakeConnection()),
     private val openFailure: Throwable? = null,
     private val opening: Opening = Opening.AtOnce,
+    decodingContext: CoroutineContext = UnconfinedTestDispatcher(scheduler = scope.testScheduler),
 ) {
     enum class Opening { AtOnce, Cancellable, IgnoringCancellation }
 
@@ -54,7 +56,7 @@ internal class Harness(
             }
         },
         codec = MessageCodec.json(),
-        decodingContext = UnconfinedTestDispatcher(scheduler = scope.testScheduler),
+        decodingContext = decodingContext,
     )
     val connection: FakeConnection get() = connections.first()
 
