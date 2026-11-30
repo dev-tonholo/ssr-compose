@@ -113,6 +113,20 @@ internal class Harness(
     }
 }
 
+internal fun TestScope.acceptedHarness(): Harness {
+    val harness = Harness(scope = this)
+    harness.start()
+    runCurrent()
+    harness.accept()
+    return harness
+}
+
+internal fun TestScope.showingDocument(revision: Long): Harness =
+    acceptedHarness().also { harness -> harness.deliverScreen(revision = revision) }
+
+internal fun TestScope.holdingPending(revision: Long): Harness =
+    acceptedHarness().also { harness -> harness.deliverScreen(revision = revision, pending = true) }
+
 internal fun Harness.showing(): SessionState.Showing = assertIs<SessionState.Showing>(value = session.state.value)
 
 internal fun Harness.problem(): ScreenProblem = assertIs<SessionState.Problem>(value = session.state.value).problem

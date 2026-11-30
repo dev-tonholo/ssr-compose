@@ -25,7 +25,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
@@ -59,8 +57,11 @@ internal class ConsumerSession(
     private val codec: MessageCodec,
     private val decodingContext: CoroutineContext,
 ) {
-    val state: StateFlow<SessionState>
-        field = MutableStateFlow<SessionState>(SessionState.Connecting)
+    private val documents = SessionDocuments()
+    val state: StateFlow<SessionState> get() = documents.state
+
+    /** The latest pending screen, or null once a screen that is not pending, a problem or a new request replaces it. */
+    val pendingDocument: StateFlow<PendingDocument?> get() = documents.pending
 
     private val retries = Channel<Unit>(capacity = Channel.CONFLATED)
     private val unreadableReports = Channel<Long>(capacity = Channel.CONFLATED)
@@ -70,31 +71,28 @@ internal class ConsumerSession(
         retries.trySend(element = Unit)
     }
 
-    /** Replaces the screen of [revision] with a mismatch of [component]. A newer screen stays. */
+    /**
+     * Shows a mismatch of [component] when [revision] is shown or pending, which also drops a newer pending screen.
+     * For any other revision, nothing changes.
+     */
     fun reportMismatch(revision: Long, component: String) {
-        state.update { current ->
-            if (current is SessionState.Showing && current.revision == revision) {
-                SessionState.Problem(problem = ScreenProblem.Mismatch(component = component))
-            } else {
-                current
-            }
+        if (documents.isHolding(revision = revision)) {
+            val mismatch = SessionState.Problem(problem = ScreenProblem.Mismatch(component = component))
+            documents.replace(next = mismatch)
         }
     }
 
     /** Ends the conversation as unreadable when the screen of [revision] is still shown. */
     fun reportUnreadable(revision: Long) {
-        if (isShowing(revision = revision)) unreadableReports.trySend(element = revision)
+        if (documents.isShowing(revision = revision)) unreadableReports.trySend(element = revision)
     }
-
-    private fun isShowing(revision: Long): Boolean =
-        state.value.let { current -> current is SessionState.Showing && current.revision == revision }
 
     suspend fun run(): Nothing {
         while (true) {
-            state.update { SessionState.Connecting }
+            documents.replace(next = SessionState.Connecting)
             val device = devicesWithWindow().first()
             val ending = SessionState.Problem(problem = converse(device = device))
-            state.update { ending }
+            documents.replace(next = ending)
             retries.receive()
         }
     }
@@ -132,7 +130,8 @@ internal class ConsumerSession(
     private suspend fun endingOf(talking: Deferred<ScreenProblem?>): ScreenProblem? = select {
         talking.onAwait { problem -> problem }
         unreadableReports.onReceive { revision ->
-            if (isShowing(revision = revision)) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
+            val stillShown = documents.isShowing(revision = revision)
+            if (stillShown) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
         }
     }
 
@@ -220,7 +219,7 @@ internal class ConsumerSession(
         private suspend fun answerRetries() {
             while (true) {
                 retries.receive()
-                state.update { SessionState.Connecting }
+                documents.replace(next = SessionState.Connecting)
                 openScreen()
             }
         }
@@ -232,15 +231,18 @@ internal class ConsumerSession(
         }
 
         private fun onScreen(message: ProducerMessage.Screen) {
-            if (message.screen != screen || message.pending) return
-            val showing = SessionState.Showing(revision = message.revision, document = message.content)
-            state.update { showing }
+            if (message.screen != screen) return
+            if (message.pending) {
+                documents.holdAside(document = PendingDocument(revision = message.revision, document = message.content))
+                return
+            }
+            documents.replace(next = SessionState.Showing(revision = message.revision, document = message.content))
         }
 
         private fun onUnavailable(message: ProducerMessage.ScreenUnavailable) {
             if (message.screen != screen) return
             val unavailable = SessionState.Problem(problem = ScreenProblem.Unavailable(reason = message.reason))
-            state.update { unavailable }
+            documents.replace(next = unavailable)
         }
     }
 }
