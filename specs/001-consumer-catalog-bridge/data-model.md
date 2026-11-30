@@ -255,6 +255,7 @@ The producer no longer builds its own node tree. Each open screen lives in a Com
 | `size` | the size the device reported, as snapshot state, so a report lays the scene out again |
 | `slotSpaces` | the space the device reported for each slot it shows, as snapshot state |
 | `constraints` | the constraints of the hole's latest measure, sent as its minimum and maximum size |
+| `intrinsicsAsked` | whether a layout asked the hole for an intrinsic size; such a screen is not sent |
 
 Each non-null slot given to `ConsumerComponent` is a child `Layout` with a slot semantics property, composed at once and measured in its reported space, or within the hole's own maximum before one. `size` and `slotSpaces` live in the composition and go with the hole. The open screen keeps, per component of its latest document, the component's input and the revision it first appeared in, to decide staleness and pending ([research.md R20, "T125, app components as holes (#194)"](research.md#t125-app-components-as-holes-194)). See [contracts/producer-api.md](contracts/producer-api.md#what-a-bridge-function-is).
 
@@ -316,9 +317,9 @@ Connected -> Accepted -> Open(screen) -> Closed
 | Connected | an invalid introduction, an unserved catalog version, a font version the producer does not hold, a contract version not in `supportedContractVersions` (too old when below its highest version, gaps included; too new when above it), or any other message | Refused | `Refused` is sent and the session closes |
 | Accepted or Open | the app opens a name registered for its catalog version | Open | the open screen, if any, is disposed; the new one is composed and sent |
 | Accepted or Open | the app opens a name with no screen for its catalog version | Accepted | `ScreenUnavailable` is sent and reported |
-| Open | `FontVersionChanged` with a font version the producer holds | Open | the session's fonts switch to that bundle, the screen is laid out again with its state kept, and sent naming the new `fontVersion` |
+| Open | `FontVersionChanged` with a font version the producer holds | Open | the session's fonts switch to that bundle, the screen is laid out again with its state kept, and sent naming the new `fontVersion`; every earlier report becomes stale, so a screen with app components is pending until the device reports again |
 | Open or Accepted | `FontVersionChanged` with a font version the producer does not hold | Refused | `Refused` with the kind "font version not supported" is sent and the session closes |
-| Open | a device change or a viewport change | Open | the scene's size, density, font scale or direction changes, the screen is laid out again and sent, state is kept |
+| Open | a device change or a viewport change | Open | the scene's size, density, font scale or direction changes, the screen is laid out again and sent, state is kept; after a device change every earlier report becomes stale, so a screen with app components is pending until the device reports again |
 | Open | `ComponentMeasured` | Open | each measurement for a component that has not changed since the revision the message names is written into its hole, and the screen is laid out again and sent; it stays pending while a component it shows has no report for what it shows now; one change may take the deepest nesting of components plus the measuring round limit in rounds, after which the latest reported sizes are sent, not pending, `onLayoutNotSettled` is called, and later reports for components that have one are held until none has come for one second |
 | Open | `ComponentMeasured` naming a component that changed after its revision | Open | that measurement is ignored |
 | Open | `ComponentMeasured` naming an id that is not a component of the latest revision | Open | ignored; reported through `onMessageRefused` only when the message names the latest revision |
