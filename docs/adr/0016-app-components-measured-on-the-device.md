@@ -1,6 +1,6 @@
 # 0016. App components are measured on the device and reported to the producer
 
-- Status: Accepted. A replacement is proposed in [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md).
+- Status: Superseded by [0031](0031-app-components-measured-under-the-producers-constraints.md)
 - Date: 2026-11-20
 - Modules: `core`, `producer`, `consumer`
 
