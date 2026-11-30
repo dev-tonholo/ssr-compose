@@ -5,6 +5,10 @@ import dev.tonholo.ssrcompose.core.document.internal.requireMeasure
 import dev.tonholo.ssrcompose.core.document.internal.requireSlotSpaces
 import kotlinx.serialization.Serializable
 
+/** The largest width or height, in dp, that a [Measurement] or [SlotSpace] can carry. */
+@InternalSsrComposeApi
+public const val MAX_MEASUREMENT_DP: Float = 100_000f
+
 /**
  * The size in dp the device measured for the app component whose node id is [id], and the space it gives each slot.
  *
