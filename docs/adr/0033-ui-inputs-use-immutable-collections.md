@@ -40,8 +40,7 @@ Collections: option 1, `org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.
 Stability: option 2, `androidx.compose.runtime:runtime-annotation:1.12.1`, `api` in `core`.
 
 - It is the AndroidX runtime that `compose-multiplatform` 1.12.2 resolves to.
-- It is in AndroidX's atomic group, so in `producer` and `consumer` Gradle keeps it equal to the runtime there.
-- It moves with `compose-multiplatform`.
+- A person moves it with `compose-multiplatform`. Dependabot ignores it.
 
 Two rules apply to the `@Immutable` mark:
 
@@ -62,6 +61,7 @@ The wire format does not change. [research.md R21](../../specs/001-consumer-cata
 - Bad: a breaking change. A hand-written bridge, a binding that stores `placed.list(name)` as a `List`, and code that builds `DataValue.ListValue` all change.
 - Bad: a stable parameter is compared with `equals`. For a new document, each level compares its whole subtree, so a deep document costs more than an identity check. A scale test can measure it if it matters.
 - Bad: an Alpha library in public API. A 0.6 or 0.7 release can rename or remove API, and apps would see that change through ours.
+- Bad: the annotation version is a pin, which ADR 0027 avoids for other libraries tied to Compose. Core has no Compose to supply the version. A pin newer than the runtime that `compose-multiplatform` resolves to wins, and through AndroidX's atomic group it raises that runtime in `producer` and `consumer` with no warning. The Dependabot `ignore` entry stops automatic bumps. A person's bump is caught only in review.
 - Bad: `DataValue.Bytes` holds a `ByteArray`, which can change. It is marked with the rest of `DataValue`, and its KDoc says the array must not change after the value is made. It exists only as a callback argument.
 - Follow-up: T065 makes `Callback` stable, since it is a value of `ConsumerComponent`'s `callbacks` map.
 - Follow-up: the rule text in R21 goes into `.ai/rules/ui-compose.md` once the owner approves it.
