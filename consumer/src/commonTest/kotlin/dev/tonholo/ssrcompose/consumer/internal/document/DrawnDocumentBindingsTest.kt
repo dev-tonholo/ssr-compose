@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.PlacedComponentScope
+import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
@@ -18,7 +19,7 @@ import dev.tonholo.ssrcompose.consumer.textOrNull
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
+import dev.tonholo.ssrcompose.core.document.SlotContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -38,6 +39,7 @@ private const val FIRST_ITEM_ID = 2
 private const val LARGE_SCREEN_COMPONENTS = 10_000
 private const val CHANGED_INDEX = 4_321
 private const val CHANGED_BOX_OFFSET_DP = 16f
+private const val SLOT_NAME = "content"
 
 private val largeScreenReads = mutableListOf<String>()
 
@@ -120,8 +122,8 @@ class DrawnDocumentBindingsTest {
         val problems = PlacedProblems()
 
         // Act
-        problems.reporterFor(id = LOW_ID).report(placed = PlacedComponent(name = THIRD))
-        problems.reporterFor(id = HIGH_ID).report(placed = PlacedComponent(name = FIRST))
+        problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = THIRD))
+        problems.reporterFor(id = HIGH_ID).report(call = ComponentCall(name = FIRST))
 
         // Assert
         assertEquals(expected = FIRST, actual = problems.firstComponent(document = NESTED_BEFORE_A_LOWER_ID))
@@ -133,8 +135,8 @@ class DrawnDocumentBindingsTest {
         val problems = PlacedProblems()
 
         // Act
-        problems.reporterFor(id = HIGH_ID).report(placed = PlacedComponent(name = FIRST))
-        problems.reporterFor(id = LOW_ID).report(placed = PlacedComponent(name = THIRD))
+        problems.reporterFor(id = HIGH_ID).report(call = ComponentCall(name = FIRST))
+        problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = THIRD))
 
         // Assert
         assertEquals(expected = FIRST, actual = problems.firstComponent(document = NESTED_BEFORE_A_LOWER_ID))
@@ -181,6 +183,27 @@ class DrawnDocumentBindingsTest {
     }
 
     @Test
+    fun `given a failed component in a slot, when it reports, then it is the problem`() {
+        // Arrange
+        val problems = PlacedProblems()
+        val holder = componentNode(id = HOLDER_ID, name = FIRST).copy(
+            slots = mapOf(
+                SLOT_NAME to SlotContent(
+                    width = ROOT_SIDE_DP,
+                    height = ROOT_SIDE_DP,
+                    nodes = listOf(componentNode(id = LOW_ID, name = SECOND)),
+                ),
+            ),
+        )
+
+        // Act
+        problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = SECOND))
+
+        // Assert
+        assertEquals(expected = SECOND, actual = problems.firstComponent(document = documentOf(holder)))
+    }
+
+    @Test
     fun `given a component in a variant that is not selected, when it reports, then there is no problem`() {
         // Arrange
         val problems = PlacedProblems()
@@ -197,7 +220,7 @@ class DrawnDocumentBindingsTest {
         )
 
         // Act
-        problems.reporterFor(id = LOW_ID).report(placed = PlacedComponent(name = FIRST))
+        problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = FIRST))
 
         // Assert
         assertNull(actual = problems.firstComponent(document = documentOf(switcher)))

@@ -53,7 +53,7 @@ SsrScreen(
 
 ## Doing it by hand
 
-Everything the build creates on this side can be written by hand. A binding receives a `PlacedComponentScope`, the consumer's own type: it wraps core's `DocumentNode.Component` with the session, so `callback` can send a trigger and `slot` can draw the server-rendered content the producer laid out for that slot. An app with no marked composable passes `ComponentBindings {}`.
+Everything the build creates on this side can be written by hand. A binding receives a `PlacedComponentScope`, the consumer's own type: it wraps the consumer's internal `ComponentCall` (the component's name, values, callbacks and given slot names) with the session, so `callback` can send a trigger and `slot` can draw the server-rendered content the producer laid out for that slot. An app with no marked composable passes `ComponentBindings {}`.
 
 ```kotlin
 import dev.tonholo.ssrcompose.consumer.choiceOrNull

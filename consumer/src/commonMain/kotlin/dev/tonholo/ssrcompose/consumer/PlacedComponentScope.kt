@@ -1,12 +1,12 @@
 package dev.tonholo.ssrcompose.consumer
 
 import androidx.compose.runtime.Immutable
+import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.KindName
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
 import dev.tonholo.ssrcompose.consumer.internal.read.absent
 import dev.tonholo.ssrcompose.consumer.internal.read.absentChoice
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.core.message.PlacedComponent
 
 private const val TEXT_STAND_IN = ""
 private const val WHOLE_STAND_IN = 0L
@@ -33,7 +33,7 @@ private const val FLAG_STAND_IN = false
  */
 @Immutable
 public class PlacedComponentScope internal constructor(
-    internal val placed: PlacedComponent,
+    internal val call: ComponentCall,
     internal val problems: PlacedProblemReporter? = null,
 ) {
     /**
@@ -84,7 +84,7 @@ public class PlacedComponentScope internal constructor(
     public fun list(name: String): List<DataValue> =
         listOrNull(name = name) ?: absent(name = name, expected = KindName.LIST, standIn = emptyList())
 
-    override fun equals(other: Any?): Boolean = other is PlacedComponentScope && other.placed == placed
+    override fun equals(other: Any?): Boolean = other is PlacedComponentScope && other.call == call
 
-    override fun hashCode(): Int = placed.hashCode()
+    override fun hashCode(): Int = call.hashCode()
 }
