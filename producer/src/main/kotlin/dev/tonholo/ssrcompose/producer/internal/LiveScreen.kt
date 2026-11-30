@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEvent
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
+import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringRounds
 import dev.tonholo.ssrcompose.producer.internal.measuring.ReportApplier
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
@@ -15,10 +16,13 @@ import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
@@ -27,9 +31,11 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 
 private val FRAME_INTERVAL = 16.milliseconds
+private const val DEFAULT_MEASURING_ROUNDS = 4
 
 /**
  * One screen of one session, hosted in a scene while something collects [frames].
@@ -59,7 +65,12 @@ internal class LiveScreen(
     private val frameTime: FrameTimeSource = FrameTimeSource.Monotonic,
     private val framePause: suspend () -> Unit = { delay(FRAME_INTERVAL) },
     private val measuringObserver: MeasuringObserver = object : MeasuringObserver {},
+    private val measuringRounds: Int = DEFAULT_MEASURING_ROUNDS,
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
+    init {
+        require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
+    }
     private val events = Channel<MeasuringEvent>(capacity = Channel.UNLIMITED)
     private val measuringContext = AtomicLong()
 
@@ -125,8 +136,13 @@ internal class LiveScreen(
         changes: Channel<Unit>,
     ): Nothing {
         val records = ComponentRecords()
-        val numbering = FrameNumbering(revisions = revisions, records = records)
-        val applier = ReportApplier(records = records, observer = measuringObserver)
+        val rounds = MeasuringRounds(
+            limitOffset = measuringRounds,
+            clock = clock,
+            observer = measuringObserver,
+        )
+        val numbering = FrameNumbering(revisions = revisions, records = records, rounds = rounds)
+        val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds)
         while (true) {
             scene.render()
             val read = reads.readWatched(scene = scene, records = records)
@@ -136,6 +152,7 @@ internal class LiveScreen(
                 applyEvents = { arrived ->
                     applier.apply(events = arrived, density = scene.density, measuringContext = measuringContext.get())
                 },
+                untilHoldRelease = rounds::untilRelease,
                 hasOtherWork = { reads.haveChanged || scene.hasInvalidations() },
             )
         }
@@ -153,9 +170,11 @@ internal class LiveScreen(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun awaitWork(
         changes: Channel<Unit>,
         applyEvents: (List<MeasuringEvent>) -> Boolean,
+        untilHoldRelease: () -> Duration?,
         hasOtherWork: () -> Boolean,
     ) {
         changes.dropLeftoverSignal()
@@ -164,9 +183,11 @@ internal class LiveScreen(
         while (true) {
             val needsARead = applyEvents(listOfNotNull(element = received) + events.takeWaiting())
             if (needsARead || hasOtherWork()) return
+            val releaseAfter = untilHoldRelease()
             received = select {
                 changes.onReceive { null }
                 events.onReceive { event -> event }
+                if (releaseAfter != null) onTimeout(timeout = releaseAfter) { null }
             }
         }
     }

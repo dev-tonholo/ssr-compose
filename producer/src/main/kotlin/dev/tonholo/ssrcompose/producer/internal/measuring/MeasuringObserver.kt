@@ -13,4 +13,10 @@ internal interface MeasuringObserver {
      * was ignored on its own. Called once for a report that had any.
      */
     fun onMeasurementTooLarge() = Unit
+
+    /**
+     * Measuring rounds reached the limit before the layout settled. The screen sends the latest applied sizes as
+     * not pending and holds further reports until quiet.
+     */
+    fun onLayoutNotSettled() = Unit
 }

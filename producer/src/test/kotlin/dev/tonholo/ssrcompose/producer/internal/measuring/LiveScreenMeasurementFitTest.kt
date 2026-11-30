@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
+import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.component
 import dev.tonholo.ssrcompose.producer.testing.reportOf
@@ -131,7 +132,7 @@ class LiveScreenMeasurementFitTest {
         // Arrange
         val observer = FakeMeasuringObserver()
         val hole = ComponentHole()
-        val screen = testLiveScreen(setup = denseSetup(), measuringObserver = observer) { SectionWithSlot(hole = hole) }
+        val screen = testLiveScreen(setup = denseSetup(), options = LiveScreenTestOptions(measuringObserver = observer)) { SectionWithSlot(hole = hole) }
         val space = SlotSpace(maxWidth = WIDE_SPACE_THAT_FITS_DP, maxHeight = THIN_SPACE_HEIGHT_DP)
 
         screen.frames().test {
@@ -194,7 +195,7 @@ class LiveScreenMeasurementFitTest {
             var text by mutableStateOf(value = FIRST_TEXT)
             val observer = FakeMeasuringObserver()
             val hole = ComponentHole()
-            val screen = testLiveScreen(setup = denseSetup(), measuringObserver = observer) {
+            val screen = testLiveScreen(setup = denseSetup(), options = LiveScreenTestOptions(measuringObserver = observer)) {
                 SectionBesideAMatchingBoxInAScroll(hole = hole, text = text)
             }
 
@@ -227,7 +228,7 @@ class LiveScreenMeasurementFitTest {
             // Arrange
             val observer = FakeMeasuringObserver()
             val hole = ComponentHole()
-            val screen = testLiveScreen(setup = denseSetup(), measuringObserver = observer) {
+            val screen = testLiveScreen(setup = denseSetup(), options = LiveScreenTestOptions(measuringObserver = observer)) {
                 SectionBesideAMatchingBoxInAScroll(hole = hole, text = FIRST_TEXT)
             }
 
@@ -255,7 +256,7 @@ class LiveScreenMeasurementFitTest {
         // Arrange
         val clock = FakeFrameTimeSource()
         val hole = ComponentHole()
-        val screen = testLiveScreen(setup = denseSetup(), frameTime = clock) { SectionWithSlot(hole = hole) }
+        val screen = testLiveScreen(setup = denseSetup(), options = LiveScreenTestOptions(frameTime = clock)) { SectionWithSlot(hole = hole) }
 
         screen.frames().test {
             val first = awaitItem()
@@ -279,7 +280,7 @@ class LiveScreenMeasurementFitTest {
         runTest {
             // Arrange
             val observer = FakeMeasuringObserver()
-            val screen = testLiveScreen(setup = denseSetup(), measuringObserver = observer) {
+            val screen = testLiveScreen(setup = denseSetup(), options = LiveScreenTestOptions(measuringObserver = observer)) {
                 Box {
                     ConsumerComponent(catalogVersion = CATALOG, name = SECTION)
                     ConsumerComponent(catalogVersion = CATALOG, name = BADGE)
@@ -321,7 +322,7 @@ class LiveScreenMeasurementFitTest {
     ): ReportOutcome {
         val observer = FakeMeasuringObserver()
         val hole = ComponentHole()
-        val screen = testLiveScreen(setup = denseSetup(), measuringObserver = observer) {
+        val screen = testLiveScreen(setup = denseSetup(), options = LiveScreenTestOptions(measuringObserver = observer)) {
             SectionWithSlot(hole = hole)
         }
         var framesAfterTheReport = 0
