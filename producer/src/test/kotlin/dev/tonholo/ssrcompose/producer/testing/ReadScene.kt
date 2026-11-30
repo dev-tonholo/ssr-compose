@@ -37,5 +37,10 @@ internal fun DocumentNode.withoutIds(): DocumentNode = when (this) {
     is DocumentNode.Text -> copy(id = 0)
     is DocumentNode.Scroll -> copy(id = 0, children = children.map { it.withoutIds() })
     is DocumentNode.Switcher -> copy(id = 0, variants = variants.map { variant -> variant.map { it.withoutIds() } })
-    is DocumentNode.Component -> copy(id = 0)
+    is DocumentNode.Component -> copy(
+        id = 0,
+        slots = slots.mapValues { (_, slot) ->
+            slot.copy(nodes = slot.nodes.map { it.withoutIds() })
+        },
+    )
 }

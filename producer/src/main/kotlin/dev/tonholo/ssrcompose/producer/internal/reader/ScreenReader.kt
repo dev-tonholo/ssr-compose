@@ -5,10 +5,18 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.SlotContent
+import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
+import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHoleKey
+import dev.tonholo.ssrcompose.producer.internal.hole.HoleInfo
+import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
+
+private const val ROOT_SLOT_LEVEL = 1
 
 /**
  * Reads what a scene composed, measured and placed into a positioned document, from the unmerged semantics trees
@@ -22,24 +30,58 @@ internal fun readScreen(
     roots: List<SemanticsNode>,
     density: Density,
     fontScaleCurve: FontScaleCurve,
+    measuringContext: Long = 0L,
+    isMeasured: (id: Int, input: ComponentInput) -> Boolean = { _, _ -> false },
 ): ScreenRead = try {
     val root = roots.singleOrNull() ?: refuse(reason = NotSendableReason.SeveralWindows)
-    val reader = NodeReader(density = density, fontScaleCurve = fontScaleCurve)
-    ScreenRead.Document(document = ScreenDocument(root = reader.readRoot(root = root)))
+    val reader = NodeReader(
+        density = density,
+        fontScaleCurve = fontScaleCurve,
+        measuringContext = measuringContext,
+        isMeasured = isMeasured,
+    )
+    val rootBox = reader.readRoot(root = root)
+    ScreenRead.Document(
+        document = ScreenDocument(root = rootBox),
+        components = reader.components,
+    )
 } catch (refusal: NotSendableException) {
     ScreenRead.NotSendable(reason = refusal.reason)
 }
 
-private class NodeReader(private val density: Density, private val fontScaleCurve: FontScaleCurve) {
+private class NodeReader(
+    private val density: Density,
+    private val fontScaleCurve: FontScaleCurve,
+    private val measuringContext: Long,
+    private val isMeasured: (id: Int, input: ComponentInput) -> Boolean,
+) {
+    val components: MutableList<ReadComponent> = mutableListOf()
+
     fun readRoot(root: SemanticsNode): DocumentNode.Box {
         val box = root.ownBox()
-        return box.toBox(id = root.id, parent = box, children = readChildren(node = root, parent = box))
+        return box.toBox(
+            id = root.id,
+            parent = box,
+            children = readChildren(node = root, parent = box, level = ROOT_SLOT_LEVEL, inUnspacedSlot = false),
+        )
     }
 
-    private fun readChildren(node: SemanticsNode, parent: NodeBox): List<DocumentNode> =
-        node.children.flatMap { child -> read(node = child, parent = parent) }
+    private fun readChildren(
+        node: SemanticsNode,
+        parent: NodeBox,
+        level: Int,
+        inUnspacedSlot: Boolean,
+    ): List<DocumentNode> =
+        node.children.flatMap { child ->
+            read(node = child, parent = parent, level = level, inUnspacedSlot = inUnspacedSlot)
+        }
 
-    private fun read(node: SemanticsNode, parent: NodeBox): List<DocumentNode> {
+    private fun read(
+        node: SemanticsNode,
+        parent: NodeBox,
+        level: Int,
+        inUnspacedSlot: Boolean,
+    ): List<DocumentNode> {
         val modifiers = node.inspectedModifiers()
         node.refuseUnsupported(modifiers = modifiers)
         modifiers.refuseGraphicsLayers()
@@ -49,11 +91,126 @@ private class NodeReader(private val density: Density, private val fontScaleCurv
         node.refuseUnsupportedScrolls(scrolls = scrolls)
         val scroll = scrolls.singleOrNull()
         return when {
+            ComponentHoleKey in node.config -> listOf(
+                node.readComponentIn(parent = parent, level = level, inUnspacedSlot = inUnspacedSlot),
+            )
             SemanticsProperties.Text in node.config -> listOf(node.readTextIn(parent = parent, decorated = decorated))
-            scroll != null -> listOf(node.readScrollIn(parent = parent, scroll = scroll, decorated = decorated))
-            decorated != null || node.isSent() -> listOf(node.readBoxIn(parent = parent, decorated = decorated))
-            else -> readChildren(node = node, parent = parent)
+            scroll != null -> listOf(
+                node.readScrollIn(
+                    parent = parent,
+                    scroll = scroll,
+                    decorated = decorated,
+                    level = level,
+                    inUnspacedSlot = inUnspacedSlot,
+                ),
+            )
+            decorated != null || node.isSent() -> listOf(
+                node.readBoxIn(
+                    parent = parent,
+                    decorated = decorated,
+                    level = level,
+                    inUnspacedSlot = inUnspacedSlot,
+                ),
+            )
+            else -> readChildren(node = node, parent = parent, level = level, inUnspacedSlot = inUnspacedSlot)
         }
+    }
+
+    private fun SemanticsNode.readComponentIn(
+        parent: NodeBox,
+        level: Int,
+        inUnspacedSlot: Boolean,
+    ): DocumentNode.Component {
+        val info = config[ComponentHoleKey]
+        val constraints = info.hole.constraints ?: Constraints()
+        val reportedSlots = info.hole.measurement?.slots.orEmpty()
+        val slotContents = readSlots(reportedSlots = reportedSlots, level = level, inUnspacedSlot = inUnspacedSlot)
+        val input = buildComponentInput(info = info, constraints = constraints, slotContents = slotContents)
+        val measured = isMeasured(id, input)
+        components.add(
+            ReadComponent(
+                id = id,
+                input = input,
+                hole = info.hole,
+                level = level,
+                inUnspacedSlot = inUnspacedSlot,
+            ),
+        )
+        val placement = ownBox().placedIn(parent = parent, density = density.density)
+        return documentValue {
+            DocumentNode.Component(
+                id = id,
+                x = placement.x,
+                y = placement.y,
+                width = placement.width,
+                height = placement.height,
+                maxWidth = input.maxWidth,
+                maxHeight = input.maxHeight,
+                name = info.name,
+                values = info.values,
+                callbacks = emptyMap(),
+                slots = slotContents,
+                minWidth = input.minWidth,
+                minHeight = input.minHeight,
+                measured = measured,
+            )
+        }
+    }
+
+    private fun SemanticsNode.readSlots(
+        reportedSlots: Map<String, Constraints>,
+        level: Int,
+        inUnspacedSlot: Boolean,
+    ): Map<String, SlotContent> = buildMap {
+        children.forEach { child ->
+            val slotName = child.config.getOrNull(key = SlotKey) ?: return@forEach
+            val space = reportedSlots[slotName]
+            val slotBox = child.ownBox()
+            val slotNodes = readChildren(
+                node = child,
+                parent = slotBox,
+                level = level + 1,
+                inUnspacedSlot = inUnspacedSlot || space == null,
+            )
+            val slotContent = if (space == null) {
+                SlotContent(width = 0f, height = 0f, space = null, nodes = emptyList())
+            } else {
+                documentValue {
+                    SlotContent(
+                        width = slotBox.size.width / density.density,
+                        height = slotBox.size.height / density.density,
+                        space = space.toSlotSpace(density = density.density),
+                        nodes = slotNodes,
+                    )
+                }
+            }
+            put(key = slotName, value = slotContent)
+        }
+    }
+
+    private fun buildComponentInput(
+        info: HoleInfo,
+        constraints: Constraints,
+        slotContents: Map<String, SlotContent>,
+    ): ComponentInput = ComponentInput(
+        name = info.name,
+        values = info.values,
+        callbacks = emptyMap(),
+        minWidth = constraints.minWidth / density.density,
+        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth / density.density else null,
+        minHeight = constraints.minHeight / density.density,
+        maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight / density.density else null,
+        slots = slotContents.mapValues { (_, slot) -> SlotSize(width = slot.width, height = slot.height) },
+        measuringContext = measuringContext,
+    )
+
+    private fun Constraints.toSlotSpace(density: Float): SlotSpace = documentValue {
+        SlotSpace(
+            minWidth = minWidth / density,
+            maxWidth = if (hasBoundedWidth) maxWidth / density else null,
+            minHeight = minHeight / density,
+            maxHeight = if (hasBoundedHeight) maxHeight / density else null,
+        )
     }
 
     private fun SemanticsNode.readTextIn(parent: NodeBox, decorated: DecoratedBox?): DocumentNode.Text {
@@ -69,6 +226,8 @@ private class NodeReader(private val density: Density, private val fontScaleCurv
         parent: NodeBox,
         scroll: InspectedModifier,
         decorated: DecoratedBox?,
+        level: Int,
+        inUnspacedSlot: Boolean,
     ): DocumentNode.Scroll {
         if (decorated != null) refuse(reason = NotSendableReason.ScrollWithDecoration)
         val box = scroll.coordinates.toNodeBox()
@@ -76,13 +235,22 @@ private class NodeReader(private val density: Density, private val fontScaleCurv
             id = id,
             placement = box.placedIn(parent = parent, density = density.density),
             density = density.density,
-            children = readChildren(node = this, parent = box),
+            children = readChildren(node = this, parent = box, level = level, inUnspacedSlot = inUnspacedSlot),
         )
     }
 
-    private fun SemanticsNode.readBoxIn(parent: NodeBox, decorated: DecoratedBox?): DocumentNode.Box {
+    private fun SemanticsNode.readBoxIn(
+        parent: NodeBox,
+        decorated: DecoratedBox?,
+        level: Int,
+        inUnspacedSlot: Boolean,
+    ): DocumentNode.Box {
         val box = decorated?.box ?: ownBox()
-        val sent = box.toBox(id = id, parent = parent, children = readChildren(node = this, parent = box))
+        val sent = box.toBox(
+            id = id,
+            parent = parent,
+            children = readChildren(node = this, parent = box, level = level, inUnspacedSlot = inUnspacedSlot),
+        )
         val semantics = readSemantics()
         return documentValue { sent.copy(decoration = decorated?.decoration, semantics = semantics) }
     }

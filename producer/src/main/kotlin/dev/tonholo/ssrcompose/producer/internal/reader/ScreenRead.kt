@@ -1,12 +1,28 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 
 /**
- * What the reader made of a screen: the positioned document, or why it cannot be sent.
+ * One app component hole read from a scene, with its [input], its [hole], its slot nesting [level] (1 when in no
+ * slot), and whether it sits inside a slot with no reported space ([inUnspacedSlot]).
+ */
+internal data class ReadComponent(
+    val id: Int,
+    val input: ComponentInput,
+    val hole: ComponentHole,
+    val level: Int,
+    val inUnspacedSlot: Boolean,
+)
+
+/**
+ * What the reader made of a screen: the positioned document with its [components], or why it cannot be sent.
  */
 internal sealed interface ScreenRead {
-    data class Document(val document: ScreenDocument) : ScreenRead
+    data class Document(
+        val document: ScreenDocument,
+        val components: List<ReadComponent> = emptyList(),
+    ) : ScreenRead
 
     data class NotSendable(val reason: NotSendableReason) : ScreenRead
 }
