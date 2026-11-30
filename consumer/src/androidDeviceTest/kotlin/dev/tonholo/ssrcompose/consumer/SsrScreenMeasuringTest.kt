@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,10 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
@@ -21,6 +25,7 @@ import dev.tonholo.ssrcompose.consumer.testing.APP
 import dev.tonholo.ssrcompose.consumer.testing.CATALOG_VERSION
 import dev.tonholo.ssrcompose.consumer.testing.FakeConnection
 import dev.tonholo.ssrcompose.consumer.testing.SCREEN
+import dev.tonholo.ssrcompose.consumer.testing.awaitOpenedScreen
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -49,6 +54,9 @@ private const val INITIAL_SHOWN_HEIGHT_DP = 40f
 private const val UPDATED_SHOWN_HEIGHT_DP = 120f
 private const val WAIT_TIMEOUT_MILLIS = 5_000L
 private const val OFF_SCREEN_TAG = "off-screen-node"
+private const val DIALOG_COMPONENT = "DialogHost"
+private const val DIALOG_TEXT = "Pending dialog"
+private const val SHOWN_TAG = "shown-node"
 
 class SsrScreenMeasuringTest {
     @get:Rule
@@ -181,6 +189,55 @@ class SsrScreenMeasuringTest {
         val countAfterPending = countReports(connection = connection, revision = SHOWN_REVISION)
         assertEquals(expected = countBeforePending, actual = countAfterPending)
         assertTrue(actual = countReports(connection = connection, revision = PENDING_REVISION) > 0)
+    }
+
+    @Test
+    fun given_a_pending_update_with_a_dialog_binding__when_measured_off_screen__then_dialog_is_shown_while_pending() {
+        // Arrange
+        val shownDocument = documentOf(
+            componentNode(id = LARGE_ID, name = SHOWN_COMPONENT).copy(
+                height = INITIAL_SHOWN_HEIGHT_DP,
+                measured = true,
+            ),
+        )
+        val pendingDocument = documentOf(
+            componentNode(id = SMALL_ID, name = DIALOG_COMPONENT).copy(measured = false),
+        )
+        val connection = FakeConnection(document = shownDocument)
+        val bindings = ComponentBindings {
+            bind(name = SHOWN_COMPONENT) {
+                Box(
+                    modifier = Modifier
+                        .size(width = MIN_WIDTH_DP.dp, height = INITIAL_SHOWN_HEIGHT_DP.dp)
+                        .testTag(tag = SHOWN_TAG),
+                )
+            }
+            bind(name = DIALOG_COMPONENT) {
+                Dialog(onDismissRequest = {}) {
+                    BasicText(text = DIALOG_TEXT)
+                }
+            }
+        }
+
+        // Act
+        composeRule.setContent {
+            SsrScreen(
+                screen = SCREEN,
+                bindings = bindings,
+                catalogVersion = CATALOG_VERSION,
+                connection = { connection },
+                app = APP,
+            )
+        }
+        composeRule.awaitOpenedScreen(connection = connection)
+        connection.show(document = pendingDocument, pending = true)
+        composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNodeWithText(text = DIALOG_TEXT).assertIsDisplayed() }.isSuccess
+        }
+
+        // Assert
+        composeRule.onNodeWithText(text = DIALOG_TEXT).assertIsDisplayed()
+        composeRule.onNodeWithTag(testTag = SHOWN_TAG).assertExists()
     }
 
     private fun waitForReport(connection: FakeConnection, revision: Long) {
