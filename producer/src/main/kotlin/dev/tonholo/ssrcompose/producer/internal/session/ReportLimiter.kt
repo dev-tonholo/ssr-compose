@@ -13,14 +13,12 @@ private val WINDOW = 1.seconds
 internal class ReportLimiter(private val perSecond: Int, private val clock: TimeSource) {
     private var windowStart: TimeMark? = null
     private var passedInWindow = 0
-    private val held = HashMap<Int, Measurement>()
-    private var heldRevision = 0L
+    private val held = HashMap<Int, HeldMeasurement>()
     private var heldViewport: Viewport? = null
 
     fun offer(message: ComponentMeasured): List<LimitedReport> =
         passOrMerge(report = LimitedReport.Measured(revision = message.revision, components = message.components)) {
-            message.components.forEach { held[it.id] = it }
-            heldRevision = message.revision
+            message.components.forEach { held[it.id] = HeldMeasurement(revision = message.revision, measurement = it) }
         }
 
     fun offer(message: ViewportChanged): List<LimitedReport> =
@@ -48,15 +46,18 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
         return released
     }
 
-    private fun release(): List<LimitedReport> = listOfNotNull(releaseViewport(), releaseMeasured())
+    private fun release(): List<LimitedReport> = listOfNotNull(releaseViewport()) + releaseMeasured()
 
     private fun releaseViewport(): LimitedReport? =
         heldViewport?.let { LimitedReport.ViewportSet(viewport = it) }.also { heldViewport = null }
 
-    private fun releaseMeasured(): LimitedReport? {
-        if (held.isEmpty()) return null
-        val released = LimitedReport.Measured(revision = heldRevision, components = held.values.toList())
+    private fun releaseMeasured(): List<LimitedReport> {
+        val released = held.values
+            .groupBy(keySelector = { it.revision }, valueTransform = { it.measurement })
+            .map { (revision, components) -> LimitedReport.Measured(revision = revision, components = components) }
         held.clear()
         return released
     }
+
+    private data class HeldMeasurement(val revision: Long, val measurement: Measurement)
 }
