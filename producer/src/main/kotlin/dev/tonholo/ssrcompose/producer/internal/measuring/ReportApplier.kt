@@ -25,6 +25,7 @@ internal class ReportApplier(
             when (event) {
                 is MeasuringEvent.Reported ->
                     applyReport(report = event, density = density, measuringContext = measuringContext)
+                is MeasuringEvent.FoldedRevisions -> applyFoldedRevisions(revisions = event.revisions)
                 MeasuringEvent.ContextChanged -> {
                     rounds?.reset()
                     true
@@ -35,27 +36,56 @@ internal class ReportApplier(
         return eventRead || released
     }
 
+    private fun applyFoldedRevisions(revisions: List<Long>): Boolean {
+        if (rounds == null) return false
+        var reachedLimit = false
+        if (rounds.isHolding) {
+            rounds.touchHold()
+        } else {
+            val wasPending = records.pending(holding = false)
+            val allHadReport = records.allHaveReport
+            for (revision in revisions) {
+                if (rounds.isHolding) break
+                val reached = rounds.countRoundIfEligible(
+                    revision = revision,
+                    wasPending = wasPending,
+                    allHadReport = allHadReport,
+                    deepestNesting = records.deepestNesting,
+                )
+                if (reached) {
+                    reachedLimit = true
+                }
+            }
+        }
+        return reachedLimit
+    }
+
     private fun applyReport(report: MeasuringEvent.Reported, density: Density, measuringContext: Long): Boolean {
         val wasHolding = rounds?.isHolding == true
         val wasPending = records.pending(holding = false)
         val allHadReport = records.allHaveReport
         if (wasHolding) rounds.touchHold()
+        val tooLargeIds = HashSet<Int>()
+        val unknownIds = HashSet<Int>()
         val outcomes = Snapshot.withMutableSnapshot {
             report.components.mapTo(destination = HashSet()) { measurement ->
+                val measurementRevision = report.revisionsById[measurement.id] ?: report.revision
                 val inPixels = measurement.toHoleMeasurementOrNull(density = density)
-                applyOne(
+                val outcome = applyOne(
                     id = measurement.id,
                     inPixels = inPixels,
-                    revision = report.revision,
+                    revision = measurementRevision,
                     measuringContext = measuringContext,
                     holding = wasHolding,
                 )
+                if (outcome == MeasurementOutcome.MeasurementTooLarge) tooLargeIds.add(element = measurement.id)
+                if (outcome == MeasurementOutcome.UnknownComponent && measurementRevision == records.latestRevision) {
+                    unknownIds.add(element = measurement.id)
+                }
+                outcome
             }
         }
-        if (MeasurementOutcome.MeasurementTooLarge in outcomes) observer.onMeasurementTooLarge()
-        if (MeasurementOutcome.UnknownComponent in outcomes && report.revision == records.latestRevision) {
-            observer.onUnknownComponent()
-        }
+        notifyObservers(report = report, outcomes = outcomes, tooLargeIds = tooLargeIds, unknownIds = unknownIds)
         val hasComponentOutcome =
             MeasurementOutcome.Applied in outcomes || MeasurementOutcome.Stale in outcomes
         val reachedLimit = if (!wasHolding && rounds != null && hasComponentOutcome) {
@@ -70,6 +100,25 @@ internal class ReportApplier(
         }
         return MeasurementOutcome.Applied in outcomes || reachedLimit
     }
+
+    private fun notifyObservers(
+        report: MeasuringEvent.Reported,
+        outcomes: Set<MeasurementOutcome>,
+        tooLargeIds: Set<Int>,
+        unknownIds: Set<Int>,
+    ) {
+        if (MeasurementOutcome.MeasurementTooLarge in outcomes) {
+            val extra = maxExtraCalls(extraCallsById = report.extraCallsById, ids = tooLargeIds)
+            repeat(times = 1 + extra) { observer.onMeasurementTooLarge() }
+        }
+        if (unknownIds.isNotEmpty()) {
+            val extra = maxExtraCalls(extraCallsById = report.extraCallsById, ids = unknownIds)
+            repeat(times = 1 + extra) { observer.onUnknownComponent() }
+        }
+    }
+
+    private fun maxExtraCalls(extraCallsById: Map<Int, Int>, ids: Set<Int>): Int =
+        if (extraCallsById.isEmpty()) 0 else ids.maxOfOrNull { id -> extraCallsById[id] ?: 0 } ?: 0
 
     private fun applyOne(
         id: Int,
