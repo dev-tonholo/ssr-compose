@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEvent
+import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEventQueue
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringRounds
 import dev.tonholo.ssrcompose.producer.internal.measuring.ReportApplier
@@ -71,8 +72,12 @@ internal class LiveScreen(
     init {
         require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
     }
-    private val events = Channel<MeasuringEvent>(capacity = Channel.UNLIMITED)
+    private val events = MeasuringEventQueue()
     private val measuringContext = AtomicLong()
+
+    internal val queuedMeasurementCount: Int get() = events.queuedMeasurements
+
+    internal val queuedEventCount: Int get() = events.queuedEventCount
 
     /**
      * Lays the screen out for each collector and emits what it shows. It lays it out again whenever a state it reads
@@ -98,7 +103,7 @@ internal class LiveScreen(
      * @param revision at most the latest revision the session gave a `Screen`.
      */
     fun measured(revision: Long, components: List<Measurement>) {
-        events.trySend(element = MeasuringEvent.Reported(revision = revision, components = components))
+        events.offer(event = MeasuringEvent.Reported(revision = revision, components = components))
     }
 
     /**
@@ -108,7 +113,7 @@ internal class LiveScreen(
      */
     fun contextChanged() {
         measuringContext.incrementAndGet()
-        events.trySend(element = MeasuringEvent.ContextChanged)
+        events.offer(event = MeasuringEvent.ContextChanged)
     }
 
     private suspend fun ProducerScope<ScreenFrame>.host() {
@@ -179,21 +184,17 @@ internal class LiveScreen(
     ) {
         changes.dropLeftoverSignal()
         if (hasOtherWork()) framePause()
-        var received: MeasuringEvent? = null
         while (true) {
-            val needsARead = applyEvents(listOfNotNull(element = received) + events.takeWaiting())
+            val needsARead = applyEvents(events.takeAll())
             if (needsARead || hasOtherWork()) return
             val releaseAfter = untilHoldRelease()
-            received = select {
-                changes.onReceive { null }
-                events.onReceive { event -> event }
-                if (releaseAfter != null) onTimeout(timeout = releaseAfter) { null }
+            select {
+                changes.onReceive { }
+                events.onWake { }
+                if (releaseAfter != null) onTimeout(timeout = releaseAfter) { }
             }
         }
     }
-
-    private fun Channel<MeasuringEvent>.takeWaiting(): List<MeasuringEvent> =
-        generateSequence { tryReceive().getOrNull() }.toList()
 
     private fun Channel<Unit>.dropLeftoverSignal() {
         tryReceive()
