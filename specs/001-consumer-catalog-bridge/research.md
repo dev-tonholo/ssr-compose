@@ -3026,6 +3026,34 @@ What it still depends on, each named so a Compose upgrade can check it:
 - Fact 3 as used above. Pinned by the unplaced tests of the table.
 - Layout runs only inside `scene.render()`, between the request and the read. True in `LiveScreen` today.
 
+##### Compose 1.13.0
+
+Checked on 2026-12-04 against the Compose Multiplatform 1.13.0 sources (`.crew/reviews/275-design-pack/compose-ui-1.13.0/` and `foundation-layout-1.13.0/`) and by probe P56. The rule holds as written. No change to the rule, the flags or the argument.
+
+The four facts, with their 1.13.0 lines. The code is the same as in 1.12.2 and only the line numbers moved:
+
+1. The read observation scopes: `MeasurePassDelegate.kt` 233, 458, 691; `LookaheadPassDelegate.kt` 276, 474, 613. `OwnerSnapshotObserver.kt` did not change (33 to 73).
+2. An intrinsic query opens no scope: `MeasurePassDelegate.kt` 732 to 809, and `LookaheadPassDelegate.kt` 647 to 667 for the lookahead pass.
+3. `MeasureAndLayoutDelegate.kt` 220 to 238 and 835 to 861. The only change in the file is a new `onNodeDeactivated` (830), which drops a deactivated node from the relayout list and is not on the rule's path.
+4. `MeasureAndLayoutDelegate.kt` 168 and 169, unchanged.
+
+`invalidateIntrinsicsParent` is at `LayoutNode.kt` 1110 to 1125 and `MeasurePassDelegate.kt` 929 to 945, unchanged. `MeasureScope.isLookingAhead` still compiles and the three `LookaheadScope` tests pass on 1.13.0; its source file is not in the pack, so that is proven by the run and not by reading.
+
+One Compose change matters to the tests, not to the rule. `Modifier.width(IntrinsicSize)` and `Modifier.height(IntrinsicSize)` no longer ask their content when the incoming constraints already fix that side (`Intrinsic.kt` 180 to 182 and 244 to 246). So `Modifier.fillMaxWidth().width(IntrinsicSize.Max)` under a bounded width asks nothing on 1.13.0, the hole is measured under the real width, no 0 answer is used, and the screen is sent from the first frame. That is the right result under the rule: nothing asks, so nothing is refused. On 1.12.2 the same shape asks and is refused.
+
+What this means for the tests when the project moves to 1.13.0:
+
+- `FullWidthColumn` in `LiveScreenIntrinsicResetTest` (`fillMaxWidth().width(IntrinsicSize.Max)`) stops being an asking shape. Two tests that expect a refusal from it fail on 1.13.0: "given a refused full width Column, when its intrinsic width is dropped, then the screen is sent" and "given a refused screen that keeps asking, when a text elsewhere changes, then it stays refused". They need an asking shape whose incoming width is not fixed, or a custom layout that calls the intrinsic function itself.
+- In sameBox the outer `fillMaxWidth().width(IntrinsicSize.Max)` no longer asks either. The test still passes, but on 1.13.0 it has one asking layout, not two. The nested case then rests on sameColumnRow and the nested askers in a `LookaheadScope`.
+- Slices 7a and 7b must not use `IntrinsicSize` under fixed incoming constraints as an asking shape. A custom layout or `Modifier.layout` that calls `minIntrinsicWidth` asks on both versions.
+
+Upgrade check, to run on every Compose version change: `./gradlew :producer:test --tests "*LiveScreenIntrinsicResetTest" --tests "*ComponentIntrinsicRefusalTest" --tests "*HoleIntrinsicsTest"`. The tests that pin each fact:
+
+- Facts 1 and 2: sameColumnRow, the nested askers in a `LookaheadScope`, and both placement block tests. If a read in an intrinsic function stops being recorded against the asking layout, they send while asking.
+- Fact 3: the four "is dropped, then sent" cases with unchanged constraints, and the unplaced tests of slice 7b once built.
+- Fact 4 and `isLookingAhead`: the three tests with a `LookaheadScope` between the asking layout and the hole.
+- A shape that stops asking, like the one above, shows as a "refused" test that gets a sent frame. Read `Intrinsic.kt` before judging it a rule failure.
+
 ##### Compared with the alternatives
 
 | Rule | Never sends while asking | Recovers | Depends on | Cost |
@@ -3226,6 +3254,13 @@ Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `
   - Run 1, with every measure of the hole counted, lookahead ones too (stricter on the rule than the design, to show it does not lean on telling the passes apart): `./gradlew :producer:test --tests "*LiveScreenIntrinsicResetTest" --tests "*LiveScreenGuardTest" --tests "*ComponentIntrinsicRefusalTest" --tests "*HoleIntrinsicsTest"`, exit 0, 29 tests, 0 failures, read from the test XML. That includes cases (a) to (d), sameColumnRow, sameBox, the nested askers in a `LookaheadScope`, both placement block cases, and the three shapes with a `LookaheadScope` between the asking layout and the hole, which the rule at 90f88d05 sent while they still asked.
   - Run 2, the rule as designed, with only a main pass measure counted: the whole `./gradlew :producer:test`, exit 0, 61 suites, 342 tests, 0 failures, read from the test XML.
   - Not run: the shapes of slice 7b (a layout modifier that asks, `BoxWithConstraints` around the asking layout, an asking layout or a hole that is measured and not placed, two holes under one asking layout, movable content), a query inside `Snapshot.withoutReadObservation`, and two main pass measures of the hole after one query in a real layout. The last one is covered by the rule's form, and by slice 7a's unit test once built.
+- P56 ran on 2026-12-04 on this Mac, to check the same rule on Compose Multiplatform 1.13.0. It was a scratch worktree of cc62f9b2 with P55's changes (the rule as designed, and `requestMeasure()` in one test of `HoleIntrinsicsTest`), removed afterwards. Counts are read from the test XML.
+  - On 1.12.2: `./gradlew :producer:test`, exit 0, 61 suites, 342 tests, 0 failures.
+  - On 1.13.0, with `compose-multiplatform = "1.13.0"` as the only build change: the main code compiles. One test file does not: `BundledRobotoTest.kt` line 34, since Skiko's `FontStyle.weight` is now a `FontWeight` and not an `Int`. With `.weight.value` there, `./gradlew :producer:test` gave exit 1, 61 suites, 342 tests, 21 failures.
+  - 2 of the 21 are in `LiveScreenIntrinsicResetTest` (15 tests, 13 pass), both on `FullWidthColumn`, which no longer asks on 1.13.0 ("Compose 1.13.0" above). A probe test showed it directly: a hole in `Column(Modifier.fillMaxWidth().width(IntrinsicSize.Max))` has `intrinsicsAsked` false after a render on 1.13.0 and true on 1.12.2.
+  - The other 19 are not about intrinsics: `ConsumerComponentTest` (13), `ScaledBasicTextLineHeightTest` (5) and `ScaledBasicTextMarkTest` (1) fail with "Registered implementation is null, but required is androidx.compose.ui.graphics.SkikoGraphics", thrown by `PlatformGraphicsRegistry.checkIfRegistered` when `SkikoSceneHost.kt` line 90 creates a `SkiaGraphicsContext`. Other tests that open a scene through the same helper pass, two of them in `ScaledBasicTextMarkTest` itself. The cause was not looked into. It belongs to the upgrade task.
+  - Every other intrinsic test passes on 1.13.0: `ComponentIntrinsicRefusalTest`, `HoleIntrinsicsTest`, `LiveScreenGuardTest`, sameColumnRow, sameBox, the nested askers in a `LookaheadScope`, both placement block tests and the three shapes with a `LookaheadScope` between the asking layout and the hole.
+  - Not run on 1.13.0: the same list as P55, and the hanging shapes.
 
 ### Guardrails proposed for the rules
 
