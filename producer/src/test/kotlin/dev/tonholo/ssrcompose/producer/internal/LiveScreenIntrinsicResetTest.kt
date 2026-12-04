@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -12,13 +13,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
@@ -496,6 +500,268 @@ class LiveScreenIntrinsicResetTest {
 
             // Assert
             assertIs<ScreenFrame.Sent>(value = next)
+        }
+    }
+
+    @Test
+    fun `given a layout modifier asking over a Box, when it stops after a text change, then it is sent`() = runTest {
+        // Arrange
+        val state = AskingScreenState()
+        val screen = testLiveScreen {
+            state.Screen {
+                Box(
+                    modifier = Modifier.layout { measurable, constraints ->
+                        if (state.asks) measurable.maxIntrinsicWidth(height = QUERY_SIDE_PX)
+                        val placeable = measurable.measure(constraints = constraints)
+                        layout(width = placeable.width, height = placeable.height) {
+                            placeable.place(x = 0, y = 0)
+                        }
+                    },
+                ) { Badge() }
+            }
+        }
+
+        screen.frames().test {
+            val refused = awaitItem()
+
+            // Act
+            state.text = SECOND_TEXT
+            advanceTimeBy(delayTime = SETTLE_TIME)
+
+            // Assert
+            assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+            assertEquals(expected = SECOND_TEXT, actual = state.shownText)
+            expectNoEvents()
+
+            // Act
+            state.asks = false
+            val next = awaitItem()
+
+            // Assert
+            assertIs<ScreenFrame.Sent>(value = next)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `given an asker inside BoxWithConstraints, when it stops after a text change, then it is sent`() = runTest {
+        // Arrange
+        val state = AskingScreenState()
+        val screen = testLiveScreen {
+            state.Screen { BoxWithConstraints { FullWidthAsker(asks = state.asks) } }
+        }
+
+        screen.frames().test {
+            val refused = awaitItem()
+
+            // Act
+            state.text = SECOND_TEXT
+            advanceTimeBy(delayTime = SETTLE_TIME)
+
+            // Assert
+            assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+            assertEquals(expected = SECOND_TEXT, actual = state.shownText)
+            expectNoEvents()
+
+            // Act
+            state.asks = false
+            val next = awaitItem()
+
+            // Assert
+            assertIs<ScreenFrame.Sent>(value = next)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `given a layout asking one hole twice over two holes, when it stops after a text change, then it is sent`() =
+        runTest {
+            // Arrange
+            val state = AskingScreenState()
+            val screen = testLiveScreen {
+                state.Screen { AskerOverTwoHoles(askedHoles = if (state.asks) listOf(0, 0, 1) else emptyList()) }
+            }
+
+            screen.frames().test {
+                val refused = awaitItem()
+
+                // Act
+                state.text = SECOND_TEXT
+                advanceTimeBy(delayTime = SETTLE_TIME)
+
+                // Assert
+                assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+                assertEquals(expected = SECOND_TEXT, actual = state.shownText)
+                expectNoEvents()
+
+                // Act
+                state.asks = false
+                val next = awaitItem()
+
+                // Assert
+                assertIs<ScreenFrame.Sent>(value = next)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `given a layout asking only the second of two holes, when it stops after a text change, then it is sent`() =
+        runTest {
+            // Arrange
+            val state = AskingScreenState()
+            val screen = testLiveScreen {
+                state.Screen { AskerOverTwoHoles(askedHoles = if (state.asks) listOf(1) else emptyList()) }
+            }
+
+            screen.frames().test {
+                val refused = awaitItem()
+
+                // Act
+                state.text = SECOND_TEXT
+                advanceTimeBy(delayTime = SETTLE_TIME)
+
+                // Assert
+                assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+                assertEquals(expected = SECOND_TEXT, actual = state.shownText)
+                expectNoEvents()
+
+                // Act
+                state.asks = false
+                val next = awaitItem()
+
+                // Assert
+                assertIs<ScreenFrame.Sent>(value = next)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `given an asker that is measured and not placed, when it stops asking, then it is refused until then and sent`() =
+        runTest {
+            // Arrange
+            var asks by mutableStateOf(value = true)
+            var text by mutableStateOf(value = FIRST_TEXT)
+            var shownText = ""
+            val screen = testLiveScreen {
+                Column {
+                    MeasuringWithoutPlacing { FullWidthAsker(asks = asks) }
+                    ShownText(text = text)
+                    SideEffect { shownText = text }
+                }
+            }
+
+            screen.frames().test {
+                val refused = awaitItem()
+
+                // Act
+                text = SECOND_TEXT
+                advanceTimeBy(delayTime = SETTLE_TIME)
+
+                // Assert
+                assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+                assertEquals(expected = SECOND_TEXT, actual = shownText)
+                expectNoEvents()
+
+                // Act
+                asks = false
+                val next = awaitItem()
+
+                // Assert
+                assertIs<ScreenFrame.Sent>(value = next)
+            }
+        }
+
+    @Test
+    fun `given a placed layout that asks a hole it measures and never places, when text changes, then it stays refused`() =
+        runTest {
+            // Arrange
+            val state = AskingScreenState()
+            val screen = testLiveScreen {
+                state.Screen { AskingHoleWithoutPlacingIt(asks = { state.asks }) }
+            }
+
+            screen.frames().test {
+                val refused = awaitItem()
+
+                // Act
+                state.text = SECOND_TEXT
+                advanceTimeBy(delayTime = SETTLE_TIME)
+
+                // Assert
+                assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+                assertEquals(expected = SECOND_TEXT, actual = state.shownText)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `given a hole moved from an asking layout to a plain one, when the state changes, then it is sent`() = runTest {
+        // Arrange
+        var moved by mutableStateOf(value = false)
+        val screen = testLiveScreen {
+            val movable = remember { movableContentOf { Badge() } }
+            if (moved) Box { movable() } else FullWidthAsker(asks = true, content = movable)
+        }
+
+        screen.frames().test {
+            val refused = awaitItem()
+
+            // Act
+            moved = true
+            val next = awaitItem()
+
+            // Assert
+            assertEquals(expected = INTRINSIC_REFUSAL, actual = refused)
+            assertIs<ScreenFrame.Sent>(value = next)
+        }
+    }
+
+    private class AskingScreenState {
+        var asks by mutableStateOf(value = true)
+        var text by mutableStateOf(value = FIRST_TEXT)
+        var shownText = ""
+
+        @Composable
+        fun Screen(shape: @Composable () -> Unit) {
+            Column {
+                shape()
+                ShownText(text = text)
+                SideEffect { shownText = text }
+            }
+        }
+    }
+
+    @Composable
+    private fun AskerOverTwoHoles(askedHoles: List<Int>) {
+        Layout(content = {
+            Badge()
+            Badge()
+        }) { measurables, constraints ->
+            askedHoles.forEach { index ->
+                measurables[index].maxIntrinsicWidth(height = QUERY_SIDE_PX)
+            }
+            val placeables = measurables.map { it.measure(constraints = constraints) }
+            layout(width = placeables.maxOf { it.width }, height = placeables.sumOf { it.height }) {
+                placeables.forEach { it.place(x = 0, y = 0) }
+            }
+        }
+    }
+
+    @Composable
+    private fun MeasuringWithoutPlacing(content: @Composable () -> Unit) {
+        Layout(content = content) { measurables, constraints ->
+            measurables.forEach { it.measure(constraints = constraints) }
+            layout(width = 0, height = 0) {}
+        }
+    }
+
+    @Composable
+    private fun AskingHoleWithoutPlacingIt(asks: () -> Boolean) {
+        Layout(content = { Badge() }) { measurables, constraints ->
+            val measurable = measurables.single()
+            if (asks()) measurable.maxIntrinsicWidth(height = QUERY_SIDE_PX)
+            measurable.measure(constraints = constraints)
+            layout(width = 0, height = 0) {}
         }
     }
 
