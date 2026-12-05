@@ -24,7 +24,7 @@ private const val BUILD_PROPERTIES = "build.prop"
 private const val DATA_FOLDER = "data"
 private const val FONTS_FOLDER = "fonts"
 private const val HYPHENATION_FOLDER = "hyphen-data"
-private const val ICU_DATA = "icu/icudt76l.dat"
+private const val ICU_FOLDER = "icu"
 private const val KEYBOARD = "keyboards/Generic.kcm"
 private const val LIBRARIES_FOLDER = "lib64"
 
@@ -55,7 +55,7 @@ internal object LayoutlibBridge {
             buildProperties(root.resolve(BUILD_PROPERTIES)),
             data.resolve(FONTS_FOLDER).toFile(),
             data.resolve(nativeLibraryFolder()).toString(),
-            data.resolve(ICU_DATA).toString(),
+            icuDataFile(icuFolder = data.resolve(ICU_FOLDER)).toString(),
             data.resolve(HYPHENATION_FOLDER).toString(),
             arrayOf(data.resolve(KEYBOARD).toString()),
             emptyMap(),
