@@ -1,0 +1,99 @@
+package dev.tonholo.ssrcompose.consumer.internal.measure
+
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
+import dev.tonholo.ssrcompose.consumer.internal.document.SlotSpaceReporter
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import kotlinx.coroutines.channels.Channel
+
+/** Latest component sizes, live slot spaces, and composed component ids for one tree. */
+internal class MeasuredSizes : SlotSpaceReporter {
+    private val sizes = HashMap<Int, ComponentSize>()
+    private val slotSpaces = LiveSlotSpaces()
+    private val composedCounts = HashMap<Int, Int>()
+    private val changedIds = LinkedHashSet<Int>()
+    private val changes = Channel<Unit>(capacity = Channel.CONFLATED)
+
+    /** The ids that currently have a recorded size in this tree. */
+    val measuredIds: Set<Int>
+        get() = sizes.keys.toSet()
+
+    /** Waits until there are pending component changes. */
+    suspend fun awaitChange() {
+        if (changedIds.isEmpty()) changes.receive()
+    }
+
+    /** Returns and clears the pending component ids in order of first change. */
+    fun takeChangedIds(): List<Int> {
+        changes.tryReceive()
+        return changedIds.toList().also { changedIds.clear() }
+    }
+
+    /** Marks component [id] as composed in this tree. */
+    fun componentComposed(id: Int) {
+        composedCounts[id] = (composedCounts[id] ?: 0) + 1
+    }
+
+    /** Marks component [id] as no longer composed, clearing its size when no copies remain. */
+    fun componentGone(id: Int) {
+        val count = composedCounts[id] ?: return
+        if (count <= 1) {
+            composedCounts.remove(key = id)
+            sizes.remove(key = id)
+        } else {
+            composedCounts[id] = count - 1
+        }
+    }
+
+    /** Returns whether component [id] is currently composed in this tree. */
+    fun isComposed(id: Int): Boolean = (composedCounts[id] ?: 0) > 0
+
+    /** Returns the latest pixel size measured at [density] for the content of [node], or null if none. */
+    fun sizeOf(node: DocumentNode.Component, density: Float): IntSize? {
+        val measured = sizes[node.id] ?: return null
+        return measured.size.takeIf {
+            measured.density == density && measured.node.hasSameMeasuringContent(other = node)
+        }
+    }
+
+    /** Returns the live slot spaces of component [componentId], preferring spaces matching [isDocumentSpace]. */
+    fun spacesOf(
+        componentId: Int,
+        isDocumentSpace: (slot: String, space: Constraints) -> Boolean,
+    ): Map<String, Constraints> = slotSpaces.spacesOf(componentId = componentId, isDocumentSpace = isDocumentSpace)
+
+    /** Records that [node] measured [size] in pixels at [density]. */
+    fun componentMeasured(node: DocumentNode.Component, size: IntSize, density: Float) {
+        sizes[node.id] = ComponentSize(node = node, size = size, density = density)
+        notifyChanged(id = node.id)
+    }
+
+    override fun slotMeasured(copy: SlotCopy, constraints: Constraints) {
+        slotSpaces.measured(copy = copy, constraints = constraints)
+        notifyChanged(id = copy.componentId)
+    }
+
+    override fun slotGone(copy: SlotCopy) {
+        if (!slotSpaces.gone(copy = copy)) return
+        notifyChanged(id = copy.componentId)
+    }
+
+    private fun notifyChanged(id: Int) {
+        changedIds.add(element = id)
+        changes.trySend(element = Unit)
+    }
+}
+
+private data class ComponentSize(val node: DocumentNode.Component, val size: IntSize, val density: Float)
+
+private fun DocumentNode.Component.hasSameMeasuringContent(other: DocumentNode.Component): Boolean =
+    this === other ||
+        (name == other.name &&
+            values == other.values &&
+            callbacks == other.callbacks &&
+            slots == other.slots &&
+            minWidth == other.minWidth &&
+            minHeight == other.minHeight &&
+            maxWidth == other.maxWidth &&
+            maxHeight == other.maxHeight)

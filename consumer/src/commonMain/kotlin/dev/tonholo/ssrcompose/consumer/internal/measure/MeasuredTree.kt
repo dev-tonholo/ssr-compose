@@ -11,17 +11,17 @@ import dev.tonholo.ssrcompose.consumer.internal.document.SlotSpaceReporter
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
-/** Draws the app components of one document tree, those in slots too, and measures them for [collector]. */
+/** Draws the app components of one document tree, those in slots too, and measures them into [sizes]. */
 internal class MeasuredTree(
     private val bindings: ComponentBindings,
     private val problems: PlacedProblems,
-    private val collector: MeasureCollector,
+    private val sizes: MeasuredSizes,
     private val fonts: DocumentFonts,
-) : SlotHost, SlotSpaceReporter by collector {
+) : SlotHost, SlotSpaceReporter by sizes {
     @Composable
     fun Component(node: DocumentNode.Component) {
         val reporter = remember(problems, node.id) { problems.reporterFor(id = node.id) }
-        MeasuredComponent(node = node, collector = collector) {
+        MeasuredComponent(node = node, sizes = sizes) {
             BoundComponent(node = node, bindings = bindings, reporter = reporter, host = this)
         }
     }
@@ -36,8 +36,8 @@ internal class MeasuredTree(
 internal fun rememberMeasuredTree(
     bindings: ComponentBindings,
     problems: PlacedProblems,
-    collector: MeasureCollector,
+    sizes: MeasuredSizes,
     fonts: DocumentFonts,
-): MeasuredTree = remember(bindings, problems, collector, fonts) {
-    MeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
+): MeasuredTree = remember(bindings, problems, sizes, fonts) {
+    MeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
 }

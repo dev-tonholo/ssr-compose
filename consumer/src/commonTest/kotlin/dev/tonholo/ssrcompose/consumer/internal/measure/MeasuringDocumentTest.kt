@@ -179,16 +179,18 @@ class MeasuringDocumentTest {
             val recomposer = Recomposer(effectCoroutineContext = coroutineContext + clock)
             val recomposing = launch(context = clock) { recomposer.runRecomposeAndApplyChanges() }
             val composition = Composition(applier = NoopApplier(), parent = recomposer)
-            val document = documentOf(componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false))
+            val node = componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false)
+            val document = documentOf(node)
             val reports = mutableListOf<Pair<Long, List<Measurement>>>()
-            var collector: MeasureCollector? = null
+            val sizes = MeasuredSizes()
             try {
                 composition.setContent {
                     InHeadlessUi {
                         CompositionLocalProvider(LocalDensity provides Density(density = COLLECTOR_DENSITY)) {
-                            collector = rememberDocumentCollector(
+                            rememberDocumentCollector(
                                 revision = PENDING_REVISION,
                                 document = document,
+                                sizes = sizes,
                                 enabled = true,
                                 onReport = { revision, components -> reports += revision to components },
                             )
@@ -198,9 +200,10 @@ class MeasuringDocumentTest {
                 runCurrent()
 
                 // Act
-                checkNotNull(collector).componentMeasured(
-                    id = TOP_ID,
+                sizes.componentMeasured(
+                    node = node,
                     size = IntSize(width = MEASURED_WIDTH_PX, height = MEASURED_HEIGHT_PX),
+                    density = COLLECTOR_DENSITY,
                 )
                 runCurrent()
                 clock.sendFrame(timeNanos = 0L)
@@ -226,8 +229,10 @@ class MeasuringDocumentTest {
             val recomposer = Recomposer(effectCoroutineContext = coroutineContext + clock)
             val recomposing = launch(context = clock) { recomposer.runRecomposeAndApplyChanges() }
             val composition = Composition(applier = NoopApplier(), parent = recomposer)
-            val document = documentOf(componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false))
+            val node = componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false)
+            val document = documentOf(node)
             val reports = mutableListOf<Pair<Long, List<Measurement>>>()
+            val sizes = MeasuredSizes()
             var enabled by mutableStateOf(true)
             var collector: MeasureCollector? = null
             try {
@@ -237,6 +242,7 @@ class MeasuringDocumentTest {
                             collector = rememberDocumentCollector(
                                 revision = SHOWN_REVISION,
                                 document = document,
+                                sizes = sizes,
                                 enabled = enabled,
                                 onReport = { revision, components -> reports += revision to components },
                             )
@@ -253,9 +259,10 @@ class MeasuringDocumentTest {
                 clock.sendFrame(timeNanos = 0L)
                 runCurrent()
                 val secondCollector = checkNotNull(collector)
-                secondCollector.componentMeasured(
-                    id = TOP_ID,
+                sizes.componentMeasured(
+                    node = node,
                     size = IntSize(width = MEASURED_WIDTH_PX, height = MEASURED_HEIGHT_PX),
+                    density = COLLECTOR_DENSITY,
                 )
                 runCurrent()
                 clock.sendFrame(timeNanos = 1L)
