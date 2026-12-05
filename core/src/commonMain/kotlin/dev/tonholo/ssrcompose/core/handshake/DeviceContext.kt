@@ -3,6 +3,10 @@ package dev.tonholo.ssrcompose.core.handshake
 import kotlinx.serialization.Serializable
 
 private const val MAX_FONT_SCALE = 4f
+private const val MAX_DENSITY = 10f
+private const val MIN_SCREEN_SIZE_PX = 1
+private const val MAX_SCREEN_SIZE_PX = 100_000
+private const val MAX_LANGUAGE_LENGTH = 35
 
 /**
  * What the producer may know about the device. It can change during a session.
@@ -30,4 +34,11 @@ public data class DeviceContext(
 
     val orientation: Orientation
         get() = if (screenWidthPx > screenHeightPx) Orientation.Landscape else Orientation.Portrait
+
+    /** Returns whether density and screen dimensions are within the supported device bounds. */
+    public fun isWithinBounds(): Boolean =
+        density > 0f && density <= MAX_DENSITY &&
+            screenWidthPx in MIN_SCREEN_SIZE_PX..MAX_SCREEN_SIZE_PX &&
+            screenHeightPx in MIN_SCREEN_SIZE_PX..MAX_SCREEN_SIZE_PX &&
+            language.length <= MAX_LANGUAGE_LENGTH
 }

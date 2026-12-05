@@ -15,6 +15,9 @@ class DeviceContextTest {
     private val codec = JsonMessageCodec()
 
     private fun deviceChanged(
+        density: Float = 2.5f,
+        screenWidthPx: Int = 1080,
+        screenHeightPx: Int = 2400,
         fontScale: Float? = 1f,
         direction: String? = "Rtl",
         curve: JsonArray? = ONE_POINT_CURVE,
@@ -23,9 +26,9 @@ class DeviceContextTest {
         put(
             key = "device",
             element = buildJsonObject {
-                put(key = "density", value = 2.5f)
-                put(key = "screenWidthPx", value = 1080)
-                put(key = "screenHeightPx", value = 2400)
+                put(key = "density", value = density)
+                put(key = "screenWidthPx", value = screenWidthPx)
+                put(key = "screenHeightPx", value = screenHeightPx)
                 put(key = "theme", value = "Dark")
                 put(key = "language", value = "ar-EG")
                 fontScale?.let { scale -> put(key = "fontScale", value = scale) }
@@ -39,6 +42,9 @@ class DeviceContextTest {
         runCatching { codec.decodeConsumerMessage(frame = text.encodeToByteArray()) }
             .exceptionOrNull()?.let { failure -> failure::class }
     }
+
+    private fun decodeDevice(text: String): DeviceContext =
+        (codec.decodeConsumerMessage(frame = text.encodeToByteArray()) as ConsumerMessage.DeviceChanged).device
 
     @Test
     fun `given a right-to-left device at the largest font scale, when DeviceChanged is decoded, then it holds both`() {
@@ -63,6 +69,79 @@ class DeviceContextTest {
 
         // Assert
         assertEquals(expected = texts.map { MessageDecodingException::class }, actual = actual)
+    }
+
+    @Test
+    fun `given density outside its bounds, when DeviceChanged is decoded, then it is retained`() {
+        // Arrange
+        val texts = listOf(0f, MAX_DENSITY + 0.5f).map { density -> deviceChanged(density = density) }
+
+        // Act
+        val actual = texts.map { text ->
+            decodeDevice(text = text).density
+        }
+
+        // Assert
+        assertEquals(expected = listOf(0f, MAX_DENSITY + 0.5f), actual = actual)
+    }
+
+    @Test
+    fun `given screen size outside its bounds, when DeviceChanged is decoded, then it is retained`() {
+        // Arrange
+        val texts = listOf(
+            deviceChanged(screenWidthPx = 0),
+            deviceChanged(screenWidthPx = MAX_SCREEN_SIZE_PX + 1),
+            deviceChanged(screenHeightPx = 0),
+            deviceChanged(screenHeightPx = MAX_SCREEN_SIZE_PX + 1),
+        )
+
+        // Act
+        val actual = texts.map { text ->
+            decodeDevice(text = text)
+        }
+
+        // Assert
+        assertEquals(
+            expected = listOf(0 to 2400, MAX_SCREEN_SIZE_PX + 1 to 2400, 1080 to 0, 1080 to MAX_SCREEN_SIZE_PX + 1),
+            actual = actual.map { device -> device.screenWidthPx to device.screenHeightPx },
+        )
+    }
+
+    @Test
+    fun `given device values at range edges, when checked, then they are within bounds`() {
+        // Arrange
+        val device = TestDevices.portrait.copy(
+            density = MAX_DENSITY,
+            screenWidthPx = 1,
+            screenHeightPx = MAX_SCREEN_SIZE_PX,
+            language = "l".repeat(35),
+        )
+
+        // Act
+        val actual = device.isWithinBounds()
+
+        // Assert
+        assertEquals(expected = true, actual = actual)
+    }
+
+    @Test
+    fun `given device values outside their bounds, when checked, then they are outside bounds`() {
+        // Arrange
+        val devices = listOf(
+            TestDevices.portrait.copy(density = 0f),
+            TestDevices.portrait.copy(density = MAX_DENSITY + 0.5f),
+            TestDevices.portrait.copy(screenWidthPx = 0),
+            TestDevices.portrait.copy(screenWidthPx = MAX_SCREEN_SIZE_PX + 1),
+            TestDevices.portrait.copy(screenHeightPx = 0),
+            TestDevices.portrait.copy(screenHeightPx = MAX_SCREEN_SIZE_PX + 1),
+            TestDevices.portrait.copy(language = "l".repeat(36)),
+        )
+
+        // Act
+        val actual = devices.map { device -> device.isWithinBounds() }
+
+        // Assert
+        assertEquals(expected = List(size = devices.size) { false }, actual = actual)
     }
 
     @Test
@@ -107,7 +186,8 @@ class DeviceContextTest {
 
     private companion object {
         const val MAX_FONT_SCALE = 4f
-
+        const val MAX_DENSITY = 10f
+        const val MAX_SCREEN_SIZE_PX = 100_000
         val ONE_POINT_CURVE = buildJsonArray {
             add(
                 element = buildJsonObject {

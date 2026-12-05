@@ -251,6 +251,19 @@ class JsonMessageCodecTest {
     }
 
     @Test
+    fun `given a font version refusal, when it is encoded then decoded, then its kind survives`() {
+        // Arrange
+        val refusal = Answer.Refused(kind = RefusalKind.FontVersionNotSupported, reason = "Font bundle unavailable")
+        val message = ProducerMessage.Answered(answer = refusal)
+
+        // Act
+        val actual = producerRoundTrip(message = message)
+
+        // Assert
+        assertEquals(expected = message, actual = actual)
+    }
+
+    @Test
     fun `given R20 example 1 as a Screen, when decoded with MessageCodec json, then it is expected and round trips`() {
         // Arrange
         val publicCodec = MessageCodec.json()
