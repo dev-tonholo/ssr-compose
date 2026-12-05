@@ -41,4 +41,5 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0029](0029-one-font-resolver-keyed-by-file-fingerprint.md) | One font resolver for every scene, with each font named by its file's fingerprint | Superseded by 0030 |
 | [0030](0030-one-font-resolver-per-font-bundle-version.md) | One font resolver per font bundle version, loaded up front in a fixed order | Accepted |
 | [0031](0031-app-components-measured-under-the-producers-constraints.md) | App components are measured under the producer's constraints, against what the document holds | Accepted |
+| [0032](0032-one-coroutine-owns-each-producer-session.md) | One coroutine owns each producer session | Accepted |
 | [0033](0033-ui-inputs-use-immutable-collections.md) | UI inputs use immutable collections, and core marks its UI types immutable | Accepted |
