@@ -15,25 +15,30 @@ tasks.named<Test>("scaleTest") {
     providers.gradleProperty("memoryScreens").orNull?.let { systemProperty("ssrcompose.memory.screens", it) }
 }
 
-val robotoFacesLoadedTestClass = "*RobotoFacesLoadedFirstScreenTest"
+val aloneInItsJvmTestClasses = mapOf(
+    "robotoFacesLoadedTest" to "*RobotoFacesLoadedFirstScreenTest",
+    "skikoRegisteredTest" to "*SkikoRegisteredFirstScreenTest",
+)
 
 tasks.test {
-    filter { excludeTestsMatching(robotoFacesLoadedTestClass) }
+    filter { aloneInItsJvmTestClasses.values.forEach(::excludeTestsMatching) }
     inputs.files(layout.projectDirectory.dir("src"), buildFile)
         .withPropertyName("sourcesReadByTests")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-val robotoFacesLoadedTest = tasks.register<Test>("robotoFacesLoadedTest") {
-    description = "Checks, in a JVM of its own, that every Roboto face is loaded before a screen shows it."
-    group = LifecycleBasePlugin.VERIFICATION_GROUP
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    filter { includeTestsMatching(robotoFacesLoadedTestClass) }
+val aloneInItsJvmTests = aloneInItsJvmTestClasses.map { (taskName, testClass) ->
+    tasks.register<Test>(taskName) {
+        description = "Runs $testClass in a JVM of its own, so no earlier test can hide what it checks."
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        testClassesDirs = sourceSets.test.get().output.classesDirs
+        classpath = sourceSets.test.get().runtimeClasspath
+        filter { includeTestsMatching(testClass) }
+    }
 }
 
 tasks.check {
-    dependsOn(robotoFacesLoadedTest)
+    dependsOn(aloneInItsJvmTests)
 }
 
 dependencies {
