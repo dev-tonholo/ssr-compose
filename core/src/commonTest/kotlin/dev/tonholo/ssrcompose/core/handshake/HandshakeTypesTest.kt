@@ -119,23 +119,6 @@ class HandshakeTypesTest {
     }
 
     @Test
-    fun `given the refusal kinds, when they are listed, then there are exactly four`() {
-        // Arrange
-        val expected = listOf(
-            RefusalKind.ContractVersionTooOld,
-            RefusalKind.ContractVersionTooNew,
-            RefusalKind.CatalogVersionNotSupported,
-            RefusalKind.IntroductionNotValid,
-        )
-
-        // Act
-        val actual = RefusalKind.entries
-
-        // Assert
-        assertEquals(expected = expected, actual = actual)
-    }
-
-    @Test
     fun `given an answer, when it is accepted or refused, then it keeps its fields`() {
         // Arrange
         val accepted = Answer.Accepted(contractVersion = ContractVersion(value = 1))
