@@ -24,7 +24,7 @@ Knowledge for the system-architect and anyone designing across modules in ssr-co
 - `core-testing`, `catalog-model`, `consumer` and `producer` each expose `core` as an `api` dependency (their `build.gradle.kts`).
 - `compiler-plugin` depends on `catalog-model` (`compiler-plugin/build.gradle.kts`). `tooling` exposes `catalog-model` (`tooling/build.gradle.kts`). `gradle-plugin` depends on `tooling` and `catalog-model` (`gradle-plugin/build.gradle.kts`).
 - `contract-tests` joins `core`, `consumer` and `producer` (`contract-tests/build.gradle.kts`).
-- The project targets JVM 17 and uses Kotlin 2.4.21 and Compose Multiplatform 1.12.2 (`gradle/libs.versions.toml`).
+- The project targets JVM 17 and uses Kotlin 2.4.21 and Compose Multiplatform 1.13.0 (`gradle/libs.versions.toml`).
 
 ### System rules
 

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified for ssr-compose from ImageComposeScene.skiko.kt of Compose Multiplatform 1.12.2: it lays the content out and
+// Modified for ssr-compose from ImageComposeScene.skiko.kt of Compose Multiplatform 1.13.0: it lays the content out and
 // never draws it, so it has no raster surface, and it takes no input.
 
 package dev.tonholo.ssrcompose.producer.internal.compat
@@ -24,6 +24,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsOwner
@@ -126,5 +127,11 @@ internal class SkikoSceneHost(
         Snapshot.sendApplyNotifications()
         scene.measureAndLayout()
         Snapshot.notifyObjectsInitialized()
+    }
+
+    private companion object {
+        init {
+            registerSkikoComposeImplementation()
+        }
     }
 }

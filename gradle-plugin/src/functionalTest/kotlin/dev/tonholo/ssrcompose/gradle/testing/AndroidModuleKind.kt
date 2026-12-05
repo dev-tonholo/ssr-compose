@@ -12,7 +12,7 @@ internal enum class AndroidModuleKind(val buildScript: String, val assembleTask:
 
             android {
                 namespace = "fixture.app"
-                compileSdk = libs.versions.compile.sdk.get().toInt()
+                ${compileSdkBlock(indent = 16)}
                 defaultConfig { minSdk = libs.versions.min.sdk.get().toInt() }
             }
         """.trimIndent(),
@@ -29,7 +29,7 @@ internal enum class AndroidModuleKind(val buildScript: String, val assembleTask:
 
             android {
                 namespace = "fixture.library"
-                compileSdk = libs.versions.compile.sdk.get().toInt()
+                ${compileSdkBlock(indent = 16)}
                 defaultConfig { minSdk = libs.versions.min.sdk.get().toInt() }
             }
         """.trimIndent(),
@@ -48,7 +48,7 @@ internal enum class AndroidModuleKind(val buildScript: String, val assembleTask:
             kotlin {
                 android {
                     namespace = "fixture.kmp"
-                    compileSdk = libs.versions.compile.sdk.get().toInt()
+                    ${compileSdkBlock(indent = 20)}
                     minSdk = libs.versions.min.sdk.get().toInt()
                 }
             }
