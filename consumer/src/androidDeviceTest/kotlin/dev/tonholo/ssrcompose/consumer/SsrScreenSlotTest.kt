@@ -58,6 +58,8 @@ private const val SLOT_HEIGHT_DP = 20f
 private const val SLOT_NODE_X_DP = 12f
 private const val SLOT_NODE_Y_DP = 32f
 private const val SLOT_NODE_WIDTH_DP = 300f
+private const val SLOT_CHANGED_X_DP = 24f
+private const val SLOT_UPDATED_REVISIONS = 3L
 private const val SLOT_TEXT = "Rendered by the server, inside the app's Section"
 private const val TEXT_SIZE_SP = 14f
 private const val TEXT_WEIGHT = 400
@@ -261,6 +263,39 @@ class SsrScreenSlotTest {
             .flatMap { message -> message.components }
             .map { measurement -> measurement.id }
         assertEquals(expected = setOf(SECTION_ID, BADGE_ID), actual = reportedIds.toSet())
+    }
+
+    @Test
+    fun given_a_measured_slot__when_space_or_child_placement_changes__then_the_next_revision_reports_size() {
+        // Arrange
+        val text = slotTextNode(x = SLOT_NODE_X_DP, y = 0f, width = SLOT_NODE_WIDTH_DP)
+        val initial = SlotContent(width = SLOT_WIDTH_DP, height = SLOT_HEIGHT_DP, nodes = listOf(text))
+        val withSpace = initial.copy(space = SlotSpace(maxWidth = SLOT_WIDTH_DP, maxHeight = null))
+        val moved = withSpace.copy(nodes = listOf(text.copy(x = SLOT_CHANGED_X_DP)))
+        val section = componentNode(id = SECTION_ID, name = SECTION_COMPONENT).copy(measured = false)
+        val connection = FakeConnection(document = documentOf())
+        val bindings = ComponentBindings {
+            bind(name = SECTION_COMPONENT) { placed -> placed.slot(name = SECTION_SLOT)() }
+        }
+        composeRule.showSsrScreen(connection = connection, bindings = bindings)
+
+        // Act
+        listOf(initial, withSpace, moved).forEachIndexed { index, slot ->
+            composeRule.showPendingAndAwaitReport(
+                connection = connection,
+                document = documentOf(section.copy(slots = mapOf(SECTION_SLOT to slot))),
+                revision = FIRST_PENDING_REVISION + index,
+            )
+        }
+
+        // Assert
+        val sizes = (FIRST_PENDING_REVISION until FIRST_PENDING_REVISION + SLOT_UPDATED_REVISIONS).map { revision ->
+            connection.reportsFor(revision = revision).first().components.single { it.id == SECTION_ID }
+        }
+        assertEquals(expected = sizes.first().width, actual = sizes[1].width)
+        assertEquals(expected = sizes.first().height, actual = sizes[1].height)
+        assertEquals(expected = sizes.first().width, actual = sizes.last().width)
+        assertEquals(expected = sizes.first().height, actual = sizes.last().height)
     }
 
     private fun awaitSlotTextBounds(): DpRect {

@@ -90,7 +90,7 @@ class SlotContentBoxTest {
             val policy = slotContentBoxPolicy(
                 content = content,
                 onMeasured = { constraints ->
-                    recording.collector.slotMeasured(copy = copy, constraints = constraints)
+                    recording.sizes.slotMeasured(copy = copy, constraints = constraints)
                 },
             )
             val child = FakeMeasurable { IntSize(width = SLOT_CONTENT_WIDTH_PX, height = SLOT_CONTENT_HEIGHT_PX) }
@@ -103,7 +103,7 @@ class SlotContentBoxTest {
             )
 
             // Act
-            recording.collector.componentMeasured(
+            recording.componentMeasured(
                 id = NODE_ID,
                 size = IntSize(width = COMPONENT_WIDTH_PX, height = COMPONENT_HEIGHT_PX),
             )

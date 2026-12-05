@@ -4,6 +4,7 @@ package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -16,11 +17,12 @@ internal const val RECORDED_REVISION = 4L
 
 internal data class ReportedBatch(val revision: Long, val components: List<Measurement>)
 
-/** A collecting [MeasureCollector] over [nodes], with the batches it sends. */
+/** A collecting [MeasureCollector] over [nodes] and [sizes], with the batches it sends. */
 internal class RecordingCollector(
     private val scope: TestScope,
-    nodes: List<DocumentNode.Component>,
-    density: Float,
+    private val nodes: List<DocumentNode.Component>,
+    private val density: Float,
+    val sizes: MeasuredSizes = MeasuredSizes(),
 ) {
     private val clock = BroadcastFrameClock()
     private var frameTimeNanos = 0L
@@ -29,6 +31,7 @@ internal class RecordingCollector(
         revision = RECORDED_REVISION,
         document = documentOf(*nodes.toTypedArray()),
         density = Density(density = density),
+        sizes = sizes,
         send = { revision, measured -> batches += ReportedBatch(revision = revision, components = measured) },
     )
     val isAwaitingFrame: Boolean get() = clock.hasAwaiters
@@ -45,7 +48,12 @@ internal class RecordingCollector(
         scope.runCurrent()
     }
 
-    operator fun component1(): MeasureCollector = collector
+    fun componentMeasured(id: Int, size: IntSize) {
+        val node = nodes.single { it.id == id }
+        sizes.componentMeasured(node = node, size = size, density = density)
+    }
+
+    operator fun component1(): MeasuredSizes = sizes
 
     operator fun component2(): List<ReportedBatch> = batches
 }

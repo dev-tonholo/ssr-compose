@@ -6,6 +6,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
@@ -18,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 private const val DENSITY = 2f
+private const val REPLACEMENT_DENSITY = 1f
 private const val FRACTIONAL_DENSITY = 2.625f
 private const val FRACTIONAL_WIDTH_DP = 379.4f
 private const val FRACTIONAL_WIDTH_PX = 996
@@ -38,6 +41,8 @@ private const val OVERSIZED_WIDTH_PX = 300_000
 private const val WIRE_CAP_DP = 100_000f
 private const val FIRST_COMPONENT = "Card"
 private const val SECOND_COMPONENT = "Badge"
+private const val TITLE_KEY = "title"
+private const val UPDATED_TITLE = "Updated"
 private const val SLOT_NAME = "content"
 private const val SLOT_MIN_WIDTH_PX = 20
 private const val SLOT_MAX_WIDTH_PX = 400
@@ -90,7 +95,7 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -115,7 +120,7 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -137,7 +142,7 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = FRACTIONAL_WIDTH_PX, height = FRACTIONAL_HEIGHT_PX),
             )
@@ -155,7 +160,7 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = DIFFERENT_HEIGHT_PX),
             )
@@ -176,11 +181,11 @@ class MeasureCollectorTest {
             val recording = startCollector(FIRST_ID to false)
             val (collector, batches) = recording
             val size = IntSize(width = MATCHING_WIDTH_PX, height = DIFFERENT_HEIGHT_PX)
-            collector.componentMeasured(id = FIRST_ID, size = size)
+            recording.componentMeasured(id = FIRST_ID, size = size)
             recording.sendFrame()
 
             // Act
-            collector.componentMeasured(id = FIRST_ID, size = size)
+            recording.componentMeasured(id = FIRST_ID, size = size)
             recording.sendFrame()
 
             // Assert
@@ -193,14 +198,14 @@ class MeasureCollectorTest {
             // Arrange
             val recording = startCollector(FIRST_ID to true)
             val (collector, batches) = recording
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = DIFFERENT_HEIGHT_PX),
             )
             recording.sendFrame()
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -230,7 +235,7 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = OVERSIZED_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -250,11 +255,11 @@ class MeasureCollectorTest {
         val recording = startCollector(FIRST_ID to false)
             val (collector, batches) = recording
         val oversized = IntSize(width = OVERSIZED_WIDTH_PX, height = MATCHING_HEIGHT_PX)
-        collector.componentMeasured(id = FIRST_ID, size = oversized)
+        recording.componentMeasured(id = FIRST_ID, size = oversized)
         recording.sendFrame()
 
         // Act
-        collector.componentMeasured(id = FIRST_ID, size = oversized)
+        recording.componentMeasured(id = FIRST_ID, size = oversized)
         recording.sendFrame()
 
         // Assert
@@ -269,11 +274,11 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = SECOND_ID,
                 size = IntSize(width = SECOND_WIDTH_PX, height = SECOND_HEIGHT_PX),
             )
@@ -311,7 +316,7 @@ class MeasureCollectorTest {
             )
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -343,7 +348,7 @@ class MeasureCollectorTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
             val (collector, batches) = recording
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -370,7 +375,7 @@ class MeasureCollectorTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
             val (collector, batches) = recording
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -408,7 +413,7 @@ class MeasureCollectorTest {
             )
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -456,7 +461,7 @@ class MeasureCollectorTest {
             )
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -487,7 +492,7 @@ class MeasureCollectorTest {
             )
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -529,7 +534,7 @@ class MeasureCollectorTest {
             val (collector, batches) = recording
 
             // Act
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -555,7 +560,7 @@ class MeasureCollectorTest {
                 minHeight = SLOT_MIN_HEIGHT_PX,
                 maxHeight = Constraints.Infinity,
             )
-            collector.componentMeasured(
+            recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
@@ -574,4 +579,103 @@ class MeasureCollectorTest {
             )
             assertEquals(expected = expected, actual = batches.last())
         }
+
+    @Test
+    fun `given changed content, when a replacement collector starts, then only its new size is reported`() = runTest {
+        // Arrange
+        val previous = replayNode()
+        val changed = previous.withChangedContent()
+        val sizes = sizesFromPreviousRevision(previous)
+        val recording = startReplacement(sizes = sizes, nodes = listOf(changed))
+
+        // Act
+        recording.sendFrame()
+        val beforeMeasurement = recording.batches.toList()
+        sizes.componentMeasured(node = changed, size = replaySize(height = DIFFERENT_HEIGHT_PX), density = DENSITY)
+        recording.sendFrame()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = beforeMeasurement)
+        assertEquals(expected = listOf(replayBatch(height = DIFFERENT_HEIGHT_DP)), actual = recording.batches)
+    }
+
+    @Test
+    fun `given a density change, when a collector restarts, then only the fresh size is sent`() = runTest {
+        // Arrange
+        val node = replayNode()
+        val sizes = sizesFromPreviousRevision(node)
+        val recording = startReplacement(sizes = sizes, nodes = listOf(node), density = REPLACEMENT_DENSITY)
+
+        // Act
+        recording.sendFrame()
+        val beforeMeasurement = recording.batches.toList()
+        recording.componentMeasured(
+            id = FIRST_ID,
+            size = IntSize(width = NODE_WIDTH_DP.toInt(), height = NODE_HEIGHT_DP.toInt()),
+        )
+        recording.sendFrame()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = beforeMeasurement)
+        assertEquals(expected = listOf(replayBatch()), actual = recording.batches)
+    }
+
+    @Test
+    fun `given unchanged content, when a replacement collector starts, then its size is replayed`() = runTest {
+        // Arrange
+        val node = replayNode()
+        val sizes = sizesFromPreviousRevision(node)
+
+        // Act
+        val recording = startReplacement(sizes = sizes, nodes = listOf(node.copy(x = SECOND_WIDTH_DP)))
+        recording.sendFrame()
+
+        // Assert
+        assertEquals(expected = listOf(replayBatch()), actual = recording.batches)
+    }
+
+    @Test
+    fun `given a fresh size, when the collector attaches, then it omits stale sizes`() =
+        runTest {
+            // Arrange
+            val previous = replayNode()
+            val changed = previous.withChangedContent()
+            val stale = replayNode().copy(id = SECOND_ID)
+            val sizes = sizesFromPreviousRevision(previous, stale)
+            sizes.componentMeasured(node = changed, size = replaySize(height = DIFFERENT_HEIGHT_PX), density = DENSITY)
+
+            // Act
+            val recording = startReplacement(sizes = sizes, nodes = listOf(changed, stale.withChangedContent()))
+            recording.sendFrame()
+
+            // Assert
+            assertEquals(expected = listOf(replayBatch(height = DIFFERENT_HEIGHT_DP)), actual = recording.batches)
+        }
+}
+
+private fun replayNode(): DocumentNode.Component = componentNode(id = FIRST_ID, name = FIRST_COMPONENT)
+    .copy(width = NODE_WIDTH_DP, height = NODE_HEIGHT_DP, measured = false)
+
+private fun DocumentNode.Component.withChangedContent(): DocumentNode.Component =
+    copy(values = mapOf(TITLE_KEY to DataValue.Text(value = UPDATED_TITLE)))
+
+private fun replaySize(height: Int = MATCHING_HEIGHT_PX): IntSize =
+    IntSize(width = MATCHING_WIDTH_PX, height = height)
+
+private fun replayBatch(height: Float = NODE_HEIGHT_DP): ReportedBatch = ReportedBatch(
+    revision = RECORDED_REVISION,
+    components = listOf(Measurement(id = FIRST_ID, width = NODE_WIDTH_DP, height = height)),
+)
+
+private fun TestScope.startReplacement(
+    sizes: MeasuredSizes,
+    nodes: List<DocumentNode.Component>,
+    density: Float = DENSITY,
+): RecordingCollector = RecordingCollector(scope = this, nodes = nodes, density = density, sizes = sizes)
+
+private fun sizesFromPreviousRevision(vararg nodes: DocumentNode.Component): MeasuredSizes {
+    val sizes = MeasuredSizes()
+    nodes.forEach { node -> sizes.componentMeasured(node = node, size = replaySize(), density = DENSITY) }
+    sizes.takeChangedIds()
+    return sizes
 }
