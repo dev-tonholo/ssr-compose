@@ -3,15 +3,22 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -49,15 +56,17 @@ class MeasuredComponentTest {
             )
             val clock = BroadcastFrameClock()
             val batches = mutableListOf<List<Measurement>>()
+            val sizes = MeasuredSizes()
             val collector = MeasureCollector(
                 revision = REVISION,
                 document = documentOf(node),
                 density = Density(density = DENSITY),
+                sizes = sizes,
                 send = { _, components -> batches += components },
             )
             backgroundScope.launch(context = clock) { collector.collect() }
             runCurrent()
-            val policy = measuredComponentPolicy(node = node, collector = collector)
+            val policy = measuredComponentPolicy(node = node, sizes = sizes)
             val child = FakeMeasurable { IntSize(width = CHILD_WIDTH_PX, height = CHILD_HEIGHT_PX) }
             val scope = FakeMeasureScope(density = DENSITY)
 
@@ -96,15 +105,17 @@ class MeasuredComponentTest {
         val node = componentNode(id = NODE_ID, name = COMPONENT_NAME).copy(measured = false)
         val clock = BroadcastFrameClock()
         val batches = mutableListOf<List<Measurement>>()
+        val sizes = MeasuredSizes()
         val collector = MeasureCollector(
             revision = REVISION,
             document = documentOf(node),
             density = Density(density = DENSITY),
+            sizes = sizes,
             send = { _, components -> batches += components },
         )
         backgroundScope.launch(context = clock) { collector.collect() }
         runCurrent()
-        val policy = measuredComponentPolicy(node = node, collector = collector)
+        val policy = measuredComponentPolicy(node = node, sizes = sizes)
         val child = FakeMeasurable { IntSize(width = CHILD_WIDTH_PX, height = CHILD_HEIGHT_PX) }
         val scope = FakeMeasureScope(density = DENSITY)
 
@@ -122,5 +133,34 @@ class MeasuredComponentTest {
         // Assert
         assertEquals(expected = emptyList(), actual = batches)
         assertEquals(expected = emptyList(), actual = child.receivedConstraints)
+    }
+
+    @Test
+    fun `given a MeasuredComponent, when composed and then removed, then its id is tracked then gone`() {
+        // Arrange
+        val node = componentNode(id = NODE_ID, name = COMPONENT_NAME)
+        val sizes = MeasuredSizes()
+        var shown by mutableStateOf(value = true)
+        var composedWhileShown = false
+
+        // Act
+        composeAndRecompose(
+            content = {
+                InHeadlessUi {
+                    if (shown) {
+                        MeasuredComponent(node = node, sizes = sizes) {}
+                    }
+                }
+            },
+            interact = { recompose ->
+                composedWhileShown = sizes.isComposed(id = NODE_ID)
+                shown = false
+                recompose()
+            },
+        )
+
+        // Assert
+        assertTrue(actual = composedWhileShown)
+        assertFalse(actual = sizes.isComposed(id = NODE_ID))
     }
 }

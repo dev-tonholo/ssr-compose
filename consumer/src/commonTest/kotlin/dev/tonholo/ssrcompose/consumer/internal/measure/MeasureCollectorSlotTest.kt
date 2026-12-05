@@ -68,17 +68,17 @@ private fun TestScope.measuredCollector(space: SlotSpace?): RecordingCollector {
         slots = mapOf(SLOT_NAME to SlotContent(width = 0f, height = 0f, space = space, nodes = emptyList())),
     )
     val recording = RecordingCollector(scope = this, nodes = listOf(node), density = DENSITY)
-    recording.collector.componentMeasured(id = COMPONENT_ID, size = IntSize(width = WIDTH_PX, height = HEIGHT_PX))
+    recording.sizes.componentMeasured(id = COMPONENT_ID, size = IntSize(width = WIDTH_PX, height = HEIGHT_PX))
     return recording
 }
 
 private fun RecordingCollector.measureCopy(copy: SlotCopy, constraints: Constraints) {
-    collector.slotMeasured(copy = copy, constraints = constraints)
+    sizes.slotMeasured(copy = copy, constraints = constraints)
     sendFrame()
 }
 
 private fun RecordingCollector.removeCopy(copy: SlotCopy) {
-    collector.slotGone(copy = copy)
+    sizes.slotGone(copy = copy)
     sendFrame()
 }
 
@@ -197,11 +197,11 @@ class MeasureCollectorSlotTest {
     fun `given a newer copy measured before an older one, when flushed, then the older space is sent`() = runTest {
         // Arrange
         val recording = measuredCollector(space = null)
-        recording.collector.slotMeasured(
+        recording.sizes.slotMeasured(
             copy = NEWER_COPY,
             constraints = slotConstraints(maxWidth = OTHER_MAX_WIDTH_PX),
         )
-        recording.collector.slotMeasured(copy = OLDER_COPY, constraints = slotConstraints())
+        recording.sizes.slotMeasured(copy = OLDER_COPY, constraints = slotConstraints())
 
         // Act
         recording.sendFrame()
@@ -214,11 +214,11 @@ class MeasureCollectorSlotTest {
     fun `given only a newer copy in the document's space, when flushed, then nothing is sent`() = runTest {
         // Arrange
         val recording = measuredCollector(space = SPACE)
-        recording.collector.slotMeasured(
+        recording.sizes.slotMeasured(
             copy = OLDER_COPY,
             constraints = slotConstraints(maxWidth = OTHER_MAX_WIDTH_PX),
         )
-        recording.collector.slotMeasured(copy = NEWER_COPY, constraints = slotConstraints())
+        recording.sizes.slotMeasured(copy = NEWER_COPY, constraints = slotConstraints())
 
         // Act
         recording.sendFrame()
@@ -231,11 +231,11 @@ class MeasureCollectorSlotTest {
     fun `given no copy in the document's space, when flushed, then the older space is sent`() = runTest {
         // Arrange
         val recording = measuredCollector(space = SPACE)
-        recording.collector.slotMeasured(
+        recording.sizes.slotMeasured(
             copy = NEWER_COPY,
             constraints = slotConstraints(maxWidth = THIRD_MAX_WIDTH_PX),
         )
-        recording.collector.slotMeasured(
+        recording.sizes.slotMeasured(
             copy = OLDER_COPY,
             constraints = slotConstraints(maxWidth = OTHER_MAX_WIDTH_PX),
         )
@@ -252,11 +252,11 @@ class MeasureCollectorSlotTest {
         runTest {
             // Arrange
             val recording = measuredCollector(space = SPACE)
-            recording.collector.slotMeasured(
+            recording.sizes.slotMeasured(
                 copy = OLDER_COPY,
                 constraints = slotConstraints(minWidth = OTHER_MIN_WIDTH_PX),
             )
-            recording.collector.slotMeasured(copy = NEWER_COPY, constraints = slotConstraints())
+            recording.sizes.slotMeasured(copy = NEWER_COPY, constraints = slotConstraints())
 
             // Act
             recording.sendFrame()

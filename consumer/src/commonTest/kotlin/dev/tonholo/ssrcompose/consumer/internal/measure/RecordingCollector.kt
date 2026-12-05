@@ -16,7 +16,7 @@ internal const val RECORDED_REVISION = 4L
 
 internal data class ReportedBatch(val revision: Long, val components: List<Measurement>)
 
-/** A collecting [MeasureCollector] over [nodes], with the batches it sends. */
+/** A collecting [MeasureCollector] over [nodes] and [sizes], with the batches it sends. */
 internal class RecordingCollector(
     private val scope: TestScope,
     nodes: List<DocumentNode.Component>,
@@ -24,11 +24,13 @@ internal class RecordingCollector(
 ) {
     private val clock = BroadcastFrameClock()
     private var frameTimeNanos = 0L
+    val sizes = MeasuredSizes()
     val batches = mutableListOf<ReportedBatch>()
     val collector = MeasureCollector(
         revision = RECORDED_REVISION,
         document = documentOf(*nodes.toTypedArray()),
         density = Density(density = density),
+        sizes = sizes,
         send = { revision, measured -> batches += ReportedBatch(revision = revision, components = measured) },
     )
     val isAwaitingFrame: Boolean get() = clock.hasAwaiters
@@ -45,7 +47,7 @@ internal class RecordingCollector(
         scope.runCurrent()
     }
 
-    operator fun component1(): MeasureCollector = collector
+    operator fun component1(): MeasuredSizes = sizes
 
     operator fun component2(): List<ReportedBatch> = batches
 }
