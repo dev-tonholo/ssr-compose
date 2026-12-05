@@ -1,8 +1,10 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEvent
@@ -10,7 +12,7 @@ import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEventQueue
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringRounds
 import dev.tonholo.ssrcompose.producer.internal.measuring.ReportApplier
-import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
+import dev.tonholo.ssrcompose.producer.internal.reader.ScreenReading
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
@@ -152,10 +154,13 @@ internal class LiveScreen(
         )
         val numbering = FrameNumbering(revisions = revisions, records = records, rounds = rounds)
         val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds)
+        var markedHoles = emptyList<ComponentHole>()
         while (true) {
+            markedHoles.requestMeasure()
             scene.render()
-            val read = reads.readWatched(scene = scene, records = records)
-            numbering.frameToSend(read = read)?.let { frame -> send(element = frame) }
+            val reading = reads.readWatched(scene = scene, records = records)
+            numbering.frameToSend(read = reading.outcome)?.let { frame -> send(element = frame) }
+            markedHoles = reading.markedHoles
             awaitWork(
                 changes = changes,
                 applyEvents = { arrived ->
@@ -167,7 +172,7 @@ internal class LiveScreen(
         }
     }
 
-    private fun WatchedReads.readWatched(scene: ScreenScene, records: ComponentRecords): ScreenRead = read {
+    private fun WatchedReads.readWatched(scene: ScreenScene, records: ComponentRecords): ScreenReading = read {
         scene.read { roots ->
             readScreen(
                 roots = roots,
@@ -178,6 +183,11 @@ internal class LiveScreen(
                 isMeasured = records::isMeasured,
             )
         }
+    }
+
+    private fun List<ComponentHole>.requestMeasure() {
+        if (isEmpty()) return
+        Snapshot.withMutableSnapshot { forEach { hole -> hole.requestMeasure() } }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

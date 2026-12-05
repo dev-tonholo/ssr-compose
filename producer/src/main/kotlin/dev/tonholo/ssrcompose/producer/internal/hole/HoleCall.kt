@@ -8,7 +8,8 @@ import dev.tonholo.ssrcompose.producer.RemoteAction1
 
 /**
  * One component hole found in the semantics tree, with its [name], [catalogVersion], [values], [actions], and nested
- * [slots] in document order.
+ * [slots] in document order. [markedHole] is the hole itself when a layout asked for its intrinsic size, else null; two
+ * calls are equal only when they share the same [markedHole] object.
  */
 internal data class HoleCall(
     val name: String,
@@ -16,6 +17,7 @@ internal data class HoleCall(
     val values: Map<String, DataValue>,
     val actions: Map<String, RemoteAction1<String>>,
     val slots: Map<String, List<HoleCall>>,
+    val markedHole: ComponentHole? = null,
 )
 
 /**
@@ -34,6 +36,7 @@ private fun SemanticsNode.collectHoleCalls(): List<HoleCall> {
                 values = info.values,
                 actions = info.actions,
                 slots = collectSlotHoleCalls(),
+                markedHole = info.hole.takeIf { it.intrinsicsAsked },
             ),
         )
     }

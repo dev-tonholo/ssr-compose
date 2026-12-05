@@ -101,7 +101,7 @@ class ScreenReaderHoleTest {
                         fontScaleCurve = scene.fontScaleCurve,
                         measuringContext = MEASURING_CONTEXT,
                         isMeasured = { _, _ -> true },
-                    )
+                    ).outcome
                 }
             },
         )

@@ -165,7 +165,7 @@ private fun readMemoryScreen(roots: List<SemanticsNode>): ScreenRead {
         fontScaleCurve = liveScaledTextScene()().curve,
         measuringContext = FIRST_MEASURING_CONTEXT,
         isMeasured = noReports,
-    )
+    ).outcome
     check(read is ScreenRead.Document) { "The memory screen cannot be sent: $read" }
     return read
 }
