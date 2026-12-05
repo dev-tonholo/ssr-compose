@@ -54,7 +54,7 @@ internal class KmpAndroidFixtureProject(private val directory: File) {
 
             android {
                 namespace = "fixture.kmp"
-                compileSdk = libs.versions.compile.sdk.get().toInt()
+                ${compileSdkBlock(indent = 16)}
                 flavorDimensions += "tier"
                 productFlavors {
                     create("free") { dimension = "tier" }

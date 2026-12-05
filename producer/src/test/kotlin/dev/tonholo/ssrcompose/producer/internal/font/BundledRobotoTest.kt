@@ -31,7 +31,7 @@ class BundledRobotoTest {
             val typeface = FontMgr.default.makeFromData(Data.makeFromBytes(face.readBytes()))
             assertNotNull(actual = typeface, message = "Skia could not read ${face.name}")
             assertTrue(typeface.familyName.startsWith(ROBOTO_FAMILY_NAME))
-            ExpectedFace(face = face, weight = typeface.fontStyle.weight, slant = typeface.fontStyle.slant)
+            ExpectedFace(face = face, weight = typeface.fontStyle.weight.value, slant = typeface.fontStyle.slant)
         }
 
         // Assert

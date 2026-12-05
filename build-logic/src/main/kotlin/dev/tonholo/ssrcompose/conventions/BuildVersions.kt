@@ -14,3 +14,6 @@ internal val LibrariesForLibs.minSdk: Int
 
 internal val LibrariesForLibs.compileSdk: Int
     get() = versions.compile.sdk.get().toInt()
+
+internal val LibrariesForLibs.compileSdkMinor: Int
+    get() = versions.compile.minor.api.level.get().toInt()

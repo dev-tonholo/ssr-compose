@@ -29,7 +29,7 @@ private const val SPACER_SIZE_DP = 4
 private const val PADDING_DP = 2
 
 /**
- * Pins what the unmerged semantics tree holds for each shape, as observed on Compose Multiplatform 1.12.2 and recorded
+ * Pins what the unmerged semantics tree holds for each shape, as observed on Compose Multiplatform 1.13.0 and recorded
  * in research.md R20 (probes P5 and P6). A Compose upgrade that changes it fails here, not in the reader.
  */
 class SemanticsVisibilityTest {

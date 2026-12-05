@@ -32,7 +32,9 @@ internal abstract class KmpLibraryConventionPlugin : Plugin<Project> {
             }
             targets.withType<KotlinMultiplatformAndroidLibraryTarget>().configureEach {
                 namespace = androidNamespace
-                compileSdk = libs.compileSdk
+                compileSdk {
+                    version = release(version = libs.compileSdk) { minorApiLevel = libs.compileSdkMinor }
+                }
                 minSdk = libs.minSdk
                 compilerOptions.jvmTarget.set(libs.jvmTarget)
                 withHostTest { isReturnDefaultValues = true }

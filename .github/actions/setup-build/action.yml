@@ -1,5 +1,5 @@
 name: Set up the build
-description: Installs JDK 17 and 25, Gradle properties, Android platform 37 and Gradle with its cache.
+description: Installs JDK 17 and 25, Gradle properties, Android platforms 37.0 and 37.1 and Gradle with its cache.
 
 runs:
   using: composite
@@ -18,24 +18,23 @@ runs:
         mkdir -p ~/.gradle
         cp "${{ github.workspace }}/.github/ci-gradle.properties" ~/.gradle/gradle.properties
 
-    - name: Cache Android platform 37
+    - name: Cache Android platforms 37.0 and 37.1
       id: cache-android
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ${{ env.ANDROID_HOME }}/platforms/android-37.0
+          ${{ env.ANDROID_HOME }}/platforms/android-37.1
           ${{ env.ANDROID_HOME }}/licenses
-        key: android-sdk-${{ runner.os }}-android-37.0
+        key: android-sdk-${{ runner.os }}-android-37.0-android-37.1
 
-    - name: Install Android platform 37
+    - name: Install Android platforms 37.0 and 37.1
       if: steps.cache-android.outputs.cache-hit != 'true'
       shell: bash
-      env:
-        ANDROID_PLATFORM: platforms;android-37.0
       run: |
         sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
         { yes 2>/dev/null || true; } | "$sdkmanager" --licenses > /dev/null
-        "$sdkmanager" "$ANDROID_PLATFORM"
+        "$sdkmanager" "platforms;android-37.0" "platforms;android-37.1"
 
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
