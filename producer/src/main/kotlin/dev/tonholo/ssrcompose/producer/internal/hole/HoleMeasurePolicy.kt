@@ -24,10 +24,7 @@ internal class HoleMeasurePolicy(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        if (!hole.askedSinceMeasure) {
-            hole.intrinsicsAsked = false
-        }
-        hole.askedSinceMeasure = false
+        hole.recordMeasure(isLookingAhead = isLookingAhead)
         hole.constraints = constraints
         val currentMeasurement = hole.measurement
         val fallbackConstraints = fallbackSlotConstraints(constraints = constraints)
@@ -66,8 +63,7 @@ internal class HoleMeasurePolicy(
     ): Int = recordIntrinsicsAsked()
 
     private fun recordIntrinsicsAsked(): Int {
-        hole.intrinsicsAsked = true
-        hole.askedSinceMeasure = true
+        hole.recordIntrinsicQuery()
         return 0
     }
 

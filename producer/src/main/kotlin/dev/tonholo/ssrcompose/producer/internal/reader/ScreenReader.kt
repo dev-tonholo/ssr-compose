@@ -37,16 +37,19 @@ internal fun readScreen(
     catalogVersion: CatalogVersion,
     measuringContext: Long,
     isMeasured: (id: Int, input: ComponentInput) -> Boolean,
-): ScreenRead = try {
+): ScreenReading {
     val holes = holeCalls(roots = roots).withNestedCalls().toList()
-    holes.findOtherCatalog(session = catalogVersion) ?: NodeReader(
-        density = density,
-        fontScaleCurve = fontScaleCurve,
-        measuringContext = measuringContext,
-        isMeasured = isMeasured,
-    ).readDocument(roots = roots, holes = holes)
-} catch (refusal: NotSendableException) {
-    ScreenRead.NotSendable(reason = refusal.reason)
+    val outcome = try {
+        holes.findOtherCatalog(session = catalogVersion) ?: NodeReader(
+            density = density,
+            fontScaleCurve = fontScaleCurve,
+            measuringContext = measuringContext,
+            isMeasured = isMeasured,
+        ).readDocument(roots = roots, holes = holes)
+    } catch (refusal: NotSendableException) {
+        ScreenRead.NotSendable(reason = refusal.reason)
+    }
+    return ScreenReading(outcome = outcome, markedHoles = holes.mapNotNull { call -> call.markedHole })
 }
 
 private fun NodeReader.readDocument(roots: List<SemanticsNode>, holes: List<HoleCall>): ScreenRead.Document {

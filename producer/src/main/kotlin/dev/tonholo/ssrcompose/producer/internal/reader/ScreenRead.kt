@@ -17,6 +17,14 @@ internal data class ReadComponent(
 )
 
 /**
+ * One read of a screen: its [outcome] and, whatever that is, every hole a layout asked for its intrinsic size.
+ */
+internal data class ScreenReading(
+    val outcome: ScreenRead,
+    val markedHoles: List<ComponentHole>,
+)
+
+/**
  * What the reader made of a screen: the positioned document with its [components], why it cannot be sent, or a
  * [component][OtherCatalog.component] placed by the bridge of another catalog version.
  */

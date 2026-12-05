@@ -3,9 +3,11 @@ package dev.tonholo.ssrcompose.producer.internal.hole
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
@@ -172,39 +174,47 @@ class HoleIntrinsicsTest {
     }
 
     @Test
-    fun `given a hole in an intrinsic column, when intrinsic width is dropped and re-measured, then intrinsicsAsked clears`() {
+    fun `given a hole in an intrinsic column, when intrinsic width is dropped and re-measured after a request, then intrinsicsAsked clears`() {
         // Arrange
         val hole = ComponentHole()
         var useIntrinsicWidth by mutableStateOf(value = true)
 
         openTestScene(
             spec = SceneSpec(),
-            content = {
-                Column(
-                    modifier = if (useIntrinsicWidth) {
-                        Modifier.width(intrinsicSize = IntrinsicSize.Max)
-                    } else {
-                        Modifier
-                    },
-                ) {
-                    HoleLayout(
-                        catalogVersion = SESSION_CATALOG,
-                        name = HOLE_NAME,
-                        hole = hole,
-                    )
-                }
-            },
+            content = { IntrinsicColumn(hole = hole, asks = useIntrinsicWidth) },
         ).use { scene ->
             scene.render()
             val askedBefore = hole.intrinsicsAsked
 
             // Act
             useIntrinsicWidth = false
+            Snapshot.withMutableSnapshot { hole.requestMeasure() }
             scene.render()
 
             // Assert
             assertTrue(actual = askedBefore)
             assertFalse(actual = hole.intrinsicsAsked)
+        }
+    }
+
+    @Test
+    fun `given a marked hole, when it is rendered again with the asking dropped and no request, then intrinsicsAsked stays true`() {
+        // Arrange
+        val hole = ComponentHole()
+        var useIntrinsicWidth by mutableStateOf(value = true)
+
+        openTestScene(
+            spec = SceneSpec(),
+            content = { IntrinsicColumn(hole = hole, asks = useIntrinsicWidth) },
+        ).use { scene ->
+            scene.render()
+
+            // Act
+            useIntrinsicWidth = false
+            scene.render()
+
+            // Assert
+            assertTrue(actual = hole.intrinsicsAsked)
         }
     }
 
@@ -247,6 +257,17 @@ class HoleIntrinsicsTest {
             assertTrue(actual = hole.intrinsicsAsked)
             assertEquals(expected = UPDATED_WIDTH_PX.toFloat(), actual = updatedBounds.width)
             assertEquals(expected = UPDATED_HEIGHT_PX.toFloat(), actual = updatedBounds.height)
+        }
+    }
+
+    @Composable
+    private fun IntrinsicColumn(hole: ComponentHole, asks: Boolean) {
+        Column(modifier = if (asks) Modifier.width(intrinsicSize = IntrinsicSize.Max) else Modifier) {
+            HoleLayout(
+                catalogVersion = SESSION_CATALOG,
+                name = HOLE_NAME,
+                hole = hole,
+            )
         }
     }
 

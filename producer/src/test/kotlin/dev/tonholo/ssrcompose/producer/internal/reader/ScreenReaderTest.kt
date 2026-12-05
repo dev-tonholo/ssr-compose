@@ -96,7 +96,7 @@ class ScreenReaderTest {
                     catalogVersion = SESSION_CATALOG,
                     measuringContext = FIRST_MEASURING_CONTEXT,
                     isMeasured = noReports,
-                )
+                ).outcome
                 val document = assertIs<ScreenRead.Document>(value = read)
                 val root = roots.single()
                 listOf(root.id, root.children.single().id) to

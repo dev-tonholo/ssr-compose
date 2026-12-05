@@ -40,7 +40,7 @@ internal fun ScreenScene.readWithNoReports(measuringContext: Long = FIRST_MEASUR
             catalogVersion = SESSION_CATALOG,
             measuringContext = measuringContext,
             isMeasured = noReports,
-        )
+        ).outcome
     }
 
 internal fun documentOf(
