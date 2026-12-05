@@ -2759,7 +2759,7 @@ Producer, internal unless named:
 
 - `ConsumerComponent` keeps its public signature. Its body is `val hole = remember { ComponentHole() }` and a `Layout` whose modifier sets the semantics property `ComponentHoleKey` to `HoleInfo(name, catalogVersion, values, actions, hole)`, whose content is one `SlotLayout(name, content)` per non-null slot, keyed by name, and whose measure policy is `HoleMeasurePolicy(hole, sceneSize)`, with `sceneSize` read from `LocalWindowInfo.current.containerSize`, which the scene host sets to the scene's size. Slice 2 builds this as the internal `HoleLayout`, which slice 4's `ConsumerComponent` calls.
 - `ComponentHole` holds `measurement`, snapshot state with the size in pixels and the space in pixels of each slot the latest applied report shows that the component gives (a slot space for a name it does not give is not kept), and `constraints`, the incoming constraints of its latest measure (a plain field written in measure and read by the reader after layout).
-- `HoleMeasurePolicy` records the constraints; measures each slot child in the space `measurement` gives that slot or, with none, within the hole's own maximum with an unbounded side replaced by the scene's size; places each slot at 0, 0; and takes the reported size coerced into its constraints, or the constraints' minimum before any report. An intrinsic query answers 0 and marks the hole (`intrinsicsAsked`, a plain field), and the reader refuses the screen. The mark is not sticky: a measure of the hole with no intrinsic query since its last measure clears it, and a query sets it again at once. A parent that uses intrinsics queries them before it measures its children, so a layout pass that still asks leaves it set, and one that stopped asking, such as a `Column` whose `width(IntrinsicSize.Max)` was dropped, clears it when it measures the hole. That last part holds only when the parent measures the hole again. The review of slice 7 (2026-11-30) found four layouts where it does not:
+- `HoleMeasurePolicy` records the constraints; measures each slot child in the space `measurement` gives that slot or, with none, within the hole's own maximum with an unbounded side replaced by the scene's size; places each slot at 0, 0; and takes the reported size coerced into its constraints, or the constraints' minimum before any report. An intrinsic query answers 0 and marks the hole (`intrinsicsAsked`), and the reader refuses the screen. The mark is not sticky. The rule that sets and clears it is in "T125: the intrinsic mark is decided after the render" below, and that section wins over anything here: nothing is cleared inside `measure`; a marked hole stays marked through a render unless, in that whole render, it was measured in the main pass and no query reached it. Any query sets the mark, in the main pass or the lookahead one. The rest of this bullet is the history that led there. The first rule cleared the mark in the hole's measure when no query came before it, which holds only when the parent measures the hole again. The review of slice 7 (2026-11-30) found four layouts where it does not:
   - (a) a `Column` whose `width(IntrinsicSize.Max)` is dropped, holding a long text and the hole;
   - (b) the same on `Modifier.fillMaxWidth()`, with only the hole;
   - (c) the `Column` with a 5,000 dp wide sibling;
@@ -2776,10 +2776,11 @@ Producer, internal unless named:
     - An invalidated node runs in the next layout pass when it is placed or a placed parent uses its size (`MeasureAndLayoutDelegate.kt` 200 to 240 and 831 to 852). A layout in neither state does not run, and nor does its hole, which keeps its mark.
     - Compose's own bookkeeping is not enough without that read. A node's `requestRemeasure()` calls `invalidateIntrinsicsParent` (`LayoutNode.kt` 1111 to 1126), which walks up past every ancestor whose intrinsics usage equals the hole's and measures again only the top one (`MeasurePassDelegate.kt` 921 to 937). A nearer layout gets that same usage when an outer query passed through it (line 804). The top one then measures it with unchanged constraints, Compose skips it (lines 499 and 516 to 525), the hole measures alone, no query runs, and the mark clears while the nearer layout still uses the 0 answer. The review of slice 7's fix found this, round 2 (2026-11-30).
     - A query also asks the queried node to measure again (line 791). A query from a placement block runs after the hole's measure, so the hole measures once more in the same pass, and a query from an earlier pass never keeps the mark through a later measure.
-  - So a layout that still asks queries again in that render, and the mark stays. When nothing asks any more, the hole measures with no query since its last measure, and the mark clears.
+    - Why a measure must not decide (the rule of 2026-12-04 at cc62f9b2 let only the main pass measure decide; the section below replaces it). A query that comes from above the outermost lookahead root is sent down the lookahead pass (`MeasurePassDelegate.kt` 736 to 780), and asks the queried node for a lookahead measure (`LookaheadPassDelegate.kt` 669). A lookahead measure request also marks the main measure (`MeasureAndLayoutDelegate.kt` 168 and 169), so in a lookahead subtree a node measured in lookahead is measured in the main pass after it. With a `LookaheadScope` between the asking layout and the hole, the hole then measures twice after one query: the lookahead measure used up the record of the query, and the main measure, seeing none, cleared the mark while the asking layout still used the 0 answer. The review of slice 7 (2026-12-04) found this; P54 ran it. The main pass is also the one the reader reads.
+  - So a layout that still asks queries again in that render, and the mark stays. When nothing asks any more, the render after a request measures the hole in the main pass with no query in that render, and the mark clears.
   - The write happens in the same loop turn as the render, so it does not wake the screen again. A refused screen with no other change is not rendered again.
   - The rule depends on Compose recording the read in the asking layout. A layout that queries inside `Snapshot.withoutReadObservation` would not run again, and if its hole measured anyway, the screen would be sent with the 0 answer. Compose UI and foundation 1.12.2 never query a child's intrinsic size that way: in both sources, `withoutReadObservation` guards scroll, pager and lazy list state and subcomposition, not queries. A server developer's own layout could. This is read, not run; slice 2's sticky rule would most likely keep such a screen refused instead. It is the one trade-off of this rule over the sticky one. The owner accepted it for T125 on 2026-11-30, and #280 ends it by lifting the refusal.
-  - Probes P52 and P53 ran the rule. The first version of the fix, which read the counter only in `measure`, sent nine of P53's layouts with a maximum of 0.
+  - Probes P52, P53 and P54 ran the rule. The first version of the fix, which read the counter only in `measure`, sent nine of P53's layouts with a maximum of 0. The second, which cleared the mark on every measure, sent ten of P54's 13 layouts while they still asked, with a `LookaheadScope` between the asking layout and the hole, or around a layout that asks in its placement block.
 
   `LiveScreen` reads every frame anew and sends a screen again once its read is sendable, so a screen that stops asking is sent again (decided on 2026-11-30 after the review of slice 2; a sticky mark would keep it unavailable while the hole stays composed). The reason for the refusal: a reported size is the component's size under the constraints it was given, not an intrinsic size, so answering with it can lock a layout. `Column(Modifier.width(IntrinsicSize.Max))` holding only an app component would get width 0, measure the hole at a maximum width of 0, receive a report of width 0, and settle with the component invisible. The refusal is a current limitation, accepted by the owner on 2026-11-29 on that condition; [#280](https://github.com/dev-tonholo/ssr-compose/issues/280) lifts it.
 - `SlotLayout(name, modifier, content)` sets `Modifier.layoutId(name)` and the semantics property `SlotKey` to the slot's name, always composes its content, even before a space, measures each child under the constraints its parent gives it, places each child at 0, 0, and takes the largest child extent coerced into those constraints. It holds no hole: `HoleMeasurePolicy` finds each slot by its `layoutId` and measures it in that slot's space, so each child gets the space's minimum and maximum, as the app's layout measures the server content's roots on a device.
@@ -2884,7 +2885,7 @@ Two more cases, from the review of PR #267:
 - App components composed twice. The off-screen tree composes each component of a pending document, and the shown tree composes them again once it is shown, so an effect such as an impression log runs twice and remembered state starts again. Carrying the composition over with `movableContentOf`, keyed by node id, is #183's question; T125 states the cost in the consumer API.
 - A binding that composes a slot but measures it only in a later frame, or never: the first report leaves the slot out, the producer treats it as not shown, and its content arrives one round after the app first measures it.
 - A component removed between revisions: its report is ignored with no call, unless it names the latest revision.
-- In P53, a layout that queries its child's intrinsic size in its placement block, under a `Column(Modifier.fillMaxWidth().width(IntrinsicSize.Max))`, never finished its first layout pass in Compose 1.12.2, with or without an app component; other shapes were not tried. The scene watchdog of ADR 0021 would report such a screen; T125 does not change it.
+- In P53, a layout that queries its child's intrinsic size in its placement block, under a `Column(Modifier.fillMaxWidth().width(IntrinsicSize.Max))`, never finished its first layout pass in Compose 1.12.2, with or without an app component. P54 found the same under a `Row(Modifier.height(IntrinsicSize.Min))` beside a 10 by 5,000 dp `Box`, with the hole as the asking layout's child and with a plain 10 dp `Box` instead, so it does not come from the hole. The same shape inside a `LookaheadScope` was not run. The scene watchdog of ADR 0021 would report such a screen; T125 does not change it, and no slice 7 test may build either shape, since a test that hangs holds the test JVM.
 - A device that never reports: the screen stays pending, and the user sees the loading state or the last shown screen. The round limit never forces a component with no report onto the screen.
 - A device that lies within the checks: it moves only its own session's boxes. The producer still chooses every constraint and position, and the guard and the caps still hold.
 - Deep nesting: the frame's depth limit bounds it at 31 levels (R20 section 4), so one change takes at most 35 rounds with the default `measuringRounds`, each one round trip and one document.
@@ -2936,7 +2937,8 @@ Each is tests first, one mechanism, compile and detekt on every commit, the test
    Also the reset fix of the `HoleMeasurePolicy` bullet, which changes slice 2's code on main:
    - `ComponentHole.measureRequests`, read in `HoleMeasurePolicy.measure` and first in `recordIntrinsicsAsked()`, and `requestMeasure()`;
    - every read giving the holes that have the mark, beside its outcome;
-   - `LiveScreen` asking them to measure before its next render.
+   - `LiveScreen` asking them to measure before its next render;
+   - the mark decided after the render, as slices 7a and 7b of "T125: the intrinsic mark is decided after the render" say. It replaces the rule at cc62f9b2, where `HoleMeasurePolicy.measure` cleared the mark in a main pass measure.
    Tests, through `LiveScreen` as in `LiveScreenGuardTest`:
    - cases (a) and (b), each refused, then sent once the modifier is dropped. Break: no `requestMeasure()` before the render, and the Turbine wait times out, as the review's probe did;
    - cases (c) and (d) the same;
@@ -2945,6 +2947,7 @@ Each is tests first, one mechanism, compile and detekt on every commit, the test
    - a refused screen with no change after it does not render again. A `Layout` in the content counts its measures, and after `advanceUntilIdle` the count stays the same. Break: ask the holes to measure after the read instead of before the render, and the write wakes the screen every 16 ms;
    - an outer layout stops asking while a nearer one keeps asking with unchanged constraints, and the screen stays refused after the drop and after a later text change: the review's sameColumnRow (a `Column` toggling `width(IntrinsicSize.Max)` over a 5,000 dp wide `Box` and a `Row(Modifier.height(IntrinsicSize.Min))` holding the hole) and sameBox (a `Column(Modifier.fillMaxWidth())` toggling `width(IntrinsicSize.Max)` over a `Box(Modifier.width(IntrinsicSize.Max))` holding the hole). Each then drops the nearer modifier too and is sent. Break: no read in `recordIntrinsicsAsked()`, and each is sent with a maximum of 0 after the first drop, as at f0c109be (P53). If one stays refused after the second drop, slice 7 stops and reports to the system-architect;
    - the same as sameColumnRow inside `LookaheadScope`, and a layout that queries the hole in its placement block, kept (stays refused after a text change) and dropped by a state read only in that block (sent). Break: no read in `recordIntrinsicsAsked()` sends the lookahead case.
+   - a `LookaheadScope` between the asking layout and the hole: `Column(Modifier.width(IntrinsicSize.Max)) { LookaheadScope { hole } }`, a `Row(Modifier.height(IntrinsicSize.Min))` holding a 10 by 40 dp `Box` and `LookaheadScope { hole }`, and a layout that asks in its placement block holding `LookaheadScope { hole }`. Each is refused at its first frame, stays refused after a text change elsewhere, and is sent once the asking stops. Break: clear the mark in a measure that saw no query before it, as at 90f88d05, and the first frame of each is sent while the layout still asks (P54).
    Slice 7 starts with these tests. If a kept case is sent, it stops and reports to the system-architect.
    Slice 5 changed `LiveScreen`'s loop and is on main (1b547132), so slice 7 rebases onto it and calls `requestMeasure()` on the marked holes right before `scene.render()`, after `awaitWork` has applied the reports.
 8. `ReportLimiter`, small, with `showing(components)`. Tests: invariant 6 with a manual clock; merged reports from two revisions keep each one's revision; an unknown id in a message over the limit is not passed on; 10,000 shown components each given one slot, over the limit with 118 slots in each measurement, give out at most 10,000 slot spaces. `dropViewport()` drops a held viewport, keeps held measurements and keeps the count, so the next message over the limit in that window is still held; `takeDue()` with nothing held after the window ends starts no window. Break: drop the 31st; hold an id outside the `showing` call; hold every slot a measurement names; keep the viewport on `dropViewport()`; reset the count there.
@@ -2962,13 +2965,159 @@ Order: 1, then 2 to 4 in order, then 5 to 8 in any order, 9 at any time, 10 afte
 5. Pending follows step 3 of "T125: 3. Data flow", and a slot left out of a report holds nothing pending.
 6. The round limit is the nesting plus `measuringRounds`, counts only once every component has a report, counts applied and stale reports once per revision, resets on a device or font version change, holds after it, and releases one second after the last report, with an injected clock, dropping held reports that went stale.
 7. `ReportLimiter` never drops a measurement for a component of the latest `showing` call, holds only those ids, only the slot spaces of the slots that call gives them, and one viewport, removes ids and slots that leave, holds nothing over the limit before the first `showing` call, and drops its held viewport on `dropViewport()` without resetting its count.
-8. The guard checks every hole, `OtherCatalog` carries the component and the bridge's version, and more than 10,000 components or slots, or an intrinsic query on a hole, is not sendable. A screen that stops asking is sent again, also when the hole's constraints do not change, since `LiveScreen` asks every marked hole to measure before each render. A screen where any layout still asks stays refused, except for a layout that queries inside `Snapshot.withoutReadObservation` as accepted in the `HoleMeasurePolicy` bullet, also when an outer one stopped, since the hole's intrinsic functions read the same counter and every asking layout runs again.
+8. The guard checks every hole, `OtherCatalog` carries the component and the bridge's version, and more than 10,000 components or slots, or an intrinsic query on a hole, is not sendable. A screen that stops asking is sent again, also when the hole's constraints do not change, since `LiveScreen` asks every marked hole to measure before each render. A screen where any layout still asks stays refused, except for a layout that queries inside `Snapshot.withoutReadObservation` as accepted in the `HoleMeasurePolicy` bullet, also when an outer one stopped, since the hole's intrinsic functions read the same counter and every asking layout runs again. The mark is never cleared inside `measure`: it clears only when a whole render after a request measured the hole in the main pass with no query (review points 1 to 9 of "T125: the intrinsic mark is decided after the render").
 8b. The measuring context is part of every component's input and rises on each `DeviceChanged` and `FontVersionChanged` (invariant 11).
 9. The consumer measures only the latest document it holds, under the node's constraints, compares in whole pixels against `measured` and `space`, reports at most once per frame, and sends at most 20 report messages per second in all.
 10. The off-screen tree places nothing and clears its semantics; `MeasuredComponent` and the slot place only at 0, 0; rule 14's grep finds nothing.
 11. `PlacedComponentScope` equality covers the name, values, callbacks and slot names only, and `slot` and `slotOrNull` follow the strict and `OrNull` read rules.
 12. Invariant 10 holds.
 13. The principle I gate below holds.
+
+#### T125: the intrinsic mark is decided after the render (slice 7, #275)
+
+Designed on 2026-12-04, after three reviews each found a new layout shape in the recovery. This section is the one rule for the mark. Where older text of the `HoleMeasurePolicy` bullet, slice 7 or the probes describes `askedSinceMeasure`, it is history.
+
+##### What it achieves
+
+- Refuse: while any layout that Compose runs again on a state write still asks a hole for an intrinsic size, the screen is not sent.
+- Recover: once nothing asks, and Compose measures the hole in the main pass, the next frame is sent.
+- The rule no longer depends on how many times, or in which order, Compose measures the hole or runs a query inside one render. That dependence is what every review finding had in common.
+
+##### Verdict on the rule at cc62f9b2 (fix 3)
+
+Patched, not proven sound. It decides inside `measure`: a main pass measure with no query since the last main pass measure clears the mark. A measure cannot know whether a query comes later in the same render, and one query followed by two measures clears the mark while the layout still uses the 0 answer. Review 3 found one such pair (a lookahead measure, then a main measure). Fix 3 removed that pair by not counting the lookahead measure, but the rule still clears on any second main pass measure with no query between. I found no layout that does this in the main pass by reading, since Compose's own bookkeeping usually runs the asking layout again (`invalidateIntrinsicsParent`), but that bookkeeping is the same one that failed in review 2 when an intermediate node kept a stale usage. So fix 3 is right on every shape run, and nothing shows it is right on the next one.
+
+##### The rule
+
+`ComponentHole` keeps three plain flags and the existing `measureRequests` snapshot counter:
+
+- `asked`: a query was ever recorded and not yet cleared.
+- `askedSinceRequest`: a query ran since the last `requestMeasure()`.
+- `measuredSinceRequest`: a main pass measure of the hole ran since the last `requestMeasure()`.
+
+`intrinsicsAsked` becomes a computed, read-only property: `asked && (askedSinceRequest || !measuredSinceRequest)`.
+
+- Each of the four intrinsic functions calls `hole.recordIntrinsicQuery()`: read the counter, set `asked` and `askedSinceRequest`, answer 0.
+- `measure` calls `hole.recordMeasure(isLookingAhead)`: read the counter in both passes, and set `measuredSinceRequest` only when `isLookingAhead` is false.
+- `requestMeasure()` first stores `asked = intrinsicsAsked`, then sets both "since request" flags to false, then raises the counter.
+- `LiveScreen` stays as it is: before each render it calls `requestMeasure()` on every hole its last read gave as marked, in one mutable snapshot. The reader stays as it is: it reads `intrinsicsAsked` after the render.
+
+In words: a marked hole stays marked through a render unless, in that whole render, the hole was measured in the main pass and no query reached it. Nothing is cleared inside `measure`. A hole that was never the subject of a request is marked from its first query on.
+
+##### Why it works
+
+The Compose 1.12.2 facts it rests on (files in `.crew/reviews/275-design-pack/compose-ui-1.12.2/`):
+
+1. Every measure block, placement block and layout modifier placement runs inside a read observation scope of its own node, in the main pass and in the lookahead pass (`MeasurePassDelegate.kt` 231, 456, 689; `LookaheadPassDelegate.kt` 275, 467, 606). A write to a state read there asks that node to measure or place again (`OwnerSnapshotObserver.kt` 33 to 73).
+2. An intrinsic query opens no scope (`MeasurePassDelegate.kt` 730 to 807: it calls `onIntrinsicsQueried()` and the coordinator, nothing else). So the counter read inside the hole's intrinsic function is recorded against the node whose block is running, which is the layout that asked.
+3. A node asked to measure again runs in the next pass when it is placed, or when a chain of parents that use its size reaches a placed node (`MeasureAndLayoutDelegate.kt` 220 to 238 and 826 to 852).
+4. A lookahead measure request also marks the main measure (`MeasureAndLayoutDelegate.kt` 168 and 169).
+
+The argument:
+
+- A layout "still asks" when the latest run of one of its blocks queried the hole. That run read the counter (fact 2), so the next `requestMeasure()` asks that node to run the block again (fact 1).
+- If the block runs again in the render, it either queries again, and `askedSinceRequest` keeps the mark whatever the order or count of the hole's measures, or it does not query, and then that layout really stopped.
+- If the block does not run in the render, the node is not placed and no placed node uses its size (fact 3). The hole is below that node. For the hole to be measured in the main pass it needs to be placed, or to reach a placed node through parents that use its size. Both go through the asking node: an unplaced node's subtree is unplaced, and a chain that passes the asking node makes the asking node run too. The one exception is a layout that asked only in its placement block and is no longer placed: the hole can be measured without that block running, and the mark clears. That is correct, since a block that does not run places nothing in the document, and when the node is placed again its block runs and queries again.
+- So the mark clears only when no observed layout still asks. And it clears whenever nothing asks and the hole is measured in the main pass, which the counter read in `measure` causes for a hole that is placed or whose size a placed parent uses.
+
+What it still depends on, each named so a Compose upgrade can check it:
+
+- Facts 1 and 2: reads in an intrinsic function are recorded against the asking layout. Seen in the source, not documented API. Pinned by the nested tests (sameColumnRow, sameBox).
+- Fact 3 as used above. Pinned by the unplaced tests of the table.
+- Layout runs only inside `scene.render()`, between the request and the read. True in `LiveScreen` today.
+
+##### Compared with the alternatives
+
+| Rule | Never sends while asking | Recovers | Depends on | Cost |
+|---|---|---|---|---|
+| This rule: decide after the render | Yes, for every layout Compose observes | Yes, when the hole is measured in the main pass | Facts 1 to 3 | About 15 changed lines in two files, one changed test; no API or wire change |
+| Fix 3 (cc62f9b2): decide inside a main pass measure | On every shape run; not shown beyond them | Yes | Facts 1 to 3, plus the order and count of hole measures and queries in a render | Built; each review so far found a new shape |
+| Sticky mark until the screen is opened again | Yes, with no dependence on Compose at all | No, while the hole stays composed | Nothing | Reverses the owner's decision of 2026-11-30; cases (a) to (d) stay unavailable |
+| Clear the mark at the request, set it on a query | No: an asking layout that does not run in the render is sent | Yes | Every asking layout runs in every render | Turned down: fails toward sending a 0 |
+| Force the whole tree to measure before the render | Yes | Yes | An internal Compose API (none is public), or a density flip that costs a full recomposition and two renders | Turned down |
+| Bring #280 forward | The refusal goes away | Not needed | A wire change, device work, and a way out for `SubcomposeLayout` | Large; an owner decision; not needed to close slice 7 |
+
+##### Edge cases
+
+| Case | What happens | Status |
+|---|---|---|
+| A layout queries inside `Snapshot.withoutReadObservation` | Not run again by the request; if the hole is measured, the screen is sent with the 0 answer | Accepted by the owner on 2026-11-30; read, not run |
+| A marked hole that Compose never measures in the main pass again (not placed, and no placed parent uses its size) | Stays refused until it is measured or leaves the composition. The milder failure | Read, not run |
+| A layout that asked only in its placement block and is no longer placed | The mark can clear; nothing of that block is in the document; a later placement queries again | Read, not run |
+| Two layouts ask one hole, one stops | The other runs again on the request and queries; stays refused | Test (sameColumnRow, sameBox) |
+| One layout asks two holes | Each hole has its own counter and flags | Test to add |
+| A hole moved by movable content, or a node reused | The flags live in the `ComponentHole`, which moves with the hole. Under a new parent the request measures it; an asking parent queries, another does not | Unproven; test to add |
+| A hole that leaves the composition | Its `ComponentHole` is dropped with it; no read gives it as marked | Covered by the reader walk |
+| A query from the lookahead pass only, or the main pass only | Any query sets both flags | Test (fix 3's lookahead cases) |
+| A refused screen with no other change | The request is written in the same loop turn as the render, so nothing wakes the screen | Test (exists) |
+| 10,000 marked holes | One snapshot with 10,000 writes per render, as today | Unchanged |
+| The hanging shapes (a placement block query under `Row(Modifier.height(IntrinsicSize.Min))` beside a very tall sibling, or under `Column(Modifier.fillMaxWidth().width(IntrinsicSize.Max))`) | Compose never finishes the first layout, with or without a hole. Not part of this rule; the scene watchdog of ADR 0021 reports it | No test may build them |
+| An outer `IntrinsicSize` over a `SubcomposeLayout` or `BoxWithConstraints` holding the hole | Compose throws before the hole is asked (P53) | Not a case |
+
+##### How to test it
+
+Every way Compose can query or measure a hole. "Test" means a test in the named class at cc62f9b2 or one this design adds; "probe" means P55 below; "unproven" means read only.
+
+| Way | Expected | Status |
+|---|---|---|
+| Query from a measure block, main pass (`IntrinsicSize` on `Column`, `Row`, `Box`, a custom layout) | Refused at the first frame; sent after the drop | Test, `LiveScreenIntrinsicResetTest` and `ComponentIntrinsicRefusalTest`; probe |
+| Query from a placement block | Refused, stays refused after a text change, sent after the drop | Test; probe |
+| Query from a layout modifier (`Modifier.layout { }` calling `minIntrinsicWidth`) | The same | Test to add (slice 7b) |
+| Query routed through the lookahead pass (`LookaheadScope` between the asker and the hole) | The same | Test (three cases); probe |
+| Asker inside a `LookaheadScope` | The same | Test (nested askers in a scope); probe |
+| Nested askers, outer stops, nearer keeps the same constraints | Stays refused, sent after the second drop | Test (sameColumnRow, sameBox); probe |
+| Constraints unchanged after the drop, cases (a) to (d) | Sent | Test; probe |
+| Asker inside `BoxWithConstraints` (subcomposition) | Refused, then sent | P53 ran it on fix 2; test to add (slice 7b) |
+| `BoxWithConstraints` or `SubcomposeLayout` between the asker and the hole | Compose throws | Not a case |
+| Asker measured by its parent and not placed | Stays refused while asking, sent after the drop | P53 ran it on fix 2; test to add (slice 7b) |
+| Hole measured by its parent and not placed | Refused; after the drop it is sent or stays refused, and must never be sent while asking | Test, `LiveScreenIntrinsicResetTest` (slice 7): "given a placed layout that asks a hole it measures and never places, when text changes, then it stays refused". After the asking stopped, the screen came back in one run on 1.12.2; the design does not promise that, so the test does not assert it |
+| Two main pass measures of the hole after one query in a render | Stays refused | Unit test to add (slice 7a) on `ComponentHole`: query, measure, measure with no request gives `intrinsicsAsked` true |
+| A lookahead measure then a main measure after one query | Stays refused | Test (review 3's shapes); probe |
+| Movable content moving the hole from an asker to a plain parent | Sent | Unproven; test to add (slice 7b) |
+| A text change elsewhere while still asking | Stays refused | Test |
+| Another refusal wins, then both causes go | Sent | Test |
+| Idle refused screen | Not measured again | Test |
+| The hanging shapes | Never built | Excluded |
+
+##### How to review the implementation
+
+1. `ComponentHole.intrinsicsAsked` has no setter outside the class, and is `asked && (askedSinceRequest || !measuredSinceRequest)`.
+2. `HoleMeasurePolicy.measure` writes no flag that can clear the mark. It calls `recordMeasure(isLookingAhead)` and nothing else about the mark. `askedSinceMeasure` is gone from the code.
+3. `recordMeasure` reads the counter in both passes and sets `measuredSinceRequest` only in the main pass.
+4. All four intrinsic functions go through `recordIntrinsicQuery()`, which reads the counter before it sets the flags.
+5. `requestMeasure()` stores `asked = intrinsicsAsked` before it resets the two flags, and raises the counter last.
+6. `LiveScreen` calls `requestMeasure()` only before `scene.render()`, in one mutable snapshot, and only on the holes of the last read. No other caller exists in main code.
+7. The reader and `holeCalls` read `intrinsicsAsked` only after the render, and never inside `WatchedReads` through snapshot state (the flags are plain fields, so reading them wakes nothing).
+8. No test builds a hanging shape, and every new `LiveScreen` test has a time limit.
+9. Break checks: make `recordMeasure` clear `asked` when `askedSinceRequest` is false. Only the `ComponentHole` unit test "given a query then a request, when only a lookahead measure follows, then intrinsicsAsked is true" fails, and no LiveScreen test can see the change, since a query always sets `askedSinceRequest`, so in any layout that really asks the query runs before the measure; drop the counter read in `recordIntrinsicQuery()`, and sameColumnRow and sameBox are sent; drop the request in `LiveScreen`, and cases (a) to (d) time out.
+
+##### Slices
+
+Slice 7a, the rule. One mechanism: the mark is decided from the whole render. Small.
+
+1. Tests first, in `HoleIntrinsicsTest`:
+   - change "when intrinsic width is dropped and re-measured, then intrinsicsAsked clears" to call `Snapshot.withMutableSnapshot { hole.requestMeasure() }` before the second render;
+   - add: given a marked hole, when it is rendered again with the asking dropped and no request, then `intrinsicsAsked` stays true;
+   - add, on `ComponentHole` alone with no scene: given a query then two main measures with no request, then `intrinsicsAsked` is true; given a request then a main measure, then false; given a request then a lookahead measure only, then true; given a request, a main measure and then a query, then true; given a cleared hole and a second request with no measure, then false.
+2. `ComponentHole`: replace the public `intrinsicsAsked` and `askedSinceMeasure` fields with the three private flags, the computed `intrinsicsAsked`, `recordIntrinsicQuery()`, `recordMeasure(isLookingAhead: Boolean)` and the new `requestMeasure()`. `observeMeasureRequests()` becomes private. Update the KDoc to the rule above, in two sentences.
+3. `HoleMeasurePolicy`: `measure` starts with `hole.recordMeasure(isLookingAhead = isLookingAhead)` in place of the block that clears; `recordIntrinsicsAsked()` calls `hole.recordIntrinsicQuery()` and returns 0.
+4. No change to `LiveScreen`, `ScreenReader`, `ScreenRead` or `HoleCall`.
+5. Run `./gradlew :producer:test`. Every test of `LiveScreenIntrinsicResetTest`, `LiveScreenGuardTest` and `ComponentIntrinsicRefusalTest` must pass unchanged. If one fails, stop and report to the system-architect.
+6. Fold into the slice 7 commits per the rebase merge rule.
+
+Slice 7b, the untried shapes. Tests only, in `LiveScreenIntrinsicResetTest`, each with the file's existing time limit and helper. Small.
+
+1. A `Box(Modifier.layout { measurable, constraints -> ... })` whose block calls `measurable.minIntrinsicWidth(constraints.maxHeight)` while a state says so, holding the hole: refused, refused after a text change, sent after the state drops the query.
+2. `BoxWithConstraints { Column(Modifier.width(IntrinsicSize.Max)) { hole } }`: the same three steps.
+3. A custom layout that measures a `Column(Modifier.width(IntrinsicSize.Max)) { hole }` and does not place it: refused, refused after a text change. After the drop, assert only that no frame was sent before the drop.
+4. One `Column(Modifier.width(IntrinsicSize.Max))` holding two holes: refused; sent after the drop.
+5. `movableContentOf { hole }` shown under a `Column(Modifier.width(IntrinsicSize.Max))`, then moved by a state change under a plain `Column`: refused, then sent.
+
+For each: if a frame is sent while a layout still asks, stop and report to the system-architect; do not change the rule. If a "sent" step times out, report it too; it is the milder failure and may be recorded as a limit.
+
+##### Probe
+
+P55 is recorded under "Probes".
 
 #### T125: principle I gate
 
@@ -3066,6 +3215,13 @@ Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `
   - Not run: clearing the mark at the request instead of at the hole's measure. It was turned down on reading: it clears the mark whenever an asking layout fails to run again, while the chosen rule also needs the hole to measure with no query since its last measure, so where the chosen rule fails without the hole measuring again, it leaves the screen refused instead of sending a 0 to the device (whereas under the `Snapshot.withoutReadObservation` exception in the `HoleMeasurePolicy` bullet, if the hole measures anyway, the 0 is sent). A placement block query, the case it was meant for, already clears under the chosen rule (`MeasurePassDelegate.kt` 791).
   - An outer `IntrinsicSize` over a `SubcomposeLayout` throws in Compose itself ("Asking for intrinsic measurements of SubcomposeLayout layouts is not supported"), so that case does not exist.
   - Found outside T125: a layout that queries a child's intrinsic size in its placement block, under a `Column(Modifier.fillMaxWidth().width(IntrinsicSize.Max))`, never finishes its first layout pass. It ran with a plain 10 dp `Box` as the child and no hole, and the first frame did not arrive before the probe's 90 s watchdog stopped the test. With the hole as the child, a thread dump showed the scene inside `render()` after 38 minutes. Only this one shape ran. Read, not traced: the query asks the child to measure again (`MeasurePassDelegate.kt` 791), which calls `invalidateIntrinsicsParent` and measures the `Column` again, which asks again. On the scene thread this holds every screen of the process, and the watchdog of ADR 0021 reports it after `sceneTaskLimit`.
+- P54 ran on 2026-12-04 on this Mac, for the slice 7 review's finding on `LookaheadScope` (2026-12-04). It was a throwaway `ZzScopeProbeTest` and `ZzHangProbeTest` in a scratch worktree of slice 7's branch at 90f88d05, outside every workspace, removed afterwards (`./gradlew :producer:test --tests "*ZzScopeProbeTest*" --rerun`, results written by the test to a log file).
+  - Setup: each case through `LiveScreen` under a `Column` with a text from a second state. It recorded the frames until 1 s after the first render, changed the text and recorded 1 s more with the asking kept, then stopped the asking and recorded 1 s more. It ran 90f88d05 as it is, and 90f88d05 with `HoleMeasurePolicy.measure` clearing the mark and resetting `askedSinceMeasure` only when `isLookingAhead` is false.
+  - Cases: a `LookaheadScope` between the asking layout and the hole under a `Column(Modifier.width(IntrinsicSize.Max))`, the same on `fillMaxWidth()`, a `Row(Modifier.height(IntrinsicSize.Min))` beside a 10 by 40 dp `Box`, a custom layout querying in its measure, a layout querying in its placement block (outside the scope, and inside a scope around it); the `Column` over a scope holding a `Row(Modifier.height(IntrinsicSize.Min))`; the `Column` over a scope whose `Box` has an `approachLayout` that is done and one that is still running; `SharedTransitionLayout` between the `Column` and the hole, and around the `Column`; and a layout inside a scope that queries only in the lookahead pass, and one only in the main pass.
+  - At 90f88d05, ten of the 13 were sent while they still asked: the first frame with a maximum width of 0, or 400 when the layout ignores the answer, or a maximum height of 40 in the `Row`. Only the asking layout inside the scope with the scope around it (`SharedTransitionLayout` around the `Column`), the main pass only asker, and the nested `Row` were refused.
+  - With the main pass rule, all 13 were refused at the first frame and after the text change, and the 12 whose asking stopped were each sent within 1 s of it (the nested `Row` kept asking and stayed refused, as it should). The whole `./gradlew :producer:test --rerun` passed, 352 tests with the 13 probes.
+  - Read, not run: a hole measured in lookahead and never measured in the main pass keeps its last main pass mark. A node measured in lookahead also has its main measure marked (`MeasureAndLayoutDelegate.kt` 168 and 169), so only a node that is not placed misses it. What the reader gives for such a hole is not proven.
+  - The same run confirmed the reviewer's hang: a layout that queries its child's intrinsic width in its placement block, inside a `Row(Modifier.height(IntrinsicSize.Min))` beside a 10 by 5,000 dp `Box`, never gave a first frame, with the hole as the child and with a plain 10 dp `Box`. A watchdog thread in the test stopped the test JVM after 45 s in each run. The same inside a `LookaheadScope` was not run.
 
 ### Guardrails proposed for the rules
 
