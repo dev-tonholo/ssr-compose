@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
@@ -15,7 +16,9 @@ import kotlinx.coroutines.test.runTest
 fun composeAndRecompose(content: @Composable () -> Unit, interact: (recompose: () -> Unit) -> Unit) = runTest {
     val clock = BroadcastFrameClock()
     val recomposer = Recomposer(effectCoroutineContext = coroutineContext + clock)
-    val recomposing = launch(context = clock) { recomposer.runRecomposeAndApplyChanges() }
+    val recomposing = launch(context = clock, start = CoroutineStart.UNDISPATCHED) {
+        recomposer.runRecomposeAndApplyChanges()
+    }
     val composition = Composition(applier = NoopApplier(), parent = recomposer)
     try {
         composition.setContent(content = content)

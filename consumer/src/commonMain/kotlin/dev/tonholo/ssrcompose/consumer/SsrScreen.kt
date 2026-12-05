@@ -27,6 +27,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -156,13 +157,18 @@ internal fun MeasurableScreen(
         onMismatch = onMismatch,
     )
     val tree = rememberMeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
+    val placedModifier = remember(modifier, problems, shown.document) {
+        modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document)
+    }
+    val drawComponent: @Composable (DocumentNode.Component) -> Unit = remember(tree) {
+        { node -> tree.Component(node = node) }
+    }
     DrawnDocument(
         document = shown.document,
         fonts = fonts,
-        modifier = modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document),
-    ) { node ->
-        tree.Component(node = node)
-    }
+        modifier = placedModifier,
+        component = drawComponent,
+    )
 }
 
 /** Keeps content with a reported problem off the screen in the frame that composed it. */
