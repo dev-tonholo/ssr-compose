@@ -18,6 +18,7 @@ public class Consumer internal constructor(
     device: DeviceContext,
     public val app: AppIdentity,
     public val catalogVersion: CatalogVersion,
+    public val fonts: ConsumerFonts = ConsumerFonts(),
 ) {
     public var device: DeviceContext by mutableStateOf(value = device)
         internal set
