@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -26,25 +27,31 @@ import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlinx.coroutines.flow.filterNotNull
 
 /**
- * Remembers one [MeasureCollector] per ([revision], [document], density) and runs collection only while [enabled].
- * Keeping the same collector instance when [enabled] toggles avoids recomposing or remeasuring wrapped components.
+ * Remembers one [MeasureCollector] per ([revision], [document], [sizes], density) and runs collection only while
+ * [enabled]. Keeping the same collector instance when [enabled] toggles avoids recomposing or remeasuring wrapped
+ * components.
  */
 @Composable
 internal fun rememberDocumentCollector(
     revision: Long,
     document: ScreenDocument,
+    sizes: MeasuredSizes,
     enabled: Boolean,
     onReport: (revision: Long, components: List<Measurement>) -> Unit,
 ): MeasureCollector {
     val density = LocalDensity.current
     val latestOnReport by rememberUpdatedState(newValue = onReport)
-    val collector = remember(revision, document, density) {
+    val collector = remember(revision, document, sizes, density) {
         MeasureCollector(
             revision = revision,
             document = document,
             density = density,
+            sizes = sizes,
             send = { reportRevision, batch -> latestOnReport(reportRevision, batch) },
         )
+    }
+    DisposableEffect(collector) {
+        onDispose { collector.close() }
     }
     LaunchedEffect(collector, enabled) { if (enabled) collector.collect() }
     return collector
@@ -93,9 +100,11 @@ internal fun MeasuringDocument(
         LaunchedEffect(pending) { latestOnUnreadable(pending.revision) }
         return
     }
-    val collector = rememberDocumentCollector(
+    val sizes = remember { MeasuredSizes() }
+    rememberDocumentCollector(
         revision = pending.revision,
         document = pending.document,
+        sizes = sizes,
         enabled = true,
         onReport = onReport,
     )
@@ -109,7 +118,7 @@ internal fun MeasuringDocument(
             .filterIsInstance<DocumentNode.Component>()
             .toList()
     }
-    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
+    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
     OffScreenMeasuringLayout(components = components, tree = tree)
 }
 

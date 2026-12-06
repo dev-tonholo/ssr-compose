@@ -5,8 +5,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
-import dev.tonholo.ssrcompose.consumer.internal.document.SlotSpaceReporter
 import dev.tonholo.ssrcompose.consumer.internal.document.allChildren
 import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -17,39 +15,37 @@ import dev.tonholo.ssrcompose.core.document.SlotSpace
 import kotlinx.coroutines.channels.Channel
 
 /**
- * Collects component sizes and slot spaces measured during layout and sends the components that differ, once per frame,
+ * Collects component sizes and slot spaces measured in [sizes] and sends the components that differ, once per frame,
  * for [revision].
  */
 internal class MeasureCollector(
     private val revision: Long,
     document: ScreenDocument,
     private val density: Density,
+    private val sizes: MeasuredSizes,
     private val send: (revision: Long, components: List<Measurement>) -> Unit,
-) : SlotSpaceReporter {
+) {
     private val componentsById: Map<Int, DocumentNode.Component> = indexComponents(document = document)
-    private val sizes = HashMap<Int, IntSize>()
-    private val slotSpaces = LiveSlotSpaces()
     private val dirtyIds = LinkedHashSet<Int>()
     private val lastSent = HashMap<Int, Measurement>()
     private val wakeups = Channel<Unit>(capacity = Channel.CONFLATED)
-
-    /** Records that component [id] measured [size] in pixels and schedules a frame flush. */
-    fun componentMeasured(id: Int, size: IntSize) {
-        sizes[id] = size
+    private val onSizeChanged: (Int) -> Unit = { id ->
         dirtyIds.add(element = id)
         wakeups.trySend(element = Unit)
     }
 
-    override fun slotMeasured(copy: SlotCopy, constraints: Constraints) {
-        slotSpaces.measured(copy = copy, constraints = constraints)
-        dirtyIds.add(element = copy.componentId)
-        wakeups.trySend(element = Unit)
+    init {
+        sizes.addListener(listener = onSizeChanged)
+        val existingIds = sizes.measuredIds
+        if (existingIds.isNotEmpty()) {
+            dirtyIds.addAll(elements = existingIds)
+            wakeups.trySend(element = Unit)
+        }
     }
 
-    override fun slotGone(copy: SlotCopy) {
-        if (!slotSpaces.gone(copy = copy)) return
-        dirtyIds.add(element = copy.componentId)
-        wakeups.trySend(element = Unit)
+    /** Detaches this collector from its [MeasuredSizes]. */
+    fun close() {
+        sizes.removeListener(listener = onSizeChanged)
     }
 
     /** Waits for measurements, then flushes differing components at the start of the next frame. */
@@ -72,9 +68,9 @@ internal class MeasureCollector(
 
     private fun changedMeasurement(id: Int): Measurement? {
         val node = componentsById[id]
-        val size = sizes[id]
+        val size = sizes.sizeOf(id = id)
         if (node == null || size == null) return null
-        val slots = slotSpaces.spacesOf(componentId = id) { slot, constraints ->
+        val slots = sizes.spacesOf(componentId = id) { slot, constraints ->
             val documentSpace = node.slots[slot]?.space
             documentSpace != null && constraints.matchesInPx(space = documentSpace, density = density)
         }

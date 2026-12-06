@@ -2,10 +2,13 @@
 
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
+import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
@@ -13,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -574,4 +578,70 @@ class MeasureCollectorTest {
             )
             assertEquals(expected = expected, actual = batches.last())
         }
+
+    @Test
+    fun `given a replacement collector over stored sizes, when B changes and A is reused, then A is still sent`() =
+        runTest {
+            // Arrange
+            val sizes = MeasuredSizes()
+            val clock = BroadcastFrameClock()
+            val nodeA = unmeasuredNode(
+                id = FIRST_ID,
+                name = FIRST_COMPONENT,
+                width = NODE_WIDTH_DP,
+                height = NODE_HEIGHT_DP,
+            )
+            val nodeB = unmeasuredNode(
+                id = SECOND_ID,
+                name = SECOND_COMPONENT,
+                width = SECOND_WIDTH_DP,
+                height = SECOND_HEIGHT_DP,
+            )
+            val firstCollector = MeasureCollector(
+                revision = RECORDED_REVISION,
+                document = documentOf(nodeA),
+                density = Density(density = DENSITY),
+                sizes = sizes,
+                send = { _, _ -> },
+            )
+            val firstJob = backgroundScope.launch(context = clock) { firstCollector.collect() }
+            runCurrent()
+            sizes.componentMeasured(
+                id = FIRST_ID,
+                size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
+            )
+            firstJob.cancel()
+            firstCollector.close()
+
+            val batches = mutableListOf<ReportedBatch>()
+            val nextRevision = RECORDED_REVISION + 1L
+            val secondCollector = MeasureCollector(
+                revision = nextRevision,
+                document = documentOf(nodeA, nodeB),
+                density = Density(density = DENSITY),
+                sizes = sizes,
+                send = { revision, measured -> batches += ReportedBatch(revision = revision, components = measured) },
+            )
+            backgroundScope.launch(context = clock) { secondCollector.collect() }
+            runCurrent()
+
+            // Act
+            sizes.componentMeasured(id = SECOND_ID, size = IntSize(width = SECOND_WIDTH_PX, height = SECOND_HEIGHT_PX))
+            runCurrent()
+            clock.sendFrame(timeNanos = 0L)
+            runCurrent()
+
+            // Assert
+            val expected = ReportedBatch(
+                revision = nextRevision,
+                components = listOf(
+                    Measurement(id = FIRST_ID, width = NODE_WIDTH_DP, height = NODE_HEIGHT_DP),
+                    Measurement(id = SECOND_ID, width = SECOND_WIDTH_DP, height = SECOND_HEIGHT_DP),
+                ),
+            )
+            assertEquals(expected = listOf(expected), actual = batches)
+        }
 }
+
+private fun unmeasuredNode(id: Int, name: String, width: Float, height: Float) =
+    componentNode(id = id, name = name).copy(width = width, height = height, measured = false)

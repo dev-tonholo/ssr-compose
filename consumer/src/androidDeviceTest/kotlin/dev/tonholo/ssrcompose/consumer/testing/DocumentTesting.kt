@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
@@ -27,14 +28,16 @@ private const val DRAWN_REVISION = 0L
 @Composable
 fun DrawnTestDocument(document: ScreenDocument, bindings: ComponentBindings = ComponentBindings {}) {
     val fonts = rememberBundledFonts()
-    val collector = rememberDocumentCollector(
+    val sizes = remember { MeasuredSizes() }
+    rememberDocumentCollector(
         revision = DRAWN_REVISION,
         document = document,
+        sizes = sizes,
         enabled = false,
         onReport = { _, _ -> },
     )
     val problems = remember { PlacedProblems() }
-    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
+    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
     DrawnDocument(document = document, fonts = fonts) { node ->
         tree.Component(node = node)
     }

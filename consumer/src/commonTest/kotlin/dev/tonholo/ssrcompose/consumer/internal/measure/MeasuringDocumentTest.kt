@@ -181,14 +181,15 @@ class MeasuringDocumentTest {
             val composition = Composition(applier = NoopApplier(), parent = recomposer)
             val document = documentOf(componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false))
             val reports = mutableListOf<Pair<Long, List<Measurement>>>()
-            var collector: MeasureCollector? = null
+            val sizes = MeasuredSizes()
             try {
                 composition.setContent {
                     InHeadlessUi {
                         CompositionLocalProvider(LocalDensity provides Density(density = COLLECTOR_DENSITY)) {
-                            collector = rememberDocumentCollector(
+                            rememberDocumentCollector(
                                 revision = PENDING_REVISION,
                                 document = document,
+                                sizes = sizes,
                                 enabled = true,
                                 onReport = { revision, components -> reports += revision to components },
                             )
@@ -198,7 +199,7 @@ class MeasuringDocumentTest {
                 runCurrent()
 
                 // Act
-                checkNotNull(collector).componentMeasured(
+                sizes.componentMeasured(
                     id = TOP_ID,
                     size = IntSize(width = MEASURED_WIDTH_PX, height = MEASURED_HEIGHT_PX),
                 )
@@ -228,6 +229,7 @@ class MeasuringDocumentTest {
             val composition = Composition(applier = NoopApplier(), parent = recomposer)
             val document = documentOf(componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false))
             val reports = mutableListOf<Pair<Long, List<Measurement>>>()
+            val sizes = MeasuredSizes()
             var enabled by mutableStateOf(true)
             var collector: MeasureCollector? = null
             try {
@@ -237,6 +239,7 @@ class MeasuringDocumentTest {
                             collector = rememberDocumentCollector(
                                 revision = SHOWN_REVISION,
                                 document = document,
+                                sizes = sizes,
                                 enabled = enabled,
                                 onReport = { revision, components -> reports += revision to components },
                             )
@@ -253,7 +256,7 @@ class MeasuringDocumentTest {
                 clock.sendFrame(timeNanos = 0L)
                 runCurrent()
                 val secondCollector = checkNotNull(collector)
-                secondCollector.componentMeasured(
+                sizes.componentMeasured(
                     id = TOP_ID,
                     size = IntSize(width = MEASURED_WIDTH_PX, height = MEASURED_HEIGHT_PX),
                 )

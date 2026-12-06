@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
@@ -26,6 +27,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -132,7 +134,7 @@ private fun ShownScreen(
 }
 
 @Composable
-private fun MeasurableScreen(
+internal fun MeasurableScreen(
     shown: SessionState.Showing,
     hasPending: Boolean,
     bindings: ComponentBindings,
@@ -141,9 +143,11 @@ private fun MeasurableScreen(
     onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
     onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
 ) {
-    val collector = rememberDocumentCollector(
+    val sizes = remember { MeasuredSizes() }
+    rememberDocumentCollector(
         revision = shown.revision,
         document = shown.document,
+        sizes = sizes,
         enabled = !hasPending,
         onReport = onReport,
     )
@@ -152,14 +156,19 @@ private fun MeasurableScreen(
         document = shown.document,
         onMismatch = onMismatch,
     )
-    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, collector = collector, fonts = fonts)
+    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
+    val placedModifier = remember(modifier, problems, shown.document) {
+        modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document)
+    }
+    val drawComponent: @Composable (DocumentNode.Component) -> Unit = remember(tree) {
+        { node -> tree.Component(node = node) }
+    }
     DrawnDocument(
         document = shown.document,
         fonts = fonts,
-        modifier = modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document),
-    ) { node ->
-        tree.Component(node = node)
-    }
+        modifier = placedModifier,
+        component = drawComponent,
+    )
 }
 
 /** Keeps content with a reported problem off the screen in the frame that composed it. */
