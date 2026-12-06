@@ -5,7 +5,6 @@ import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -13,7 +12,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 internal class FakeConnection(
     private val failOnSend: Boolean = false,
     private val failOnClose: Boolean = false,
-    private val closing: CompletableDeferred<Unit>? = null,
+    private val onClose: () -> Unit = {},
 ) : Connection {
     private val codec = MessageCodec.json()
     private val inbox = Channel<ByteArray>(capacity = Channel.UNLIMITED)
@@ -30,8 +29,8 @@ internal class FakeConnection(
         sent += frame
     }
 
-    override suspend fun close() {
-        closing?.await()
+    override fun close() {
+        onClose()
         closed = true
         inbox.close()
         check(!failOnClose) { "The connection failed to close" }

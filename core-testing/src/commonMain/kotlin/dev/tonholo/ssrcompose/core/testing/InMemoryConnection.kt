@@ -20,7 +20,7 @@ public class InMemoryConnection private constructor(
         outbox.send(element = frame)
     }
 
-    override suspend fun close() {
+    override fun close() {
         outbox.close()
         inbox.close()
     }

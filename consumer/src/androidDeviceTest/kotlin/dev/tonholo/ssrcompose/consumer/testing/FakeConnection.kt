@@ -64,7 +64,7 @@ class FakeConnection(
         deliver(message = ProducerMessage.Answered(answer = refusal ?: accepted))
     }
 
-    override suspend fun close() {
+    override fun close() {
         closed = true
         end()
     }

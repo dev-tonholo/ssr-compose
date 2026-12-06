@@ -7,7 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -224,21 +223,18 @@ class ConsumerSessionShownDocumentTest {
         }
 
     @Test
-    fun `given a report left by a closed conversation, when the next shows the same revision, then it goes on`() =
+    fun `given a report during close, when a new conversation shows the same revision, then it keeps that screen`() =
         runTest {
             // Arrange
-            val closing = CompletableDeferred<Unit>()
             val second = FakeConnection()
-            val connections = mutableListOf(FakeConnection(closing = closing), second)
-            val harness = Harness(scope = this, connections = connections)
+            lateinit var harness: Harness
+            val first = FakeConnection(onClose = { harness.session.reportUnreadable(revision = FIRST_REVISION) })
+            harness = Harness(scope = this, connections = mutableListOf(first, second))
             harness.start()
             runCurrent()
             harness.accept()
             harness.deliverScreen(revision = FIRST_REVISION)
-            connections.first().end()
-            runCurrent()
-            harness.session.reportUnreadable(revision = FIRST_REVISION)
-            closing.complete(value = Unit)
+            first.end()
             runCurrent()
             harness.session.retry()
             runCurrent()
@@ -258,18 +254,15 @@ class ConsumerSessionShownDocumentTest {
     fun `given a report while the old connection closes, when the app retries, then the new conversation goes on`() =
         runTest {
             // Arrange
-            val closing = CompletableDeferred<Unit>()
             val second = FakeConnection()
-            val connections = mutableListOf(FakeConnection(closing = closing), second)
-            val harness = Harness(scope = this, connections = connections)
+            lateinit var harness: Harness
+            val first = FakeConnection(onClose = { harness.session.reportUnreadable(revision = FIRST_REVISION) })
+            harness = Harness(scope = this, connections = mutableListOf(first, second))
             harness.start()
             runCurrent()
             harness.accept()
             harness.deliverScreen(revision = FIRST_REVISION)
-            connections.first().end()
-            runCurrent()
-            harness.session.reportUnreadable(revision = FIRST_REVISION)
-            closing.complete(value = Unit)
+            first.end()
             runCurrent()
 
             // Act
