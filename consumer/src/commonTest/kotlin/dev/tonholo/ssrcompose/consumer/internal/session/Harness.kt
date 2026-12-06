@@ -12,6 +12,7 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 import kotlin.test.assertIs
 import kotlinx.coroutines.CoroutineDispatcher
@@ -65,6 +66,11 @@ internal class Harness(
 
     fun finishOpening() {
         checkNotNull(pendingOpen).resume(value = connections[opened++])
+        scope.runCurrent()
+    }
+
+    fun failOpening(cause: Throwable) {
+        checkNotNull(pendingOpen).resumeWithException(exception = cause)
         scope.runCurrent()
     }
 
