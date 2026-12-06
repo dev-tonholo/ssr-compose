@@ -19,7 +19,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -856,19 +855,17 @@ class ConsumerSessionTest {
     }
 
     @Test
-    fun `given a close that suspends, when the user retries during it, then the app is introduced again`() = runTest {
+    fun `given a closing connection, when the user retries during close, then the app is introduced again`() = runTest {
         // Arrange
-        val closing = CompletableDeferred<Unit>()
         val second = FakeConnection()
-        val harness = Harness(scope = this, connections = mutableListOf(FakeConnection(closing = closing), second))
+        lateinit var harness: Harness
+        val first = FakeConnection(onClose = { harness.session.retry() })
+        harness = Harness(scope = this, connections = mutableListOf(first, second))
         harness.start()
-        runCurrent()
-        harness.connection.deliver(message = REFUSED)
         runCurrent()
 
         // Act
-        harness.session.retry()
-        closing.complete(value = Unit)
+        first.deliver(message = REFUSED)
         runCurrent()
 
         // Assert

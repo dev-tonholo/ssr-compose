@@ -11,6 +11,21 @@ class InMemoryConnectionTest {
     private val thirdFrame = byteArrayOf(5, 6)
 
     @Test
+    fun `given a pair, when one end closes outside a coroutine, then both incoming flows complete`() {
+        // Arrange
+        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+
+        // Act
+        consumerEnd.close()
+
+        // Assert
+        runTest {
+            consumerEnd.incoming.test { awaitComplete() }
+            producerEnd.incoming.test { awaitComplete() }
+        }
+    }
+
+    @Test
     fun `given a pair, when the first end sends frames, then the second end receives them in order`() = runTest {
         // Arrange
         val (consumerEnd, producerEnd) = InMemoryConnection.pair()
