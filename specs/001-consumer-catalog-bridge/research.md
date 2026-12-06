@@ -3733,3 +3733,5 @@ These change `tasks.md`, outside the system-architect's scope:
 - That `Library.load()` throws `LibraryLoadException` with no runtime jar, and that `producer` can compile against `org.jetbrains.skiko` without a new dependency line (Skiko reaches it through Compose UI; read, not built).
 - That detekt's `FunctionNaming` accepts the `Producer` factory function; if it does not, the worker asks before changing the detekt config.
 - The memory a session adds beyond its scene, which T129 measures.
+
+Connection ownership moved to the caller on 2026-12-06. `Connection` is `AutoCloseable`; callers close it with `use`, and `serve` never closes it ([ADR 0035](../../docs/adr/0035-the-caller-owns-and-closes-a-connection.md)). As history, R22's data flow step 7 and failure table said a send failure ended the session and `serve` returned normally; T051 propagates transport failures from `serve`.

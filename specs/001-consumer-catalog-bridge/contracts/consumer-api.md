@@ -48,7 +48,7 @@ SsrScreen(
 - `fonts` gives the app's font version and the font families it declared, by name ([font-bundle.md](font-bundle.md)). The version is sent in the introduction; when `fonts` changes to another version during a session, the library sends `FontVersionChanged` and keeps drawing each document with the fonts of the version it was laid out with ([messages.md](messages.md#rules), rule 3e). A server text in a family it does not have makes the screen `ScreenProblem.Mismatch`. Text with no family is drawn with the library's own Roboto. Its default holds no version and no family; the build creates it from the declared fonts (T055).
 - The catalog version comes from the build. The developer supplies only `app`.
 - The renderers for the marked composables are found by the library. Nothing has to be registered by hand.
-- `connection` gives a new `Connection` for this screen alone. The library never names a transport. Two screens must not share one, because the producer refuses a second introduction.
+- `connection` gives a new `Connection` for this screen alone. The consumer session closes it with `use`. The library never names a transport. Two screens must not share one, because the producer refuses a second introduction.
 - `unavailable` is optional. Without it, `ScreenProblemMessage` is shown with the library's text and look (see [The default problem message](#the-default-problem-message)). `retry` asks for the same screen again, or introduces the app again after `Refused`, `ConnectionEnded` or `AnswerUnreadable`.
 
 ## Doing it by hand

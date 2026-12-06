@@ -105,10 +105,10 @@ An action ID is a short text the producer assigns. It is unique inside a session
 ## Seams in `core`
 
 ```kotlin
-interface Connection {
+interface Connection : AutoCloseable {
     val incoming: Flow<ByteArray>
     suspend fun send(frame: ByteArray)
-    suspend fun close()
+    override fun close()
 }
 
 interface MessageCodec {
