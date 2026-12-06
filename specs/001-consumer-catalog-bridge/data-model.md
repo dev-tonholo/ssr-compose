@@ -268,7 +268,7 @@ What a bridge function gives `ConsumerComponent` for one callback parameter. A s
 | `arguments` | the kinds of the callback's arguments, as core's `ValueKind`. Empty when the callback has none. |
 | `convert` | a conversion from the received `DataValue`s to the lambda's typed arguments, which returns the call to run: a choice entry to its enum, a whole number to `Int` or `Long`, a decimal to `Float` or `Double`, a list to a typed list. It wraps the `RemoteAction` the server developer wrote. |
 
-The producer holds no catalog, so for each trigger it first checks the number and the kinds of the values against `arguments`, then runs `convert`, then runs the returned call. A failure in the check or in the conversion, such as an unknown choice entry, a whole number out of range for `Int`, or a list with one wrong element, is a refused trigger: nothing runs, the session carries on, and `onTriggerRefused` is reported. Only a call that fails while it runs is a failed action, reported as `onActionFailed`. See [contracts/producer-api.md](contracts/producer-api.md).
+The producer holds no catalog, so for each trigger it first checks the number and the kinds of the values against `arguments`, then runs `convert`, then runs the returned call. A failure in the check or in the conversion, such as an unknown choice entry, a whole number out of range for `Int`, or a list with one wrong element, is a refused trigger: nothing runs, the session carries on, and a `TriggerRefused` event is emitted. Only a call that fails while it runs is a failed action, and an `ActionFailed` event is emitted. See [contracts/producer-api.md](contracts/producer-api.md).
 
 ### ActionId (`core`)
 
@@ -320,18 +320,18 @@ Connected -> Accepted -> Open(screen) -> Closed
 | Open | `FontVersionChanged` with a font version the producer holds | Open | the session's fonts switch to that bundle, the screen is laid out again with its state kept, and sent naming the new `fontVersion`; every earlier report becomes stale, so a screen with app components is pending until the device reports again |
 | Open or Accepted | `FontVersionChanged` with a font version the producer does not hold | Refused | `Refused` with the kind "font version not supported" is sent and the session closes |
 | Open | a device change or a viewport change | Open | the scene's size, density, font scale or direction changes, the screen is laid out again and sent, state is kept; after a device change every earlier report becomes stale, so a screen with app components is pending until the device reports again |
-| Open | `ComponentMeasured` | Open | each measurement for a component that has not changed since the revision the message names is written into its hole, and the screen is laid out again and sent; it stays pending while a component it shows has no report for what it shows now; one change may take the deepest nesting of components plus the measuring round limit in rounds, after which the latest reported sizes are sent, not pending, `onLayoutNotSettled` is called, and later reports for components that have one are held until none has come for one second |
+| Open | `ComponentMeasured` | Open | each measurement for a component that has not changed since the revision the message names is written into its hole, and the screen is laid out again and sent; it stays pending while a component it shows has no report for what it shows now; one change may take the deepest nesting of components plus the measuring round limit in rounds, after which the latest reported sizes are sent, not pending, `LayoutNotSettled` is emitted, and later reports for components that have one are held until none has come for one second |
 | Open | `ComponentMeasured` naming a component that changed after its revision | Open | that measurement is ignored |
-| Open | `ComponentMeasured` naming an id that is not a component of the latest revision | Open | ignored; reported through `onMessageRefused` only when the message names the latest revision |
-| Open | a frame that cannot be decoded, or a `ComponentMeasured` or `ViewportChanged` that fails its checks | Open | refused, nothing is laid out, and `onMessageRefused` is called |
+| Open | `ComponentMeasured` naming an id that is not a component of the latest revision | Open | ignored; reported through `MessageRefused` only when the message names the latest revision |
+| Open | a frame that cannot be decoded, or a `ComponentMeasured` or `ViewportChanged` that fails its checks | Open | refused, nothing is laid out, and `MessageRefused` is emitted |
 | Open | `Switched` for a switcher of the open screen | Open | the switcher's selected variant becomes the one sent, the screen is laid out again and sent with the content around the switcher placed for it; counts against the trigger limit, and over it the latest variant of each switcher is kept and applied when the next second starts, never dropped |
 | Open | `Switched` for a switcher the screen no longer has, or a variant it does not have | Open | ignored or refused, and reported |
 | Open | `ComponentMeasured` or `ViewportChanged` over their own limit (30 per second by default) | Open | nothing is dropped: the latest size of each component and the latest viewport are kept and applied when the next second starts |
-| Open | the screen holds content a document cannot express, or its document is over the limit | Accepted | the screen is not sent, `ScreenUnavailable` is sent and `onScreenNotSendable` is called |
+| Open | the screen holds content a document cannot express, or its document is over the limit | Accepted | the screen is not sent, `ScreenUnavailable` is sent and `ScreenNotSendable` is emitted |
 | Open | a trigger for an action the screen has | Open | the arguments are checked against the `Callback`'s kinds and converted; the returned call runs; if state changed, the screen recomposes and is sent |
 | Open | a trigger for an action the screen does not have | Open | ignored and reported |
-| Open | a trigger whose arguments go over the size limit, do not match the `Callback`'s number or kinds, or cannot be converted | Open | refused and reported through `onTriggerRefused`; nothing runs |
-| Open | a trigger whose call fails while it runs | Open | the changes it made are thrown away, the screen stays as it was, and the failure is reported through `onActionFailed` |
+| Open | a trigger whose arguments go over the size limit, do not match the `Callback`'s number or kinds, or cannot be converted | Open | refused and reported through `TriggerRefused`; nothing runs |
+| Open | a trigger whose call fails while it runs | Open | the changes it made are thrown away, the screen stays as it was, and the failure is reported through `ActionFailed` |
 | Open | triggers arrive over the limit, "100 per second by default" | Open | the extra ones are dropped and reported |
 | Open | the screen places a component from another catalog version's bridge, or the screen's code fails | Accepted | the screen is not sent, `ScreenUnavailable` is sent and reported |
 | any | the connection ends | Closed | the composition is disposed |
@@ -345,6 +345,6 @@ One coroutine owns all of it and is the only one that sends, and replacing or cl
 Each time a screen is about to be sent, the producer compares the catalog version of every app component in the document, at any depth, inside other nodes and inside slots, with the session's catalog version.
 
 1. All equal: the screen is sent.
-2. Any different: the screen is not sent, the app gets `ScreenUnavailable`, the session stays accepted, and the observer is told the component, the screen, the session's version and the version of the bridge that placed it.
+2. Any different: the screen is not sent, the app gets `ScreenUnavailable`, the session stays accepted, and `ComponentFromOtherCatalog` is emitted with the component, the screen, the session's version and the version of the bridge that placed it.
 
 A screen registered for one version and written with that version's bridge never trips the guard. It catches a screen that mixes bridges by mistake.

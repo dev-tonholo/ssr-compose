@@ -3715,6 +3715,8 @@ All accepted on 2026-12-05:
    - Rule 5a, "dropped without being decoded": option A, every frame is decoded and the budget bounds the reports, not the decodes (needed for slice 4 / PR 10 only).
    - `OpenScreen` rate limit: decided later; until then it is the one path with no rate limit.
 
+2026-12-06: The observer became `Producer.events: Flow<ProducerEvent>` under [ADR 0034](../../docs/adr/0034-producer-reports-events-through-a-flow.md).
+
 ### R22: for the engineering-manager
 
 These change `tasks.md`, outside the system-architect's scope:

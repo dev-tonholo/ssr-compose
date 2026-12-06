@@ -43,3 +43,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0031](0031-app-components-measured-under-the-producers-constraints.md) | App components are measured under the producer's constraints, against what the document holds | Accepted |
 | [0032](0032-one-coroutine-owns-each-producer-session.md) | One coroutine owns each producer session | Accepted |
 | [0033](0033-ui-inputs-use-immutable-collections.md) | UI inputs use immutable collections, and core marks its UI types immutable | Accepted |
+| [0034](0034-producer-reports-events-through-a-flow.md) | The producer reports events through a Flow | Accepted |

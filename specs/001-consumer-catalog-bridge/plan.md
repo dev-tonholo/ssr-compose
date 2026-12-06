@@ -143,7 +143,7 @@ producer/                            # Kotlin JVM
     ├── main/kotlin/dev/tonholo/ssrcompose/producer/
     │   ├── Producer.kt, ProducerBuilder.kt, ConsumerComponent.kt
     │   ├── RemoteAction1.kt, Callback.kt, Consumer.kt, LocalConsumer.kt   # T065 folds RemoteAction1 into RemoteAction.kt with the other four
-    │   ├── ProducerLimits.kt, ProducerObserver.kt, UnplaceableBridge.kt   # UnplaceableBridge is read by the compiler plugin
+    │   ├── ProducerLimits.kt, ProducerEvent.kt, UnplaceableBridge.kt   # UnplaceableBridge is read by the compiler plugin
     │   ├── ListValues.kt, LocalSwitcher.kt, ConsumerFonts.kt   # list helpers for bridges, the local switcher and the session's font bundle (research.md R18, R20)
     │   └── internal/                # the screen scene and its document reader, holes and measuring rounds, font loading, snapshot notifier, session, screen registry, actions, guard, validation
     ├── test/
