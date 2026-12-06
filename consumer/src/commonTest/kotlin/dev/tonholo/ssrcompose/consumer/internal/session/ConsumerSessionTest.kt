@@ -347,6 +347,21 @@ class ConsumerSessionTest {
     }
 
     @Test
+    fun `given a retry while opening, when the open fails, then the session waits for another retry`() = runTest {
+        // Arrange
+        val harness = Harness(scope = this, opening = Opening.Cancellable)
+        harness.start()
+        runCurrent()
+        harness.session.retry()
+
+        // Act
+        harness.failOpening(cause = IllegalStateException("No network"))
+
+        // Assert
+        assertEquals(expected = ScreenProblem.ConnectionEnded, actual = harness.problem())
+    }
+
+    @Test
     fun `given an open screen, when ScreenUnavailable arrives, then the state holds its reason`() = runTest {
         // Arrange
         val harness = Harness(scope = this)
@@ -609,7 +624,7 @@ class ConsumerSessionTest {
     }
 
     @Test
-    fun `given a connection that fails to close, when the app is refused, then it stays refused`() = runTest {
+    fun `given a connection that fails to close, when the app is refused, then the connection ended`() = runTest {
         // Arrange
         val failing = FakeConnection(failOnClose = true)
         val harness = Harness(scope = this, connections = mutableListOf(failing))
@@ -621,7 +636,7 @@ class ConsumerSessionTest {
         runCurrent()
 
         // Assert
-        assertIs<ScreenProblem.Refused>(value = harness.problem())
+        assertEquals(expected = ScreenProblem.ConnectionEnded, actual = harness.problem())
     }
 
     @Test
@@ -851,6 +866,24 @@ class ConsumerSessionTest {
         // Assert
         assertTrue(actual = running.isCompleted)
         assertTrue(actual = harness.connection.closed)
+        assertEquals(expected = SessionState.Connecting, actual = harness.session.state.value)
+    }
+
+    @Test
+    fun `given close will fail, when the session is cancelled, then it stays cancelled without a problem`() = runTest {
+        // Arrange
+        val connection = FakeConnection(failOnClose = true)
+        val harness = Harness(scope = this, connections = mutableListOf(connection))
+        val running = harness.start()
+        runCurrent()
+
+        // Act
+        running.cancel()
+        runCurrent()
+
+        // Assert
+        assertTrue(actual = running.isCancelled)
+        assertTrue(actual = connection.closed)
         assertEquals(expected = SessionState.Connecting, actual = harness.session.state.value)
     }
 

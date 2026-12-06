@@ -19,7 +19,6 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -113,17 +112,20 @@ internal class ConsumerSession(
      * A connection that opens after the session is cancelled is closed without being used.
      * A retry asked for before the conversation ends is dropped; one asked for while the connection closes is kept.
      */
-    private suspend fun converse(device: DeviceContext): ScreenProblem {
-        var connection: Connection? = null
-        try {
-            return connectionEndedOnFailure {
-                val opened = openConnection().also { opened -> connection = opened }
+    private suspend fun converse(device: DeviceContext): ScreenProblem = connectionEndedOnFailure {
+        var openedConnection = false
+        val connection = try {
+            openConnection().also { openedConnection = true }
+        } finally {
+            if (!openedConnection) retries.tryReceive()
+        }
+        connection.use { opened ->
+            try {
                 currentCoroutineContext().ensureActive()
                 talkOver(connection = opened, device = device)
+            } finally {
+                retries.tryReceive()
             }
-        } finally {
-            retries.tryReceive()
-            withContext(context = NonCancellable) { connection?.let { opened -> runCatching { opened.close() } } }
         }
     }
 
