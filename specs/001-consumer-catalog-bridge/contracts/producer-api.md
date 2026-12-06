@@ -17,7 +17,11 @@ val producer = Producer {
     }
     supportedContractVersions = setOf(ContractVersion(1))
     limits = ProducerLimits(callbacksPerSecond = 100)
-    observer = PrintingObserver()
+}
+
+val eventScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+eventScope.launch {
+    producer.events.collect { event -> println(event) }
 }
 
 suspend fun onNewConnection(connection: Connection) = producer.serve(connection)
@@ -27,10 +31,10 @@ suspend fun onNewConnection(connection: Connection) = producer.serve(connection)
 - To stop serving a version, remove its `catalog` block. Its apps are then refused clearly.
 - The app asks for a screen by name. The producer serves the screen registered under that name for the session's catalog version. A name with no screen for that version gets "screen unavailable", and the session stays accepted.
 - `Producer { }` fails at once when a version is registered twice, or a screen name twice in one version.
-- `serve` runs one session on one connection and returns when it ends: after a refusal, or when the connection ends. It always closes the connection before it returns, and rethrows its own cancellation and a failure that is not the connection's, such as an observer that throws. The session runs on `Dispatchers.Default`, never on the caller's dispatcher or the scene thread ([ADR 0032](../../../docs/adr/0032-one-coroutine-owns-each-producer-session.md)).
-- `Producer` is an interface with one function, `serve`, so a server's own tests can fake it; `Producer { }` is the factory. The exact shapes of the builder, `CatalogScope` and `ProducerLimits` are in [research.md R22](../research.md#r22-2-interfaces-and-contracts).
+- `serve` runs one session on one connection and returns when it ends: after a refusal, or when the connection ends. It always closes the connection before it returns, and rethrows its own cancellation and a failure that is not the connection's. An event collector's exception does not reach a session through the flow. Keep collection separate from serving, as in the `SupervisorJob` scope above, or catch failures in the collector so they cannot cancel sessions. The session runs on `Dispatchers.Default`, never on the caller's dispatcher or the scene thread ([ADR 0032](../../../docs/adr/0032-one-coroutine-owns-each-producer-session.md), [ADR 0034](../../../docs/adr/0034-producer-reports-events-through-a-flow.md)).
+- `Producer` has `serve` and `events: Flow<ProducerEvent>`, so a server's own tests can fake it; `Producer { }` is the factory. The exact shapes of the builder, `CatalogScope` and `ProducerLimits` are in [research.md R22](../research.md#r22-2-interfaces-and-contracts).
 - `supportedContractVersions` is the set of contract versions the producer accepts. By default it holds every version this library has a codec for. An app whose contract version is not in the set is refused: with the kind "contract version too old" when its version is below the highest version in the set, including a version in a gap of the set (the set is `{1, 3}` and the app speaks 2), and with "contract version too new" when it is above the highest. To stop a contract version, leave it out of the set. A set that is empty, or that holds a version this library has no codec for, makes `Producer { }` fail at once.
-- `supportedContractVersions`, `limits` and `observer` are optional.
+- `supportedContractVersions` and `limits` are optional.
 - The language of a `Refused` and `ScreenUnavailable` reason follows [messages.md](messages.md) rule 7. Every reason is in English for now ([research.md R22](../research.md#r22-owner-decisions), decision 6); other languages are left for later.
 
 ## Writing a screen
@@ -70,21 +74,21 @@ Server content:
 - The producer wraps every screen in its own `Box` and measures it with the device's density, font scale, layout direction and the space the app gives the screen.
 - Text follows the device's font scale curve. The compiler plugin rewrites each `BasicText` call in a server module into the library's `ScaledBasicText`, which lays the text out at the size the device draws it ([ADR 0023](../../../docs/adr/0023-producer-converts-text-sizes-with-the-font-scale-curve.md)). Server code writes `BasicText` and never calls `ScaledBasicText`. Every module that holds screens applies the Gradle plugin with `producer { }`, also with no catalog. `LocalDensity.current.fontScale` is the user's font scale, and `with(LocalDensity.current) { 16.sp.toDp() }` scales straight; for the device's curve read `LocalConsumer.current.device.fontScaleCurve.spToDp`.
 - Supported: `Box`, `Column`, `Row`, `Spacer`, `BasicText` with one style, `verticalScroll` and `horizontalScroll`, size, padding, weight and alignment modifiers, `background` and `border` with a color and a rectangle or rounded corner shape, `clickable`, and semantics (`contentDescription`, `heading`, `role`).
-- Refused with `ScreenUnavailable` and `onScreenNotSendable`: images, brushes, other shapes, lazy lists, text with several styles or inline content, a text the compiler plugin did not rewrite (Material's `Text`, a text from a module compiled without the plugin, a function reference to `BasicText`) or whose size changed after it (`autoSize`), a font family the session's font bundle does not have, a weight or italic its font family has no file for, more than 10,000 app components or 10,000 slots given to them, a layout that asks an app component for its intrinsic size (such as `IntrinsicSize.Min` or `Max` around it; a current limitation, lifted by [#280](https://github.com/dev-tonholo/ssr-compose/issues/280)), and an app component inside a switcher variant. Custom drawing (`Canvas`, `drawBehind`) is not seen by the producer and is not sent.
+- Refused with `ScreenUnavailable` and a `ScreenNotSendable` event for: images, brushes, other shapes, lazy lists, text with several styles or inline content, a text the compiler plugin did not rewrite (Material's `Text`, a text from a module compiled without the plugin, a function reference to `BasicText`) or whose size changed after it (`autoSize`), a font family the session's font bundle does not have, a weight or italic its font family has no file for, more than 10,000 app components or 10,000 slots given to them, a layout that asks an app component for its intrinsic size (such as `IntrinsicSize.Min` or `Max` around it; a current limitation, lifted by [#280](https://github.com/dev-tonholo/ssr-compose/issues/280)), and an app component inside a switcher variant. Custom drawing (`Canvas`, `drawBehind`) is not seen by the producer and is not sent.
 - `LocalSwitcher(variants, initial = 0, modifier) { variant -> }` composes and lays out every variant; `Modifier.switchTo(variant)` inside it shows that variant on the device at once, in a box of the largest variant's size, with no round trip. The device then sends `Switched`, the switcher's selected variant becomes that one, and the producer lays the screen out again so the content around it moves into place ([messages.md](messages.md#screen-content)). 2 to 16 variants.
 - `LocalConsumer.current` gives the session's `device`, `app`, `catalogVersion` and `fonts`. `device` is state: when the app reports a change, the screen recomposes and what it holds stays.
-- `LocalConsumer.current.fonts.family(name)` gives a font family of the session's font bundle ([font-bundle.md](font-bundle.md)). It fails with a clear message for a name that bundle does not have. The default family it holds is the library's own Roboto, which the device draws with too. A server text must name a family: a text with no family, or with `FontFamily.Default`, stops the screen with `onScreenNotSendable`, since Compose has no public way to remap the default ([ADR 0020](../../../docs/adr/0020-bundle-roboto-as-the-default-font.md)). A thin `fonts` handle with only the bundled Roboto lands first; bundle loading and `FontVersionChanged` stay in T128.
+- `LocalConsumer.current.fonts.family(name)` gives a font family of the session's font bundle ([font-bundle.md](font-bundle.md)). It fails with a clear message for a name that bundle does not have. The default family it holds is the library's own Roboto, which the device draws with too. A server text must name a family: a text with no family, or with `FontFamily.Default`, stops the screen with a `ScreenNotSendable` event, since Compose has no public way to remap the default ([ADR 0020](../../../docs/adr/0020-bundle-roboto-as-the-default-font.md)). A thin `fonts` handle with only the bundled Roboto lands first; bundle loading and `FontVersionChanged` stay in T128.
 - The font bundles the producer holds come from the build (`ssrFontResources`), or by hand: `fonts(version = "1") { family(name = "brand") { font(bytes = interRegular, weight = 400) } }` in `Producer { }`. A session gets the bundle its app named in the introduction, and an app whose font version the producer does not hold is refused. A missing or unreadable font file makes `Producer { }` fail at start, as does a missing Skiko runtime for the server's OS.
-- `ProducerLimits` also has `measuringRounds` (4 by default: the rounds one change may take beyond the deepest nesting of app components through slots, after which the latest reported sizes are sent and `onLayoutNotSettled` is called, [messages.md](messages.md#rules) rule 3b), `measurementsPerSecond` (30 `ComponentMeasured` and `ViewportChanged` messages per second by default, apart from the trigger limit), `documentBytes` (8 MiB by default) and `sceneTaskLimit` (1 second by default).
+- `ProducerLimits` also has `measuringRounds` (4 by default: the rounds one change may take beyond the deepest nesting of app components through slots, after which the latest reported sizes are sent and a `LayoutNotSettled` event is emitted, [messages.md](messages.md#rules) rule 3b), `measurementsPerSecond` (30 `ComponentMeasured` and `ViewportChanged` messages per second by default, apart from the trigger limit), `documentBytes` (8 MiB by default) and `sceneTaskLimit` (1 second by default).
 - An app component is a hole in the screen's layout: the device measures it under the constraints the screen's layout gives it and reports its size, and the producer places it. Server content given to one of its slots is composed at once and sent once the device reports the space the app gives that slot ([ADR 0031](../../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md)). Server content in a slot the app leaves unbounded must not need a bounded size: a `verticalScroll` there stops the screen like any composition failure.
-- Every screen of the process is composed, laid out and read on one scene thread, and its effects run there ([ADR 0021](../../../docs/adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). A composable must never block: while it blocks, every other screen of the process waits. Blocking work goes in an effect that leaves that thread, for example `LaunchedEffect(key) { val data = withContext(Dispatchers.IO) { load() } }`. When one task of a screen holds the scene thread longer than `sceneTaskLimit`, `onSceneThreadHeld` is called once with the screen and the time held. One process composes about 45 new 50-row screens or 400 frames of one per second; run more processes for more.
+- Every screen of the process is composed, laid out and read on one scene thread, and its effects run there ([ADR 0021](../../../docs/adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). A composable must never block: while it blocks, every other screen of the process waits. Blocking work goes in an effect that leaves that thread, for example `LaunchedEffect(key) { val data = withContext(Dispatchers.IO) { load() } }`. When one task of a screen holds the scene thread longer than `sceneTaskLimit`, the producer emits `ProducerEvent.SceneThreadHeld` with the screen and time held. One process composes about 45 new 50-row screens or 400 frames of one per second; run more processes for more.
 
 App components through the bridge:
 
 - Choice enums live in a subpackage of the bridge package named after the server module, `<bridgePackage>.<moduleSegment>.<ChoiceName>` (above, `server`), and are `internal` to that module ([ADR 0010](../../../docs/adr/0010-per-module-choice-enums-in-bridge-subpackage.md), [research.md R18](../research.md#r18-server-bridge-kinds-choice-enums-and-consumercomponent-t048-design)). A screen's `main` and `test` compilations share the same import and enum types.
 - Because the catalog collapses `Int` and `Long` into `whole`, and `Float` and `Double` into `decimal`, bridge parameters use `Long` for whole numbers and `Double` for decimal numbers. List parameters use `ImmutableList<String>`, `ImmutableList<Long>`, `ImmutableList<Double>`, `ImmutableList<Boolean>` or `ImmutableList<<ChoiceEnum>>` from kotlinx-collections-immutable, so Compose sees them as stable ([ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)).
 - State held with `remember` lives on the server, in that app's session, and is gone when the session ends.
-- A lambda that throws changes nothing: what it wrote is thrown away, the screen stays as it was, and `onActionFailed` is called.
+- A lambda that throws changes nothing: what it wrote is thrown away, the screen stays as it was, and an `ActionFailed` event is emitted.
 - `onPayClick = { ... }` is a `RemoteAction0`. It runs on the server when the user taps. A callback that carries a scan result is a `RemoteAction1<ByteArray>`. The pattern follows Kotlin's function types: `RemoteAction0`, `RemoteAction1<A>`, up to `RemoteAction4<A, B, C, D>`, one per number of arguments the app's callback has. There is no result type, because the app's callback returns at once and cannot wait for the server. Each is a function interface, so a lambda is enough.
 - The trailing block fills the `content` slot with server content written with foundation, which can hold other bridge composables of the same version. The producer lays it out in the space the app's component gives the slot.
 - A slot that passes arguments cannot be filled in this feature:
@@ -114,7 +118,7 @@ fun HomeScreenV3(state: HomeState = remember { HomeState() }) {
 
 This is a known cost of keeping older apps working without adapting screens for them. A composable that a newer catalog removed is still in the older versions' bridges, so screens for older apps can keep using it.
 
-The guard: every bridge function passes its catalog version to `ConsumerComponent` as a constant. When a screen places a component from the bridge of a version other than the session's, for example a screen registered for "2" that calls a `bridge.v3` function, the producer does not send that screen. The app is told the screen cannot be shown, and `onComponentFromOtherCatalog` is called with the composable, the screen and both versions.
+The guard: every bridge function passes its catalog version to `ConsumerComponent` as a constant. When a screen places a component from the bridge of a version other than the session's, for example a screen registered for "2" that calls a `bridge.v3` function, the producer does not send that screen. The app is told the screen cannot be shown, and a `ComponentFromOtherCatalog` event is emitted with the composable, the screen and both versions.
 
 ## What a bridge function is
 
@@ -186,7 +190,7 @@ When a trigger arrives, the producer:
 2. Runs `convert`. An unknown choice entry, a number that does not fit its type, or a list with one wrong element makes `convert` fail.
 3. Runs the returned call, inside a snapshot, as research.md R10a says.
 
-A failure in step 1 or step 2 is a refused trigger: nothing runs, the screen stays as it was, the session carries on, and `onTriggerRefused` is called. It is never `onActionFailed`, which is only for a call that fails while it runs in step 3.
+A failure in step 1 or step 2 is a refused trigger: nothing runs, the screen stays as it was, the session carries on, and a `TriggerRefused` event is emitted. No `ActionFailed` event is emitted, which is only for a call that fails while it runs in step 3.
 
 Parameters the app can leave out:
 
@@ -196,36 +200,36 @@ Parameters the app can leave out:
 
 A developer can write the same thing by hand, so the library works and can be tested without the compiler plugin.
 
-## Observer
+## Events
 
 ```kotlin
-interface ProducerObserver {
-    fun onRefused(kind: RefusalKind, introduction: Introduction?)
-    fun onComponentFromOtherCatalog(component: String, screen: String, session: CatalogVersion, bridge: CatalogVersion)
-    fun onScreenNotRegistered(screen: String, catalogVersion: CatalogVersion)
-    fun onTriggerIgnored(action: ActionId, screen: String)
-    fun onTriggerRefused(action: ActionId, screen: String)
-    fun onTriggerDropped(action: ActionId, screen: String)
-    fun onActionFailed(action: ActionId, screen: String, cause: Throwable)
-    fun onScreenStopped(screen: String, cause: Throwable)
-    fun onScreenNotSendable(screen: String, reason: String)
-    fun onLayoutNotSettled(screen: String)
-    fun onSceneThreadHeld(screen: String, heldFor: Duration)
-    fun onMessageRefused(screen: String?, reason: String)
+sealed interface ProducerEvent {
+    data class Refused(val kind: RefusalKind, val introduction: Introduction?) : ProducerEvent
+    data class ComponentFromOtherCatalog(val component: String, val screen: String, val session: CatalogVersion, val bridge: CatalogVersion) : ProducerEvent
+    data class ScreenNotRegistered(val screen: String, val catalogVersion: CatalogVersion) : ProducerEvent
+    data class TriggerIgnored(val action: ActionId, val screen: String) : ProducerEvent
+    data class TriggerRefused(val action: ActionId, val screen: String) : ProducerEvent
+    data class TriggerDropped(val action: ActionId, val screen: String) : ProducerEvent
+    data class ActionFailed(val action: ActionId, val screen: String, val cause: Throwable) : ProducerEvent
+    data class ScreenStopped(val screen: String, val cause: Throwable) : ProducerEvent
+    data class ScreenNotSendable(val screen: String, val reason: String) : ProducerEvent
+    data class LayoutNotSettled(val screen: String) : ProducerEvent
+    data class SceneThreadHeld(val screen: String, val heldFor: Duration) : ProducerEvent
+    data class MessageRefused(val screen: String?, val reason: String) : ProducerEvent
 }
 ```
 
-`onMessageRefused` comes with T125 ([research.md R20](../research.md#t125-app-components-as-holes-194)). It is called for a message refused after acceptance that does not end the session, such as a `ComponentMeasured` that fails its checks, a frame that cannot be decoded, or a measurement that names a component the latest revision does not have ([messages.md](messages.md#rules) rule 5a). `screen` is the open screen, or null when none is open. `reason` names what was refused and carries no value from the message.
+`MessageRefused` comes with T125 ([research.md R20](../research.md#t125-app-components-as-holes-194)). It is emitted for a message refused after acceptance that does not end the session, such as a `ComponentMeasured` that fails its checks, a frame that cannot be decoded, or a measurement that names a component the latest revision does not have ([messages.md](messages.md#rules) rule 5a). `screen` is the open screen, or null when none is open. `reason` names what was refused and carries no value from the message.
 
-The default does nothing. The library depends on no logging library.
+`Producer.events` is a `Flow<ProducerEvent>`. The library depends on no logging library.
 
-The producer calls the observer from each session's own coroutine on `Dispatchers.Default`, for many sessions at once, and never on the scene thread; `onSceneThreadHeld` comes from the scene thread's watchdog. So an observer must be thread safe and must not block. One that throws ends that session, and `serve` rethrows it. Screen names and introductions it receives come from the app and are untrusted ([ADR 0032](../../../docs/adr/0032-one-coroutine-owns-each-producer-session.md)).
+The producer holds one `MutableSharedFlow` with no replay and a fixed buffer of 64 events. When it fills, the oldest event is dropped. Sessions and the scene watchdog publish with `tryEmit`, so publishing never suspends or blocks a session or the scene thread. Events published while nobody collects are lost. A collector's exception does not reach a session through the flow; servers must isolate collection with a separate scope such as a `SupervisorJob`, or catch collector failures, so they cannot cancel sessions ([ADR 0034](../../../docs/adr/0034-producer-reports-events-through-a-flow.md)). Screen names and introductions in events come from the app and are untrusted ([ADR 0032](../../../docs/adr/0032-one-coroutine-owns-each-producer-session.md)).
 
 ## What is public
 
 In `producer`:
 
-- Server developer API: `Producer` and its builder, `ProducerLimits`, `ProducerObserver`, `RemoteAction0` to `RemoteAction4`, `LocalConsumer` and its `Consumer` type with `ConsumerFonts`, and `LocalSwitcher` with `LocalSwitcherScope`. The opt-in annotation `InternalSsrComposeApi` moves to `core` ([ADR 0014](../../../docs/adr/0014-one-opt-in-marker-for-internal-api.md)).
+- Server developer API: `Producer` and its builder, `ProducerEvent`, `ProducerLimits`, `RemoteAction0` to `RemoteAction4`, `LocalConsumer` and its `Consumer` type with `ConsumerFonts`, and `LocalSwitcher` with `LocalSwitcherScope`. The opt-in annotation `InternalSsrComposeApi` moves to `core` ([ADR 0014](../../../docs/adr/0014-one-opt-in-marker-for-internal-api.md)).
 - Bridge entry points marked `@InternalSsrComposeApi` (`@RequiresOptIn(level = RequiresOptIn.Level.WARNING)`): `ConsumerComponent`, `textListValue`, `wholeListValue`, `decimalListValue`, `flagListValue`, `choiceListValue`, `Callback` and its value readers (added in T065), and `UnplaceableBridge`. The compiler plugin opts generated bridge functions in automatically, so server screens never need an opt-in; hand-written bridges opt in with `@OptIn(InternalSsrComposeApi::class)`. The compiler plugin owns `UnplaceableBridge` and puts it on a bridge that cannot be placed; it has to be public so the plugin can read it from compiled code, and developers must not write it.
 
 Everything else in `producer` is internal.

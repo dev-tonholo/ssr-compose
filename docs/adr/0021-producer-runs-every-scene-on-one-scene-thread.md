@@ -1,6 +1,7 @@
 # 0021. The producer runs every scene on one scene thread
 
 - Status: Proposed
+- Changed part: the watchdog emits `SceneThreadHeld` through `Producer.events` under [ADR 0034](0034-producer-reports-events-through-a-flow.md).
 - Date: 2026-11-21
 - Modules: `producer`
 
