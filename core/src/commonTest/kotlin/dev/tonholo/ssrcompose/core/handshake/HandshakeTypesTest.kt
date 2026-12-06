@@ -119,12 +119,13 @@ class HandshakeTypesTest {
     }
 
     @Test
-    fun `given the refusal kinds, when they are listed, then there are exactly four`() {
+    fun `given the refusal kinds, when they are listed, then there are exactly five`() {
         // Arrange
         val expected = listOf(
             RefusalKind.ContractVersionTooOld,
             RefusalKind.ContractVersionTooNew,
             RefusalKind.CatalogVersionNotSupported,
+            RefusalKind.FontVersionNotSupported,
             RefusalKind.IntroductionNotValid,
         )
 

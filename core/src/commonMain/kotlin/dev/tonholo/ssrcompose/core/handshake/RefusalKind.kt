@@ -7,5 +7,6 @@ public enum class RefusalKind {
     ContractVersionTooOld,
     ContractVersionTooNew,
     CatalogVersionNotSupported,
+    FontVersionNotSupported,
     IntroductionNotValid,
 }
