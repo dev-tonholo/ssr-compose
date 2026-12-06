@@ -1,7 +1,6 @@
 # 0032. One coroutine owns each producer session
 
-- Status: Accepted
-- Changed part: sessions publish events through `Producer.events`; a throwing collector cannot end a session under [ADR 0034](0034-producer-reports-events-through-a-flow.md).
+- Status: Accepted, amended by [ADR 0034](0034-producer-reports-events-through-a-flow.md) (events flow) and [ADR 0035](0035-the-caller-owns-and-closes-a-connection.md) (connection ownership)
 - Date: 2026-11-29
 - Modules: `producer`
 

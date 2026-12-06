@@ -286,6 +286,8 @@ Used by app and server developers:
 - `ValueKind`, `DataValue`, `ActionId`
 - `Connection`
 
+`Connection` extends `AutoCloseable`. `send` may suspend, and `close()` is a plain function. Whoever opens a connection closes it with `use` ([ADR 0035](../../docs/adr/0035-the-caller-owns-and-closes-a-connection.md)).
+
 `InMemoryConnection` is not in `core`. It lives in the `core-testing` module, which other modules and library users add as a test dependency.
 
 Public only because other modules of this repo use it across the module boundary, since Kotlin's `internal` does not cross modules:
@@ -314,11 +316,11 @@ Connected -> Accepted -> Open(screen) -> Closed
 | From | Event | To | What happens |
 |---|---|---|---|
 | Connected | a valid introduction for a served catalog version and a contract version in `supportedContractVersions` | Accepted | `Accepted` is sent |
-| Connected | an invalid introduction, an unserved catalog version, a font version the producer does not hold, a contract version not in `supportedContractVersions` (too old when below its highest version, gaps included; too new when above it), or any other message | Refused | `Refused` is sent and the session closes |
+| Connected | an invalid introduction, an unserved catalog version, a font version the producer does not hold, a contract version not in `supportedContractVersions` (too old when below its highest version, gaps included; too new when above it), or any other message | Refused | `Refused` is sent and the session ends |
 | Accepted or Open | the app opens a name registered for its catalog version | Open | the open screen, if any, is disposed; the new one is composed and sent |
 | Accepted or Open | the app opens a name with no screen for its catalog version | Accepted | `ScreenUnavailable` is sent and reported |
 | Open | `FontVersionChanged` with a font version the producer holds | Open | the session's fonts switch to that bundle, the screen is laid out again with its state kept, and sent naming the new `fontVersion`; every earlier report becomes stale, so a screen with app components is pending until the device reports again |
-| Open or Accepted | `FontVersionChanged` with a font version the producer does not hold | Refused | `Refused` with the kind "font version not supported" is sent and the session closes |
+| Open or Accepted | `FontVersionChanged` with a font version the producer does not hold | Refused | `Refused` with the kind "font version not supported" is sent and the session ends |
 | Open | a device change or a viewport change | Open | the scene's size, density, font scale or direction changes, the screen is laid out again and sent, state is kept; after a device change every earlier report becomes stale, so a screen with app components is pending until the device reports again |
 | Open | `ComponentMeasured` | Open | each measurement for a component that has not changed since the revision the message names is written into its hole, and the screen is laid out again and sent; it stays pending while a component it shows has no report for what it shows now; one change may take the deepest nesting of components plus the measuring round limit in rounds, after which the latest reported sizes are sent, not pending, `LayoutNotSettled` is emitted, and later reports for components that have one are held until none has come for one second |
 | Open | `ComponentMeasured` naming a component that changed after its revision | Open | that measurement is ignored |
