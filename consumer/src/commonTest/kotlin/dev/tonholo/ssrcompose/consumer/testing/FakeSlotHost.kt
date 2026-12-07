@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.testing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.ui.unit.Constraints
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotHost
@@ -17,6 +18,8 @@ internal class FakeSlotHost(
     }
 
     override fun slotMeasured(copy: SlotCopy, constraints: Constraints) = Unit
+
+    override fun slotLocalsChanged(copy: SlotCopy, context: CompositionLocalContext) = Unit
 
     override fun slotGone(copy: SlotCopy) = onGone(copy)
 }

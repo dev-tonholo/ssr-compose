@@ -2,6 +2,8 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
@@ -88,6 +90,8 @@ internal fun slotComposable(name: String, slots: ComponentSlots): @Composable ()
     DisposableEffect(host, copy) {
         onDispose { host.slotGone(copy = copy) }
     }
+    val context = currentCompositionLocalContext
+    SideEffect { host.slotLocalsChanged(copy = copy, context = context) }
     SlotContentBox(
         content = slots.contentOf(name = name),
         onMeasured = { constraints -> host.slotMeasured(copy = copy, constraints = constraints) },

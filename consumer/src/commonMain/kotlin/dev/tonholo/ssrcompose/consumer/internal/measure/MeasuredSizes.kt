@@ -11,6 +11,7 @@ import kotlinx.coroutines.channels.Channel
 internal class MeasuredSizes : SlotSpaceReporter {
     private val sizes = HashMap<Int, ComponentSize>()
     private val slotSpaces = LiveSlotSpaces()
+    val slotLocals = LiveSlotLocals()
     private val composedCounts = HashMap<Int, Int>()
     private val changedIds = LinkedHashSet<Int>()
     private val changes = Channel<Unit>(capacity = Channel.CONFLATED)
@@ -75,6 +76,7 @@ internal class MeasuredSizes : SlotSpaceReporter {
     }
 
     override fun slotGone(copy: SlotCopy) {
+        slotLocals.gone(copy = copy)
         if (!slotSpaces.gone(copy = copy)) return
         notifyChanged(id = copy.componentId)
     }
