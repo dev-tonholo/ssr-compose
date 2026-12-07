@@ -15,7 +15,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 
 /** Latest component sizes, live slot spaces, and composed component ids for one tree. */
-internal class MeasuredSizes(private val documentDensity: State<Float>? = null) : SlotSpaceReporter {
+internal class MeasuredSizes(
+    private val documentDensity: State<Float>? = null,
+    private val stateLed: State<StateLedMeasurementState?>? = null,
+) : SlotSpaceReporter {
     private val sizes = HashMap<Int, ComponentSize>()
     private val slotSpaces = LiveSlotSpaces()
     val slotLocals = LiveSlotLocals()
@@ -53,9 +56,6 @@ internal class MeasuredSizes(private val documentDensity: State<Float>? = null) 
         }
     }
 
-    /** Returns whether component [id] is currently composed in this tree. */
-    fun isComposed(id: Int): Boolean = id in composedIds
-
     /** Returns the latest pixel size measured at [density] for the content of [node], or null if none. */
     fun sizeOf(node: DocumentNode.Component, density: Float): IntSize? {
         val measured = sizes[node.id] ?: return null
@@ -63,6 +63,8 @@ internal class MeasuredSizes(private val documentDensity: State<Float>? = null) 
             measured.density == density && measured.node.hasSameMeasuringContent(other = node)
         }
     }
+
+    fun measuredInGeneration(id: Int, generation: Long) = sizes[id]?.generation == generation
 
     /** Returns the live slot spaces of component [componentId], preferring spaces matching [isDocumentSpace]. */
     fun spacesOf(
@@ -76,7 +78,12 @@ internal class MeasuredSizes(private val documentDensity: State<Float>? = null) 
 
     /** Records that [node] measured [size] in pixels at [density]. */
     fun componentMeasured(node: DocumentNode.Component, size: IntSize, density: Float) {
-        sizes[node.id] = ComponentSize(node = node, size = size, density = documentDensity?.value ?: density)
+        sizes[node.id] = ComponentSize(
+            node = node,
+            size = size,
+            density = documentDensity?.value ?: density,
+            generation = stateLed?.value?.generation(),
+        )
         notifyChanged(id = node.id)
     }
 
@@ -99,12 +106,18 @@ internal class MeasuredSizes(private val documentDensity: State<Float>? = null) 
 
 /** Keeps sizes in pixels for the tree's document density, including measures in slot locals. */
 @Composable
-internal fun rememberMeasuredSizes(): MeasuredSizes {
+internal fun rememberMeasuredSizes(stateLed: StateLedMeasurementState? = null): MeasuredSizes {
     val density = rememberUpdatedState(newValue = LocalDensity.current.density)
-    return remember { MeasuredSizes(documentDensity = density) }
+    val tracking = rememberUpdatedState(newValue = stateLed)
+    return remember { MeasuredSizes(documentDensity = density, stateLed = tracking) }
 }
 
-private data class ComponentSize(val node: DocumentNode.Component, val size: IntSize, val density: Float)
+private data class ComponentSize(
+    val node: DocumentNode.Component,
+    val size: IntSize,
+    val density: Float,
+    val generation: Long?,
+)
 
 private fun DocumentNode.Component.hasSameMeasuringContent(other: DocumentNode.Component): Boolean =
     this === other ||

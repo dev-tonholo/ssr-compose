@@ -1,20 +1,23 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.State
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlinx.coroutines.selects.select
 
 /** The shown sizes and, during a pending revision, the off-screen sizes and their ownership. */
 internal class MeasureSources(
     private val shown: MeasuredSizes,
     private val pending: PendingMeasurements? = null,
+    private val stateLed: StateLedMeasurementState? = null,
 ) {
     /** Sizes and ownership for the pending tree. */
     class PendingMeasurements(val sizes: MeasuredSizes, val owners: State<ComponentOwners>)
 
     /** The pixel size and the tree that holds its slot spaces. */
-    class MeasuredNode(val size: IntSize, val source: MeasuredSizes)
+    class MeasuredNode(val size: IntSize, val source: MeasuredSizes, val slotReference: DocumentNode.Component)
 
     fun replayIds(): Set<Int> = shown.measuredIds + pending?.sizes?.measuredIds.orEmpty()
 
@@ -28,10 +31,40 @@ internal class MeasureSources(
         return pending?.let { shownIds.union(other = it.sizes.takeChangedIds()) } ?: shownIds
     }
 
+    fun observeShown(ids: Collection<Int>, latest: Map<Int, DocumentNode.Component>, density: Density) {
+        val tracking = stateLed ?: return
+        val owners = pending?.owners?.value
+        val generation = tracking.generation()
+        for (id in ids) {
+            val node = (if (owners == null) latest[id] else owners.composedShownNode(id = id)) ?: continue
+            tracking.components.observe(node = node, generation = generation) {
+                shown.sizeOf(node = node, density = density.density)?.let { size ->
+                    cappedMeasurement(
+                        node = node,
+                        size = size,
+                        slots = shown.spacesMatching(node = node, density = density),
+                        density = density,
+                    )
+                }
+            }
+        }
+    }
+
     fun measurementOf(node: DocumentNode.Component, density: Float): MeasuredNode? {
-        val shownNode = pending?.owners?.value?.shownNode(id = node.id)
+        val owners = pending?.owners?.value
+        val shownNode = owners?.shownNode(id = node.id)
         val source = if (pending == null || shownNode != null) shown else pending.sizes
         val size = source.sizeOf(node = shownNode ?: node, density = density) ?: return null
-        return MeasuredNode(size = size, source = source)
+        val slotReference = shownNode?.takeIf { owners.isStateLed(id = node.id) } ?: node
+        return MeasuredNode(size = size, source = source, slotReference = slotReference)
+    }
+
+    fun refreshShownBaseline(source: MeasuredSizes, measurement: Measurement) {
+        val tracking = stateLed ?: return
+        if (source !== shown) return
+        val generation = tracking.generation()
+        if (shown.measuredInGeneration(id = measurement.id, generation = generation)) {
+            tracking.components.refreshBaseline(measurement = measurement, generation = generation)
+        }
     }
 }

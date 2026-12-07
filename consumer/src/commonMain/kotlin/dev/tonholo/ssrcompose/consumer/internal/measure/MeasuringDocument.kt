@@ -14,14 +14,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
+import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlinx.coroutines.flow.filterNotNull
 
 /**
- * Remembers one [MeasureCollector] per ([revision], [document], [sizes], density) and runs collection only while
- * [enabled]. Keeping the same collector instance when [enabled] toggles avoids recomposing or remeasuring wrapped
- * components.
+ * Remembers one [MeasureCollector] for the given document and sizes, and runs it only while [enabled].
  */
 @Composable
 internal fun rememberDocumentCollector(
@@ -31,14 +30,31 @@ internal fun rememberDocumentCollector(
     enabled: Boolean,
     onReport: (revision: Long, components: List<Measurement>) -> Unit,
 ): MeasureCollector {
+    val sources = remember(sizes) { MeasureSources(shown = sizes) }
+    return rememberShownCollector(
+        shown = SessionState.Showing(revision = revision, document = document),
+        sources = sources,
+        enabled = enabled,
+        onReport = onReport,
+    )
+}
+
+/** Runs the shown collector while there is no pending revision. */
+@Composable
+internal fun rememberShownCollector(
+    shown: SessionState.Showing,
+    sources: MeasureSources,
+    enabled: Boolean,
+    onReport: (revision: Long, components: List<Measurement>) -> Unit,
+): MeasureCollector {
     val density = LocalDensity.current
     val latestOnReport by rememberUpdatedState(newValue = onReport)
-    val collector = remember(revision, document, sizes, density) {
+    val collector = remember(shown, sources, density) {
         MeasureCollector(
-            document = document,
+            document = shown.document,
             density = density,
-            sources = MeasureSources(shown = sizes),
-            send = { batch -> latestOnReport(revision, batch) },
+            sources = sources,
+            send = { batch -> latestOnReport(shown.revision, batch) },
         )
     }
     LaunchedEffect(collector, enabled) { if (enabled) collector.collect() }
