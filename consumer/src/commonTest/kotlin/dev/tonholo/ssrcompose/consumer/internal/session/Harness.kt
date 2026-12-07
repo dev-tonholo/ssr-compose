@@ -58,6 +58,7 @@ internal class Harness(
         },
         codec = MessageCodec.json(),
         decodingContext = decodingContext,
+        clock = scope.testScheduler.timeSource,
     )
     val connection: FakeConnection get() = connections.first()
 
