@@ -5,6 +5,8 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.internal.admission.ProducerCodecs
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /**
@@ -13,4 +15,6 @@ import kotlinx.coroutines.Dispatchers
 internal class ProducerEnvironment(
     val codecs: Map<ContractVersion, MessageCodec> = ProducerCodecs.byContractVersion,
     val sessionContext: CoroutineContext = Dispatchers.Default,
+    val sceneContext: CoroutineDispatcher? = null,
+    val measuringClock: TimeSource = TimeSource.Monotonic,
 )
