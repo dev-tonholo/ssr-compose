@@ -400,7 +400,7 @@ private fun Panel(
         },
     ) { children, bounds ->
         val slotWidth = if (mode == PanelMode.Visibility) EXPANDED else width
-        children.forEachIndexed { index, child ->
+        val placeables = children.mapIndexed { index, child ->
             val maxWidth = if (mode == PanelMode.Copies && index > 0) COLLAPSED else slotWidth
             child.measure(constraints = Constraints(maxWidth = maxWidth))
         }
@@ -411,6 +411,7 @@ private fun Panel(
         }
         val measuredWidth = boxWidth.coerceIn(minimumValue = bounds.minWidth, maximumValue = bounds.maxWidth)
         layout(width = measuredWidth, height = ROW_HEIGHT) {
+            placeables.forEach { placeable -> placeable.place(x = 0, y = 0) }
             onPlaced(boxWidth)
         }
     }
