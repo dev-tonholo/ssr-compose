@@ -1,10 +1,14 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
+import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 
 /** One open screen and the child that collects its frames. */
@@ -15,7 +19,14 @@ internal class OpenedScreen(
 ) {
     private val frames = Channel<ScreenEvent>(capacity = Channel.CONFLATED)
     private val collecting = scope.launch {
-        screen.frames().collect { frame -> frames.send(element = ScreenEvent.Frame(frame = frame)) }
+        screen.frames(bufferCapacity = Channel.RENDEZVOUS)
+            .map<ScreenFrame, ScreenEvent> { frame -> ScreenEvent.Frame(frame = frame) }
+            .catch { cause -> emit(ScreenEvent.Stopped(cause = cause)) }
+            .transformWhile { event ->
+                emit(event)
+                event is ScreenEvent.Frame && event.frame is ScreenFrame.Sent
+            }
+            .collect { event -> frames.send(element = event) }
     }
 
     val events: ReceiveChannel<ScreenEvent> get() = frames
