@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 
+private const val UNREADABLE_FRAME_REASON = "a frame that cannot be decoded"
+
 /** Owns one accepted session and decides which messages it sends. */
 internal class Conversation(
     private val connection: Connection,
@@ -47,6 +49,10 @@ internal class Conversation(
     private val measurements = Measurements(
         perSecond = setup.limits.measurementsPerSecond,
         clock = environment.measuringClock,
+    )
+    private val triggerBudget = TriggerBudget(
+        perSecond = setup.limits.callbacksPerSecond,
+        timeSource = environment.measuringClock,
     )
     private var opened: OpenedScreen? = null
     private var sending: Deferred<Unit>? = null
@@ -118,6 +124,9 @@ internal class Conversation(
     private fun decode(frame: ByteArray): ConsumerMessage? = try {
         codec.decodeConsumerMessage(frame = frame)
     } catch (_: MessageDecodingException) {
+        if (triggerBudget.tryTake()) {
+            events.tryEmit(ProducerEvent.MessageRefused(screen = opened?.name, reason = UNREADABLE_FRAME_REASON))
+        }
         null
     }
 
