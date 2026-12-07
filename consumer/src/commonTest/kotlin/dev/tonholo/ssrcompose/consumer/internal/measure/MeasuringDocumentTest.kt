@@ -66,6 +66,7 @@ class MeasuringDocumentTest {
         }
         val nested = componentNode(id = NESTED_ID, name = NESTED_COMPONENT)
         val top = componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(
+            measured = false,
             slots = mapOf(
                 SLOT_NAME to SlotContent(width = SLOT_SIDE_DP, height = SLOT_SIDE_DP, nodes = listOf(nested)),
             ),
@@ -128,7 +129,7 @@ class MeasuringDocumentTest {
         val mismatches = mutableListOf<Pair<Long, String>>()
         val pending = PendingDocument(
             revision = PENDING_REVISION,
-            document = documentOf(componentNode(id = TOP_ID, name = MISSING_COMPONENT)),
+            document = documentOf(componentNode(id = TOP_ID, name = MISSING_COMPONENT).copy(measured = false)),
         )
 
         // Act

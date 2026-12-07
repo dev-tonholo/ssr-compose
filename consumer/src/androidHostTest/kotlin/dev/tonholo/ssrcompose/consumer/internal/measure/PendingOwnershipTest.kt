@@ -9,7 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
@@ -35,14 +38,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+private const val INITIAL_DENSITY = 1f
+private const val UPDATED_DENSITY = 2f
 private const val SHOWN = 3L
 private const val PENDING = 4L
 private const val PANEL = "Panel"
 private const val ROW = "Row"
 private const val SLOT = "content"
 private const val PANEL_ID = 2
-private const val ROW_ID = 3
-private const val COLLAPSED = 80
+internal const val ROW_ID = 3
+internal const val COLLAPSED = 80
 private const val EXPANDED = 160
 private const val ROW_HEIGHT = 10
 private const val ROW_WIDTH = 40
@@ -267,15 +272,15 @@ class PendingOwnershipTest {
     }
 }
 
-private fun rowNode() = componentNode(id = ROW_ID, name = ROW).copy(
+internal fun rowNode() = componentNode(id = ROW_ID, name = ROW).copy(
     width = ROW_WIDTH.toFloat(),
     height = ROW_HEIGHT.toFloat(),
     measured = true,
 )
 
-private fun changedRow() = rowNode().copy(maxWidth = CHANGED_WIDTH, measured = false)
+internal fun changedRow() = rowNode().copy(maxWidth = CHANGED_WIDTH, measured = false)
 
-private fun panelNode(width: Int, rows: List<DocumentNode.Component> = emptyList(), measured: Boolean = true) =
+internal fun panelNode(width: Int, rows: List<DocumentNode.Component> = emptyList(), measured: Boolean = true) =
     componentNode(id = PANEL_ID, name = PANEL).copy(
         width = width.toFloat(),
         height = ROW_HEIGHT.toFloat(),
@@ -290,9 +295,11 @@ private fun panelNode(width: Int, rows: List<DocumentNode.Component> = emptyList
         ),
     )
 
-private enum class PanelMode { Size, Visibility, SlotWidth, Copies }
+/** Controls how the fake panel draws its slot. */
+internal enum class PanelMode { Size, Visibility, SlotWidth, Copies }
 
-private class FakeScreen(shown: ScreenDocument?, private val mode: PanelMode) {
+/** Drives a screen with hand-written component bindings. */
+internal class FakeScreen(private val shown: ScreenDocument?, private val mode: PanelMode) {
     private val documents = SessionDocuments()
     private val initial = shown?.let { SessionState.Showing(revision = SHOWN, document = it) }
     private var nextRowWidth = if (shown?.root?.children?.any { it.id == ROW_ID } == true) {
@@ -300,6 +307,7 @@ private class FakeScreen(shown: ScreenDocument?, private val mode: PanelMode) {
     } else {
         FRESH_ROW_WIDTH
     }
+    private val density = mutableStateOf(value = Density(density = INITIAL_DENSITY))
     private val livePanel = mutableStateOf(value = false)
     private val reportBatches = mutableListOf<Pair<Long, List<Measurement>>>()
     val panelDraws = mutableListOf<Int>()
@@ -329,6 +337,15 @@ private class FakeScreen(shown: ScreenDocument?, private val mode: PanelMode) {
         hasFirstPanel -> mutableStateOf(value = false)
         else -> livePanel.also { hasFirstPanel = true }
     }
+
+    fun ownerOf(id: Int, pending: ScreenDocument) = ComponentOwners(
+        shown = shown,
+        latest = pending,
+        shownComponentIds = setOf(id),
+        toPixels = { with(density.value) { it.dp.roundToPx() } },
+    ).ownerOf(id = id)
+
+    fun changeDensity() { density.value = Density(density = UPDATED_DENSITY) }
 
     fun expand() { livePanel.value = true }
 
@@ -367,11 +384,14 @@ private class FakeScreen(shown: ScreenDocument?, private val mode: PanelMode) {
         val pending by documents.pending.collectAsState()
         val components = remember { AppComponents(bindings = bindings, fonts = DocumentFonts { null }) }
         val reports = remember { ScreenReports(onReport = ::report) }
-        ScreenContent(shown = initial, pending = pending, components = components, reports = reports)
+        CompositionLocalProvider(LocalDensity provides density.value) {
+            ScreenContent(shown = initial, pending = pending, components = components, reports = reports)
+        }
     }
 }
 
-private class FakeFrame(private val applier: FakeLayoutApplier, private val applyChanges: () -> Unit) {
+/** Advances composition and layout in the host test. */
+internal class FakeFrame(private val applier: FakeLayoutApplier, private val applyChanges: () -> Unit) {
     fun recompose() = repeat(times = 3) { applyChanges() }
 
     fun measure() {

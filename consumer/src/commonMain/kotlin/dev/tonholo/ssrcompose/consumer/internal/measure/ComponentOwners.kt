@@ -35,7 +35,11 @@ internal class ComponentOwners(
         .orEmpty()
 
     private val shownOwners = mutableSetOf<Int>()
-    val offScreenComponents = collectOffScreen(root = latest.root, toPixels = toPixels)
+    val offScreenComponents = collectOffScreen(root = latest.root, toPixels = toPixels).neededForMeasurement()
+
+    private val offScreenIds = offScreenComponents.mapTo(mutableSetOf()) { it.node.id }
+
+    fun measuresOffScreen(id: Int) = id in offScreenIds
 
     /** The node measured on the shown screen, when that tree owns [id]. */
     fun shownNode(id: Int) = shownComponents[id]?.takeIf { id in shownOwners }
@@ -61,6 +65,16 @@ internal class ComponentOwners(
                 else -> pending.addChildren(children = node.drawnChildren, placement = placement)
             }
         }
+    }
+
+    private fun List<OffScreenComponent>.neededForMeasurement() = run {
+        val needed = mutableSetOf<Int>()
+        for ((node, placement) in asReversed()) {
+            if (node.measured && node.id !in needed) continue
+            needed.add(element = node.id)
+            if (placement is Placement.OffScreenParent) needed.add(element = placement.componentId)
+        }
+        filter { it.node.id in needed }
     }
 
     private fun ArrayDeque<Visit>.addSlotChildren(node: DocumentNode.Component, ownedByShown: Boolean) {
