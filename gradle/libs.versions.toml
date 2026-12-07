@@ -42,6 +42,7 @@ compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.re
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 skiko-runtime-macos-arm64 = { module = "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64" }
+skiko-runtime-macos-x64 = { module = "org.jetbrains.skiko:skiko-awt-runtime-macos-x64" }
 skiko-runtime-linux-x64 = { module = "org.jetbrains.skiko:skiko-awt-runtime-linux-x64" }
 roboto-fonts = { module = "com.helger.font:ph-fonts-roboto", version.ref = "ph-fonts-roboto" }
 open-sans-fonts = { module = "com.helger.font:ph-fonts-open-sans", version.ref = "ph-fonts-open-sans" }
