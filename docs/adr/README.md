@@ -45,3 +45,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0033](0033-ui-inputs-use-immutable-collections.md) | UI inputs use immutable collections, and core marks its UI types immutable | Accepted |
 | [0034](0034-producer-reports-events-through-a-flow.md) | The producer reports events through a Flow | Accepted |
 | [0035](0035-the-caller-owns-and-closes-a-connection.md) | The caller owns and closes a Connection | Accepted |
+| [0036](0036-target-compose-desktop-in-the-consumer.md) | Target Compose Desktop in the consumer | Accepted |

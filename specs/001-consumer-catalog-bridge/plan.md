@@ -33,7 +33,7 @@ This is the first feature, so it also creates the root build, all four deliverab
 
 **Testing**: `kotlin.test` with power-assert, Turbine and `kotlinx-coroutines-test`, hand-written fakes. Compile tests for the compiler plugin with kotlin-compile-testing (`dev.zacsweers.kctfork:core` 0.14.0), reading their sources from `*.fixture.kt` files under `compiler-plugin/src/test/resources/fixtures/`. Gradle TestKit for the Gradle plugin, including build cache checks. Compose UI tests on a device for the consumer. Contract tests in their own module. Checks on a device or emulator with the `android` CLI.
 
-**Target Platform**: `core` for JVM and Android. `consumer` as a Kotlin Multiplatform library with an Android target only, `minSdk` 23. `producer`, `catalog-model`, the compiler plugin and the tooling for a plain JVM.
+**Target Platform**: `core` for JVM and Android. `consumer` as a Kotlin Multiplatform library for Android (`minSdk` 23) and JVM desktop. `producer`, `catalog-model`, the compiler plugin and the tooling for a plain JVM.
 
 **Project Type**: libraries, a compiler plugin and build-tool plugins.
 
