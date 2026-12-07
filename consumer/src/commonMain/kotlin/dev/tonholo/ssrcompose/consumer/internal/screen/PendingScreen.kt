@@ -44,7 +44,7 @@ internal fun PendingScreen(
         onMismatch = rendering.reports.onMismatch,
     )
     val latestOwners = rememberUpdatedState(newValue = owners)
-    val owns = { id: Int -> latestOwners.value.value.ownerOf(id = id) == ComponentOwners.Tree.OffScreen }
+    val owns = { id: Int -> latestOwners.value.value.measuresOffScreen(id = id) }
     val tree = rememberMeasuredTree(components = rendering.components, problems = problems, sizes = sizes, owns = owns)
     MeasuringDocument(owners = owners.value, tree = tree, shownSizes = rendering.shownSizes, modifier = modifier)
 }

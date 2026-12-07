@@ -195,10 +195,10 @@ class ComponentOwnersTest {
     @Test
     fun `given mixed owners, when listing off-screen copies, then each has its placement`() {
         // Arrange
-        val nested = component(id = 3)
+        val nested = component(id = 3, measured = false)
         val inner = component(id = 2, slots = mapOf("inner" to slot(nodes = listOf(nested))))
         val outer = component(slots = mapOf("body" to slot(nodes = listOf(inner))))
-        val latest = screen(outer, component(id = 4))
+        val latest = screen(outer, component(id = 4, measured = false))
 
         // Act
         val copies = owners(shown = screen(outer), latest = latest, composed = setOf(outer.id)).offScreenComponents
@@ -217,7 +217,7 @@ class ComponentOwnersTest {
     @Test
     fun `given a wrapped slot component, when listing off-screen copies, then it keeps the shown slot`() {
         // Arrange
-        val nested = component(id = 2)
+        val nested = component(id = 2, measured = false)
         val wrapper = DocumentNode.Box(
             id = 3,
             x = 0f,
@@ -240,7 +240,7 @@ class ComponentOwnersTest {
     }
 
     @Test
-    fun `given no shown document, when listing off-screen copies, then all components are included`() {
+    fun `given no shown document, when listing off-screen copies, then only asked components are included`() {
         // Arrange
         val latest = screen(component(), component(id = 2, measured = false))
 
@@ -248,7 +248,23 @@ class ComponentOwnersTest {
         val owners = owners(shown = null, latest = latest, composed = emptySet())
 
         // Assert
-        assertEquals(expected = setOf(1, 2), actual = owners.offScreenComponents.map { it.node.id }.toSet())
+        assertEquals(expected = listOf(2), actual = owners.offScreenComponents.map { it.node.id })
+    }
+
+    @Test
+    fun `given an asked leaf, when listing copies, then only its off-screen chain is kept`() {
+        // Arrange
+        val leaf = component(id = 3, measured = false)
+        val parent = component(id = 2, slots = mapOf("body" to slot(nodes = listOf(leaf))))
+        val grandparent = component(slots = mapOf("body" to slot(nodes = listOf(parent))))
+        val measured = component(id = 4, slots = mapOf("body" to slot(nodes = listOf(component(id = 5)))))
+
+        // Act
+        val copies = owners(shown = null, latest = screen(grandparent, measured), composed = emptySet())
+            .offScreenComponents
+
+        // Assert
+        assertEquals(expected = listOf(grandparent.id, parent.id, leaf.id), actual = copies.map { it.node.id })
     }
 
     private fun owners(shown: ScreenDocument?, latest: ScreenDocument, composed: Set<Int>) =
