@@ -23,7 +23,6 @@ android {
 
     buildFeatures.buildConfig = true
 
-
     flavorDimensions += "catalog"
     productFlavors {
         create("current") { dimension = "catalog" }
