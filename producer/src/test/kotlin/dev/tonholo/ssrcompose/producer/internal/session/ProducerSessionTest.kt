@@ -6,6 +6,7 @@ import app.cash.turbine.turbineScope
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -55,6 +56,10 @@ import kotlinx.coroutines.withTimeout
 
 private const val CONTRACT_VERSION_BYTES = 4
 private const val TEST_TIMEOUT_MILLIS = 1_000L
+private const val VIEWPORT_SIDE = 100f
+private const val HOME_SCREEN = "home"
+private const val UNKNOWN_SCREEN = "unknown"
+private const val OVERSIZED_MEASUREMENT_COUNT = 10_001
 
 class ProducerSessionTest {
     private val jsonCodec = MessageCodec.json()
@@ -219,6 +224,83 @@ class ProducerSessionTest {
 
         // Assert
         assertEquals(expected = listOf<ConsumerMessage>(validMessage), actual = codec.decodedMessages)
+    }
+
+    @Test
+    fun `given an open screen, when a frame is unreadable, then reports it and can reopen`() = runTest {
+        // Arrange
+        val producer = createProducer()
+        val (server, client) = InMemoryConnection.pair()
+        val serveJob = launch { producer.serve(connection = server) }
+        client.acceptSession()
+        val first = client.openHome()
+
+        producer.events.test {
+            // Act
+            client.send(frame = "not-json".encodeToByteArray())
+            val next = client.openHome()
+
+            // Assert
+            assertMessageRefused(event = awaitItem(), screen = HOME_SCREEN)
+            assertTrue(actual = next.revision > first.revision)
+        }
+        client.close()
+        serveJob.join()
+    }
+
+    @Test
+    fun `given a full report budget, when another frame is unreadable, then only its report is dropped`() = runTest {
+        // Arrange
+        val limit = 2
+        val producer = createProducer(limits = ProducerLimits(callbacksPerSecond = limit))
+        val (server, client) = InMemoryConnection.pair()
+        val serveJob = launch { producer.serve(connection = server) }
+        client.acceptSession()
+
+        producer.events.test {
+            // Act
+            repeat(limit) {
+                client.send(frame = "not-json".encodeToByteArray())
+                assertMessageRefused(event = awaitItem(), screen = null)
+            }
+            client.send(frame = "not-json".encodeToByteArray())
+            client.requestScreen(screen = UNKNOWN_SCREEN)
+
+            // Assert
+            assertEquals(
+                expected = ProducerEvent.ScreenNotRegistered(screen = UNKNOWN_SCREEN, catalogVersion = servedCatalog),
+                actual = awaitItem(),
+            )
+            expectNoEvents()
+        }
+        client.close()
+        serveJob.join()
+    }
+
+    @Test
+    fun `given 10001 measurements, when the frame arrives, then reports refusal and keeps serving`() = runTest {
+        // Arrange
+        val producer = createProducer()
+        val (server, client) = InMemoryConnection.pair()
+        val serveJob = launch { producer.serve(connection = server) }
+        client.acceptSession()
+        val measurements = (1..OVERSIZED_MEASUREMENT_COUNT).joinToString { id ->
+            """{"id":$id,"width":1,"height":1}"""
+        }
+        val frame = """{"type":"ComponentMeasured","revision":1,"components":[$measurements]}"""
+
+        producer.events.test {
+            // Act
+            client.send(frame = frame.encodeToByteArray())
+            client.requestScreen(screen = UNKNOWN_SCREEN)
+
+            // Assert
+            assertMessageRefused(event = awaitItem(), screen = null)
+            assertIs<ProducerMessage.ScreenUnavailable>(value = jsonCodec.decodeProducerMessage(frame = client.awaitReply()))
+            cancelAndIgnoreRemainingEvents()
+        }
+        client.close()
+        serveJob.join()
     }
 
     @Test
@@ -446,6 +528,34 @@ class ProducerSessionTest {
         }
     }
 
+    private fun assertMessageRefused(event: ProducerEvent, screen: String?) {
+        val refused = assertIs<ProducerEvent.MessageRefused>(value = event)
+        assertEquals(expected = screen, actual = refused.screen)
+        assertTrue(actual = refused.reason.isNotBlank())
+    }
+
+    private suspend fun Connection.acceptSession() {
+        val introduction = ConsumerMessage.Introduce(introduction = screenIntroduction())
+        send(frame = jsonCodec.encodeFirstFrame(introduce = introduction))
+        assertEquals(
+            expected = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = contractOne)),
+            actual = jsonCodec.decodeProducerMessage(frame = awaitReply()),
+        )
+    }
+
+    private suspend fun Connection.openHome(): ProducerMessage.Screen {
+        requestScreen(screen = HOME_SCREEN)
+        return assertIs<ProducerMessage.Screen>(value = jsonCodec.decodeProducerMessage(frame = awaitReply()))
+    }
+
+    private suspend fun Connection.requestScreen(screen: String) {
+        val request = ConsumerMessage.OpenScreen(
+            screen = screen,
+            viewport = Viewport(width = VIEWPORT_SIDE, height = VIEWPORT_SIDE),
+        )
+        send(frame = jsonCodec.encode(message = request))
+    }
+
     private fun assertRefusal(kind: RefusalKind, reason: String, reply: ProducerMessage) {
         assertEquals(
             expected = ProducerMessage.Answered(answer = Answer.Refused(kind = kind, reason = reason)),
@@ -481,18 +591,22 @@ class ProducerSessionTest {
         return reply
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun TestScope.createProducer(
         sessionContext: CoroutineContext = StandardTestDispatcher(scheduler = testScheduler),
         codecs: Map<ContractVersion, MessageCodec> = ProducerCodecs.byContractVersion,
+        limits: ProducerLimits = ProducerLimits(),
     ): Producer = DefaultProducer(
         registration = Registration(
-            screens = ScreenRegistry(screens = mapOf(servedCatalog to mapOf("home" to {}))),
+            screens = ScreenRegistry(screens = mapOf(servedCatalog to mapOf(HOME_SCREEN to {}))),
             contractVersions = setOf(contractOne),
         ),
-        limits = ProducerLimits(),
+        limits = limits,
         environment = ProducerEnvironment(
             codecs = codecs,
             sessionContext = sessionContext,
+            sceneContext = StandardTestDispatcher(scheduler = testScheduler),
+            measuringClock = testScheduler.timeSource,
         ),
     )
 
