@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
+import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.session.ProducerSession
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 private const val EVENT_BUFFER_CAPACITY = 64
+private val skikoRuntime = SkikoRuntime()
 
 /**
  * Serves Compose screens to consumer apps over [Connection] sessions.
@@ -33,8 +35,20 @@ public interface Producer {
  * Creates a [Producer] configured by [configure].
  *
  * @throws IllegalArgumentException if registration or limit configuration is invalid.
+ * @throws IllegalStateException if the Skiko runtime cannot be loaded.
  */
 public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
+    skikoRuntime.check()
+    return createProducer(configure = configure)
+}
+
+/** Creates a producer with an injected native runtime check. */
+internal fun Producer(checkSkiko: () -> Unit, configure: ProducerBuilder.() -> Unit): Producer {
+    skikoRuntime.check(load = checkSkiko)
+    return createProducer(configure = configure)
+}
+
+private fun createProducer(configure: ProducerBuilder.() -> Unit): Producer {
     val builder = ProducerBuilder().apply(configure)
     return DefaultProducer(
         registration = builder.build(),
