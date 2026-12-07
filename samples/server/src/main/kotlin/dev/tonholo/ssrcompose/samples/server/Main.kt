@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.samples.server
 
+import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.samples.server.bridge.v1.CATALOG_VERSION
@@ -9,6 +10,9 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.job
 
 private const val HOST = "127.0.0.1"
 private const val PORT = 8788
@@ -27,8 +31,22 @@ fun main() {
         printProducerEvents(producer = producer)
         routing {
             webSocket(path = "/") {
-                WebSocketConnection(session = this).use { producer.serve(connection = it) }
+                producer.serveSampleConnection(connection = WebSocketConnection(session = this))
             }
         }
     }.start(wait = true)
 }
+
+internal suspend fun Producer.serveSampleConnection(connection: Connection, log: (String) -> Unit = ::println) =
+    coroutineScope {
+        coroutineContext.job.invokeOnCompletion { cause ->
+            log(
+                when (cause) {
+                    null -> "WebSocket session ended"
+                    is CancellationException -> "WebSocket session cancelled"
+                    else -> "WebSocket session failed (${cause.javaClass.name})"
+                },
+            )
+        }
+        connection.use { serve(connection = it) }
+    }

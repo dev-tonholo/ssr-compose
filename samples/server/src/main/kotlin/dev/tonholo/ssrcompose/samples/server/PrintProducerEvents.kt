@@ -8,7 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Prints producer events for the lifetime of the server, without the handshake of a refused consumer. */
+/** Prints producer event types and safe details for the lifetime of the server. */
 internal fun CoroutineScope.printProducerEvents(producer: Producer) {
     val observer = CoroutineScope(context = coroutineContext + SupervisorJob(parent = coroutineContext[Job]))
     observer.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -16,7 +16,10 @@ internal fun CoroutineScope.printProducerEvents(producer: Producer) {
     }
 }
 
-private fun ProducerEvent.printable() = when (this) {
+internal fun ProducerEvent.printable() = when (this) {
     is ProducerEvent.Refused -> "Refused(kind=$kind)"
-    else -> toString()
+    is ProducerEvent.ActionFailed -> "ActionFailed(cause=${cause.javaClass.name})"
+    is ProducerEvent.ScreenStopped -> "ScreenStopped(cause=${cause.javaClass.name})"
+    is ProducerEvent.SceneThreadHeld -> "SceneThreadHeld(heldFor=$heldFor)"
+    else -> javaClass.simpleName
 }
