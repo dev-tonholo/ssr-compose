@@ -26,6 +26,7 @@ internal class Conversation(
     admitted: AdmissionResult.Admitted,
     screens: ScreenRegistry,
     private val events: MutableSharedFlow<ProducerEvent>,
+    private val documentBytes: Int,
 ) {
     private val codec = admitted.codec
     private val consumer = Consumer(
@@ -98,39 +99,90 @@ internal class Conversation(
     }
 
     private suspend fun CoroutineScope.open(request: ConsumerMessage.OpenScreen) {
-        opened?.close()
+        opened?.let { screen ->
+            when (val event = screen.events.tryReceive().getOrNull()) {
+                null -> Unit
+                is ScreenEvent.Frame if event.frame is ScreenFrame.Sent -> Unit
+                else -> {
+                    latestOpenWhileSending = request
+                    handle(screen = screen, event = event)
+                    return
+                }
+            }
+            screen.close()
+        }
         opened = opening.open(scope = this, request = request)
         if (opened != null) return
         events.tryEmit(
             ProducerEvent.ScreenNotRegistered(screen = request.screen, catalogVersion = consumer.catalogVersion),
         )
-        send(
-            message = ProducerMessage.ScreenUnavailable(
-                screen = request.screen,
-                reason = ReasonTexts.screenUnavailable(),
-            ),
-        )
+        send(message = screenUnavailable(screen = request.screen))
     }
 
-    private fun CoroutineScope.handle(screen: OpenedScreen, event: ScreenEvent) {
+    private suspend fun CoroutineScope.handle(screen: OpenedScreen, event: ScreenEvent) {
         when (event) {
-            is ScreenEvent.Frame -> when (val frame = event.frame) {
-                is ScreenFrame.Sent -> send(
-                    message = ProducerMessage.Screen(
-                        screen = screen.name,
-                        revision = frame.revision,
-                        pending = frame.pending,
-                        fontVersion = null,
-                        content = frame.document,
-                    ),
-                )
-                is ScreenFrame.NotSendable, is ScreenFrame.OtherCatalog -> Unit
-            }
+            is ScreenEvent.Frame -> handleFrame(screen = screen, frame = event.frame)
+            is ScreenEvent.Stopped -> reject(
+                screen = screen,
+                event = ProducerEvent.ScreenStopped(screen = screen.name, cause = event.cause),
+            )
         }
     }
 
+    private suspend fun CoroutineScope.handleFrame(screen: OpenedScreen, frame: ScreenFrame) {
+        when (frame) {
+            is ScreenFrame.Sent -> sendScreen(screen = screen, frame = frame)
+            is ScreenFrame.NotSendable -> reject(
+                screen = screen,
+                event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = frame.reason.description),
+            )
+            is ScreenFrame.OtherCatalog -> reject(
+                screen = screen,
+                event = ProducerEvent.ComponentFromOtherCatalog(
+                    component = frame.component,
+                    screen = screen.name,
+                    session = consumer.catalogVersion,
+                    bridge = frame.bridge,
+                ),
+            )
+        }
+    }
+
+    private suspend fun CoroutineScope.sendScreen(screen: OpenedScreen, frame: ScreenFrame.Sent) {
+        val message = ProducerMessage.Screen(
+            screen = screen.name,
+            revision = frame.revision,
+            pending = frame.pending,
+            content = frame.document,
+        )
+        val encoded = codec.encode(message = message)
+        when {
+            encoded.size > documentBytes -> reject(
+                screen = screen,
+                event = ProducerEvent.ScreenNotSendable(
+                    screen = screen.name,
+                    reason = "a document larger than $documentBytes bytes",
+                ),
+            )
+            else -> send(frame = encoded)
+        }
+    }
+
+    private suspend fun CoroutineScope.reject(screen: OpenedScreen, event: ProducerEvent) {
+        screen.close()
+        opened = null
+        events.tryEmit(event)
+        send(message = screenUnavailable(screen = screen.name))
+    }
+
     private fun CoroutineScope.send(message: ProducerMessage) {
-        val frame = codec.encode(message = message)
+        send(frame = codec.encode(message = message))
+    }
+
+    private fun CoroutineScope.send(frame: ByteArray) {
         sending = async(start = CoroutineStart.UNDISPATCHED) { connection.send(frame = frame) }
     }
 }
+
+private fun screenUnavailable(screen: String) =
+    ProducerMessage.ScreenUnavailable(screen = screen, reason = ReasonTexts.screenUnavailable())

@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.ProducerEvent
+import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
@@ -30,6 +31,7 @@ internal class ProducerSession(
     private val screens: ScreenRegistry,
     private val events: MutableSharedFlow<ProducerEvent>,
     private val environment: ProducerEnvironment,
+    private val limits: ProducerLimits,
     private val refusalCodec: MessageCodec = MessageCodec.json(),
 ) {
     @OptIn(FlowPreview::class)
@@ -60,6 +62,7 @@ internal class ProducerSession(
                 admitted = result,
                 screens = screens,
                 events = events,
+                documentBytes = limits.documentBytes,
             ).run(incoming = incoming)
         }
     }

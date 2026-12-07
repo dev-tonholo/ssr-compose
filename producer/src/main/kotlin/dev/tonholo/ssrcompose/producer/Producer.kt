@@ -66,6 +66,7 @@ internal class DefaultProducer(
             screens = registration.screens,
             events = eventBuffer,
             environment = environment,
+            limits = limits,
         )
         session.serve(connection = connection)
     }

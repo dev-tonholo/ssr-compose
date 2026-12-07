@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.testing.LIVE_FONT_SCALE
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.testDevice
@@ -52,6 +55,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -62,6 +66,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -70,12 +75,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val HOME = "home"
+private const val SCREEN_UNAVAILABLE_REASON = "This screen cannot be shown right now."
 private const val MISSING = "missing"
 private const val DETAILS = "details"
 private const val A2 = "A2"
 private const val A3 = "A3"
 private const val COMPONENT = "Card"
 private const val FIRST_REVISION = 1L
+private const val SMALL_DOCUMENT_LIMIT = 100
+private const val UPDATE_COUNT = 5
+private const val INITIAL_COUNT = 0
+private const val LAZY_ROWS = 3
 private const val EXAMPLE_WIDTH_DP = 411.4f
 private const val EXAMPLE_HEIGHT_DP = 843.4f
 private const val EXAMPLE_DENSITY = 5f
@@ -138,7 +148,7 @@ class ProducerSessionScreenTest {
                 assertEquals(
                     expected = ProducerMessage.ScreenUnavailable(
                         screen = MISSING,
-                        reason = "This screen cannot be shown right now.",
+                        reason = SCREEN_UNAVAILABLE_REASON,
                     ),
                     actual = reply,
                 )
@@ -150,6 +160,297 @@ class ProducerSessionScreenTest {
                 assertEquals(expected = FIRST_REVISION, actual = home.revision)
             }
             events.cancel()
+        }
+    }
+
+    @Test
+    fun `given throwing composition, when opened, then reports the failure and allows another open`() = runTest {
+        // Arrange
+        val failure = IllegalStateException("First composition failed")
+        val producer = screenProducer(HOME to { throw failure }, DETAILS to {})
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer) { client ->
+                // Act
+                client.request(screen = HOME)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+                val next = client.open(screen = DETAILS)
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertStopped(event = event, failure = failure)
+                assertEquals(expected = DETAILS, actual = next.screen)
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    fun `given a shown screen, when its effect throws, then reports the failure and allows another open`() = runTest {
+        // Arrange
+        val failure = IllegalStateException("Screen effect failed")
+        val fail = CompletableDeferred<Unit>()
+        val disposed = CompletableDeferred<Unit>()
+        val producer = screenProducer(
+            HOME to {
+                DisposeInto(disposed = disposed)
+                LaunchedEffect(Unit) {
+                    fail.await()
+                    throw failure
+                }
+            },
+            DETAILS to {},
+        )
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer) { client ->
+                client.open(screen = HOME)
+
+                // Act
+                fail.complete(Unit)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+                val disposedAtReply = disposed.isCompleted
+                val next = client.open(screen = DETAILS)
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertStopped(event = event, failure = failure)
+                assertTrue(actual = disposedAtReply)
+                assertEquals(expected = DETAILS, actual = next.screen)
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    fun `given a lazy list, when opened, then refuses and disposes it and allows another open`() = runTest {
+        // Arrange
+        val disposed = CompletableDeferred<Unit>()
+        val producer = screenProducer(
+            HOME to {
+                DisposeInto(disposed = disposed)
+                LazyColumn { items(count = LAZY_ROWS) { ScreenText(text = it.toString()) } }
+            },
+            DETAILS to {},
+        )
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer) { client ->
+                // Act
+                client.request(screen = HOME)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+                val disposedAtReply = disposed.isCompleted
+                val next = client.open(screen = DETAILS)
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertNotSendable(event = event, detail = "lazy list")
+                assertTrue(actual = disposedAtReply)
+                assertEquals(expected = DETAILS, actual = next.screen)
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    fun `given a component from another catalog, when opened, then reports both versions and allows another open`() =
+        runTest {
+            // Arrange
+            val producer = screenProducer(
+                HOME to { ConsumerComponent(catalogVersion = OTHER_CATALOG, name = COMPONENT) },
+                DETAILS to {},
+            )
+            turbineScope {
+                val events = producer.events.testIn(scope = backgroundScope)
+                withClient(producer = producer) { client ->
+                    // Act
+                    client.request(screen = HOME)
+                    val reply = client.awaitReply()
+                    val event = events.awaitItem()
+                    val next = client.open(screen = DETAILS)
+
+                    // Assert
+                    assertUnavailable(actual = reply)
+                    assertEquals(
+                        expected = ProducerEvent.ComponentFromOtherCatalog(
+                            component = COMPONENT,
+                            screen = HOME,
+                            session = CATALOG,
+                            bridge = OTHER_CATALOG,
+                        ),
+                        actual = event,
+                    )
+                    assertEquals(expected = DETAILS, actual = next.screen)
+                }
+                events.cancel()
+            }
+        }
+
+    @Test
+    fun `given a document over the byte limit, when opened, then refuses it and sends a smaller screen`() = runTest {
+        // Arrange
+        val codec = FakeCompactEmptyScreenCodec()
+        val disposed = CompletableDeferred<Unit>()
+        val producer = screenProducer(
+            HOME to {
+                DisposeInto(disposed = disposed)
+                ScreenText(text = EXAMPLE_FOOTER_TEXT)
+            },
+            DETAILS to {},
+            limits = ProducerLimits(documentBytes = SMALL_DOCUMENT_LIMIT),
+            codec = codec,
+        )
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer, codec = codec) { client ->
+                // Act
+                client.request(screen = HOME)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+                val disposedAtReply = disposed.isCompleted
+                val next = client.open(screen = DETAILS)
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertNotSendable(event = event, detail = "$SMALL_DOCUMENT_LIMIT bytes")
+                assertTrue(actual = disposedAtReply)
+                assertEquals(expected = DETAILS, actual = next.screen)
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `given a held send, when state changes five times, then sends only the latest update after release`() = runTest {
+        // Arrange
+        val sending = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val count = mutableStateOf(value = INITIAL_COUNT)
+        val composed = List(size = UPDATE_COUNT + 1) { CompletableDeferred<Unit>() }
+        val producer = screenProducer(
+            HOME to {
+                val value = count.value
+                ScreenText(text = value.toString())
+                SideEffect { composed[value].complete(Unit) }
+            },
+            DETAILS to {},
+        )
+        withClient(
+            producer = producer,
+            wrapServer = { server -> FakeConnection(delegate = server, sending = sending, releaseFirstScreen = release) },
+        ) { client ->
+            client.request(screen = HOME)
+            sending.awaitCompleted()
+
+            // Act
+            for (value in 1..UPDATE_COUNT) {
+                count.value = value
+                composed[value].awaitCompleted()
+                awaitInRealTime { withContext(sceneDispatcher) {} }
+                runCurrent()
+            }
+            release.complete(Unit)
+            val first = client.awaitScreen()
+            val latest = client.awaitScreen()
+            runCurrent()
+            val next = client.open(screen = DETAILS)
+
+            // Assert
+            assertEquals(expected = INITIAL_COUNT.toString(), actual = first.content.root.children.single().asText())
+            assertEquals(expected = UPDATE_COUNT.toString(), actual = latest.content.root.children.single().asText())
+            assertEquals(expected = DETAILS, actual = next.screen)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `given a held screen send, when the screen fails and recovers, then reports the failure and disposes it`() =
+        runTest {
+            // Arrange
+            val sending = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val failedComposition = CompletableDeferred<Unit>()
+            val recoveredComposition = CompletableDeferred<Unit>()
+            val disposed = CompletableDeferred<Unit>()
+            val count = mutableStateOf(value = INITIAL_COUNT)
+            val producer = screenProducer(
+                HOME to {
+                    DisposeInto(disposed = disposed)
+                    when (val value = count.value) {
+                        INITIAL_COUNT -> ScreenText(text = "initial")
+                        UPDATE_COUNT -> {
+                            LazyColumn { items(count = LAZY_ROWS) { ScreenText(text = it.toString()) } }
+                            SideEffect { failedComposition.complete(Unit) }
+                        }
+                        else -> {
+                            ScreenText(text = value.toString())
+                            SideEffect { recoveredComposition.complete(Unit) }
+                        }
+                    }
+                },
+            )
+            turbineScope {
+                val events = producer.events.testIn(scope = backgroundScope)
+                withClient(
+                    producer = producer,
+                    wrapServer = { server ->
+                        FakeConnection(delegate = server, sending = sending, releaseFirstScreen = release)
+                    },
+                ) { client ->
+                    client.request(screen = HOME)
+                    sending.awaitCompleted()
+
+                    // Act
+                    count.value = UPDATE_COUNT
+                    failedComposition.awaitCompleted()
+                    awaitInRealTime { withContext(sceneDispatcher) {} }
+                    runCurrent()
+                    count.value = INITIAL_COUNT + 1
+                    awaitInRealTime {
+                        select<Unit> {
+                            recoveredComposition.onAwait {}
+                            disposed.onAwait {}
+                        }
+                    }
+                    awaitInRealTime { withContext(sceneDispatcher) {} }
+                    runCurrent()
+                    release.complete(Unit)
+                    client.awaitScreen()
+                    val reply = client.awaitReply()
+
+                    // Assert
+                    assertUnavailable(actual = reply)
+                    assertNotSendable(event = events.awaitItem(), detail = "lazy list")
+                    assertTrue(actual = disposed.isCompleted)
+                }
+                events.cancel()
+            }
+        }
+
+    @Test
+    fun `given a rendered screen, when encoded, then the codec runs off the scene thread`() = runTest {
+        // Arrange
+        val sceneThread = CompletableDeferred<Thread>()
+        val codec = FakeThreadRecordingCodec()
+        val producer = screenProducer(
+            HOME to { SideEffect { sceneThread.complete(Thread.currentThread()) } },
+            DETAILS to {},
+            codec = codec,
+        )
+        withClient(producer = producer) { client ->
+            // Act
+            client.open(screen = HOME)
+            val next = client.open(screen = DETAILS)
+
+            // Assert
+            val rendering = sceneThread.awaitCompleted()
+            assertTrue(actual = codec.encodingThreads.isNotEmpty())
+            codec.encodingThreads.forEach { assertNotSame(illegal = rendering, actual = it) }
+            assertEquals(expected = DETAILS, actual = next.screen)
         }
     }
 
@@ -352,6 +653,56 @@ class ProducerSessionScreenTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun `given a failed screen with a held send, when another open queues, then reports failure before replacement`() =
+        runTest {
+            // Arrange
+            val sending = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val disposed = CompletableDeferred<Unit>()
+            val showLazyList = mutableStateOf(value = false)
+            val producer = screenProducer(
+                HOME to {
+                    DisposeInto(disposed = disposed)
+                    if (showLazyList.value) {
+                        LazyColumn { items(count = LAZY_ROWS) { ScreenText(text = it.toString()) } }
+                    } else {
+                        ScreenText(text = HOME)
+                    }
+                },
+                DETAILS to {},
+            )
+            turbineScope {
+                val events = producer.events.testIn(scope = backgroundScope)
+                withClient(
+                    producer = producer,
+                    wrapServer = { server ->
+                        FakeConnection(delegate = server, sending = sending, releaseFirstScreen = release)
+                    },
+                ) { client ->
+                    client.request(screen = HOME)
+                    sending.awaitCompleted()
+
+                    // Act
+                    showLazyList.value = true
+                    disposed.awaitCompleted()
+                    client.request(screen = DETAILS)
+                    runCurrent()
+                    release.complete(Unit)
+                    val first = client.awaitScreen()
+                    val failure = client.awaitReply()
+
+                    // Assert
+                    assertEquals(expected = HOME, actual = first.screen)
+                    assertUnavailable(actual = failure)
+                    assertNotSendable(event = events.awaitItem(), detail = "lazy list")
+                    assertEquals(expected = DETAILS, actual = client.awaitScreen().screen)
+                }
+                events.cancel()
+            }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun `given blocked screen send, when two opens queue, then only the latest is composed and sent`() = runTest {
         // Arrange
         val sending = CompletableDeferred<Unit>()
@@ -390,11 +741,20 @@ class ProducerSessionScreenTest {
     private fun TestScope.screenProducer(
         vararg screens: Pair<String, @Composable () -> Unit>,
         fontVersions: Set<FontBundleVersion> = emptySet(),
-    ): Producer = createProducer(screens = mapOf(CATALOG to screens.toMap()), fontVersions = fontVersions)
+        limits: ProducerLimits = ProducerLimits(),
+        codec: MessageCodec = CODEC,
+    ): Producer = createProducer(
+        screens = mapOf(CATALOG to screens.toMap()),
+        fontVersions = fontVersions,
+        limits = limits,
+        codec = codec,
+    )
 
     private fun TestScope.createProducer(
         screens: Map<CatalogVersion, Map<String, @Composable () -> Unit>>,
         fontVersions: Set<FontBundleVersion> = emptySet(),
+        limits: ProducerLimits = ProducerLimits(),
+        codec: MessageCodec = CODEC,
     ): Producer =
         DefaultProducer(
             registration = Registration(
@@ -402,21 +762,25 @@ class ProducerSessionScreenTest {
                 contractVersions = setOf(CONTRACT),
                 fontVersions = fontVersions,
             ),
-            limits = ProducerLimits(),
-            environment = ProducerEnvironment(sessionContext = StandardTestDispatcher(scheduler = testScheduler)),
+            limits = limits,
+            environment = ProducerEnvironment(
+                codecs = mapOf(CONTRACT to codec),
+                sessionContext = StandardTestDispatcher(scheduler = testScheduler),
+            ),
         )
 
     private suspend fun TestScope.withClient(
         producer: Producer,
         introduction: Introduction = screenIntroduction(),
         wrapServer: (Connection) -> Connection = { it },
+        codec: MessageCodec = CODEC,
         exercise: suspend (ScreenClient) -> Unit,
     ) {
         turbineScope {
             val (server, client) = InMemoryConnection.pair()
             val replies = client.incoming.testIn(scope = backgroundScope)
             val job = launch { producer.serve(connection = wrapServer(server)) }
-            val session = ScreenClient(connection = client, replies = replies, job = job)
+            val session = ScreenClient(connection = client, replies = replies, job = job, codec = codec)
             try {
                 session.introduce(introduction = introduction)
                 exercise(session)
@@ -434,6 +798,7 @@ private class ScreenClient(
     private val connection: Connection,
     private val replies: ReceiveTurbine<ByteArray>,
     private val job: Job,
+    private val codec: MessageCodec = CODEC,
 ) {
     suspend fun introduce(introduction: Introduction) {
         connection.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
@@ -452,7 +817,7 @@ private class ScreenClient(
         return awaitScreen()
     }
 
-    suspend fun awaitReply(): ProducerMessage = CODEC.decodeProducerMessage(frame = replies.awaitItem())
+    suspend fun awaitReply(): ProducerMessage = codec.decodeProducerMessage(frame = replies.awaitItem())
 
     suspend fun awaitScreen(): ProducerMessage.Screen = assertIs<ProducerMessage.Screen>(value = awaitReply())
 
@@ -466,6 +831,53 @@ private class ScreenClient(
     suspend fun cancelAndJoin() {
         awaitInRealTime { job.cancelAndJoin() }
     }
+}
+
+private class FakeCompactEmptyScreenCodec : MessageCodec by CODEC {
+    private val emptyScreenFrame = byteArrayOf(0)
+    private var emptyScreen: ProducerMessage.Screen? = null
+
+    override fun encode(message: ProducerMessage): ByteArray = when (message) {
+        is ProducerMessage.Screen if message.content.root.children.isEmpty() -> {
+            emptyScreen = message
+            emptyScreenFrame
+        }
+        else -> CODEC.encode(message = message)
+    }
+
+    override fun decodeProducerMessage(frame: ByteArray): ProducerMessage =
+        when {
+            frame.contentEquals(emptyScreenFrame) -> checkNotNull(emptyScreen)
+            else -> CODEC.decodeProducerMessage(frame = frame)
+        }
+}
+
+private class FakeThreadRecordingCodec : MessageCodec by CODEC {
+    val encodingThreads = mutableListOf<Thread>()
+
+    override fun encode(message: ProducerMessage): ByteArray {
+        if (message is ProducerMessage.Screen) encodingThreads.add(Thread.currentThread())
+        return CODEC.encode(message = message)
+    }
+}
+
+private fun assertUnavailable(actual: ProducerMessage) {
+    assertEquals(
+        expected = ProducerMessage.ScreenUnavailable(screen = HOME, reason = SCREEN_UNAVAILABLE_REASON),
+        actual = actual,
+    )
+}
+
+private fun assertStopped(event: ProducerEvent, failure: IllegalStateException) {
+    val stopped = assertIs<ProducerEvent.ScreenStopped>(value = event)
+    assertEquals(expected = HOME, actual = stopped.screen)
+    assertEquals(expected = failure.message, actual = assertIs<IllegalStateException>(value = stopped.cause).message)
+}
+
+private fun assertNotSendable(event: ProducerEvent, detail: String) {
+    val refusal = assertIs<ProducerEvent.ScreenNotSendable>(value = event)
+    assertEquals(expected = HOME, actual = refusal.screen)
+    assertTrue(actual = detail in refusal.reason, message = refusal.reason)
 }
 
 private class FakeConnection(

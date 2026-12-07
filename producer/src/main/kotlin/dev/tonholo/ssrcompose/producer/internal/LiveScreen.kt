@@ -91,13 +91,13 @@ internal class LiveScreen(
      * called. It then emits a frame when the document, or whether it is pending, differs from the last one, or a
      * component it shows changed in a way no frame has shown, as after [contextChanged]. Another screen's change
      * renders this one only if this one reads it. While an effect keeps asking for frames, such as an animation, the
-     * scene renders one frame per 16 ms. A collector that falls behind gets the latest frame only.
+     * scene renders one frame per 16 ms. By default, a collector that falls behind gets the latest frame only.
      * The flow fails with the error of a composition or an effect that throws. The scene is closed when the flow
      * ends, however it ends.
      */
-    fun frames(): Flow<ScreenFrame> =
+    fun frames(bufferCapacity: Int = Channel.CONFLATED): Flow<ScreenFrame> =
         channelFlow { host() }
-            .buffer(Channel.CONFLATED)
+            .buffer(capacity = bufferCapacity)
             .flowOn(dispatcher)
 
     /**
