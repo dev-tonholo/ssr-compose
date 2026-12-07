@@ -63,6 +63,7 @@ internal class DefaultProducer(
     override suspend fun serve(connection: Connection) {
         val session = ProducerSession(
             admission = admission,
+            screens = registration.screens,
             events = eventBuffer,
             environment = environment,
         )

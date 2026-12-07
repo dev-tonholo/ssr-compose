@@ -3,13 +3,13 @@ package dev.tonholo.ssrcompose.producer.internal.session
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.MessageCodec
-import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
 import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
+import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
  */
 internal class ProducerSession(
     private val admission: Admission,
+    private val screens: ScreenRegistry,
     private val events: MutableSharedFlow<ProducerEvent>,
     private val environment: ProducerEnvironment,
     private val refusalCodec: MessageCodec = MessageCodec.json(),
@@ -48,23 +49,18 @@ internal class ProducerSession(
         when (val result = admission.admit(firstFrame = frame)) {
             is AdmissionResult.Refusal -> {
                 events.tryEmit(ProducerEvent.Refused(kind = result.kind, introduction = result.introduction))
-                reply(
+                sendRefusal(
                     connection = connection,
                     incoming = incoming,
                     frame = refusalFrame(result = result),
-                    codec = null,
                 )
             }
-            is AdmissionResult.Admitted -> reply(
+            is AdmissionResult.Admitted -> Conversation(
                 connection = connection,
-                incoming = incoming,
-                frame = result.codec.encode(
-                    message = ProducerMessage.Answered(
-                        answer = Answer.Accepted(contractVersion = result.codec.contractVersion),
-                    ),
-                ),
-                codec = result.codec,
-            )
+                admitted = result,
+                screens = screens,
+                events = events,
+            ).run(incoming = incoming)
         }
     }
 
@@ -75,34 +71,21 @@ internal class ProducerSession(
         return refusalCodec.encode(message = message)
     }
 
-    private suspend fun reply(
+    private suspend fun sendRefusal(
         connection: Connection,
         incoming: ReceiveChannel<ByteArray>,
         frame: ByteArray,
-        codec: MessageCodec?,
     ): Unit = coroutineScope {
         val sending = async(start = CoroutineStart.UNDISPATCHED) { connection.send(frame = frame) }
-        val reading = async {
-            for (received in incoming) {
-                if (codec != null) dropUnreadableFrame(codec = codec, frame = received)
-            }
-        }
+        val reading = async { for (ignored in incoming) continue }
         try {
-            val sent = select {
-                sending.onAwait { true }
-                reading.onAwait { false }
+            select<Unit> {
+                sending.onAwait { }
+                reading.onAwait { }
             }
-            if (sent && codec != null) reading.await()
         } finally {
             sending.cancel()
             reading.cancel()
-        }
-    }
-
-    private fun dropUnreadableFrame(codec: MessageCodec, frame: ByteArray) {
-        try {
-            codec.decodeConsumerMessage(frame = frame)
-        } catch (_: MessageDecodingException) {
         }
     }
 }
