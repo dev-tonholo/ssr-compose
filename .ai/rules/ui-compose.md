@@ -4,7 +4,7 @@ Rules for Compose code and the required visual check. The consumer library rende
 
 ## Rules
 
-1. The consumer library is Kotlin Multiplatform with Android as its only target. Put everything that does not need Android in common code.
+1. The consumer library is Kotlin Multiplatform with Android and JVM desktop as its targets. Put everything that does not need a platform in common code.
 2. Public API does not expose an Android-only type where a common one exists.
 3. A composable that draws takes `modifier: Modifier = Modifier` as its first optional parameter and applies it to its root, as `poc/app/src/main/kotlin/dev/tonholo/ssrcompose/app/presentation/ui/components/GreetingCard.kt` does.
 4. Hoist state. A composable gets its data and its callbacks as parameters.

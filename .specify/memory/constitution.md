@@ -174,10 +174,9 @@ versions, a server release breaks every app that has not updated.
 
 - Language: Kotlin with the K2 compiler, on the newest stable version the toolchain allows.
 - Producer library: runs on a plain JVM server. It MUST NOT need Android.
-- Consumer library: a Kotlin Multiplatform library that renders with Compose, with Android as its
-  only target for now. Everything that does not need Android lives in common code, and public API
-  MUST NOT expose Android-only types where a common one exists. This keeps the API composable
-  friendly and ready for more targets.
+- Consumer library: a Kotlin Multiplatform library that renders with Compose on Android and JVM
+  desktop. Platform-independent code lives in common code, and public API MUST NOT expose
+  platform-specific types where a common one exists.
 - Build: this repository builds with Gradle and a version catalog. Every dependency and plugin
   version lives in the catalog. Shared build logic lives in convention plugins named
   `dev.tonholo.ssrcompose.conventions.<concern>`.
@@ -217,4 +216,4 @@ versions, a server release breaks every app that has not updated.
 - Day-to-day guidance for people and agents lives in `README.md` and the agent instruction files.
   They follow this constitution and never override it.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-14 | **Last Amended**: 2026-11-15
+**Version**: 1.3.0 | **Ratified**: 2026-11-14 | **Last Amended**: 2026-12-07

@@ -16,7 +16,7 @@ ssr-compose is server-side rendering for Jetpack Compose. A producer server runs
 Main stack:
 
 - Kotlin with the K2 compiler. Style is in [rules/code-style.md](rules/code-style.md).
-- Compose for rendering. The consumer library is Kotlin Multiplatform with Android as its only target. See [rules/ui-compose.md](rules/ui-compose.md).
+- Compose for rendering. The consumer library is Kotlin Multiplatform with Android and JVM desktop as its targets. See [rules/ui-compose.md](rules/ui-compose.md).
 - Four deliverables: a consumer library, a producer library, a core library and a Kotlin compiler plugin. See [rules/architecture.md](rules/architecture.md).
 - Gradle with a version catalog and convention plugins. The libraries must also be consumable from the Kotlin toolchain.
 - Features go through Spec Kit: specify, plan, tasks, then checklists.
@@ -32,7 +32,7 @@ The root is a Gradle build with the library modules and the included build `buil
 |--------|----------|------|---------|---------------|
 | `core` | `:core` | Kotlin Multiplatform library (`jvm`, `android`) | Document format, catalog, handshake and messages shared by both sides | nothing in this repo |
 | `core-testing` | `:core-testing` | Kotlin Multiplatform library (`jvm`, `android`) | Published test support for `core`: `InMemoryConnection` and its `pair()` | `:core` |
-| `consumer` | `:consumer` | Kotlin Multiplatform library (`android` only) | Consumer library that renders screens | `:core` |
+| `consumer` | `:consumer` | Kotlin Multiplatform library (`jvm`, `android`) | Consumer library that renders screens | `:core` |
 | `producer` | `:producer` | Kotlin JVM library | Producer library that runs composables | `:core` |
 | `compiler-plugin` | `:compiler-plugin` | Kotlin JVM | Kotlin compiler plugin | `:core` |
 | `tooling` | `:tooling` | Kotlin JVM library | Shared logic for the build-tool plugins | `:core` |

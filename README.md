@@ -56,7 +56,7 @@ The rules this project is built by are in the [constitution](.specify/memory/con
 
 ## Platforms
 
-- The consumer library is a Kotlin Multiplatform library with Android as its only target for now.
+- The consumer library is a Kotlin Multiplatform library for [Android and JVM desktop](docs/adr/0036-target-compose-desktop-in-the-consumer.md).
 - The producer library runs on a plain JVM server.
 - The libraries are meant to be consumable from Gradle and from the Kotlin toolchain.
 
