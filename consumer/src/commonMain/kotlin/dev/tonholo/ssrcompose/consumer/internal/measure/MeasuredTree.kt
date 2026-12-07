@@ -1,11 +1,13 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.runtime.remember
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.internal.document.BoundComponent
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnNode
+import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotHost
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotSpaceReporter
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
@@ -24,6 +26,10 @@ internal class MeasuredTree(
         MeasuredComponent(node = node, sizes = sizes) {
             BoundComponent(node = node, bindings = bindings, reporter = reporter, host = this)
         }
+    }
+
+    override fun slotLocalsChanged(copy: SlotCopy, context: CompositionLocalContext) {
+        sizes.slotLocals.record(copy = copy, context = context)
     }
 
     @Composable
