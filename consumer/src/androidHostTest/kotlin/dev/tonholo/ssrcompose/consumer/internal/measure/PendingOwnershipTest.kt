@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,9 +15,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
+import dev.tonholo.ssrcompose.consumer.LocalStateLedMeasurements
 import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
+import dev.tonholo.ssrcompose.consumer.internal.session.DEVICE
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionDocuments
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
@@ -40,15 +43,16 @@ import kotlinx.coroutines.test.runTest
 
 private const val INITIAL_DENSITY = 1f
 private const val UPDATED_DENSITY = 2f
-private const val SHOWN = 3L
-private const val PENDING = 4L
+internal const val UPDATED_FONT_SCALE = 2f
+internal const val SHOWN = 3L
+internal const val PENDING = 4L
 private const val PANEL = "Panel"
 private const val ROW = "Row"
-private const val SLOT = "content"
-private const val PANEL_ID = 2
+internal const val SLOT = "content"
+internal const val PANEL_ID = 2
 internal const val ROW_ID = 3
 internal const val COLLAPSED = 80
-private const val EXPANDED = 160
+internal const val EXPANDED = 160
 private const val ROW_HEIGHT = 10
 private const val ROW_WIDTH = 40
 private const val CHANGED_WIDTH = 24f
@@ -299,17 +303,27 @@ internal fun panelNode(width: Int, rows: List<DocumentNode.Component> = emptyLis
 internal enum class PanelMode { Size, Visibility, SlotWidth, Copies }
 
 /** Drives a screen with hand-written component bindings. */
-internal class FakeScreen(private val shown: ScreenDocument?, private val mode: PanelMode) {
-    private val documents = SessionDocuments()
+internal class FakeScreen(
+    private val shown: ScreenDocument?,
+    private val mode: PanelMode,
+    stateLed: Boolean = false,
+) {
+    private val tracking = StateLedMeasurementState(
+        currentDevice = { DEVICE.copy(density = density.value.density, fontScale = density.value.fontScale) },
+    )
+    val documents = SessionDocuments(stateLed = tracking)
     private val initial = shown?.let { SessionState.Showing(revision = SHOWN, document = it) }
     private var nextRowWidth = if (shown?.root?.children?.any { it.id == ROW_ID } == true) {
         ROW_WIDTH
     } else {
         FRESH_ROW_WIDTH
     }
-    private val density = mutableStateOf(value = Density(density = INITIAL_DENSITY))
+    val density = mutableStateOf(value = Density(density = INITIAL_DENSITY))
     private val livePanel = mutableStateOf(value = false)
     private val reportBatches = mutableListOf<Pair<Long, List<Measurement>>>()
+    val stateLedEnabled = mutableStateOf(value = stateLed)
+    var panelCompositions = 0
+        private set
     val panelDraws = mutableListOf<Int>()
     val rowDraws = mutableListOf<Int>()
     val rowLocals = mutableListOf<Boolean>()
@@ -332,10 +346,13 @@ internal class FakeScreen(private val shown: ScreenDocument?, private val mode: 
         documents.replace(next = initial ?: SessionState.Connecting)
     }
 
-    private fun panelState() = when {
-        mode == PanelMode.Copies -> livePanel
-        hasFirstPanel -> mutableStateOf(value = false)
-        else -> livePanel.also { hasFirstPanel = true }
+    private fun panelState(): MutableState<Boolean> {
+        panelCompositions++
+        return when {
+            mode == PanelMode.Copies -> livePanel
+            hasFirstPanel -> mutableStateOf(value = false)
+            else -> livePanel.also { hasFirstPanel = true }
+        }
     }
 
     fun ownerOf(id: Int, pending: ScreenDocument) = ComponentOwners(
@@ -375,17 +392,28 @@ internal class FakeScreen(private val shown: ScreenDocument?, private val mode: 
     }
 
     private fun report(revision: Long, components: List<Measurement>) {
+        val generation = tracking.generation()
+        components.forEach { tracking.components.sent(measurement = it, generation = generation) }
         reportBatches += revision to components
         documents.report(revision = revision, components = components)
     }
 
     @Composable
     private fun Content() {
+        val shown by documents.state.collectAsState()
         val pending by documents.pending.collectAsState()
         val components = remember { AppComponents(bindings = bindings, fonts = DocumentFonts { null }) }
-        val reports = remember { ScreenReports(onReport = ::report) }
-        CompositionLocalProvider(LocalDensity provides density.value) {
-            ScreenContent(shown = initial, pending = pending, components = components, reports = reports)
+        val reports = remember { ScreenReports(onReport = ::report, stateLed = tracking) }
+        CompositionLocalProvider(
+            LocalDensity provides density.value,
+            LocalStateLedMeasurements provides stateLedEnabled.value,
+        ) {
+            ScreenContent(
+                shown = shown as? SessionState.Showing,
+                pending = pending,
+                components = components,
+                reports = reports,
+            )
         }
     }
 }
@@ -409,7 +437,7 @@ private fun Panel(
     onPlaced: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val width = if (expanded) EXPANDED else COLLAPSED
+    val width = if (expanded || LocalDensity.current.fontScale == UPDATED_FONT_SCALE) EXPANDED else COLLAPSED
     Layout(
         modifier = modifier,
         content = {

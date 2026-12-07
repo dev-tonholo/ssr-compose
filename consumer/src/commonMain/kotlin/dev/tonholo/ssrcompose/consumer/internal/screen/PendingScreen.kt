@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureCollector
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
+import dev.tonholo.ssrcompose.consumer.internal.measure.ShownComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
@@ -36,7 +37,7 @@ internal fun PendingScreen(
         return
     }
     val sizes = rememberMeasuredSizes()
-    val owners = rememberOwners(shown = shown, latest = pending.document, shownSizes = rendering.shownSizes)
+    val owners = rememberOwners(shown = shown, latest = pending.document, rendering = rendering)
     PendingReportsEffect(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
     val problems = rememberPlacedProblems(
         revision = pending.revision,
@@ -53,15 +54,18 @@ internal fun PendingScreen(
 private fun rememberOwners(
     shown: ScreenDocument?,
     latest: ScreenDocument,
-    shownSizes: MeasuredSizes,
+    rendering: ScreenRendering,
 ): State<ComponentOwners> {
     val density = LocalDensity.current
-    return remember(shown, latest, shownSizes, density) {
+    return remember(shown, latest, rendering.shownSizes, rendering.stateLed, density) {
         derivedStateOf {
             ComponentOwners(
-                shown = shown,
+                shown = ShownComponents(
+                    document = shown,
+                    composedIds = rendering.shownSizes.composedIds,
+                    stateLedIds = rendering.stateLed?.ids.orEmpty(),
+                ),
                 latest = latest,
-                shownComponentIds = shownSizes.composedIds,
                 toPixels = { dp -> with(density) { dp.dp.roundToPx() } },
             )
         }
@@ -77,13 +81,14 @@ private fun PendingReportsEffect(
 ) {
     val density = LocalDensity.current
     val report = rememberUpdatedState(newValue = rendering.reports.onReport)
-    val collector = remember(pending, owners, sizes, density) {
+    val collector = remember(pending, owners, sizes, density, rendering.shownSizes, rendering.stateLed) {
         MeasureCollector(
             document = pending.document,
             density = density,
             sources = MeasureSources(
                 shown = rendering.shownSizes,
                 pending = MeasureSources.PendingMeasurements(sizes = sizes, owners = owners),
+                stateLed = rendering.stateLed,
             ),
             send = { components -> report.value(pending.revision, components) },
         )

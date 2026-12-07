@@ -16,11 +16,13 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
-import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
+import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberShownCollector
 import dev.tonholo.ssrcompose.consumer.internal.screen.PendingScreen
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
@@ -84,6 +86,7 @@ public fun SsrScreen(
             onReport = session::reportMeasurements,
             onMismatch = session::reportMismatch,
             onUnreadable = session::reportUnreadable,
+            stateLed = session.stateLed,
         )
     }
 
@@ -104,6 +107,7 @@ internal class ScreenReports(
     val onReport: (Long, List<Measurement>) -> Unit = { _, _ -> },
     val onMismatch: (Long, String) -> Unit = { _, _ -> },
     val onUnreadable: (Long) -> Unit = {},
+    val stateLed: StateLedMeasurementState? = null,
 )
 
 /** Shared rendering inputs and the measurements of the live screen. */
@@ -111,6 +115,7 @@ internal class ScreenRendering(
     val components: AppComponents,
     val reports: ScreenReports,
     val shownSizes: MeasuredSizes,
+    val stateLed: StateLedMeasurementState?,
 )
 
 /** Hosts the live screen and the off-screen measuring tree. */
@@ -123,9 +128,10 @@ internal fun ScreenContent(
     modifier: Modifier = Modifier,
     unavailable: @Composable () -> Unit = {},
 ) {
-    val sizes = rememberMeasuredSizes()
-    val rendering = remember(components, reports, sizes) {
-        ScreenRendering(components = components, reports = reports, shownSizes = sizes)
+    val stateLed = reports.stateLed.takeIf { LocalStateLedMeasurements.current }
+    val sizes = rememberMeasuredSizes(stateLed = stateLed)
+    val rendering = remember(components, reports, sizes, stateLed) {
+        ScreenRendering(components = components, reports = reports, shownSizes = sizes, stateLed = stateLed)
     }
     Box(modifier = modifier) {
         unavailable()
@@ -145,10 +151,12 @@ private fun ShownScreen(
         UnreadableReportEffect(revision = shown.revision, report = rendering.reports.onUnreadable)
         return
     }
-    rememberDocumentCollector(
-        revision = shown.revision,
-        document = shown.document,
-        sizes = rendering.shownSizes,
+    val sources = remember(rendering.shownSizes, rendering.stateLed) {
+        MeasureSources(shown = rendering.shownSizes, stateLed = rendering.stateLed)
+    }
+    rememberShownCollector(
+        shown = shown,
+        sources = sources,
         enabled = !hasPending,
         onReport = rendering.reports.onReport,
     )

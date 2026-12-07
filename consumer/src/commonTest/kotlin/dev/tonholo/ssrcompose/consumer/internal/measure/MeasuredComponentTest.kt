@@ -151,10 +151,10 @@ class MeasuredComponentTest {
                 }
             },
             interact = { recompose ->
-                composedWhileShown = sizes.isComposed(id = NODE_ID)
+                composedWhileShown = NODE_ID in sizes.composedIds
                 shown = false
                 recompose()
-                composedAfterRemoval = sizes.isComposed(id = NODE_ID)
+                composedAfterRemoval = NODE_ID in sizes.composedIds
             },
         )
 

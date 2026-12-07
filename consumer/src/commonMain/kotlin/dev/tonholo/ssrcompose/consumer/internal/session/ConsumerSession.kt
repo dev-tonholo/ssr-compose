@@ -4,6 +4,7 @@ import androidx.compose.runtime.snapshotFlow
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.windowViewport
+import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -59,7 +60,8 @@ internal class ConsumerSession(
     private val decodingContext: CoroutineContext,
     clock: TimeSource = TimeSource.Monotonic,
 ) {
-    private val documents = SessionDocuments(clock = clock)
+    val stateLed = StateLedMeasurementState(currentDevice = { deviceValues.current })
+    private val documents = SessionDocuments(clock = clock, stateLed = stateLed)
     val state: StateFlow<SessionState> get() = documents.state
 
     /** The latest pending screen, or null once a screen that is not pending, a problem or a new request replaces it. */
@@ -231,6 +233,7 @@ internal class ConsumerSession(
                 .dropWhile { current -> current == device }
                 .collect { current ->
                     sentDevice = current
+                    stateLed.deviceChanged(next = current)
                     connection.send(frame = codec.encode(message = ConsumerMessage.DeviceChanged(device = current)))
                 }
         }
@@ -251,6 +254,7 @@ internal class ConsumerSession(
 
         private fun onScreen(message: ProducerMessage.Screen) {
             if (message.screen != screen) return
+            stateLed.fontsChanged(next = message.fontVersion)
             if (message.pending) {
                 documents.holdAside(document = PendingDocument(revision = message.revision, document = message.content))
                 return

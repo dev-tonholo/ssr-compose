@@ -43,6 +43,7 @@ internal class MeasureCollector(
 
     private fun flush(ids: Collection<Int>) {
         if (ids.isEmpty()) return
+        sources.observeShown(ids = ids, latest = componentsById, density = density)
         val batch = ids.mapNotNull(transform = ::changedMeasurement)
         if (batch.isNotEmpty()) send(batch)
     }
@@ -50,40 +51,29 @@ internal class MeasureCollector(
     private fun changedMeasurement(id: Int): Measurement? {
         val node = componentsById[id]
         val measured = node?.let { sources.measurementOf(node = it, density = density.density) } ?: return null
-        val slots = measured.source.spacesOf(componentId = id) { slot, constraints ->
-            val documentSpace = node.slots[slot]?.space
-            documentSpace != null && constraints.matchesInPx(space = documentSpace, density = density)
-        }
-        return recordIfChanged(node = node, size = measured.size, slots = slots)
+        val slots = measured.source.spacesMatching(node = measured.slotReference, density = density)
+        return recordIfChanged(node = node, measured = measured, slots = slots)
     }
 
     private fun recordIfChanged(
         node: DocumentNode.Component,
-        size: IntSize,
+        measured: MeasureSources.MeasuredNode,
         slots: Map<String, Constraints>,
     ): Measurement? {
-        val measurement = cappedMeasurement(id = node.id, size = size, slots = slots)
+        val measurement = cappedMeasurement(node = node, size = measured.size, slots = slots, density = density)
         val previous = lastSent[node.id]
         val changed = if (previous != null) {
             differsFromSent(previous = previous, current = measurement)
         } else {
-            differsFromNode(node = node, size = size, slots = slots)
+            differsFromNode(node = node, size = measured.size, slots = slots)
         }
-        if (!changed) return null
+        if (!changed) {
+            sources.refreshShownBaseline(source = measured.source, measurement = measurement)
+            return null
+        }
         lastSent[node.id] = measurement
         return measurement
     }
-
-    private fun cappedMeasurement(
-        id: Int,
-        size: IntSize,
-        slots: Map<String, Constraints>,
-    ): Measurement = Measurement(
-        id = id,
-        width = size.width.pxToBoundedDp(density = density),
-        height = size.height.pxToBoundedDp(density = density),
-        slots = slots.mapValues { (_, constraints) -> constraints.toSlotSpace(density = density) },
-    )
 
     private fun differsFromSent(previous: Measurement, current: Measurement): Boolean {
         val sentWidthPx = with(density) { previous.width.dp.roundToPx() }
@@ -119,6 +109,24 @@ internal class MeasureCollector(
         return index
     }
 }
+
+internal fun MeasuredSizes.spacesMatching(node: DocumentNode.Component, density: Density) =
+    spacesOf(componentId = node.id) { slot, constraints ->
+        val documentSpace = node.slots[slot]?.space
+        documentSpace != null && constraints.matchesInPx(space = documentSpace, density = density)
+    }
+
+internal fun cappedMeasurement(
+    node: DocumentNode.Component,
+    size: IntSize,
+    slots: Map<String, Constraints>,
+    density: Density,
+) = Measurement(
+    id = node.id,
+    width = size.width.pxToBoundedDp(density = density),
+    height = size.height.pxToBoundedDp(density = density),
+    slots = slots.mapValues { (_, constraints) -> constraints.toSlotSpace(density = density) },
+)
 
 private fun differsInSentSlots(
     previous: Map<String, SlotSpace>,
