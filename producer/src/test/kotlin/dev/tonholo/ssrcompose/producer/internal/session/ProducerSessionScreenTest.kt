@@ -19,38 +19,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.testIn
 import app.cash.turbine.turbineScope
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
-import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
-import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
-import dev.tonholo.ssrcompose.core.handshake.ContractVersion
-import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
-import dev.tonholo.ssrcompose.producer.DefaultProducer
 import dev.tonholo.ssrcompose.producer.LocalConsumer
-import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
-import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
-import dev.tonholo.ssrcompose.producer.internal.registry.Registration
-import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
-import dev.tonholo.ssrcompose.producer.testing.LIVE_FONT_SCALE
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
-import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -58,21 +46,14 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 
 private const val HOME = "home"
 private const val SCREEN_UNAVAILABLE_REASON = "This screen cannot be shown right now."
@@ -86,9 +67,6 @@ private const val SMALL_DOCUMENT_LIMIT = 100
 private const val UPDATE_COUNT = 5
 private const val INITIAL_COUNT = 0
 private const val LAZY_ROWS = 3
-private const val EXAMPLE_WIDTH_DP = 411.4f
-private const val EXAMPLE_HEIGHT_DP = 843.4f
-private const val EXAMPLE_DENSITY = 5f
 private const val EXAMPLE_PADDING_DP = 16
 private const val EXAMPLE_CARD_HEIGHT_DP = 96
 private const val EXAMPLE_CARD_RADIUS_DP = 12
@@ -99,12 +77,7 @@ private const val EXAMPLE_FOOTER_TEXT_SP = 14
 private const val EXAMPLE_FOOTER_MAX_LINES = 2
 private const val EXAMPLE_CARD_ARGB = 0xFF6200EE
 private const val EXAMPLE_FOOTER_ARGB = 0xDE000000
-private val TEST_TIMEOUT = 5.seconds
-private val VIEWPORT = Viewport(width = EXAMPLE_WIDTH_DP, height = EXAMPLE_HEIGHT_DP)
-private val CONTRACT = ContractVersion(value = 1)
-private val CATALOG = CatalogVersion(value = "1")
 private val OTHER_CATALOG = CatalogVersion(value = "2")
-private val CODEC = MessageCodec.json()
 
 class ProducerSessionScreenTest {
     @Test
@@ -301,7 +274,7 @@ class ProducerSessionScreenTest {
             },
             DETAILS to {},
             limits = ProducerLimits(documentBytes = SMALL_DOCUMENT_LIMIT),
-            codec = codec,
+            environment = screenEnvironment(codec = codec),
         )
         turbineScope {
             val events = producer.events.testIn(scope = backgroundScope)
@@ -439,7 +412,7 @@ class ProducerSessionScreenTest {
         val producer = screenProducer(
             HOME to { SideEffect { sceneThread.complete(Thread.currentThread()) } },
             DETAILS to {},
-            codec = codec,
+            environment = screenEnvironment(codec = codec),
         )
         withClient(producer = producer) { client ->
             // Act
@@ -737,100 +710,6 @@ class ProducerSessionScreenTest {
             client.awaitComplete()
         }
     }
-
-    private fun TestScope.screenProducer(
-        vararg screens: Pair<String, @Composable () -> Unit>,
-        fontVersions: Set<FontBundleVersion> = emptySet(),
-        limits: ProducerLimits = ProducerLimits(),
-        codec: MessageCodec = CODEC,
-    ): Producer = createProducer(
-        screens = mapOf(CATALOG to screens.toMap()),
-        fontVersions = fontVersions,
-        limits = limits,
-        codec = codec,
-    )
-
-    private fun TestScope.createProducer(
-        screens: Map<CatalogVersion, Map<String, @Composable () -> Unit>>,
-        fontVersions: Set<FontBundleVersion> = emptySet(),
-        limits: ProducerLimits = ProducerLimits(),
-        codec: MessageCodec = CODEC,
-    ): Producer =
-        DefaultProducer(
-            registration = Registration(
-                screens = ScreenRegistry(screens = screens),
-                contractVersions = setOf(CONTRACT),
-                fontVersions = fontVersions,
-            ),
-            limits = limits,
-            environment = ProducerEnvironment(
-                codecs = mapOf(CONTRACT to codec),
-                sessionContext = StandardTestDispatcher(scheduler = testScheduler),
-            ),
-        )
-
-    private suspend fun TestScope.withClient(
-        producer: Producer,
-        introduction: Introduction = screenIntroduction(),
-        wrapServer: (Connection) -> Connection = { it },
-        codec: MessageCodec = CODEC,
-        exercise: suspend (ScreenClient) -> Unit,
-    ) {
-        turbineScope {
-            val (server, client) = InMemoryConnection.pair()
-            val replies = client.incoming.testIn(scope = backgroundScope)
-            val job = launch { producer.serve(connection = wrapServer(server)) }
-            val session = ScreenClient(connection = client, replies = replies, job = job, codec = codec)
-            try {
-                session.introduce(introduction = introduction)
-                exercise(session)
-            } finally {
-                client.close()
-                job.cancel()
-                replies.cancelAndIgnoreRemainingEvents()
-                server.close()
-            }
-        }
-    }
-}
-
-private class ScreenClient(
-    private val connection: Connection,
-    private val replies: ReceiveTurbine<ByteArray>,
-    private val job: Job,
-    private val codec: MessageCodec = CODEC,
-) {
-    suspend fun introduce(introduction: Introduction) {
-        connection.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
-        assertEquals(
-            expected = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = CONTRACT)),
-            actual = awaitReply(),
-        )
-    }
-
-    suspend fun request(screen: String) {
-        connection.send(frame = CODEC.encode(message = ConsumerMessage.OpenScreen(screen = screen, viewport = VIEWPORT)))
-    }
-
-    suspend fun open(screen: String): ProducerMessage.Screen {
-        request(screen = screen)
-        return awaitScreen()
-    }
-
-    suspend fun awaitReply(): ProducerMessage = codec.decodeProducerMessage(frame = replies.awaitItem())
-
-    suspend fun awaitScreen(): ProducerMessage.Screen = assertIs<ProducerMessage.Screen>(value = awaitReply())
-
-    suspend fun awaitComplete() = replies.awaitComplete()
-
-    suspend fun closeAndJoin() {
-        connection.close()
-        awaitInRealTime { job.join() }
-    }
-
-    suspend fun cancelAndJoin() {
-        awaitInRealTime { job.cancelAndJoin() }
-    }
 }
 
 private class FakeCompactEmptyScreenCodec : MessageCodec by CODEC {
@@ -879,47 +758,6 @@ private fun assertNotSendable(event: ProducerEvent, detail: String) {
     assertEquals(expected = HOME, actual = refusal.screen)
     assertTrue(actual = detail in refusal.reason, message = refusal.reason)
 }
-
-private class FakeConnection(
-    private val delegate: Connection,
-    private val sending: CompletableDeferred<Unit>,
-    private val received: CompletableDeferred<Unit>? = null,
-    private val releaseFirstScreen: CompletableDeferred<Unit> = CompletableDeferred(),
-) : Connection by delegate {
-    var closeCalls = 0
-        private set
-
-    override val incoming = delegate.incoming.onEach { frame ->
-        val receivedInput = received ?: return@onEach
-        if (sending.isCompleted && CODEC.decodeConsumerMessage(frame = frame) is ConsumerMessage.DeviceChanged) {
-            receivedInput.complete(Unit)
-        }
-    }
-
-    override suspend fun send(frame: ByteArray) {
-        if (CODEC.decodeProducerMessage(frame = frame) is ProducerMessage.Screen && sending.complete(Unit)) {
-            releaseFirstScreen.await()
-        }
-        delegate.send(frame = frame)
-    }
-
-    override fun close() {
-        closeCalls++
-        delegate.close()
-    }
-}
-
-private suspend fun <T> CompletableDeferred<T>.awaitCompleted(): T = awaitInRealTime { await() }
-
-private suspend fun <T> awaitInRealTime(action: suspend () -> T): T =
-    withContext(context = Dispatchers.Default) { withTimeout(timeout = TEST_TIMEOUT) { action() } }
-
-private fun screenIntroduction(catalog: CatalogVersion = CATALOG): Introduction = Introduction(
-    contractVersion = CONTRACT,
-    catalogVersion = catalog,
-    app = AppIdentity(version = "1.0.0", variant = "release"),
-    device = testDevice(density = EXAMPLE_DENSITY, fontScale = LIVE_FONT_SCALE),
-)
 
 private fun DocumentNode.asText(): String = assertIs<DocumentNode.Text>(value = this).text
 
