@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 plugins {
     alias(libs.plugins.ssrcompose.conventions.kmp.library)
     alias(libs.plugins.ssrcompose.conventions.compose)
@@ -14,6 +17,8 @@ private val FONT_JAR_METADATA = listOf(
 private val textGateSources = layout.projectDirectory.dir("src/textGate/kotlin")
 
 kotlin {
+    jvm()
+
     compilerOptions {
         optIn.add("dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi")
     }
@@ -22,6 +27,19 @@ kotlin {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             packaging.resources.excludes.addAll(FONT_JAR_METADATA)
         }
+    }
+
+    sourceSets.jvmTest.dependencies {
+        implementation(projects.core)
+        implementation(projects.coreTesting)
+        implementation(projects.consumer)
+        implementation(projects.producer)
+        implementation(libs.compose.foundation)
+        implementation(libs.compose.ui)
+        runtimeOnly(libs.kotlinx.coroutines.swing)
+        runtimeOnly(libs.skiko.runtime.macos.arm64)
+        runtimeOnly(libs.skiko.runtime.macos.x64)
+        runtimeOnly(libs.skiko.runtime.linux.x64)
     }
 
     sourceSets.getByName("androidHostTest").apply {
@@ -40,8 +58,6 @@ kotlin {
         kotlin.srcDir(textGateSources)
         dependencies {
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.ui)
             implementation(libs.androidx.compose.ui.test.junit4)
             implementation(libs.androidx.compose.ui.test.manifest)
             implementation(libs.androidx.test.runner)
@@ -50,7 +66,25 @@ kotlin {
     }
 }
 
+val consumerFriend = configurations.create("consumerFriend") {
+    isCanBeConsumed = false
+    isTransitive = false
+    attributes {
+        attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+}
+
+tasks.named<KotlinCompile>("compileTestKotlinJvm") {
+    friendPaths.from(consumerFriend)
+}
+
+tasks.named<Test>("jvmTest") {
+    systemProperty("java.awt.headless", true)
+}
+
 dependencies {
+    consumerFriend(projects.consumer)
     "androidDeviceTestImplementation"(libs.roboto.fonts) { isTransitive = false }
     "androidDeviceTestImplementation"(libs.open.sans.fonts) { isTransitive = false }
 }
