@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -56,8 +57,9 @@ internal class ConsumerSession(
     private val openConnection: suspend () -> Connection,
     private val codec: MessageCodec,
     private val decodingContext: CoroutineContext,
+    clock: TimeSource = TimeSource.Monotonic,
 ) {
-    private val documents = SessionDocuments()
+    private val documents = SessionDocuments(clock = clock)
     val state: StateFlow<SessionState> get() = documents.state
 
     /** The latest pending screen, or null once a screen that is not pending, a problem or a new request replaces it. */
