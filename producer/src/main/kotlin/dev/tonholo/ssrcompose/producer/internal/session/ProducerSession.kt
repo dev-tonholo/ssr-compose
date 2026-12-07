@@ -59,10 +59,9 @@ internal class ProducerSession(
             }
             is AdmissionResult.Admitted -> Conversation(
                 connection = connection,
-                admitted = result,
-                screens = screens,
+                setup = ConversationSetup(admitted = result, screens = screens, limits = limits),
                 events = events,
-                documentBytes = limits.documentBytes,
+                environment = environment,
             ).run(incoming = incoming)
         }
     }

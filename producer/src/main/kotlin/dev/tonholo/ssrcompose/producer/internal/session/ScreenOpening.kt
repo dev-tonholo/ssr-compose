@@ -5,14 +5,21 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.LocalConsumer
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
+import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.Revisions
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneSetup
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import kotlinx.coroutines.CoroutineScope
 
 /** Looks up and opens screens for one session with shared revisions. */
-internal class ScreenOpening(private val screens: ScreenRegistry, private val consumer: Consumer) {
+internal class ScreenOpening(
+    private val screens: ScreenRegistry,
+    private val consumer: Consumer,
+    private val environment: ProducerEnvironment,
+    private val measuring: ScreenMeasuring,
+) {
     private val revisions = Revisions()
 
     /** Opens [request] for this session's catalog, or returns null when the name is absent. */
@@ -26,7 +33,11 @@ internal class ScreenOpening(private val screens: ScreenRegistry, private val co
                 ScaledTextScene(curve = device.fontScaleCurve, fontScale = device.fontScale)
             },
             catalogVersion = consumer.catalogVersion,
+            dispatcher = environment.sceneContext ?: sceneDispatcher,
             revisions = revisions,
+            measuringObserver = measuring.observer(screen = request.screen),
+            measuringRounds = measuring.extraRounds,
+            clock = environment.measuringClock,
         )
         return OpenedScreen(name = request.screen, screen = live, scope = scope)
     }

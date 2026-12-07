@@ -161,6 +161,7 @@ internal class FakeConnection(
     private val sending: CompletableDeferred<Unit>,
     private val received: CompletableDeferred<Unit>? = null,
     private val releaseFirstScreen: CompletableDeferred<Unit> = CompletableDeferred(),
+    private val blockedScreen: CompletableDeferred<ProducerMessage.Screen>? = null,
 ) : Connection by delegate {
     var closeCalls = 0
         private set
@@ -173,7 +174,9 @@ internal class FakeConnection(
     }
 
     override suspend fun send(frame: ByteArray) {
-        if (CODEC.decodeProducerMessage(frame = frame) is ProducerMessage.Screen && sending.complete(Unit)) {
+        val message = CODEC.decodeProducerMessage(frame = frame)
+        if (message is ProducerMessage.Screen && sending.complete(Unit)) {
+            blockedScreen?.complete(message)
             releaseFirstScreen.await()
         }
         delegate.send(frame = frame)

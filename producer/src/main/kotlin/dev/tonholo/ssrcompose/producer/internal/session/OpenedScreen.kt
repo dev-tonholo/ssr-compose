@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 /** One open screen and the child that collects its frames. */
 internal class OpenedScreen(
     val name: String,
-    screen: LiveScreen,
+    private val screen: LiveScreen,
     scope: CoroutineScope,
 ) {
     private val frames = Channel<ScreenEvent>(capacity = Channel.CONFLATED)
@@ -30,6 +30,10 @@ internal class OpenedScreen(
     }
 
     val events: ReceiveChannel<ScreenEvent> get() = frames
+
+    /** Passes the device's measurements to the hosted screen. */
+    fun measured(report: LimitedReport.Measured) =
+        screen.measured(revision = report.revision, components = report.components)
 
     /** Stops collecting and waits for the screen to dispose. */
     suspend fun close() {

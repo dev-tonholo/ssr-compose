@@ -7,6 +7,8 @@ import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.ProducerEvent
+import dev.tonholo.ssrcompose.producer.ProducerLimits
+import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
 import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
@@ -14,27 +16,38 @@ import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 
 /** Owns one accepted session and decides which messages it sends. */
 internal class Conversation(
     private val connection: Connection,
-    admitted: AdmissionResult.Admitted,
-    screens: ScreenRegistry,
+    setup: ConversationSetup,
     private val events: MutableSharedFlow<ProducerEvent>,
-    private val documentBytes: Int,
+    environment: ProducerEnvironment,
 ) {
-    private val codec = admitted.codec
+    private val codec = setup.admitted.codec
+    private val documentBytes = setup.limits.documentBytes
     private val consumer = Consumer(
-        device = admitted.introduction.device,
-        app = admitted.introduction.app,
-        catalogVersion = admitted.introduction.catalogVersion,
+        device = setup.admitted.introduction.device,
+        app = setup.admitted.introduction.app,
+        catalogVersion = setup.admitted.introduction.catalogVersion,
     )
-    private val opening = ScreenOpening(screens = screens, consumer = consumer)
+    private val opening = ScreenOpening(
+        screens = setup.screens,
+        consumer = consumer,
+        environment = environment,
+        measuring = ScreenMeasuring(limits = setup.limits, events = events),
+    )
+    private val measurements = Measurements(
+        perSecond = setup.limits.measurementsPerSecond,
+        clock = environment.measuringClock,
+    )
     private var opened: OpenedScreen? = null
     private var sending: Deferred<Unit>? = null
     private var latestOpenWhileSending: ConsumerMessage.OpenScreen? = null
@@ -52,6 +65,7 @@ internal class Conversation(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun CoroutineScope.handleNext(incoming: ReceiveChannel<ByteArray>): Boolean = select {
         sending?.onAwait {
             sending = null
@@ -59,6 +73,12 @@ internal class Conversation(
             latestOpenWhileSending = null
             if (request != null) open(request = request)
             true
+        }
+        measurements.untilDue()?.let { due ->
+            onTimeout(timeout = due) {
+                measurements.applyDue(screen = opened)
+                true
+            }
         }
         incoming.onReceiveCatching { received ->
             received.exceptionOrNull()?.let { throw it }
@@ -79,8 +99,11 @@ internal class Conversation(
     private suspend fun CoroutineScope.receive(frame: ByteArray) {
         when (val message = decode(frame = frame)) {
             is ConsumerMessage.OpenScreen if sending == null -> open(request = message)
-            is ConsumerMessage.OpenScreen -> latestOpenWhileSending = message
-            is ConsumerMessage.ComponentMeasured,
+            is ConsumerMessage.OpenScreen -> {
+                measurements.openingScreen()
+                latestOpenWhileSending = message
+            }
+            is ConsumerMessage.ComponentMeasured -> measurements.receive(screen = opened, message = message)
             is ConsumerMessage.DeviceChanged,
             is ConsumerMessage.FontVersionChanged,
             is ConsumerMessage.Introduce,
@@ -111,6 +134,7 @@ internal class Conversation(
             }
             screen.close()
         }
+        measurements.openingScreen()
         opened = opening.open(scope = this, request = request)
         if (opened != null) return
         events.tryEmit(
@@ -164,13 +188,17 @@ internal class Conversation(
                     reason = "a document larger than $documentBytes bytes",
                 ),
             )
-            else -> send(frame = encoded)
+            else -> {
+                measurements.sending(frame = frame)
+                send(frame = encoded)
+            }
         }
     }
 
     private suspend fun CoroutineScope.reject(screen: OpenedScreen, event: ProducerEvent) {
         screen.close()
         opened = null
+        measurements.clearScreen()
         events.tryEmit(event)
         send(message = screenUnavailable(screen = screen.name))
     }
@@ -183,6 +211,13 @@ internal class Conversation(
         sending = async(start = CoroutineStart.UNDISPATCHED) { connection.send(frame = frame) }
     }
 }
+
+/** Registration and limits for one accepted conversation. */
+internal data class ConversationSetup(
+    val admitted: AdmissionResult.Admitted,
+    val screens: ScreenRegistry,
+    val limits: ProducerLimits,
+)
 
 private fun screenUnavailable(screen: String) =
     ProducerMessage.ScreenUnavailable(screen = screen, reason = ReasonTexts.screenUnavailable())
