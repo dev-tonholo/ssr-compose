@@ -1,20 +1,27 @@
 package dev.tonholo.ssrcompose.consumer
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -28,6 +35,7 @@ import dev.tonholo.ssrcompose.consumer.testing.SCREEN
 import dev.tonholo.ssrcompose.consumer.testing.awaitOpenedScreen
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.reportsFor
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import kotlin.test.assertEquals
@@ -57,6 +65,7 @@ private const val OFF_SCREEN_TAG = "off-screen-node"
 private const val DIALOG_COMPONENT = "DialogHost"
 private const val DIALOG_TEXT = "Pending dialog"
 private const val SHOWN_TAG = "shown-node"
+private const val SIBLING_TAG = "sibling-node"
 
 class SsrScreenMeasuringTest {
     @get:Rule
@@ -243,6 +252,79 @@ class SsrScreenMeasuringTest {
         // Assert
         composeRule.onNodeWithText(text = DIALOG_TEXT).assertIsDisplayed()
         composeRule.onNodeWithTag(testTag = SHOWN_TAG).assertExists()
+    }
+
+    @Test
+    fun given_an_expanded_panel__when_a_sibling_changes__then_the_panel_keeps_its_box() {
+        // Arrange
+        val panel = componentNode(id = LARGE_ID, name = SHOWN_COMPONENT).copy(
+            width = MIN_WIDTH_DP,
+            height = INITIAL_SHOWN_HEIGHT_DP,
+            measured = true,
+        )
+        val sibling = componentNode(id = SMALL_ID, name = PENDING_COMPONENT).copy(
+            y = INITIAL_SHOWN_HEIGHT_DP,
+            width = MIN_WIDTH_DP,
+            height = MIN_HEIGHT_DP,
+            measured = true,
+        )
+        val connection = FakeConnection(document = documentOf(panel, sibling))
+        val bindings = ComponentBindings {
+            bind(name = SHOWN_COMPONENT) {
+                var expanded by remember { mutableStateOf(value = false) }
+                val height = if (expanded) UPDATED_SHOWN_HEIGHT_DP else INITIAL_SHOWN_HEIGHT_DP
+                Box(
+                    modifier = Modifier.size(width = MIN_WIDTH_DP.dp, height = height.dp)
+                        .testTag(tag = SHOWN_TAG)
+                        .clickable { expanded = true },
+                )
+            }
+            bind(name = PENDING_COMPONENT) {
+                Box(
+                    modifier = Modifier.size(width = MIN_WIDTH_DP.dp, height = MIN_HEIGHT_DP.dp)
+                        .testTag(tag = SIBLING_TAG),
+                )
+            }
+        }
+        composeRule.setContent {
+            SsrScreen(
+                screen = SCREEN,
+                bindings = bindings,
+                catalogVersion = CATALOG_VERSION,
+                connection = { connection },
+                app = APP,
+            )
+        }
+        awaitSibling { assertTopPositionInRootIsEqualTo(expectedTop = INITIAL_SHOWN_HEIGHT_DP.dp) }
+        composeRule.onNodeWithTag(testTag = SHOWN_TAG).performClick()
+        waitForReport(connection = connection, revision = SHOWN_REVISION)
+        val expanded = panel.copy(height = UPDATED_SHOWN_HEIGHT_DP)
+        val below = sibling.copy(y = UPDATED_SHOWN_HEIGHT_DP)
+        connection.show(document = documentOf(expanded, below))
+        awaitSibling { assertTopPositionInRootIsEqualTo(expectedTop = UPDATED_SHOWN_HEIGHT_DP.dp) }
+        val changed = below.copy(maxWidth = UNDERSIZED_WIDTH_DP, measured = false)
+
+        // Act
+        connection.show(document = documentOf(expanded, changed), pending = true)
+        waitForReport(connection = connection, revision = connection.lastRevision)
+        val sizes = connection.reportsFor(revision = connection.lastRevision).flatMap { it.components }
+        val nextHeight = sizes.firstOrNull { it.id == LARGE_ID }?.height ?: expanded.height
+        val settled = changed.copy(y = nextHeight, width = UNDERSIZED_WIDTH_DP, measured = true)
+        connection.show(document = documentOf(expanded.copy(height = nextHeight), settled))
+        awaitSibling { assertWidthIsEqualTo(expectedWidth = UNDERSIZED_WIDTH_DP.dp) }
+
+        // Assert
+        composeRule.onNodeWithTag(testTag = SHOWN_TAG)
+            .assertHeightIsEqualTo(expectedHeight = UPDATED_SHOWN_HEIGHT_DP.dp)
+        composeRule.onNodeWithTag(testTag = SIBLING_TAG)
+            .assertTopPositionInRootIsEqualTo(expectedTop = UPDATED_SHOWN_HEIGHT_DP.dp)
+        assertEquals(expected = listOf(SMALL_ID), actual = sizes.map(Measurement::id))
+    }
+
+    private fun awaitSibling(assertion: SemanticsNodeInteraction.() -> Unit) {
+        composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNodeWithTag(testTag = SIBLING_TAG).assertion() }.isSuccess
+        }
     }
 
     private fun waitForReport(connection: FakeConnection, revision: Long) {
