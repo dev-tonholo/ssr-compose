@@ -28,7 +28,7 @@ class ScreenProblemMessageDefaultColorsTest {
     @Test
     fun given_explicit_colors__when_colors_are_built__then_they_are_returned_unchanged() {
         // Arrange
-        composeRule.setContent { ColorsProbe(containerColor = GIVEN_CONTAINER, contentColor = GIVEN_CONTENT) }
+        composeRule.setContent { RecordColorsEffect(containerColor = GIVEN_CONTAINER, contentColor = GIVEN_CONTENT) }
 
         // Act
         composeRule.waitForIdle()
@@ -46,7 +46,7 @@ class ScreenProblemMessageDefaultColorsTest {
         var nightMode by mutableIntStateOf(value = Configuration.UI_MODE_NIGHT_NO)
         composeRule.setContent {
             InSystemTheme(nightMode = nightMode) {
-                ColorsProbe(containerColor = GIVEN_CONTAINER, contentColor = GIVEN_CONTENT)
+                RecordColorsEffect(containerColor = GIVEN_CONTAINER, contentColor = GIVEN_CONTENT)
             }
         }
 
@@ -64,7 +64,7 @@ class ScreenProblemMessageDefaultColorsTest {
         var nightMode by mutableIntStateOf(value = Configuration.UI_MODE_NIGHT_NO)
         composeRule.setContent {
             InSystemTheme(nightMode = nightMode) {
-                ColorsProbe(containerColor = Color.Unspecified, contentColor = GIVEN_CONTENT)
+                RecordColorsEffect(containerColor = Color.Unspecified, contentColor = GIVEN_CONTENT)
             }
         }
 
@@ -78,7 +78,7 @@ class ScreenProblemMessageDefaultColorsTest {
     }
 
     @Composable
-    private fun ColorsProbe(containerColor: Color, contentColor: Color) {
+    private fun RecordColorsEffect(containerColor: Color, contentColor: Color) {
         val colors = ScreenProblemMessageDefaults.colors(containerColor = containerColor, contentColor = contentColor)
         SideEffect {
             compositions++

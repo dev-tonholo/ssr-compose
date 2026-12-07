@@ -28,11 +28,10 @@ internal class RecordingCollector(
     private var frameTimeNanos = 0L
     val batches = mutableListOf<ReportedBatch>()
     val collector = MeasureCollector(
-        revision = RECORDED_REVISION,
         document = documentOf(*nodes.toTypedArray()),
         density = Density(density = density),
-        sizes = sizes,
-        send = { revision, measured -> batches += ReportedBatch(revision = revision, components = measured) },
+        sources = MeasureSources(shown = sizes),
+        send = { measured -> batches += ReportedBatch(revision = RECORDED_REVISION, components = measured) },
     )
     val isAwaitingFrame: Boolean get() = clock.hasAwaiters
 

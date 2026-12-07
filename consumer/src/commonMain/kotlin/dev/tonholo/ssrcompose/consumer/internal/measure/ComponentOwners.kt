@@ -28,24 +28,29 @@ internal class ComponentOwners(
     /** A latest component and the context for its off-screen copy. */
     data class OffScreenComponent(val node: DocumentNode.Component, val placement: Placement)
 
-    private val shownInputs = shown?.root?.depthFirst { it.drawnChildrenWithSlots }
+    private val shownComponents = shown?.root?.depthFirst { it.drawnChildrenWithSlots }
         ?.filterIsInstance<DocumentNode.Component>()
         ?.filter { it.id in shownComponentIds }
-        ?.associate { it.id to it.input(toPixels = toPixels) }
+        ?.associateBy { it.id }
         .orEmpty()
 
     private val shownOwners = mutableSetOf<Int>()
     val offScreenComponents = collectOffScreen(root = latest.root, toPixels = toPixels)
 
+    /** The node measured on the shown screen, when that tree owns [id]. */
+    fun shownNode(id: Int) = shownComponents[id]?.takeIf { id in shownOwners }
+
     fun ownerOf(id: Int) = if (id in shownOwners) Tree.Shown else Tree.OffScreen
 
     private fun collectOffScreen(root: DocumentNode, toPixels: (Float) -> Int) = buildList {
+        val shownInputs = shownComponents.mapValues { (_, node) -> node.input(toPixels = toPixels) }
         val pending = ArrayDeque<Visit>()
         pending.addLast(element = Visit(node = root, placement = Placement.Root))
         while (pending.isNotEmpty()) {
             val (node, placement) = pending.removeLast()
             when (node) {
-                is DocumentNode.Component if shownInputs[node.id] == node.input(toPixels = toPixels) -> {
+                is DocumentNode.Component if shownInputs[node.id] == node.input(toPixels = toPixels) &&
+                    !node.requestsFreshSlotSpace(shown = shownComponents[node.id]) -> {
                     shownOwners.add(element = node.id)
                     pending.addSlotChildren(node = node, ownedByShown = true)
                 }
@@ -76,6 +81,9 @@ internal class ComponentOwners(
 
     private data class Visit(val node: DocumentNode, val placement: Placement)
 }
+
+private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?) =
+    !measured && shown?.slots?.any { (name, slot) -> slot.space != null && slots[name]?.space == null } == true
 
 private fun DocumentNode.Component.input(toPixels: (Float) -> Int) = ComponentInput(
     call = toComponentCall(),

@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
+import dev.tonholo.ssrcompose.consumer.ScreenContent
+import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
@@ -54,7 +56,7 @@ private const val PARENT_CONSTRAINT_PX = 500
 
 class MeasuringDocumentTest {
     @Test
-    fun `given a measurable pending document, when MeasuringDocument composes, then top-level components compose`() {
+    fun `given a measurable pending document, when the pending tree composes, then top-level components compose`() {
         // Arrange
         val composed = mutableListOf<String>()
         val unreadableRevisions = mutableListOf<Long>()
@@ -74,11 +76,11 @@ class MeasuringDocumentTest {
         composeOnce {
             InHeadlessUi {
                 CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                    MeasuringDocument(
+                    ScreenContent(
+                        shown = null,
                         pending = pending,
-                        bindings = bindings,
-                        fonts = DocumentFonts { null },
-                        onUnreadable = { revision -> unreadableRevisions += revision },
+                        components = AppComponents(bindings = bindings, fonts = DocumentFonts { null }),
+                        reports = ScreenReports(onUnreadable = { revision -> unreadableRevisions += revision }),
                     )
                 }
             }
@@ -90,7 +92,7 @@ class MeasuringDocumentTest {
     }
 
     @Test
-    fun `given an unmeasurable pending document, when MeasuringDocument composes, then unreadable is reported`() {
+    fun `given an unmeasurable pending document, when the pending tree composes, then unreadable is reported`() {
         // Arrange
         val composed = mutableListOf<String>()
         val unreadableRevisions = mutableListOf<Long>()
@@ -103,11 +105,11 @@ class MeasuringDocumentTest {
             content = {
                 InHeadlessUi {
                     CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                        MeasuringDocument(
+                        ScreenContent(
+                            shown = null,
                             pending = pending,
-                            bindings = bindings,
-                            fonts = DocumentFonts { null },
-                            onUnreadable = { revision -> unreadableRevisions += revision },
+                            components = AppComponents(bindings = bindings, fonts = DocumentFonts { null }),
+                            reports = ScreenReports(onUnreadable = { revision -> unreadableRevisions += revision }),
                         )
                     }
                 }
@@ -121,7 +123,7 @@ class MeasuringDocumentTest {
     }
 
     @Test
-    fun `given a pending document with a missing binding, when MeasuringDocument composes, then mismatch reports`() {
+    fun `given a pending document with a missing binding, when the pending tree composes, then mismatch reports`() {
         // Arrange
         val mismatches = mutableListOf<Pair<Long, String>>()
         val pending = PendingDocument(
@@ -133,11 +135,16 @@ class MeasuringDocumentTest {
         composeAndRecompose(
             content = {
                 InHeadlessUi {
-                    MeasuringDocument(
+                    ScreenContent(
+                        shown = null,
                         pending = pending,
-                        bindings = ComponentBindings {},
-                        fonts = DocumentFonts { null },
-                        onMismatch = { revision, component -> mismatches += revision to component },
+                        components = AppComponents(
+                            bindings = ComponentBindings {},
+                            fonts = DocumentFonts { null },
+                        ),
+                        reports = ScreenReports(
+                            onMismatch = { revision, component -> mismatches += revision to component },
+                        ),
                     )
                 }
             },

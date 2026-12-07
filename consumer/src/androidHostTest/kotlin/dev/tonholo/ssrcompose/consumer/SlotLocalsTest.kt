@@ -45,7 +45,7 @@ class SlotLocalsTest {
                 CompositionLocalProvider(LocalSlotValue provides value.value) {
                     if (shown.value) slot()
                 }
-                ReplaySlotLocal(context = host.copy.value?.let(sizes.slotLocals::get)) { replayed = it }
+                ReplaySlotLocalEffect(context = host.copy.value?.let(sizes.slotLocals::get)) { replayed = it }
             }
         }) { recompose ->
             // Act
@@ -79,7 +79,7 @@ class SlotLocalsTest {
                 CompositionLocalProvider(LocalSlotValue provides INITIAL_VALUE) { slot() }
                 CompositionLocalProvider(LocalSlotValue provides UPDATED_VALUE) { slot() }
                 host.copies.keys.forEach { copy ->
-                    ReplaySlotLocal(context = sizes.slotLocals[copy]) { replayed[copy] = it }
+                    ReplaySlotLocalEffect(context = sizes.slotLocals[copy]) { replayed[copy] = it }
                 }
             }
         }) { recompose ->
@@ -105,7 +105,8 @@ class SlotLocalsTest {
         composeAndRecompose(content = {
             InHeadlessUi {
                 CompositionLocalProvider(local provides value.value) { slot() }
-                ReplaySlotLocal(context = host.copies.keys.firstOrNull()?.let(sizes.slotLocals::get), local = local) {
+                val slotLocals = host.copies.keys.firstOrNull()?.let(sizes.slotLocals::get)
+                ReplaySlotLocalEffect(context = slotLocals, local = local) {
                     replayed = it
                 }
             }
@@ -126,7 +127,7 @@ class SlotLocalsTest {
 }
 
 @Composable
-private fun ReplaySlotLocal(
+private fun ReplaySlotLocalEffect(
     context: CompositionLocalContext?,
     local: CompositionLocal<String> = LocalSlotValue,
     onReplayed: (String) -> Unit,

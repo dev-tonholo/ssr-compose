@@ -24,7 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
-private const val REVISION = 4L
 private const val DENSITY = 2f
 private const val NODE_ID = 2
 private const val COMPONENT_NAME = "Card"
@@ -58,11 +57,10 @@ class MeasuredComponentTest {
             val batches = mutableListOf<List<Measurement>>()
             val sizes = MeasuredSizes()
             val collector = MeasureCollector(
-                revision = REVISION,
                 document = documentOf(node),
                 density = Density(density = DENSITY),
-                sizes = sizes,
-                send = { _, components -> batches += components },
+                sources = MeasureSources(shown = sizes),
+                send = { components -> batches += components },
             )
             backgroundScope.launch(context = clock) { collector.collect() }
             runCurrent()
@@ -107,11 +105,10 @@ class MeasuredComponentTest {
         val batches = mutableListOf<List<Measurement>>()
         val sizes = MeasuredSizes()
         val collector = MeasureCollector(
-            revision = REVISION,
             document = documentOf(node),
             density = Density(density = DENSITY),
-            sizes = sizes,
-            send = { _, components -> batches += components },
+            sources = MeasureSources(shown = sizes),
+            send = { components -> batches += components },
         )
         backgroundScope.launch(context = clock) { collector.collect() }
         runCurrent()

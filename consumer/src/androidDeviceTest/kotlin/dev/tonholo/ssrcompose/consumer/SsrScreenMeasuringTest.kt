@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
-import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
+import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.APP
 import dev.tonholo.ssrcompose.consumer.testing.CATALOG_VERSION
@@ -93,11 +93,11 @@ class SsrScreenMeasuringTest {
         // Act
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                MeasuringDocument(
+                ScreenContent(
+                    shown = null,
                     pending = pending,
-                    bindings = bindings,
-                    fonts = rememberBundledFonts(),
-                    onReport = { _, components -> reported += components },
+                    components = AppComponents(bindings = bindings, fonts = rememberBundledFonts()),
+                    reports = ScreenReports(onReport = { _, components -> reported += components }),
                 )
             }
         }
@@ -130,7 +130,12 @@ class SsrScreenMeasuringTest {
 
         // Act
         composeRule.setContent {
-            MeasuringDocument(pending = pending, bindings = bindings, fonts = rememberBundledFonts())
+            ScreenContent(
+                shown = null,
+                pending = pending,
+                components = AppComponents(bindings = bindings, fonts = rememberBundledFonts()),
+                reports = ScreenReports(),
+            )
         }
         composeRule.waitForIdle()
 

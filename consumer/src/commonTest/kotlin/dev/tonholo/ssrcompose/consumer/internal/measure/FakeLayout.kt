@@ -15,7 +15,11 @@ internal class FakeMeasureScope(density: Float) : MeasureScope, Density by Densi
     override val layoutDirection: LayoutDirection = LayoutDirection.Ltr
 }
 
-internal class FakePlaceable(width: Int, height: Int) : Placeable() {
+internal class FakePlaceable(
+    width: Int,
+    height: Int,
+    private val onPlaced: () -> Unit = {},
+) : Placeable() {
     var placedAt: IntOffset? = null
         private set
 
@@ -27,6 +31,7 @@ internal class FakePlaceable(width: Int, height: Int) : Placeable() {
 
     override fun placeAt(position: IntOffset, zIndex: Float, layerBlock: (GraphicsLayerScope.() -> Unit)?) {
         placedAt = position
+        onPlaced()
     }
 }
 

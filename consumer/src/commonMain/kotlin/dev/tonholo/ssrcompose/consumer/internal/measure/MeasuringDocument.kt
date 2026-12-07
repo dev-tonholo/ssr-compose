@@ -13,14 +13,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
-import dev.tonholo.ssrcompose.consumer.ComponentBindings
-import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
-import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
-import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
-import dev.tonholo.ssrcompose.consumer.internal.screen.drawnChildren
-import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
-import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlinx.coroutines.flow.filterNotNull
@@ -42,11 +35,10 @@ internal fun rememberDocumentCollector(
     val latestOnReport by rememberUpdatedState(newValue = onReport)
     val collector = remember(revision, document, sizes, density) {
         MeasureCollector(
-            revision = revision,
             document = document,
             density = density,
-            sizes = sizes,
-            send = { reportRevision, batch -> latestOnReport(reportRevision, batch) },
+            sources = MeasureSources(shown = sizes),
+            send = { batch -> latestOnReport(revision, batch) },
         )
     }
     LaunchedEffect(collector, enabled) { if (enabled) collector.collect() }
@@ -76,57 +68,46 @@ internal val offScreenMeasuringPolicy: MeasurePolicy = MeasurePolicy { measurabl
     layout(width = 0, height = 0) {}
 }
 
-/**
- * Measures [pending]'s top-level components off-screen without placing anything or exposing semantics.
- * Reports [onUnreadable] instead when the document cannot be measured at the current density.
- */
+/** Measures the off-screen owners without placing their content. */
 @Composable
 internal fun MeasuringDocument(
-    pending: PendingDocument,
-    bindings: ComponentBindings,
-    fonts: DocumentFonts,
-    onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
-    onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
-    onUnreadable: (revision: Long) -> Unit = {},
+    owners: ComponentOwners,
+    tree: MeasuredTree,
+    shownSizes: MeasuredSizes,
+    modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
-    val measurable = remember(pending.document, density) { pending.document.isMeasurableAt(density = density) }
-    if (!measurable) {
-        val latestOnUnreadable by rememberUpdatedState(newValue = onUnreadable)
-        LaunchedEffect(pending) { latestOnUnreadable(pending.revision) }
-        return
-    }
-    val sizes = remember { MeasuredSizes() }
-    rememberDocumentCollector(
-        revision = pending.revision,
-        document = pending.document,
-        sizes = sizes,
-        enabled = true,
-        onReport = onReport,
+    Layout(
+        content = {
+            owners.offScreenComponents.forEach { component ->
+                key(component.node.id) {
+                    when (val placement = component.placement) {
+                        ComponentOwners.Placement.Root -> tree.Component(node = component.node)
+                        is ComponentOwners.Placement.OffScreenParent -> Unit
+                        is ComponentOwners.Placement.ShownSlot -> {
+                            WithShownSlotLocals(placement = placement, owners = owners, shownSizes = shownSizes) {
+                                tree.Component(node = component.node)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        modifier = modifier.clearAndSetSemantics {},
+        measurePolicy = offScreenMeasuringPolicy,
     )
-    val problems = rememberPlacedProblems(
-        revision = pending.revision,
-        document = pending.document,
-        onMismatch = onMismatch,
-    )
-    val components = remember(pending.document) {
-        pending.document.root.depthFirst { node -> node.drawnChildren }
-            .filterIsInstance<DocumentNode.Component>()
-            .toList()
-    }
-    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
-    OffScreenMeasuringLayout(components = components, tree = tree)
 }
 
 @Composable
-private fun OffScreenMeasuringLayout(components: List<DocumentNode.Component>, tree: MeasuredTree) {
-    Layout(
-        content = {
-            components.forEach { node ->
-                key(node.id) { tree.Component(node = node) }
-            }
-        },
-        modifier = Modifier.clearAndSetSemantics {},
-        measurePolicy = offScreenMeasuringPolicy,
-    )
+private fun WithShownSlotLocals(
+    placement: ComponentOwners.Placement.ShownSlot,
+    owners: ComponentOwners,
+    shownSizes: MeasuredSizes,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val space = owners.shownNode(id = placement.componentId)?.slots?.get(key = placement.name)?.space
+    val context = shownSizes.localsOf(componentId = placement.componentId, slot = placement.name) { constraints ->
+        space != null && constraints.matchesInPx(space = space, density = density)
+    }
+    if (context != null) WithSlotLocals(context = context, content = content)
 }

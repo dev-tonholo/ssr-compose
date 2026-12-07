@@ -55,7 +55,7 @@ class SlotLocalsProbeTest {
                     ProbeText { densityOneDefaultStyleSize = it }
                 }
                 CompositionLocalProvider(LocalDensity provides SlotDensity, LocalProbeTextStyle provides style.value) {
-                    CaptureSlotLocals(onCaptured = { captured.value = it })
+                    CaptureSlotLocalsEffect(onCaptured = { captured.value = it })
                     ProbeText { shown = it }
                 }
                 ReplaySlotLocals(context = captured.value) { replayed = it }
@@ -85,7 +85,7 @@ private fun ReplaySlotLocals(context: CompositionLocalContext?, onMeasured: (Int
 }
 
 @Composable
-private fun CaptureSlotLocals(onCaptured: (CompositionLocalContext) -> Unit) {
+private fun CaptureSlotLocalsEffect(onCaptured: (CompositionLocalContext) -> Unit) {
     val context = currentCompositionLocalContext
     SideEffect { onCaptured(context) }
 }
