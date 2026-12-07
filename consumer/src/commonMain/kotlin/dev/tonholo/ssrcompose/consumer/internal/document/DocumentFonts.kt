@@ -17,3 +17,6 @@ internal fun interface DocumentFonts {
 /** The fonts the library carries itself: the bundled Roboto, for text that names no family. */
 @Composable
 internal expect fun rememberBundledFonts(): DocumentFonts
+
+/** Resolves the bundled family for text whose style has no family name. */
+internal fun bundledRobotoFonts(family: FontFamily) = DocumentFonts { name -> family.takeIf { name == null } }

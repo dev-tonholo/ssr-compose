@@ -11,6 +11,8 @@ val bundledFontsAssetFolder = "ssrcompose/fonts"
 val bundledRobotoFiles = listOf("Roboto-Regular.ttf", "Roboto-Medium.ttf", "Roboto-Bold.ttf", "Roboto-Italic.ttf")
 
 kotlin {
+    jvm()
+
     compilerOptions {
         optIn.add("dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi")
     }
@@ -32,6 +34,13 @@ kotlin {
         compileOnly(libs.compose.ui.tooling.preview)
     }
 
+    sourceSets.jvmTest.dependencies {
+        runtimeOnly(libs.kotlinx.coroutines.swing)
+        runtimeOnly(libs.skiko.runtime.macos.arm64)
+        runtimeOnly(libs.skiko.runtime.macos.x64)
+        runtimeOnly(libs.skiko.runtime.linux.x64)
+    }
+
     val sharedTestSources = "src/sharedTest/kotlin"
     sourceSets.commonTest {
         kotlin.srcDir(sharedTestSources)
@@ -49,6 +58,10 @@ kotlin {
     }
 }
 
+tasks.named<Test>("jvmTest") {
+    systemProperty("java.awt.headless", true)
+}
+
 val bundledFonts = configurations.create("bundledFonts") {
     isCanBeConsumed = false
     isTransitive = false
@@ -57,6 +70,7 @@ val bundledFonts = configurations.create("bundledFonts") {
 dependencies {
     androidRuntimeClasspath(libs.compose.ui.tooling)
     bundledFonts(libs.roboto.fonts)
+    "jvmMainImplementation"(libs.roboto.fonts) { isTransitive = false }
 }
 
 /** Copies [fontFiles] out of the font jars in [fontJars] into [assets], under [assetFolder]. */

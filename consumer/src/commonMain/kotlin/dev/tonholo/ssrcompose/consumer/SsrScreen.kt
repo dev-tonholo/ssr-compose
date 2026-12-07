@@ -39,6 +39,7 @@ import kotlinx.coroutines.withContext
 /**
  * Connects to the producer, opens the server screen called [screen] and shows what the server renders for it.
  * [bindings] draws the app's own composables that the server placed.
+ * On JVM desktop the caller needs a [Dispatchers.Main] provider such as `kotlinx-coroutines-swing`.
  *
  * @param catalogVersion the catalog version this build of the app holds.
  * @param connection opens a new connection for this screen alone. It is called again when the app is introduced again
