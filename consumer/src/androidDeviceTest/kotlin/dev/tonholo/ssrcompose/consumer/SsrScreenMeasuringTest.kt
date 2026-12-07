@@ -3,7 +3,9 @@ package dev.tonholo.ssrcompose.consumer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +38,9 @@ import dev.tonholo.ssrcompose.consumer.testing.awaitOpenedScreen
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.reportsFor
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,6 +52,7 @@ private const val SHOWN_REVISION = 1L
 private const val DENSITY = 2f
 private const val LARGE_ID = 2
 private const val SMALL_ID = 3
+private const val SLOT_CONTENT_ID = 4
 private const val LARGE_COMPONENT = "LargeBox"
 private const val SMALL_COMPONENT = "SmallBox"
 private const val SHOWN_COMPONENT = "ShownBox"
@@ -65,6 +70,8 @@ private const val OFF_SCREEN_TAG = "off-screen-node"
 private const val DIALOG_COMPONENT = "DialogHost"
 private const val DIALOG_TEXT = "Pending dialog"
 private const val SHOWN_TAG = "shown-node"
+private const val PANEL_SLOT = "content"
+private const val EXPANDED_TAG = "expanded"
 private const val SIBLING_TAG = "sibling-node"
 
 class SsrScreenMeasuringTest {
@@ -321,6 +328,80 @@ class SsrScreenMeasuringTest {
         assertEquals(expected = listOf(SMALL_ID), actual = sizes.map(Measurement::id))
     }
 
+    @Test
+    fun given_an_expanded_panel__when_slot_content_changes__then_it_stays_expanded_and_settles() {
+        // Arrange
+        val box = DocumentNode.Box(id = SLOT_CONTENT_ID, x = 0f, y = 0f, width = MIN_WIDTH_DP, height = MIN_HEIGHT_DP)
+        val slot = SlotContent(width = box.width, height = box.height, nodes = listOf(box))
+        val panel = componentNode(id = LARGE_ID, name = SHOWN_COMPONENT).copy(
+            width = MIN_WIDTH_DP,
+            height = INITIAL_SHOWN_HEIGHT_DP,
+            slots = mapOf(PANEL_SLOT to slot),
+            measured = false,
+        )
+        val connection = FakeConnection(document = documentOf(panel))
+        val bindings = ComponentBindings {
+            bind(name = SHOWN_COMPONENT) { scope -> ExpandableSlot(slot = scope.slot(name = PANEL_SLOT)) }
+        }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalStateLedMeasurements provides true) {
+                SsrScreen(
+                    screen = SCREEN,
+                    bindings = bindings,
+                    catalogVersion = CATALOG_VERSION,
+                    connection = { connection },
+                    app = APP,
+                )
+            }
+        }
+        waitForReport(connection = connection, revision = SHOWN_REVISION)
+        val initial = connection.reportsFor(revision = SHOWN_REVISION).flatMap { it.components }.single()
+        val acknowledged = panel.copy(
+            y = MIN_HEIGHT_DP,
+            width = initial.width,
+            height = initial.height,
+            measured = true,
+            slots = mapOf(PANEL_SLOT to slot.copy(space = initial.slots.getValue(key = PANEL_SLOT))),
+        )
+        connection.show(document = documentOf(acknowledged))
+        awaitPanelAt(top = MIN_HEIGHT_DP)
+        composeRule.onNodeWithTag(testTag = SHOWN_TAG).performClick()
+        waitForReport(connection = connection, revision = connection.lastRevision)
+        val expanded = connection.reportsFor(revision = connection.lastRevision).flatMap { it.components }.single()
+
+        // Act
+        val wideSlot = slot.copy(
+            width = MAX_WIDTH_DP,
+            space = expanded.slots.getValue(key = PANEL_SLOT),
+            nodes = listOf(box.copy(width = MAX_WIDTH_DP)),
+        )
+        val changed = acknowledged.copy(
+            y = INITIAL_SHOWN_HEIGHT_DP,
+            measured = false,
+            slots = mapOf(PANEL_SLOT to wideSlot),
+        )
+        connection.show(document = documentOf(changed), pending = true)
+        val pendingRevision = connection.lastRevision
+        waitForReport(connection = connection, revision = pendingRevision)
+        val answer = connection.reportsFor(revision = pendingRevision).flatMap { it.components }.single()
+        connection.show(document = documentOf(changed.copy(measured = true)))
+        awaitPanelAt(top = INITIAL_SHOWN_HEIGHT_DP)
+
+        // Assert
+        assertEquals(expected = expanded, actual = answer)
+        assertTrue(actual = checkNotNull(expanded.slots.getValue(key = PANEL_SLOT).maxWidth) > MIN_WIDTH_DP)
+        composeRule.onNodeWithTag(testTag = EXPANDED_TAG, useUnmergedTree = true).assertExists()
+        assertEquals(expected = 0, actual = countReports(connection = connection, revision = connection.lastRevision))
+    }
+
+    private fun awaitPanelAt(top: Float) {
+        composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
+            runCatching {
+                composeRule.onNodeWithTag(testTag = SHOWN_TAG).assertTopPositionInRootIsEqualTo(expectedTop = top.dp)
+            }.isSuccess
+        }
+    }
+
     private fun awaitSibling(assertion: SemanticsNodeInteraction.() -> Unit) {
         composeRule.waitUntil(timeoutMillis = WAIT_TIMEOUT_MILLIS) {
             runCatching { composeRule.onNodeWithTag(testTag = SIBLING_TAG).assertion() }.isSuccess
@@ -337,4 +418,20 @@ class SsrScreenMeasuringTest {
         connection.sentMessages.count { message ->
             message is ConsumerMessage.ComponentMeasured && message.revision == revision
         }
+}
+
+@Composable
+private fun ExpandableSlot(slot: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    var expanded by remember { mutableStateOf(value = false) }
+    val width = if (expanded) MAX_WIDTH_DP else MIN_WIDTH_DP
+    Box(
+        modifier = modifier.size(width = MIN_WIDTH_DP.dp, height = INITIAL_SHOWN_HEIGHT_DP.dp)
+            .testTag(tag = SHOWN_TAG)
+            .clickable { expanded = true },
+    ) {
+        val tag = if (expanded) EXPANDED_TAG else PANEL_SLOT
+        Box(modifier = Modifier.requiredWidth(width = width.dp).testTag(tag = tag)) {
+            slot()
+        }
+    }
 }
