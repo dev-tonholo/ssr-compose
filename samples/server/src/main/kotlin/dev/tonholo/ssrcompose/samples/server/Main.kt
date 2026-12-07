@@ -1,0 +1,34 @@
+package dev.tonholo.ssrcompose.samples.server
+
+import dev.tonholo.ssrcompose.producer.Producer
+import dev.tonholo.ssrcompose.producer.ProducerLimits
+import dev.tonholo.ssrcompose.samples.server.bridge.v1.CATALOG_VERSION
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
+
+private const val HOST = "127.0.0.1"
+private const val PORT = 8788
+private const val HOME = "home"
+
+fun main() {
+    val limits = ProducerLimits()
+    val producer = Producer {
+        this.limits = limits
+        catalog(version = CATALOG_VERSION) {
+            screen(name = HOME) { HomeScreenV1() }
+        }
+    }
+    embeddedServer(factory = Netty, host = HOST, port = PORT) {
+        install(WebSockets) { maxFrameSize = limits.documentBytes.toLong() }
+        printProducerEvents(producer = producer)
+        routing {
+            webSocket(path = "/") {
+                WebSocketConnection(session = this).use { producer.serve(connection = it) }
+            }
+        }
+    }.start(wait = true)
+}
