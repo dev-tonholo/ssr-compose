@@ -1,7 +1,20 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ssrcompose)
     alias(libs.plugins.detekt)
     application
+}
+
+ssrCompose {
+    producer { }
+}
+
+dependencies {
+    implementation("dev.tonholo.ssrcompose:core")
+    implementation(libs.ktor.server.websockets)
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.websockets)
+    testImplementation(libs.kotlin.test.junit)
 }
 
 kotlin {
