@@ -1,0 +1,92 @@
+package dev.tonholo.ssrcompose.consumer.internal.screen
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.consumer.ScreenRendering
+import dev.tonholo.ssrcompose.consumer.UnreadableReportEffect
+import dev.tonholo.ssrcompose.consumer.internal.measure.ComponentOwners
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureCollector
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
+import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
+import dev.tonholo.ssrcompose.consumer.rememberIsMeasurable
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
+
+/** Checks and measures the latest pending revision while the live screen stays on its shown document. */
+@Composable
+internal fun PendingScreen(
+    pending: PendingDocument,
+    shown: ScreenDocument?,
+    rendering: ScreenRendering,
+    modifier: Modifier = Modifier,
+) {
+    if (!rememberIsMeasurable(document = pending.document)) {
+        UnreadableReportEffect(revision = pending.revision, report = rendering.reports.onUnreadable)
+        return
+    }
+    val sizes = rememberMeasuredSizes()
+    val owners = rememberOwners(shown = shown, latest = pending.document, shownSizes = rendering.shownSizes)
+    PendingReportsEffect(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
+    val problems = rememberPlacedProblems(
+        revision = pending.revision,
+        document = pending.document,
+        onMismatch = rendering.reports.onMismatch,
+    )
+    val latestOwners = rememberUpdatedState(newValue = owners)
+    val owns = { id: Int -> latestOwners.value.value.ownerOf(id = id) == ComponentOwners.Tree.OffScreen }
+    val tree = rememberMeasuredTree(components = rendering.components, problems = problems, sizes = sizes, owns = owns)
+    MeasuringDocument(owners = owners.value, tree = tree, shownSizes = rendering.shownSizes, modifier = modifier)
+}
+
+@Composable
+private fun rememberOwners(
+    shown: ScreenDocument?,
+    latest: ScreenDocument,
+    shownSizes: MeasuredSizes,
+): State<ComponentOwners> {
+    val density = LocalDensity.current
+    return remember(shown, latest, shownSizes, density) {
+        derivedStateOf {
+            ComponentOwners(
+                shown = shown,
+                latest = latest,
+                shownComponentIds = shownSizes.composedIds,
+                toPixels = { dp -> with(density) { dp.dp.roundToPx() } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PendingReportsEffect(
+    pending: PendingDocument,
+    owners: State<ComponentOwners>,
+    sizes: MeasuredSizes,
+    rendering: ScreenRendering,
+) {
+    val density = LocalDensity.current
+    val report = rememberUpdatedState(newValue = rendering.reports.onReport)
+    val collector = remember(pending, owners, sizes, density) {
+        MeasureCollector(
+            document = pending.document,
+            density = density,
+            sources = MeasureSources(
+                shown = rendering.shownSizes,
+                pending = MeasureSources.PendingMeasurements(sizes = sizes, owners = owners),
+            ),
+            send = { components -> report.value(pending.revision, components) },
+        )
+    }
+    LaunchedEffect(collector) { collector.collect() }
+}

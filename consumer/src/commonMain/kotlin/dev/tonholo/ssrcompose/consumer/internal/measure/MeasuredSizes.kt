@@ -1,33 +1,38 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotSpaceReporter
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 
 /** Latest component sizes, live slot spaces, and composed component ids for one tree. */
-internal class MeasuredSizes : SlotSpaceReporter {
+internal class MeasuredSizes(private val documentDensity: State<Float>? = null) : SlotSpaceReporter {
     private val sizes = HashMap<Int, ComponentSize>()
     private val slotSpaces = LiveSlotSpaces()
     val slotLocals = LiveSlotLocals()
-    private val composedCounts = HashMap<Int, Int>()
+    private val composedCounts = mutableStateMapOf<Int, Int>()
     private val changedIds = LinkedHashSet<Int>()
-    private val changes = Channel<Unit>(capacity = Channel.CONFLATED)
+    private val changed = Channel<Unit>(capacity = Channel.CONFLATED)
+    val changes: ReceiveChannel<Unit> get() = changed
+
+    val composedIds: Set<Int> get() = composedCounts.keys
 
     /** The ids that currently have a recorded size in this tree. */
     val measuredIds: Set<Int>
         get() = sizes.keys.toSet()
 
-    /** Waits until there are pending component changes. */
-    suspend fun awaitChange() {
-        if (changedIds.isEmpty()) changes.receive()
-    }
-
     /** Returns and clears the pending component ids in order of first change. */
     fun takeChangedIds(): List<Int> {
-        changes.tryReceive()
+        changed.tryReceive()
         return changedIds.toList().also { changedIds.clear() }
     }
 
@@ -42,13 +47,14 @@ internal class MeasuredSizes : SlotSpaceReporter {
         if (count <= 1) {
             composedCounts.remove(key = id)
             sizes.remove(key = id)
+            notifyChanged(id = id)
         } else {
             composedCounts[id] = count - 1
         }
     }
 
     /** Returns whether component [id] is currently composed in this tree. */
-    fun isComposed(id: Int): Boolean = (composedCounts[id] ?: 0) > 0
+    fun isComposed(id: Int): Boolean = id in composedIds
 
     /** Returns the latest pixel size measured at [density] for the content of [node], or null if none. */
     fun sizeOf(node: DocumentNode.Component, density: Float): IntSize? {
@@ -64,9 +70,13 @@ internal class MeasuredSizes : SlotSpaceReporter {
         isDocumentSpace: (slot: String, space: Constraints) -> Boolean,
     ): Map<String, Constraints> = slotSpaces.spacesOf(componentId = componentId, isDocumentSpace = isDocumentSpace)
 
+    /** The locals of the live slot copy whose reported space takes precedence. */
+    fun localsOf(componentId: Int, slot: String, matches: (Constraints) -> Boolean) =
+        slotSpaces.copyOf(componentId = componentId, slot = slot, matches = matches)?.let(slotLocals::get)
+
     /** Records that [node] measured [size] in pixels at [density]. */
     fun componentMeasured(node: DocumentNode.Component, size: IntSize, density: Float) {
-        sizes[node.id] = ComponentSize(node = node, size = size, density = density)
+        sizes[node.id] = ComponentSize(node = node, size = size, density = documentDensity?.value ?: density)
         notifyChanged(id = node.id)
     }
 
@@ -83,8 +93,15 @@ internal class MeasuredSizes : SlotSpaceReporter {
 
     private fun notifyChanged(id: Int) {
         changedIds.add(element = id)
-        changes.trySend(element = Unit)
+        changed.trySend(element = Unit)
     }
+}
+
+/** Keeps sizes in pixels for the tree's document density, including measures in slot locals. */
+@Composable
+internal fun rememberMeasuredSizes(): MeasuredSizes {
+    val density = rememberUpdatedState(newValue = LocalDensity.current.density)
+    return remember { MeasuredSizes(documentDensity = density) }
 }
 
 private data class ComponentSize(val node: DocumentNode.Component, val size: IntSize, val density: Float)

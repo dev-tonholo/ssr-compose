@@ -14,29 +14,27 @@ import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 
 /**
- * Collects component sizes and slot spaces measured in [sizes] and sends the components that differ, once per frame,
- * for [revision].
+ * Sends the sizes and slot spaces that differ from the document, once per frame.
  */
 internal class MeasureCollector(
-    private val revision: Long,
     document: ScreenDocument,
     private val density: Density,
-    private val sizes: MeasuredSizes,
-    private val send: (revision: Long, components: List<Measurement>) -> Unit,
+    private val sources: MeasureSources,
+    private val send: (List<Measurement>) -> Unit,
 ) {
     private val componentsById: Map<Int, DocumentNode.Component> = indexComponents(document = document)
     private val lastSent = HashMap<Int, Measurement>()
 
     /** Waits for measurements, then flushes differing components at the start of the next frame. */
     suspend fun collect(): Nothing {
-        var replayIds = sizes.measuredIds.filter { id ->
+        var replayIds = sources.replayIds().filter { id ->
             val node = componentsById[id]
-            node != null && sizes.sizeOf(node = node, density = density.density) != null
+            node != null && sources.measurementOf(node = node, density = density.density) != null
         }
         while (true) {
-            if (replayIds.isEmpty()) sizes.awaitChange()
+            if (replayIds.isEmpty()) sources.awaitChange()
             withFrameNanos { }
-            val changedIds = sizes.takeChangedIds()
+            val changedIds = sources.takeChangedIds()
             val ids = if (replayIds.isEmpty()) changedIds else replayIds.union(other = changedIds)
             replayIds = emptyList()
             flush(ids = ids)
@@ -46,17 +44,17 @@ internal class MeasureCollector(
     private fun flush(ids: Collection<Int>) {
         if (ids.isEmpty()) return
         val batch = ids.mapNotNull(transform = ::changedMeasurement)
-        if (batch.isNotEmpty()) send(revision, batch)
+        if (batch.isNotEmpty()) send(batch)
     }
 
     private fun changedMeasurement(id: Int): Measurement? {
         val node = componentsById[id]
-        val size = node?.let { sizes.sizeOf(node = it, density = density.density) } ?: return null
-        val slots = sizes.spacesOf(componentId = id) { slot, constraints ->
+        val measured = node?.let { sources.measurementOf(node = it, density = density.density) } ?: return null
+        val slots = measured.source.spacesOf(componentId = id) { slot, constraints ->
             val documentSpace = node.slots[slot]?.space
             documentSpace != null && constraints.matchesInPx(space = documentSpace, density = density)
         }
-        return recordIfChanged(node = node, size = size, slots = slots)
+        return recordIfChanged(node = node, size = measured.size, slots = slots)
     }
 
     private fun recordIfChanged(
@@ -156,7 +154,7 @@ private fun differsInSlotSpaces(
     }
 }
 
-private fun Constraints.matchesInPx(space: SlotSpace, density: Density): Boolean {
+internal fun Constraints.matchesInPx(space: SlotSpace, density: Density): Boolean {
     val minWidthPx = with(density) { space.minWidth.dp.roundToPx() }
     val minHeightPx = with(density) { space.minHeight.dp.roundToPx() }
     val maxWidthPx = space.maxWidth?.let { max -> with(density) { max.dp.roundToPx() } } ?: Constraints.Infinity

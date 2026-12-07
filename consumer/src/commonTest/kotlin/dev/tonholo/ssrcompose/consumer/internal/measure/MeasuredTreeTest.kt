@@ -7,7 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
-import dev.tonholo.ssrcompose.consumer.MeasurableScreen
+import dev.tonholo.ssrcompose.consumer.ScreenContent
+import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotHost
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
@@ -43,7 +44,7 @@ private fun cardNode(text: String): DocumentNode.Component = componentNode(id = 
 
 class MeasuredTreeTest {
     @Test
-    fun `given two shown revisions, when MeasurableScreen recomposes, then MeasuredTree is the same object`() {
+    fun `given two shown revisions, when the shown screen recomposes, then MeasuredTree is the same object`() {
         // Arrange
         val observedHosts = mutableListOf<SlotHost>()
         val bindings = ComponentBindings {
@@ -52,7 +53,8 @@ class MeasuredTreeTest {
                 scope.text(name = TITLE)
             }
         }
-        val fonts = DocumentFonts { null }
+        val components = AppComponents(bindings = bindings, fonts = DocumentFonts { null })
+        val reports = ScreenReports()
         var shown by mutableStateOf(
             value = SessionState.Showing(revision = FIRST_REVISION, document = documentOf(cardNode(text = FIRST_TEXT))),
         )
@@ -62,12 +64,7 @@ class MeasuredTreeTest {
             content = {
                 InHeadlessUi {
                     CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                        MeasurableScreen(
-                            shown = shown,
-                            hasPending = false,
-                            bindings = bindings,
-                            fonts = fonts,
-                        )
+                        ScreenContent(shown = shown, pending = null, components = components, reports = reports)
                     }
                 }
             },
@@ -94,7 +91,8 @@ class MeasuredTreeTest {
             bind(name = BADGE) {}
         }
         val shown = SessionState.Showing(revision = FIRST_REVISION, document = documentOf(cardNode(text = FIRST_TEXT)))
-        val fonts = DocumentFonts { null }
+        val components = AppComponents(bindings = bindings, fonts = DocumentFonts { null })
+        val reports = ScreenReports()
         var pending by mutableStateOf<PendingDocument?>(value = null)
 
         // Act
@@ -102,19 +100,7 @@ class MeasuredTreeTest {
             content = {
                 InHeadlessUi {
                     CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                        MeasurableScreen(
-                            shown = shown,
-                            hasPending = pending != null,
-                            bindings = bindings,
-                            fonts = fonts,
-                        )
-                        pending?.let { current ->
-                            MeasuringDocument(
-                                pending = current,
-                                bindings = bindings,
-                                fonts = fonts,
-                            )
-                        }
+                        ScreenContent(shown = shown, pending = pending, components = components, reports = reports)
                     }
                 }
             },

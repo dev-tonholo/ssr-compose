@@ -12,22 +12,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
-import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
+import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
-import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
+import dev.tonholo.ssrcompose.consumer.internal.screen.PendingScreen
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
+import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
-import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -76,31 +77,59 @@ public fun SsrScreen(
     val state by session.state.collectAsState()
     val pending by session.pendingDocument.collectAsState()
     val fonts = rememberBundledFonts()
+    val components = remember(bindings, fonts) { AppComponents(bindings = bindings, fonts = fonts) }
+    val reports = remember(session) {
+        ScreenReports(
+            onReport = session::reportMeasurements,
+            onMismatch = session::reportMismatch,
+            onUnreadable = session::reportUnreadable,
+        )
+    }
 
+    val current = state
+    ScreenContent(
+        shown = current as? SessionState.Showing,
+        pending = pending,
+        components = components,
+        reports = reports,
+        modifier = modifier,
+    ) {
+        if (current is SessionState.Problem) unavailable(current.problem, session::retry)
+    }
+}
+
+/** Reports from either rendering tree to the screen's session. */
+internal class ScreenReports(
+    val onReport: (Long, List<Measurement>) -> Unit = { _, _ -> },
+    val onMismatch: (Long, String) -> Unit = { _, _ -> },
+    val onUnreadable: (Long) -> Unit = {},
+)
+
+/** Shared rendering inputs and the measurements of the live screen. */
+internal class ScreenRendering(
+    val components: AppComponents,
+    val reports: ScreenReports,
+    val shownSizes: MeasuredSizes,
+)
+
+/** Hosts the live screen and the off-screen measuring tree. */
+@Composable
+internal fun ScreenContent(
+    shown: SessionState.Showing?,
+    pending: PendingDocument?,
+    components: AppComponents,
+    reports: ScreenReports,
+    modifier: Modifier = Modifier,
+    unavailable: @Composable () -> Unit = {},
+) {
+    val sizes = rememberMeasuredSizes()
+    val rendering = remember(components, reports, sizes) {
+        ScreenRendering(components = components, reports = reports, shownSizes = sizes)
+    }
     Box(modifier = modifier) {
-        when (val current = state) {
-            SessionState.Connecting -> Unit
-            is SessionState.Problem -> unavailable(current.problem, session::retry)
-            is SessionState.Showing -> ShownScreen(
-                shown = current,
-                hasPending = pending != null,
-                bindings = bindings,
-                fonts = fonts,
-                onReport = session::reportMeasurements,
-                onMismatch = session::reportMismatch,
-                onUnreadable = session::reportUnreadable,
-            )
-        }
-        pending?.let { currentPending ->
-            MeasuringDocument(
-                pending = currentPending,
-                bindings = bindings,
-                fonts = fonts,
-                onReport = session::reportMeasurements,
-                onMismatch = session::reportMismatch,
-                onUnreadable = session::reportUnreadable,
-            )
-        }
+        unavailable()
+        if (shown != null) ShownScreen(shown = shown, hasPending = pending != null, rendering = rendering)
+        if (pending != null) PendingScreen(pending = pending, shown = shown?.document, rendering = rendering)
     }
 }
 
@@ -108,67 +137,51 @@ public fun SsrScreen(
 private fun ShownScreen(
     shown: SessionState.Showing,
     hasPending: Boolean,
-    bindings: ComponentBindings,
-    fonts: DocumentFonts,
+    rendering: ScreenRendering,
     modifier: Modifier = Modifier,
-    onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
-    onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
-    onUnreadable: (revision: Long) -> Unit = {},
 ) {
-    val density = LocalDensity.current
-    val measurable = remember(shown.document, density) { shown.document.isMeasurableAt(density = density) }
-    if (measurable) {
-        MeasurableScreen(
-            shown = shown,
-            hasPending = hasPending,
-            bindings = bindings,
-            fonts = fonts,
-            onReport = onReport,
-            onMismatch = onMismatch,
-            modifier = modifier,
-        )
-    } else {
-        val latestOnUnreadable by rememberUpdatedState(newValue = onUnreadable)
-        LaunchedEffect(shown) { latestOnUnreadable(shown.revision) }
+    if (!rememberIsMeasurable(document = shown.document)) {
+        UnreadableReportEffect(revision = shown.revision, report = rendering.reports.onUnreadable)
+        return
     }
-}
-
-@Composable
-internal fun MeasurableScreen(
-    shown: SessionState.Showing,
-    hasPending: Boolean,
-    bindings: ComponentBindings,
-    fonts: DocumentFonts,
-    modifier: Modifier = Modifier,
-    onReport: (revision: Long, components: List<Measurement>) -> Unit = { _, _ -> },
-    onMismatch: (revision: Long, component: String) -> Unit = { _, _ -> },
-) {
-    val sizes = remember { MeasuredSizes() }
     rememberDocumentCollector(
         revision = shown.revision,
         document = shown.document,
-        sizes = sizes,
+        sizes = rendering.shownSizes,
         enabled = !hasPending,
-        onReport = onReport,
+        onReport = rendering.reports.onReport,
     )
     val problems = rememberPlacedProblems(
         revision = shown.revision,
         document = shown.document,
-        onMismatch = onMismatch,
+        onMismatch = rendering.reports.onMismatch,
     )
-    val tree = rememberMeasuredTree(bindings = bindings, problems = problems, sizes = sizes, fonts = fonts)
+    val tree = rememberMeasuredTree(
+        components = rendering.components,
+        problems = problems,
+        sizes = rendering.shownSizes,
+    )
     val placedModifier = remember(modifier, problems, shown.document) {
         modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document)
     }
-    val drawComponent: @Composable (DocumentNode.Component) -> Unit = remember(tree) {
-        { node -> tree.Component(node = node) }
-    }
     DrawnDocument(
         document = shown.document,
-        fonts = fonts,
+        fonts = rendering.components.fonts,
         modifier = placedModifier,
-        component = drawComponent,
+        component = { node -> tree.Component(node = node) },
     )
+}
+
+@Composable
+internal fun rememberIsMeasurable(document: ScreenDocument): Boolean {
+    val density = LocalDensity.current
+    return remember(document, density) { document.isMeasurableAt(density = density) }
+}
+
+@Composable
+internal fun UnreadableReportEffect(revision: Long, report: (Long) -> Unit) {
+    val latest = rememberUpdatedState(newValue = report)
+    LaunchedEffect(revision) { latest.value(revision) }
 }
 
 /** Keeps content with a reported problem off the screen in the frame that composed it. */
