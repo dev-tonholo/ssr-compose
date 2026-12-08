@@ -11,6 +11,7 @@ Comments, writing style and where docs live.
 5. Never start a paragraph or a bullet with a bold label. Use a real heading, or write the sentence so it stands on its own.
 6. Each fact lives in one place. Link to it from other files and do not repeat it.
 7. Use relative links so they work on GitHub and in every editor.
+8. A change that adds, removes or changes a limit a library user can hit updates `docs/limitations.md` in the same pull request, and moves an entry from planned to current when the code lands.
 
 | What | Where |
 |---|---|
@@ -18,6 +19,7 @@ Comments, writing style and where docs live.
 | The rules the project is built by | `.specify/memory/constitution.md` |
 | Feature specs, plans and tasks | `specs/`, written by Spec Kit |
 | Decisions | `docs/adr/` |
+| What the library cannot do today, for people | `docs/limitations.md` |
 | Changes per release | `CHANGELOG.md` |
 | How to contribute and report problems | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` |
 | Instructions for agents | `.ai/` |
