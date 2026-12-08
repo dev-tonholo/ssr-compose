@@ -1,0 +1,181 @@
+# Current limitations
+
+`ssr-compose` is an experimental server-side rendering library for Jetpack Compose. A JVM producer runs your composable logic and sends a positioned document, and an Android or Compose Desktop consumer renders it with your app's own components.
+
+Last reviewed: 2026-12-08.
+
+## How screen refusals work
+
+When the producer cannot provide a screen, it sends `ScreenUnavailable` and the device shows `ScreenProblem.Unavailable`. Look at the producer events to see why: `ProducerEvent.ScreenNotSendable` when the tree or encoded document breaks a send rule, `ProducerEvent.ScreenNotRegistered` when the requested screen is not registered for the session's catalog version, `ProducerEvent.ComponentFromOtherCatalog` when a screen places a component from another catalog version's bridge, and `ProducerEvent.ScreenStopped` when composition or an effect throws. See [ProducerEvent.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/ProducerEvent.kt), [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), and [ScreenProblem.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/ScreenProblem.kt).
+
+## Server text
+
+### Fonts and faces
+
+You cannot omit `fontFamily`, pass `FontFamily.Default`, or use a custom font family in server text. On `main`, the producer accepts only the bundled Roboto family in four faces: weights 400, 500, and 700 upright, and 400 italic. Custom font families are refused even if their font bundle version passes admission.
+
+Workaround: specify the bundled Roboto family and stick to weights 400, 500, 700, or 400 italic. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt), [ADR 0017](adr/0017-app-fonts-travel-in-a-pinned-font-bundle.md), and [ADR 0020](adr/0020-bundle-roboto-as-the-default-font.md).
+
+### Text styles and decorations
+
+You cannot pass an `AnnotatedString` with any `spanStyles` or `paragraphStyles` entry (even one) or any `inlineContent` placeholder ([issue #250](https://github.com/dev-tonholo/ssr-compose/issues/250)).
+
+In `TextStyle`, non-default values for `letterSpacing`, `textDecoration`, `brush`, `shadow`, `baselineShift`, `textIndent`, `background`, `textGeometricTransform`, `drawStyle`, `softWrap = false`, or any `overflow` other than `Clip` or `Ellipsis` are refused. Explicit no-op defaults (such as `TextDecoration.None`, `Shadow.None`, `BaselineShift.None`, `TextIndent.None`, `TextGeometricTransform()`, `Fill`, `Color.Unspecified`, and `TextUnit.Unspecified`) are allowed.
+
+Six `TextStyle` fields are silently dropped from the document today: `lineBreak`, `hyphens`, `localeList`, `fontFeatureSettings`, `textDirection`, and `lineHeightStyle` ([issue #224](https://github.com/dev-tonholo/ssr-compose/issues/224)). Refusing four of them is decided in the [server text design](../specs/001-consumer-catalog-bridge/research.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194), but not yet built.
+
+A `background`, `border`, or scroll modifier directly on a text node is also refused ([issue #213](https://github.com/dev-tonholo/ssr-compose/issues/213)).
+
+Workaround: wrap text in a `Box` for a background, border, or scroll container, and split styled runs into separate `BasicText` calls inside a `Row` or `Column`. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
+
+### Relative text units
+
+You cannot use `em` units for `fontSize` or `lineHeight` in server text ([issue #222](https://github.com/dev-tonholo/ssr-compose/issues/222)).
+
+Workaround: use `sp` units. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
+
+### Text scaling, autoSize, and text input
+
+You cannot send Material `Text`, text from a module built without the `ssr-compose` compiler plugin, `BasicText` with `autoSize`, or text input fields (`TextField` and `BasicTextField`).
+
+Custom text semantics without a `GetTextLayoutResult` action, or where invoking the action fails or returns anything other than a single layout result, are refused. A local `LocalDensity` override is refused when the scaled font size (`density * fontScale * fontSize`) differs from the scene's expected scaled font size beyond `0.01 dp` (box dimensions are not checked, so a density override can change box size without failing this check).
+
+Workaround: use `BasicText` in a module with the compiler plugin applied, avoid `autoSize` and `LocalDensity` overrides on server text, and use an app component for text input. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
+
+### onTextLayout
+
+On `main`, `BasicText` with `onTextLayout` is sent when all other text checks pass, and the callback receives Skia's `TextLayoutResult` rather than Android's.
+
+Refusing `onTextLayout` is decided ([ADR 0038](adr/0038-server-text-refuses-ontextlayout-for-now.md)) but not yet built. Compose has no public API to report the layoutlib text engine's layout back through `TextLayoutResult` without racing other threads in the process.
+
+Workaround: compute line or size-dependent layouts using `BoxWithConstraints` or app components instead of `onTextLayout`. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
+
+### minLines
+
+On `main`, `minLines` is not refused, and expands the text box height on the producer. However, the wire document only carries `maxLines` and the placed box height, with no separate `minLines` field. If the device wraps the text into fewer lines, the box stays at the server's minimum height. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
+
+## Layout, styling, and components
+
+### Images
+
+You cannot render images directly from server composables. Any node with a paint modifier or `Role.Image` semantics is refused.
+
+Workaround: declare an app component in your catalog and render the image on the consumer side. See [ScreenReader.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScreenReader.kt).
+
+### Brushes, shapes, and decorations
+
+You cannot use gradient or non-solid `Brush` values for `background` or `border`, shapes other than `RectangleShape` or `RoundedCornerShape`, or place `background` and `border` on different boxes or with different shapes on the same node.
+
+Workaround: use solid `Color` values with `RectangleShape` or `RoundedCornerShape`, and keep `background` and `border` on the same `Box` with the same shape. See [DecorationReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/DecorationReading.kt).
+
+### Graphics layers and transforms
+
+You cannot use `Modifier.shadow` or `Modifier.graphicsLayer` when it scales, rotates, translates, fades, clips, or uses a lambda block, nor custom layouts that apply non-translation transforms. Alpha or clip changes inside a custom layout's `placeWithLayer` are silently ignored if they do not change the transform matrix.
+
+Workaround: keep visual effects inside app components. See [LayerReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/LayerReading.kt).
+
+### Scroll containers and lazy lists
+
+You cannot use `LazyColumn` or `LazyRow`, attach more than one scroll modifier to a single node, or put a `background` or `border` directly on a scroll container.
+
+Workaround: use `Column` or `Row` with `verticalScroll` or `horizontalScroll`, and wrap the scroll container in a `Box` for a background or border. See [ScrollReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScrollReading.kt).
+
+### Dialogs and popups
+
+You cannot open a `Dialog` or `Popup` from server code because it creates a second window, which the producer refuses.
+
+On the consumer side, a `Dialog` or `Popup` inside an app component binding opens its own window outside the off-screen measuring tree. When a binding read fails, the dialog or popup can briefly show a stand-in value before the problem screen replaces it. In emulator observations ([issue #189](https://github.com/dev-tonholo/ssr-compose/issues/189)), a `Dialog` drew a stand-in value twice and a `Popup` once. See [ScreenReader.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScreenReader.kt).
+
+### App component intrinsic size
+
+You cannot query an app component's intrinsic size from server layouts (for example inside `IntrinsicSize.Min` or `IntrinsicSize.Max`), which the producer refuses ([issue #280](https://github.com/dev-tonholo/ssr-compose/issues/280)).
+
+Workaround: size app components using explicit constraints or let them measure normally without intrinsic queries. See [ComponentGuard.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ComponentGuard.kt).
+
+### Unplaced measured children
+
+A server child that is measured by a custom layout but never placed can still appear in the document ([issue #268](https://github.com/dev-tonholo/ssr-compose/issues/268)). See [ScreenReader.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScreenReader.kt).
+
+### Catalog and bridge limits
+
+The Gradle and compiler plugins enforce structural rules on app components and fail the build when any rule is violated:
+
+- Catalog file size limit: each catalog manifest or part file has a 16 MiB limit (`ssrCompose.catalogFileSizeLimit` in [SsrComposeExtension.kt](../gradle-plugin/src/main/kotlin/dev/tonholo/ssrcompose/gradle/SsrComposeExtension.kt)), though the setting is not wired to any catalog task or reader yet, so changing it has no effect today.
+- Fixed compiler and catalog limits: a single app component can have at most 118 parameters, and a generated bridge class can hold at most 150 functions (composables only mentioned in code also count toward this limit). Component, parameter, and choice list names are limited to 64 characters, callbacks to 4 arguments, and fragment file names to 255 bytes.
+- Bridge package rules: bridge package names are limited to 255 bytes, cannot have `java` as their first segment, cannot contain Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`), and must differ across held catalog versions ignoring case.
+
+See [BridgeLimits.kt](../compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/BridgeLimits.kt) and [CatalogLimits.kt](../catalog-model/src/main/kotlin/dev/tonholo/ssrcompose/catalog/validation/CatalogLimits.kt).
+
+On the consumer, a choice read on an enum with no entries throws `PlacedValueException` even inside `SsrScreen` ([issue #188](https://github.com/dev-tonholo/ssr-compose/issues/188)). If a screen places a component without a binding or a text with an unknown font family, `SsrScreen` displays `ScreenProblem.Mismatch`, but does not report the mismatch back to the producer ([issue #186](https://github.com/dev-tonholo/ssr-compose/issues/186)).
+
+## Screens and sessions
+
+### Component, value, and document size limits
+
+Fixed wire and protocol limits:
+
+- A screen cannot have more than 10,000 app components or more than 10,000 slots given to them. A single measurement message is capped at 10,000 measurements, 10,000 slot spaces, 118 slots per component, and 64-character slot names.
+- Document bounds require finite, non-negative sizes (such as node dimensions, border widths, corner radii, scroll content sizes, component bounds, and slot sizes), positions within 100,000 dp either way, font sizes and line heights up to 1,000, and font weights in 1..1,000. On the consumer, `isMeasurableAt` also checks that Compose can hold every node, scroll content side, component bound, and slot size in pixels at the device density (`ScreenProblem.AnswerUnreadable`).
+- Measurement reports, slot spaces, and viewports cap each side at 100,000 dp (with viewport sides above 0 dp). Documents outside document bounds are refused on the producer (`ProducerEvent.ScreenNotSendable` and `ScreenProblem.Unavailable`) or rejected on the consumer (`ScreenProblem.AnswerUnreadable`). A measurement above 100,000 dp fails decoding instead: the producer ignores the frame, may emit `ProducerEvent.MessageRefused`, and does not send `ScreenUnavailable`.
+- On decode, any JSON frame nested deeper than 128 levels is rejected. The producer reports it through `ProducerEvent.MessageRefused`, and the consumer shows `ScreenProblem.AnswerUnreadable`.
+
+Configurable default:
+
+- By default, an encoded screen frame cannot exceed 8 MiB (`ProducerLimits.documentBytes`). When a document exceeds this limit, the producer closes the open screen, emits `ProducerEvent.ScreenNotSendable`, and sends `ScreenUnavailable` (`ScreenProblem.Unavailable` on the device).
+
+Invalid measurement frames (such as measurements for an unknown component or measurements too large for the layout) are ignored by the producer and reported through `ProducerEvent.MessageRefused`.
+
+See [ProducerLimits.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/ProducerLimits.kt), [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [DocumentChecks.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/internal/DocumentChecks.kt), [MeasureChecks.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/internal/MeasureChecks.kt), [MeasurableDocument.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/MeasurableDocument.kt), and [NestingDepth.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/message/internal/NestingDepth.kt).
+
+### Measuring rounds, rate limits, and ignored messages
+
+Configurable `ProducerLimits` defaults:
+
+- `measuringRounds` defaults to 4 extra measuring rounds beyond component nesting depth (with the 128-level JSON decode limit capping slot nesting at 31 levels). If layout still has not settled after those rounds, the producer sends the latest sizes as not pending, emits `ProducerEvent.LayoutNotSettled`, holds later reports for components that already have a size, and applies them once no report arrives for one second ([ADR 0031](adr/0031-app-components-measured-under-the-producers-constraints.md)).
+- `measurementsPerSecond` defaults to 30 measurement messages per second. Messages beyond that budget are coalesced (keeping only the latest measurement per shown component and only its shown slots) and applied when the next one-second window starts.
+- `callbacksPerSecond` defaults to 100 per second. Today, only unreadable-frame diagnostics (`ProducerEvent.MessageRefused`) use this budget, because `Trigger` messages are ignored.
+
+Fixed consumer batching and ignored messages:
+
+- On the consumer, `ConsumerSession` batches component measurement reports at up to 20 messages per second.
+- On `main`, the producer ignores `Trigger`, `ViewportChanged`, `DeviceChanged`, `FontVersionChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
+
+See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
+
+### Viewport
+
+On `main`, `ConsumerSession` sends the full window size in `OpenScreen` rather than the actual layout constraints given to `SsrScreen`, and does not send `ViewportChanged` when `SsrScreen`'s space changes ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)). See [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
+
+### Reconnects and connection ownership
+
+When `SsrScreen` shows `ScreenProblem.Unavailable` or `ScreenProblem.Mismatch`, invoking `retry` asks for the screen again over the same connection.
+
+When the conversation has ended (`ScreenProblem.ConnectionEnded`, `ScreenProblem.Refused`, or `ScreenProblem.AnswerUnreadable`), `SsrScreen` does not reconnect automatically; invoking `retry` opens a fresh connection and re-introduces the app.
+
+Each `SsrScreen` requires its own `Connection` because one conversation serves only one screen at a time: after the handshake, the producer ignores later `Introduce` messages, and a later `OpenScreen` closes and replaces the current screen. On the consumer side, `ConsumerSession.converse` closes each `Connection` returned by the `SsrScreen` factory when the conversation ends or the session is cancelled. On the producer side, `Producer.serve` never closes the `Connection`, so callers must close their own connections when `serve` returns ([ADR 0035](adr/0035-the-caller-owns-and-closes-a-connection.md)). See [SsrScreen.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/SsrScreen.kt), [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt), [Producer.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/Producer.kt), and [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt).
+
+### Single scene thread
+
+The producer runs all scenes on a single `ssr-compose-scene` thread ([ADR 0021](adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). A composable that blocks during composition stalls every screen in that producer process.
+
+Workaround: keep composition non-blocking and run I/O or heavy work inside `LaunchedEffect` with `withContext(Dispatchers.IO)`.
+
+## Platforms
+
+### Consumer platforms
+
+The consumer library targets Android (`minSdk` 23, built with `compileSdk` 37.1) and Compose Desktop on JVM (`jvmTarget` 17). On Compose Desktop, your app must supply a `Dispatchers.Main` provider (such as `kotlinx-coroutines-swing`) and the platform Skiko runtime. No desktop sample or desktop-specific transport is included yet ([ADR 0036](adr/0036-target-compose-desktop-in-the-consumer.md)). See [KmpLibraryConventionPlugin.kt](../build-logic/src/main/kotlin/dev/tonholo/ssrcompose/conventions/KmpLibraryConventionPlugin.kt).
+
+### Producer hosts
+
+The producer runs on JVM (`jvmTarget` 17). On `main`, the producer still lays out text with Skiko (tested with macOS arm64 and Linux x64 runtimes).
+
+The Android layoutlib text engine (`producer-text-layoutlib`, [ADR 0026](adr/0026-producer-measures-text-with-layoutlib.md), ADR 0037) is in the repository but not yet wired into `producer` on `main`. Its supported hosts are `Mac OS X/aarch64` and `Linux/amd64`, listed in [layoutlib-hosts.properties](../producer-text-layoutlib/src/main/resources/dev/tonholo/ssrcompose/producer/text/layoutlib/layoutlib-hosts.properties) (Linux CI for layoutlib is tracked in [issue #338](https://github.com/dev-tonholo/ssr-compose/issues/338)).
+
+## Versions and compatibility
+
+The project is experimental. No artifacts are published to Maven yet, and APIs will change without notice.
+
+Current toolchain versions on `main`: Kotlin 2.4.21, Compose Multiplatform 1.13.0, Android Gradle Plugin 9.5.3, JVM target 17, and Android `minSdk` 23. See [libs.versions.toml](../gradle/libs.versions.toml).
+
+Only contract version 1 and the JSON codec (`MessageCodec.json()`) are supported today. During the handshake, the producer refuses mismatched clients with `RefusalKind.ContractVersionTooOld`, `RefusalKind.ContractVersionTooNew`, `RefusalKind.CatalogVersionNotSupported`, `RefusalKind.FontVersionNotSupported`, or `RefusalKind.IntroductionNotValid`. If a screen places an app component from a different catalog version's bridge, the producer sends `ScreenUnavailable` (`ScreenProblem.Unavailable` on the device). See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt).
