@@ -104,7 +104,11 @@ class SsrComposeBuildCacheTest {
         const val EXCLUDED_SOURCE = "src/main/kotlin/app/screens/Excluded.kt"
 
         // language=kotlin
-        const val EXCLUDED_MENTION = "package app.screens\n\n// ${NamedBridgeFixture.BETA} is only mentioned here\n"
+        val EXCLUDED_MENTION = """
+            package app.screens
+
+            // ${NamedBridgeFixture.BETA} is only mentioned here
+        """.trimIndent()
 
         // language=kotlin
         const val EXCLUDE_FROM_COMPILE = """

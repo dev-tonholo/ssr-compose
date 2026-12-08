@@ -89,7 +89,11 @@ class NamedBridgeSourcesTest {
         const val EXCLUDED_SOURCE = "src/main/kotlin/app/Excluded.kt"
 
         // language=kotlin
-        const val EXCLUDED_MENTION = "package app\n\n// ${NamedBridgeFixture.BETA} is only mentioned here\n"
+        val EXCLUDED_MENTION = """
+            package app
+
+            // ${NamedBridgeFixture.BETA} is only mentioned here
+        """.trimIndent()
 
         // language=kotlin
         const val EXCLUDED_WITHOUT_MENTION = "package app\n"
@@ -109,10 +113,18 @@ class NamedBridgeSourcesTest {
         const val PLAIN_SOURCE = "src/main/kotlin/app/Plain.kt"
 
         // language=kotlin
-        const val PLAIN_TEXT = "package app\n\nfun plain(): Int = 1\n"
+        val PLAIN_TEXT = """
+            package app
+
+            fun plain(): Int = 1
+        """.trimIndent()
 
         // language=kotlin
-        const val EDITED_PLAIN_TEXT = "package app\n\nfun plain(): Int = 2\n"
+        val EDITED_PLAIN_TEXT = """
+            package app
+
+            fun plain(): Int = 2
+        """.trimIndent()
 
         // language=kotlin
         val GENERATED_SOURCE_TASK = """

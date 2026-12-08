@@ -156,7 +156,11 @@ class NamedBridgeIncrementalTest {
         const val EDITED_FILE = "src/main/kotlin/app/screens/Edited.kt"
 
         // language=kotlin
-        const val PLAIN_TEXT = "package app.screens\n\nfun plain(): Int = 1\n"
+        val PLAIN_TEXT = """
+            package app.screens
+
+            fun plain(): Int = 1
+        """.trimIndent()
 
         val BASE_SOURCES: Map<String, String> = mapOf(
             ALPHA_SCREEN to alphaScreen(title = "first"),

@@ -20,7 +20,12 @@ internal class AndroidModuleFixture(
         write(relativePath = "settings.gradle.kts", text = settings)
         write(relativePath = "gradle.properties", text = GRADLE_PROPERTIES)
         // language=kotlin
-        val ssrComposeBlock = "ssrCompose {\n    $consumerBlock\n$fontsBlock\n}\n"
+        val ssrComposeBlock = """
+ssrCompose {
+    $consumerBlock
+$fontsBlock
+}
+"""
         write(relativePath = "build.gradle.kts", text = kind.buildScript + "\n\n" + ssrComposeBlock)
         write(relativePath = "src/main/AndroidManifest.xml", text = MANIFEST)
         write(relativePath = FONT_FILE, text = "regular")
