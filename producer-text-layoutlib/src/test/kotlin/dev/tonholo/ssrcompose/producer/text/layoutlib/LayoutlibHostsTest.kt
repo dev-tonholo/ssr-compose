@@ -30,7 +30,7 @@ class LayoutlibHostsTest {
 
         // Assert
         failures.forEach { (host, failure) ->
-            val refusal = assertIs<UnsupportedOperationException>(value = failure, message = host)
+            val refusal = assertIs<IllegalStateException>(value = failure, message = host)
             assertTrue(actual = host in refusal.message.orEmpty(), message = refusal.message)
         }
     }

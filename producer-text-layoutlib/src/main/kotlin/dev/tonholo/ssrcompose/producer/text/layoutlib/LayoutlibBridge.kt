@@ -20,13 +20,10 @@ package dev.tonholo.ssrcompose.producer.text.layoutlib
 import com.android.layoutlib.bridge.Bridge
 import java.nio.file.Path
 
-private const val BUILD_PROPERTIES = "build.prop"
-private const val DATA_FOLDER = "data"
 private const val FONTS_FOLDER = "fonts"
 private const val HYPHENATION_FOLDER = "hyphen-data"
 private const val ICU_FOLDER = "icu"
 private const val KEYBOARD = "keyboards/Generic.kcm"
-private const val LIBRARIES_FOLDER = "lib64"
 
 /** Starts layoutlib's native Android classes, once for the whole process, with no render session. */
 internal object LayoutlibBridge {
@@ -77,6 +74,6 @@ internal object LayoutlibBridge {
 
     private fun nativeLibraryFolder(): String {
         val runtimeName = layoutlibRuntimeName(os = System.getProperty("os.name"), arch = System.getProperty("os.arch"))
-        return "$runtimeName/$LIBRARIES_FOLDER"
+        return nativeLibraryFolder(classifier = runtimeName)
     }
 }

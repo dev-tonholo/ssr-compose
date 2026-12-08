@@ -2,11 +2,9 @@ package dev.tonholo.ssrcompose.producer.text.layoutlib
 
 import java.nio.file.Path
 
-private const val RUNTIME_ROOT_PROPERTY = "ssrcompose.layoutlib.runtime"
-
-internal fun testEngine(): LayoutlibTextEngine {
-    val runtimeRoot = requireNotNull(System.getProperty(RUNTIME_ROOT_PROPERTY)) { "no $RUNTIME_ROOT_PROPERTY" }
-    return LayoutlibTextEngine(runtimeRoot = Path.of(runtimeRoot))
+internal fun testEngine(): TextEngine {
+    val home = checkNotNull(System.getProperty(LAYOUTLIB_HOME_PROPERTY)) { "no $LAYOUTLIB_HOME_PROPERTY" }
+    return startLayoutlibTextEngine(home = Path.of(home))
 }
 
 internal fun TextEngine.loadFonts(rows: List<DeviceRow>): Map<String, TextFont> =

@@ -1,7 +1,10 @@
 package dev.tonholo.ssrcompose.producer.text.layoutlib
 
+import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
+
 /** Measures text the way Android lays it out. Safe to call from several threads. */
-internal interface TextEngine {
+@InternalSsrComposeApi
+interface TextEngine {
     /**
      * Loads a font from the content of a font file. Keep the result and share it between calls and threads.
      *
