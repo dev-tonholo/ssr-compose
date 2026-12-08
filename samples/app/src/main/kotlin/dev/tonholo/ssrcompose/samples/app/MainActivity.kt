@@ -23,18 +23,20 @@ internal class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SsrScreen(
-                screen = HOME_SCREEN,
-                bindings = HomeBindings,
-                catalogVersion = CatalogVersion(value = HOME_CATALOG_VERSION),
-                connection = { client.openSampleConnection() },
-                app = AppIdentity(
-                    version = BuildConfig.VERSION_NAME,
-                    variant = BuildConfig.BUILD_TYPE,
-                    flavor = BuildConfig.FLAVOR,
-                ),
-                modifier = Modifier.fillMaxSize(),
-            )
+            SampleScreen(modifier = Modifier.fillMaxSize()) {
+                SsrScreen(
+                    screen = HOME_SCREEN,
+                    bindings = HomeBindings,
+                    catalogVersion = CatalogVersion(value = HOME_CATALOG_VERSION),
+                    connection = { client.openSampleConnection() },
+                    app = AppIdentity(
+                        version = BuildConfig.VERSION_NAME,
+                        variant = BuildConfig.BUILD_TYPE,
+                        flavor = BuildConfig.FLAVOR,
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 
