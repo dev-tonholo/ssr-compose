@@ -50,7 +50,11 @@ ${screenOf(components = components)}
         }.joinToString(separator = LINE_BREAK)
         val callers = List(size = functions) { index ->
             // language=kotlin
-            val caller = "@Composable\nfun Caller$index() {\n$body\n}"
+            val caller = """
+@Composable
+fun Caller$index() {
+$body
+}"""
             caller
         }.joinToString(separator = LINE_BREAK)
         // language=kotlin
@@ -70,22 +74,42 @@ $callers
     fun plainFile(fileIndex: Int, functions: Int): String {
         val body = List(size = functions) { index ->
             // language=kotlin
-            val function = "fun file${fileIndex}Function$index(value: Int): Int {\n" +
-                "    val doubled = value * 2\n    return doubled + $index\n}\n"
+            val function = """
+                fun file${fileIndex}Function$index(value: Int): Int {
+                    val doubled = value * 2
+                    return doubled + $index
+                }
+            """.trimIndent()
             function
         }.joinToString(separator = LINE_BREAK)
         // language=kotlin
-        val text = "@Composable\nfun file${fileIndex}Text() {\n    BasicText(text = \"$fileIndex\")\n}\n"
+        val text = """
+            @Composable
+            fun file${fileIndex}Text() {
+                BasicText(text = "$fileIndex")
+            }
+        """.trimIndent()
         // language=kotlin
         val imports = "import androidx.compose.foundation.text.BasicText\nimport androidx.compose.runtime.Composable"
         // language=kotlin
-        return "package scale.large\n\n$imports\n\n$text\n$body"
+        return """
+package scale.large
+
+$imports
+
+$text
+$body
+"""
     }
 
     private fun screenOf(components: List<ComponentDescriptor>): String {
         val calls = components.joinToString(separator = LINE_BREAK, transform = ::callOf)
         // language=kotlin
-        val screen = "@Composable\nfun Screen() {\n$calls\n}"
+        val screen = """
+@Composable
+fun Screen() {
+$calls
+}"""
         return screen
     }
 

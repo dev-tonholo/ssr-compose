@@ -81,7 +81,12 @@ internal object TestCatalogs {
     /** A source file that mentions [names], so the plugin creates their bridges without any call to them. */
     fun sourceNaming(names: List<String>): String {
         // language=kotlin
-        val source = "package app\n\n// ${names.joinToString(separator = " ")}\nval anchor: Int = 1\n"
+        val source = """
+            package app
+
+            // ${names.joinToString(separator = " ")}
+            val anchor: Int = 1
+        """.trimIndent()
         return source
     }
 

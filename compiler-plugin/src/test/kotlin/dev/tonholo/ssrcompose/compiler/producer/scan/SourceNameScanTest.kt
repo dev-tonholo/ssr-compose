@@ -316,7 +316,7 @@ class SourceNameScanTest {
         const val SHELL = "sh"
 
         // language=shell
-        const val WRITE_TO_PIPE = "printf '%s' \"$1\" > \"$2\""
+        const val WRITE_TO_PIPE = """printf '%s' "$1" > "$2""""
 
         // language=kotlin
         const val MENTION = "val a = Greeting"
