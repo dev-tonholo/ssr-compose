@@ -43,6 +43,6 @@ class ContractExampleTest {
     private companion object {
         const val CONTRACT_DOCUMENT_PROPERTY = "ssrcompose.contract.document"
         const val MANIFEST_FILE_NAME = "manifest.json"
-        val FILE_BLOCK = Regex(pattern = "`([^`]+)`:\\n\\n```json\\n(.*?\\n)```", option = RegexOption.DOT_MATCHES_ALL)
+        val FILE_BLOCK = Regex(pattern = """`([^`]+)`:\n\n```json\n(.*?\n)```""", option = RegexOption.DOT_MATCHES_ALL)
     }
 }

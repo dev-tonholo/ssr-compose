@@ -130,9 +130,15 @@ class CatalogManifestReaderTest {
         // Arrange
         val canonical = CatalogManifestWriter.write(manifest = manifestWithEntries()).decodeToString()
         val nonCanonical = listOf(
-            canonical.replace(oldValue = "\"format\": 1,\n", newValue = "\"format\": 1\n"),
+            canonical.replace(oldValue = """"format": 1,""", newValue = """"format": 1"""),
             canonical.replace(oldValue = "\"format\": 1,", newValue = "\"format\":  1,"),
-            "{\n  \"version\": \"1\",\n  \"format\": 1,\n  \"parts\": []\n}\n",
+            """
+            {
+              "version": "1",
+              "format": 1,
+              "parts": []
+            }
+            """.trimIndent() + "\n",
         )
 
         // Act
