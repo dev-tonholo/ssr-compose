@@ -346,7 +346,7 @@ class CatalogPartStrictTest {
     fun `given members with no comma between them, when the file is read, then it is refused`() {
         // Arrange
         val canonical = CatalogPartWriter.write(part = partWith()).decodeToString()
-        val missingComma = canonical.replace(oldValue = "\"format\": 1,\n", newValue = "\"format\": 1\n")
+        val missingComma = canonical.replace(oldValue = """"format": 1,""", newValue = """"format": 1""")
 
         // Act
         val read = { readPart(text = missingComma) }
@@ -373,7 +373,14 @@ class CatalogPartStrictTest {
     @Test
     fun `given keys in another order, when the file is read, then it is refused`() {
         // Arrange
-        val wrongOrder = "{\n  \"part\": \"app\",\n  \"format\": 1,\n  \"choices\": [],\n  \"components\": []\n}\n"
+        val wrongOrder = """
+            {
+              "part": "app",
+              "format": 1,
+              "choices": [],
+              "components": []
+            }
+        """.trimIndent() + "\n"
 
         // Act
         val read = { readPart(text = wrongOrder) }

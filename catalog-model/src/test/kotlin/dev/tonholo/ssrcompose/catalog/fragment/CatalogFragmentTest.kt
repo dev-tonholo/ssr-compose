@@ -44,7 +44,7 @@ class CatalogFragmentTest {
         // Arrange
         val machinePaths = listOf(
             "/home/dev/app/Banner.kt",
-            "C:\\dev\\app\\Banner.kt",
+            """C:\dev\app\Banner.kt""",
             "../app/Banner.kt",
             "./app/Banner.kt",
             "app/a..b/Banner.kt",

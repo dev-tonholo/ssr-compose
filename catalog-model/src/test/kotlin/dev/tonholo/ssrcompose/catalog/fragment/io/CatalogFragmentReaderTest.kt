@@ -146,8 +146,14 @@ class CatalogFragmentReaderTest {
         val notCanonical = listOf(
             canonical.removeSuffix(suffix = "\n"),
             canonical.replace(oldValue = "\"format\": 1,", newValue = "\"format\":  1,"),
-            canonical.replace(oldValue = "\"format\": 1,\n", newValue = "\"format\": 1\n"),
-            "{\n  \"source\": \"app/Banner.kt\",\n  \"format\": 1,\n  \"components\": []\n}\n",
+            canonical.replace(oldValue = """"format": 1,""", newValue = """"format": 1"""),
+            """
+            {
+              "source": "app/Banner.kt",
+              "format": 1,
+              "components": []
+            }
+            """.trimIndent() + "\n",
         )
 
         // Act
@@ -163,8 +169,9 @@ class CatalogFragmentReaderTest {
     @Test
     fun `given a fragment with a repeated key, when it is read, then it is refused for the key and not the form`() {
         // Arrange
-        val source = "\"source\": \"app/Banner.kt\","
-        val text = canonical.replace(oldValue = source, newValue = "$source\n  \"source\": \"app/Other.kt\",")
+        val source = """"source": "app/Banner.kt","""
+        val repeatedSource = """"source": "app/Other.kt","""
+        val text = canonical.replace(oldValue = source, newValue = "$source\n  $repeatedSource")
 
         // Act
         val read = { CatalogFragmentReader.read(bytes = text.encodeToByteArray()) }
