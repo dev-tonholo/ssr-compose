@@ -11,6 +11,10 @@ A server runs your composable logic: state, effects, lambdas, conditions and loo
 
 This is server-side rendering, not server-driven rendering. The server is not limited to arranging components the app already ships.
 
+## Limitations
+
+See [docs/limitations.md](docs/limitations.md) for what is not supported yet, including server text constraints, component and document limits, and platform support.
+
 ## Status
 
 The library is in early development. Nothing is released yet, and there is no API to depend on.
