@@ -46,3 +46,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0034](0034-producer-reports-events-through-a-flow.md) | The producer reports events through a Flow | Accepted |
 | [0035](0035-the-caller-owns-and-closes-a-connection.md) | The caller owns and closes a Connection | Accepted |
 | [0036](0036-target-compose-desktop-in-the-consumer.md) | Target Compose Desktop in the consumer | Accepted |
+| [0037](0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) | The producer unpacks the layoutlib runtime from its class path | Accepted |
