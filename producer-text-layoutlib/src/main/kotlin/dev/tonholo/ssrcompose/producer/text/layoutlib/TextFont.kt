@@ -1,4 +1,7 @@
 package dev.tonholo.ssrcompose.producer.text.layoutlib
 
+import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
+
 /** A font loaded by [TextEngine.loadFont]. */
-internal interface TextFont
+@InternalSsrComposeApi
+interface TextFont

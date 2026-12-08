@@ -1,5 +1,7 @@
 package dev.tonholo.ssrcompose.producer.text.layoutlib
 
+import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
+
 /**
  * A line height the text style gives in sp: [sp] is that value and [px] the same value in px. [fontScale] is the
  * device's font scale.
@@ -15,7 +17,8 @@ package dev.tonholo.ssrcompose.producer.text.layoutlib
  * @throws IllegalArgumentException when a value is not finite, a height is negative, or [sizePxAsSp] or [fontScale]
  * is not above 0.
  */
-internal data class TextLineHeight(
+@InternalSsrComposeApi
+data class TextLineHeight(
     val sp: Float,
     val px: Float,
     val sizePxAsSp: Float,

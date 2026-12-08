@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.text.layoutlib
 
+import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import java.util.Locale
 
 /**
@@ -8,7 +9,8 @@ import java.util.Locale
  *
  * @throws IllegalArgumentException when [sizePx] is negative or not finite, or [maxLines] is less than 1.
  */
-internal data class TextRequest(
+@InternalSsrComposeApi
+data class TextRequest(
     val text: String,
     val font: TextFont,
     val sizePx: Float,
