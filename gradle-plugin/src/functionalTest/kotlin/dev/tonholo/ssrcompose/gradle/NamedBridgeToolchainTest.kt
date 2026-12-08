@@ -140,10 +140,18 @@ class NamedBridgeToolchainTest {
         const val JVM_PLAIN = "src/jvmMain/kotlin/app/shared/JvmPlain.kt"
 
         // language=kotlin
-        const val JVM_PLAIN_TEXT = "package app.shared\n\nfun jvmPlain(): Int = 1\n"
+        val JVM_PLAIN_TEXT = """
+            package app.shared
+
+            fun jvmPlain(): Int = 1
+        """.trimIndent()
 
         // language=kotlin
-        const val EDITED_JVM_PLAIN_TEXT = "package app.shared\n\nfun jvmPlain(): Int = 2\n"
+        val EDITED_JVM_PLAIN_TEXT = """
+            package app.shared
+
+            fun jvmPlain(): Int = 2
+        """.trimIndent()
         const val JAVA_HOME_PROPERTY = "java.home"
         const val JAVAP_PATH = "bin/javap"
         const val JVM_SOURCE = "src/jvmMain/kotlin/app/screens/AlphaScreen.kt"
@@ -160,16 +168,31 @@ class NamedBridgeToolchainTest {
         val COMPONENTS = listOf(ALPHA)
 
         // language=kotlin
-        const val COMMON_TEXT = "package app.shared\n\nconst val MENTION: String = \"$ALPHA\"\n"
+        val COMMON_TEXT = """
+            package app.shared
+
+            const val MENTION: String = "$ALPHA"
+        """.trimIndent()
 
         // language=kotlin
-        const val APP_TEXT = "package app\n\nfun plain(): Int = 1\n"
+        val APP_TEXT = """
+            package app
+
+            fun plain(): Int = 1
+        """.trimIndent()
 
         // language=kotlin
-        const val EDITED_APP_TEXT = "package app\n\nfun plain(): Int = 2\n"
+        val EDITED_APP_TEXT = """
+            package app
+
+            fun plain(): Int = 2
+        """.trimIndent()
 
         // language=kotlin
-        const val KSP_INCLUDES = "\n\ninclude(\":processor\", \":app\")\n"
+        const val KSP_INCLUDES = """
+
+            include(":processor", ":app")
+        """
 
         // language=kotlin
         val KMP_BUILD_SCRIPT = """

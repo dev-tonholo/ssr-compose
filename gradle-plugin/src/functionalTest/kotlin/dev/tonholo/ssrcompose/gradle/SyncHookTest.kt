@@ -136,7 +136,8 @@ class SyncHookTest {
 
     private fun multiModuleSettingsScript(): String {
         val baseSettings = File(projectDir, "settings.gradle.kts").readText()
-        return "$baseSettings\ninclude(\":server\")\n"
+        val serverInclude = """include(":server")"""
+        return "$baseSettings\n$serverInclude\n"
     }
 
     // language=kotlin

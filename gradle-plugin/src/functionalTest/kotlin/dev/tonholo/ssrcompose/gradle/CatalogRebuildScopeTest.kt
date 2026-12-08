@@ -70,9 +70,17 @@ class CatalogRebuildScopeTest {
         const val CHANGED_INDEX = "SecondContent"
 
         // language=kotlin
-        const val OTHER_SOURCE = "package app\n\nfun other(): Int = 1\n"
+        val OTHER_SOURCE = """
+            package app
+
+            fun other(): Int = 1
+        """.trimIndent()
 
         // language=kotlin
-        const val CHANGED_OTHER_SOURCE = "package app\n\nfun other(): Int = 2\n"
+        val CHANGED_OTHER_SOURCE = """
+            package app
+
+            fun other(): Int = 2
+        """.trimIndent()
     }
 }
