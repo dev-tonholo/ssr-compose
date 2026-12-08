@@ -176,7 +176,13 @@ class BridgeLimitsTest {
 
     private fun assertMetadataReadsBack(result: JvmCompilationResult, component: String) {
         // language=kotlin
-        val caller = "package app.caller\n\nimport $BRIDGE_PACKAGE.$component\n\nval anchor: Int = 1\n"
+        val caller = """
+            package app.caller
+
+            import $BRIDGE_PACKAGE.$component
+
+            val anchor: Int = 1
+        """.trimIndent()
 
         val readBack = composeOnly().compileSource(
             fileName = CALLER_FILE,
@@ -656,7 +662,11 @@ class BridgeLimitsTest {
         const val CLASS_EXTENSION = "class"
 
         // language=kotlin
-        const val ANCHOR_SOURCE = "package app\n\nval anchor: Int = 1\n"
+        val ANCHOR_SOURCE = """
+            package app
+
+            val anchor: Int = 1
+        """.trimIndent()
 
         // language=kotlin
         const val KEYWORD_PACKAGE_CALLER = """

@@ -473,13 +473,25 @@ class NamedBridgeCreationTest {
         )
 
         // language=kotlin
-        const val FIRST_USER_FUNCTION = "package app.one\n\nfun $UNSUPPORTED(): Int = 1\n"
+        val FIRST_USER_FUNCTION = """
+            package app.one
+
+            fun $UNSUPPORTED(): Int = 1
+        """.trimIndent()
 
         // language=kotlin
-        const val SECOND_USER_FUNCTION = "package app.two\n\nfun $UNSUPPORTED(): Int = 2\n"
+        val SECOND_USER_FUNCTION = """
+            package app.two
+
+            fun $UNSUPPORTED(): Int = 2
+        """.trimIndent()
 
         // language=kotlin
-        const val PRIVATE_FUNCTION = "package $BRIDGE_PACKAGE\n\nprivate fun $UNSUPPORTED(): Int = 1\n"
+        val PRIVATE_FUNCTION = """
+            package $BRIDGE_PACKAGE
+
+            private fun $UNSUPPORTED(): Int = 1
+        """.trimIndent()
 
         val KOTLIN_ONLY_ERRORS: List<Triple<String, List<String>, String>> = listOf(
             Triple(
@@ -568,7 +580,11 @@ class NamedBridgeCreationTest {
                 "missing member of an object in the bridge package",
                 listOf(
                     // language=kotlin
-                    "package $BRIDGE_PACKAGE\n\nobject Holder\n",
+                    """
+                    package $BRIDGE_PACKAGE
+
+                    object Holder
+                    """.trimIndent(),
                     // language=kotlin
                     """
                     package app.screens
@@ -598,7 +614,11 @@ class NamedBridgeCreationTest {
                 "call in a file that does not import the bridge package",
                 listOf(
                     // language=kotlin
-                    "package app.screens\n\nval value = $UNSUPPORTED()\n",
+                    """
+                    package app.screens
+
+                    val value = $UNSUPPORTED()
+                    """.trimIndent(),
                 ),
                 UNRESOLVED_REFERENCE,
             ),
@@ -606,30 +626,77 @@ class NamedBridgeCreationTest {
                 "import of a name nested under the component",
                 listOf(
                     // language=kotlin
-                    "package app.screens\n\nimport $BRIDGE_PACKAGE.$UNSUPPORTED.Inner\n\nval anchor: Int = 1\n",
+                    """
+                    package app.screens
+
+                    import $BRIDGE_PACKAGE.$UNSUPPORTED.Inner
+
+                    val anchor: Int = 1
+                    """.trimIndent(),
                 ),
                 UNRESOLVED_REFERENCE,
             ),
         )
 
         val FALSE_MATCHES: List<Pair<String, List<String>>> = listOf(
-            // language=kotlin
-            "comment" to listOf("package app.screens\n\n// $UNSUPPORTED is only mentioned here\nval anchor: Int = 1\n"),
-            // language=kotlin
-            "string" to listOf("package app.screens\n\nval text: String = \"$UNSUPPORTED\"\n"),
+            "comment" to listOf(
+                // language=kotlin
+                """
+                package app.screens
+
+                // $UNSUPPORTED is only mentioned here
+                val anchor: Int = 1
+                """.trimIndent(),
+            ),
+            "string" to listOf(
+                // language=kotlin
+                """
+                package app.screens
+
+                val text: String = "$UNSUPPORTED"
+                """.trimIndent(),
+            ),
             "unrelated local class" to listOf(
                 // language=kotlin
-                "package app.screens\n\nclass $UNSUPPORTED\n\nval local = $UNSUPPORTED()\n",
+                """
+                package app.screens
+
+                class $UNSUPPORTED
+
+                val local = $UNSUPPORTED()
+                """.trimIndent(),
             ),
-            // language=kotlin
-            "class in the bridge package" to listOf("package $BRIDGE_PACKAGE\n\nclass $UNSUPPORTED\n"),
-            // language=kotlin
-            "function in the bridge package" to listOf("package $BRIDGE_PACKAGE\n\nfun $UNSUPPORTED(): Int = 1\n"),
+            "class in the bridge package" to listOf(
+                // language=kotlin
+                """
+                package $BRIDGE_PACKAGE
+
+                class $UNSUPPORTED
+                """.trimIndent(),
+            ),
+            "function in the bridge package" to listOf(
+                // language=kotlin
+                """
+                package $BRIDGE_PACKAGE
+
+                fun $UNSUPPORTED(): Int = 1
+                """.trimIndent(),
+            ),
             "user class imported from the bridge package" to listOf(
                 // language=kotlin
-                "package $BRIDGE_PACKAGE\n\nclass $UNSUPPORTED\n",
+                """
+                package $BRIDGE_PACKAGE
+
+                class $UNSUPPORTED
+                """.trimIndent(),
                 // language=kotlin
-                "package app.screens\n\nimport $BRIDGE_PACKAGE.$UNSUPPORTED\n\nval value = $UNSUPPORTED()\n",
+                """
+                package app.screens
+
+                import $BRIDGE_PACKAGE.$UNSUPPORTED
+
+                val value = $UNSUPPORTED()
+                """.trimIndent(),
             ),
             "star import of the bridge package" to listOf(
                 // language=kotlin
@@ -644,7 +711,11 @@ class NamedBridgeCreationTest {
             ),
             "user function through a second star import" to listOf(
                 // language=kotlin
-                "package app.other\n\nfun $UNSUPPORTED(): Int = 1\n",
+                """
+                package app.other
+
+                fun $UNSUPPORTED(): Int = 1
+                """.trimIndent(),
                 // language=kotlin
                 """
                 package app.screens
