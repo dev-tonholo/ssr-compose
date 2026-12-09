@@ -323,6 +323,8 @@ Connected -> Accepted -> Open(screen) -> Closed
 | Open or Accepted | `FontVersionChanged` with a font version the producer does not hold | Refused | `Refused` with the kind "font version not supported" is sent and the session ends |
 | Open | a device change or a viewport change | Open | the scene's size, density, font scale or direction changes, the screen is laid out again and sent, state is kept; after a device change every earlier report becomes stale, so a screen with app components is pending until the device reports again |
 | Open | `ComponentMeasured` | Open | each measurement for a component that has not changed since the revision the message names is written into its hole, and the screen is laid out again and sent; it stays pending while a component it shows has no report for what it shows now; one change may take the deepest nesting of components plus the measuring round limit in rounds, after which the latest reported sizes are sent, not pending, `LayoutNotSettled` is emitted, and later reports for components that have one are held until none has come for one second |
+| Open | `ScreenApplied` naming an unacknowledged `Screen` of the open screen | Open | that `Screen` and every one sent before it are acknowledged, so the window has room and the next `Screen` can be rendered and sent; with `shown = true` that the producer can match, the last `Screen` counts as sent not pending in its confirmed form, the round count resets and no second document is sent ([contracts/messages.md](contracts/messages.md#rules), rules 3f and 14) |
+| Open | `ScreenApplied` naming any other revision | Open | ignored, with no report |
 | Open | `ComponentMeasured` naming a component that changed after its revision | Open | that measurement is ignored |
 | Open | `ComponentMeasured` naming an id that is not a component of the latest revision | Open | ignored; reported through `MessageRefused` only when the message names the latest revision |
 | Open | a frame that cannot be decoded, or a `ComponentMeasured` or `ViewportChanged` that fails its checks | Open | refused, nothing is laid out, and `MessageRefused` is emitted |
@@ -338,7 +340,7 @@ Connected -> Accepted -> Open(screen) -> Closed
 | Open | the screen places a component from another catalog version's bridge, or the screen's code fails | Accepted | the screen is not sent, `ScreenUnavailable` is sent and reported |
 | any | the connection ends | Closed | the composition is disposed |
 
-A session holds: its catalog version, the screens registered for it, its contract version, the app identity, the current device context, the scene of the open screen with its last revision and the reported sizes of its app components, and that screen's actions. Nothing in it is shared with another session.
+A session holds: its catalog version, the screens registered for it, its contract version, the app identity, the current device context, the scene of the open screen with its last revision, the revisions of the `Screen` messages the app has not acknowledged yet and the reported sizes of its app components, and that screen's actions. Nothing in it is shared with another session.
 
 One coroutine owns all of it and is the only one that sends, and replacing or closing the open screen waits for its scene to close, so a session holds at most one scene ([ADR 0032](../../docs/adr/0032-one-coroutine-owns-each-producer-session.md)). Which task builds each row of the table above is in [research.md R22](research.md#r22-who-builds-each-case).
 
