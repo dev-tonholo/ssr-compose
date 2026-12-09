@@ -13,16 +13,14 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 
-private const val SAMPLE_SERVER = "ws://127.0.0.1:8788"
-
-/** Configures binary WebSockets for the local sample server. */
+/** Configures binary WebSockets for the sample server. */
 internal fun HttpClientConfig<*>.installSampleWebSockets() {
     install(WebSockets)
 }
 
-/** Opens a fresh connection to the local sample server. */
+/** Opens a fresh connection to the sample server. */
 internal suspend fun HttpClient.openSampleConnection(): Connection =
-    WebSocketConnection(session = webSocketSession(urlString = SAMPLE_SERVER))
+    WebSocketConnection(session = webSocketSession(urlString = BuildConfig.SAMPLE_SERVER_URL))
 
 /** Moves binary frames between the client socket and the consumer. */
 internal class WebSocketConnection(private val session: WebSocketSession) : Connection {
