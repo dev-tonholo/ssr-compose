@@ -1692,7 +1692,7 @@ The app's fonts travel in a font bundle of their own, with its own version, sepa
 5. Composable logic runs on the producer only. Check: the consumer has no code that runs server code; a producer test changes a state and sees a new `Screen` with a new revision.
 6. The guard covers every app component, inside layouts and slots. Check: a producer test with a component of another catalog version inside a slot inside a `Box` gets `ScreenUnavailable`.
 7. What the reader sees is pinned. Check: `SemanticsVisibilityTest` in `producer` composes each foundation layout and modifier of section 2 and asserts which nodes appear, so a Compose upgrade that changes it fails.
-8. A screen is never shown pending, nor with an app component that has no reported size. Check: a consumer test where a pending first document draws nothing and the settled one draws; a consumer test where a pending update keeps the last shown document on screen; a producer test with app components nested three slots deep that stays pending until all are measured, then sends `pending = false`.
+8. A screen is never shown with an app component that has no reported size, and a pending document is shown only when it is confirmed: every component it marks `measured = false` was measured and reported for that revision, and every app component it shows measures exactly its box and slot spaces ([contracts/messages.md](contracts/messages.md#rules) rule 3f). Changed on 2026-12-09 by [ADR 0039](../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md); before it this said "a screen is never shown pending" ([One frame in flight and a confirmed show](#one-frame-in-flight-and-a-confirmed-show-344-346)). Check: a consumer test where a pending first document draws nothing before its report left, and draws once it is confirmed; a consumer test where a pending update with one pixel of difference in a size, a slot space or a slot name keeps the last shown document on screen; a consumer test where a document that is not pending draws at once; a producer test with app components nested three slots deep that stays pending until all are measured, then sends `pending = false`.
 9. Each marked `core` type warns when used without an opt-in, and no public signature of `consumer`, `producer` or `core-testing` names one. Check: `InternalSsrComposeApiTest` counts the warnings; and `PublicSignatureMarkerTest` reads the Kotlin metadata of every compiled class of those three modules with `kotlin-metadata-jvm` and walks each public class, constructor, function, property, supertype and type parameter bound, and every type argument inside them, failing on a marked `core` type. It reads metadata, not source lines, so a signature that spans several lines is covered, and it sees `List<ScreenDocument>`, which the Kotlin Gradle plugin's JVM ABI dump does not: probe P12 showed that dump erases type arguments (`generic (Ljava/util/List;)V`), so the ABI dump is not used for this check. The metadata also tells an `internal` declaration from a public one, so an internal use is not flagged.
 10. A font the producer measures with is the font the device draws with. Check: tooling tests that a declared font's bytes reach the saved bundle and the server resources unchanged and that `ssrFontCheck` fails on a changed font with the same version; a producer test that a broken font file stops `Producer { }` at start; a producer test that an unknown font version is refused, at the introduction and in a `FontVersionChanged`; a producer test that a `FontVersionChanged` for a held version keeps remembered state and sends a revision naming the new version; a consumer test that a document is drawn with the fonts of the version it names; a producer test that text in the bundled Roboto family is measured with the bundled files, and one that a text with no family gives `onScreenNotSendable`; and a consumer test that an unknown family is a mismatch.
 11. The contract version stays 1. Check: `JsonMessageCodec.contractVersion` and messages.md agree.
@@ -1792,7 +1792,7 @@ Text gate, dropped on 2026-11-26 and replaced by "Text measured on the device (#
 7. Unsupported content gives `ScreenUnavailable` and `onScreenNotSendable`.
 8. `ConsumerComponent` keeps its signature; its node carries its catalog version; the guard walks every `Component`, in slots too.
 9. The consumer places every node with one positioned layout and imports no `Column` or `Row`; a screen with no app component renders with empty bindings.
-10. A pending screen is never shown, and a pending update keeps the last shown one; `ComponentMeasured` holds every changed component, is sent at most 20 times per second and merges changes in between; stale revisions are ignored; `measuringRounds` counts only rounds after every component is measured. T125's checklist replaces the last three parts ("T125: 9. Validation checklist").
+10. A pending screen is shown only when confirmed (invariant 8 as changed on 2026-12-09), and a pending update that is not confirmed keeps the last shown one; `ComponentMeasured` holds every changed component, is sent at most 20 times per second and merges changes in between; stale revisions are ignored; `measuringRounds` counts only rounds after every component is measured. T125's checklist replaces the last three parts ("T125: 9. Validation checklist").
 11. A remote click uses the `Trigger` path; a local click shows the variant at once in the largest box, moves nothing else on the device, and sends `Switched`, after which the producer lays out again.
 12. Fonts go from the app's declaration to the font bundle, the saved and pinned copy on the server, the server resources and the producer, with fingerprints checked at each step; the catalog holds no font; a broken font stops the producer at start; text in the bundled Roboto family, which the library's default family is, uses the bundled Roboto on both sides.
 13. The marker exists once, in `core`, on the types ADR 0014 lists, and invariant 9's `PublicSignatureMarkerTest` finds no marked type in a public signature, and catches its own fixtures.
@@ -3007,7 +3007,7 @@ The session wiring is T051's, not a third pull request of T124.
 2. Every node is drawn through one exhaustive `when` over `DocumentNode` (`DrawnNode` in `DrawnDocument.kt`), with no `else` branch.
 3. Nothing on the wire is a list of app components (R20 invariant 2): `git grep -n "ScreenContent" -- '*.kt'` finds nothing, and no message or wire class names `PlacedComponent`.
 4. An app with no `@ConsumerComposable` renders server screens (R20 invariant 4, rule 15): an `SsrScreen` test shows R20 example 1 with `ComponentBindings {}`.
-5. A pending document is never shown (R20 invariant 8, the part that needs no measuring).
+5. A pending document is never shown (R20 invariant 8, the part that needs no measuring). Since 2026-12-09 invariant 8 lets a confirmed one be shown ([One frame in flight and a confirmed show](#one-frame-in-flight-and-a-confirmed-show-344-346)).
 6. The consumer checks a document while decoding it (R20 invariant 3): `DocumentRulesTest` and the codec tests pass through `JsonMessageCodec`.
 7. The contract version stays 1 (R20 invariant 11, [ADR 0019](../../docs/adr/0019-contract-version-1-carries-the-document.md)).
 8. No public signature of `consumer`, `producer` or `core-testing` names a marked `core` type (R20 invariant 9): `PublicSignatureMarkerTest` passes.
@@ -3027,6 +3027,8 @@ The invariants above are the validation checklist for a validate pass on part B.
 The consumer gets one positioned document and places each node at the box the producer sent: `PlacedNodes` measures each child with `Constraints.fixed(node.width, node.height)` and places it at `node.x`, `node.y`, and nothing in part B measures content to choose a position or a size. The only sizes the device will decide are those of app components, which T125 reports back for the producer to place (ADR 0016); until then a `Component` node draws in the box it was sent, 0 by 0 before a report. The producer side does not change in part B, and it still composes, measures and positions every node. Deleting `ScreenContent` and `ProvisionalScreenContent` removes the last path by which the consumer arranged content on its own, so after part B the rule 14 grep has no exception left.
 
 ### T125, app components as holes (#194)
+
+Changed on 2026-12-09 by [One frame in flight and a confirmed show](#one-frame-in-flight-and-a-confirmed-show-344-346): a pending document is shown once it is confirmed, the device acknowledges each frame, and the producer sends within a window of one. Steps 4 and 7 of the data flow and invariants 2 and 3 below are read with that change: a shown box is the device's measurement, sent before the document is shown, where they say "applied report".
 
 Written on 2026-11-29 in design mode, against `origin/main` at 69510273, where T124 part B is merged. It applies [ADR 0016](../../docs/adr/0016-app-components-measured-on-the-device.md) as replaced by [ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md), which holds the four cases that broke the earlier rules. The owner accepted it on 2026-11-29 with option 2: an update that changes an app component is shown after one round trip, with the box the device measured.
 
@@ -3475,6 +3477,109 @@ tasks.md is outside the system-architect's scope, so these are proposed only:
 - T072 to T074, T077 and T078: delivered by slices 2 to 4 and 10; a given slot with no space is sent empty with `space = null`, and `slotOrNull` is the path to the app's default.
 - T129: the contract test runs examples 2 and 3 as updated.
 
+### One frame in flight and a confirmed show (#344, #346)
+
+Written on 2026-12-09 in design mode, against `origin/main` at a5764073. It records two owner decisions of 2026-12-09 on the update pipeline, in [ADR 0039](../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md). The rules themselves are in [contracts/messages.md](contracts/messages.md#rules), rules 3b, 3f, 13 and 14, and are not repeated here. None of it is built yet.
+
+#### The decision
+
+- Decision: the consumer handles one `Screen` at a time and acknowledges it with `ScreenApplied(revision, shown)`. The producer keeps at most `FRAMES_IN_FLIGHT` frames of the open screen unacknowledged, 1 today, and renders only when it may send. The consumer shows a pending document once it is confirmed, and the producer then sends no second document.
+- Rationale, the window: without it the 1,000-row screen at 100 ms ticks ran the phone out of memory in three runs of three, and with it the app lived in three of three (P62, [#344](https://github.com/dev-tonholo/ssr-compose/issues/344)).
+- Rationale, the confirm rule: an update that changes no size pays a round trip and a second full document today, about 330 ms of 375 ms on the small home screen ([#346](https://github.com/dev-tonholo/ssr-compose/issues/346)). The document already says what the producer laid out, so the device can tell that its own measurement equals it.
+- Alternatives considered are under "Rejected alternatives" below.
+
+#### Why today's code fails
+
+Read from the code at a5764073, and matched by P62's baseline runs:
+
+- The producer's send returns as soon as the transport takes the frame, so nothing slows it.
+- The consumer applies a frame and at once takes the next. A pending document replaces the one before it and drops the reports waiting for that one.
+- The collector sends at the start of the next frame. When frames arrive faster than the device finishes one frame of work, every report names an old revision and is dropped. So no document is ever shown, and frames pile up in the app's memory.
+
+#### Boundaries
+
+- `core` owns `ScreenApplied` and the one definition of a document's confirmed form (every component `measured = true`). It knows nothing of windows or of when a frame is done.
+- `producer` owns the window and its constant, render on demand, and the check of `shown = true` against its own reports. The scene thread still decides everything about frames ([ADR 0021](../../docs/adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). It never learns which tree on the device measured.
+- `consumer` owns when a frame is done and whether a pending document is confirmed. It still chooses no position, size or order.
+- No public API changes. `ScreenApplied` carries the internal opt-in marker like every other message ([ADR 0014](../../docs/adr/0014-one-opt-in-marker-for-internal-api.md)), and `FRAMES_IN_FLIGHT` is internal to `producer`.
+
+#### What P62 ran, and what it did not
+
+- It ran the window: one unacknowledged frame, the consumer taking the next frame only after the one before was handled, and `ScreenApplied` on the wire.
+- It sent the shown acknowledgement at the start of the frame after the first draw of that revision. Rule 13 is worded to match.
+- It had safety timeouts of 30 seconds on the app and 60 on the server. None fired in any run. The rule has no timeout.
+- It did not run the confirm rule. Every pending frame was acknowledged with `shown = false`, so rule 3f, the producer's check of `shown = true`, and invariants 3 to 7 below are not run.
+- It did not run a window above 1.
+
+#### Invariants
+
+Each is a test to write before the code. The numbers are this section's own.
+
+1. The consumer never holds more than one `Screen` it is not done with. It is done with a pending one at the start of the frame after the one that measured it, whatever was measured. Check: consumer session tests where three frames offered at once are taken one by one, a pending document that measures nothing is acknowledged after one frame, a document replaced by a problem is acknowledged with `shown = false` and the next frame is taken, so a later server fix replaces the problem, and no frame is taken while the frame clock does not tick.
+2. The producer never has more than `FRAMES_IN_FLIGHT` unacknowledged `Screen` messages of the open screen, and does not render while the window is full. Check: `LiveScreen` tests with a scene that counts renders. Given a frame out and ten state writes, then no render and no frame. When it is acknowledged, then one render and one frame with the latest state. An acknowledgement for another revision is ignored. A new `OpenScreen` starts with an empty window. Reports are applied while the window is full. A screen with no app component and empty bindings is acknowledged and followed by the next frame (rule 15 of [the architecture rules](../../.ai/rules/architecture.md)). And a contract test: the real pair, with a server tick faster than a slow fake frame clock, never has two frames waiting.
+3. A `shown = true` that does not match what the producer holds is answered by a corrected `Screen`, the next one the producer sends. No time bound is promised for when the device draws it. Check: `LiveScreen` with a model device that says shown and reports another size, and one that says shown and reports nothing. Each gets a corrected `Screen`.
+4. A device that holds a pending document is never left without a next `Screen` once the producer holds a report for every component. Check: an equal report with `shown = false` gets the `Screen` that is not pending, with the report before and after the acknowledgement; and the contract test of examples 1 to 3 passes with a consumer that never confirms.
+5. A pending document is shown only when confirmed, and only after its report left (R20 invariant 8). Check: one pixel of difference in a size, a slot space or a slot name keeps the old screen.
+6. A confirmed update sends one document. Check: the frames of a `LiveScreen` with a model device, and of the real pair for one tick of the home screen.
+7. The report of a confirmed document reaches the producer. Check: after a confirmed show, the producer's record of each asked component is measured.
+8. Under the round limit, every shown component's box is still the device's measurement of what the document shows ([ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md)). Check: the contract test of examples 1 to 3.
+
+#### Principle I and security
+
+- Principle I: the device decides when a document the producer laid out is shown. It chooses no position, size or order, and R20 invariant 1's greps stay. A screen with no app component is never pending and is acknowledged like any other (invariant 2).
+- [The security rules](../../.ai/rules/security.md), rules 5 to 7: `ScreenApplied` is untrusted. It sizes nothing, is checked in constant time against the session's own unacknowledged frames, makes room at most once per `Screen` sent, and never ends the session. One that matches nothing is ignored with no report, so a flood of them costs decodes and no observer call. Rule 8: nothing of it is logged at a level that ships.
+- A device that lies with `shown = true` can only make its own screen show a box it did not measure, and the producer's check sends it a corrected `Screen`.
+
+#### Numbers
+
+P62, Moto G6, medians of three runs with the lowest and highest in brackets. "Never shown" is the share of server changes that never appeared in a drawn frame.
+
+| Screen and ticks | Window | Shown updates per second | Change to drawn, median ms | Never shown % | Alive at the end |
+|---|---|---|---|---|---|
+| home, 100 ms | off | 7.22 (6.77 to 7.51) | 87 (82 to 117) | 27.5 | 3 of 3 |
+| home, 100 ms | on | 6.18 (5.86 to 7.03) | 158 (71 to 175) | 37.9 | 3 of 3 |
+| home, 100 ms, 150 ms added each way | off | 0 | none drawn | 100 | 3 of 3 |
+| home, 100 ms, 150 ms added each way | on | 1.55 (1.52 to 1.55) | 941 (941 to 994) | 84.5 | 3 of 3 |
+| 1,000 rows, 100 ms | off | 0 | none drawn | 100 | 0 of 3, out of memory after about 100 s |
+| 1,000 rows, 100 ms | on | 0.33 (0.31 to 0.36) | 4,106 (3,231 to 4,755) | 96.7 | 3 of 3 |
+| 1,000 rows, 1 s | off | 0.49 (0.47 to 0.50) | 3,053 (3,011 to 3,333) | 52.4 | 3 of 3 |
+| 1,000 rows, 1 s | on | 0.33 (0.30 to 0.40) | 3,809 (3,095 to 3,902) | 66.7 | 3 of 3 |
+
+- The cost of the window on good Wi-Fi is about one round trip per update: 87 ms to 158 ms on the home screen.
+- The window alone does not make the large screen fast. Each update still holds the main thread 0.72 to 0.83 seconds ([#343](https://github.com/dev-tonholo/ssr-compose/issues/343)), so 0.33 updates per second is what the device can draw.
+- The window-off and window-on groups ran about an hour apart and were not interleaved, on one phone. Part of a small difference can be drift.
+
+#### Rejected alternatives
+
+- Limits on the transport's queues as the mechanism. The transport is the app's (principle V, architecture rule 9).
+- The device keeps only the newest frame it received. It must decode each frame to know what it is, and the producer keeps working for frames nobody draws.
+- An acknowledgement sent when the frame is taken, not when it is drawn. One more frame can queue behind a busy device, and the main thread gets no gap between frames.
+- A timeout that sends without an acknowledgement. It brings the pile-up back for a device that is stuck, and an app in the background must not be sent frames.
+- A larger window now. The producer could build a frame on sizes the device is about to correct. The constant stays so a probe can try it.
+- A producer rule that guesses a size will not change. It is not exact, and ADR 0031 turned down showing a box nobody measured.
+- A "settled" message from the producer in place of the device's own decision. It keeps the round trip, which is the cost to remove.
+- Spreading the first off-screen measuring over several frames, dropped by the owner on 2026-12-09 after P63. With a budget of 4 or 8 ms per frame the first screen came about 1.2 to 7.2 times later (500 panels: 4.8 s to about 12.2 s; 500 tickers: 1.3 s to 8.2 or 9.3 s). The longest frame while measuring 500 panels went from 1,013 ms to 844 or 903 ms. The frame that then shows every component at once stayed at 1.5 to 1.7 s in every setting, and spreading does not touch it.
+
+#### Open problems
+
+- The show frame. The first frame that composes and draws every component of a large screen takes about 0.6 s at 200 panels and 1.5 to 1.7 s at 500 on the Moto G6 (P63). No fix is designed here.
+- Applying an update on the main thread ([#343](https://github.com/dev-tonholo/ssr-compose/issues/343)): 0.72 to 0.83 s per update of the 1,000-row screen. This and the show frame are where the next effort goes.
+- The producer still reads the whole semantics tree for every frame ([#345](https://github.com/dev-tonholo/ssr-compose/issues/345)).
+
+#### Not proven
+
+- The confirm rule on a device, and how long a confirmed show takes from the pending frame to the frame drawn.
+- Server CPU per update once one document is sent in place of two.
+- A window above 1.
+- Everything on a second device. P62 and P63 ran on the Moto G6 only.
+
+#### For the engineering-manager
+
+spec.md and tasks.md are outside the system-architect's scope, so these are proposed only:
+
+- spec.md has no requirement for update rate, bounded memory or update smoothness, and principle VII asks for a named upper bound for update rate. The system-architect's report of 2026-12-09 holds draft success criteria.
+- The work splits into five slices, in this order: the consumer handles one frame at a time; `ScreenApplied` in `core` with both sides passing it on; the producer's window and render on demand; the producer's side of a confirmed show; the consumer confirms and shows. The first three end the crash. Each slice gets its tasks in [tasks.md](tasks.md) when the work is planned, with the invariants above as its tests.
+
 ### Probes
 
 Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `core/src/jvmTest` (`./gradlew :core:jvmTest --tests dev.tonholo.ssrcompose.core.probe.ProbeTest --configuration-cache`, exit 0), and a producer probe (`./gradlew :producer:test --tests dev.tonholo.ssrcompose.producer.probe.ProbeTest --configuration-cache`, exit 0). P4 to P9 and P11 in a throwaway Gradle project outside the repository: Kotlin 2.4.21, Compose Multiplatform 1.12.2 desktop (`ui-desktop`, `foundation-desktop`), `skiko-awt-runtime-macos-arm64` 0.150.2, JVM 17 with `-Djava.awt.headless=true`, on macOS arm64, run by `./gradlew -p <probe> test` (exit 0). Both were removed afterwards.
@@ -3572,6 +3677,17 @@ Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `
   - Every other intrinsic test passes on 1.13.0: `ComponentIntrinsicRefusalTest`, `HoleIntrinsicsTest`, `LiveScreenGuardTest`, sameColumnRow, sameBox, the nested askers in a `LookaheadScope`, both placement block tests and the three shapes with a `LookaheadScope` between the asking layout and the hole.
   - Not run on 1.13.0: the same list as P55, and the hanging shapes.
 - P57 ran on 2026-12-04 on this Mac, for slice 10 part B, as a throwaway test in a detached scratch worktree of PR #300's tip 6b8926d8, removed afterwards (`./gradlew -p <worktree> :producer:test --tests "*TwoTreeLoopProbeTest*"`). A real `LiveScreen` held one `Section` whose slot content was `Box(Modifier.fillMaxWidth().height(10.dp))`, so its width, part of the input, followed the slot space. The test played the device by the consumer's rules: on a pending frame the off-screen tree's copies, on a not-pending frame the shown tree's, a report only when the node said `measured = false` or its size or `space` differed from the copy chosen. Copies 80 then 160 dp in the shown tree and 160 then 80 in the off-screen tree, composed-first rule: 40 frames, pending, pending, not pending in every lap, `onLayoutNotSettled` 0. The same with `measuringRounds = 1`: 40 frames, `onLayoutNotSettled` 12. The same copies with the document's space first: settled at revision 3, no report. One 160 dp copy in the shown tree and one 80 dp copy off screen, document's space first: 40 frames, no end, `onLayoutNotSettled` 0. The consumer side was modelled, not run: it assumes, as the slice 10 part B device probe showed for one lap, that the off-screen tree composes fresh for each pending document after a shown one.
+- P62 ran on 2026-12-09 on a Moto G6 (Android 9, 1080 by 2160 at 480 dpi, 60 Hz) against a Linux laptop (Ryzen 7 5800H, OpenJDK 21, the server held to 8 CPUs with `-Xmx6g`), for the window of "One frame in flight and a confirmed show". It was a throwaway patch on a5764073 in a temporary worktree, removed afterwards; the facts, the patch and the raw logs are in `.crew/reviews/pipeline-probe/` (`RESULTS.md`, probe A), which git ignores. Kotlin 2.4.21, Compose Multiplatform 1.13.0, Ktor 3.6.2, OkHttp 5.5.1, a release-like build that is not debuggable and is compiled with `cmd package compile -m speed -f`, the JSON codec with compression on.
+  - The patch added `ConsumerMessage.ScreenApplied(revision, shown)`, a producer window of one unacknowledged revision, and a consumer that takes the next `Screen` only after the one before is handled. A pending document was handled when its report was sent, acknowledged with `shown = false`. A shown one was handled at its first draw and acknowledged after the next frame callback with `shown = true`.
+  - Path: phone, 5 GHz Wi-Fi, a relay on the Mac, the laptop. The added delay was a TCP proxy that holds every chunk 150 ms each way, not `tc netem`.
+  - Each cell ran three times for 300 s (105 s for the 1 s ticks). The window flag is per server process, so all window-off runs came first and all window-on runs about an hour later.
+  - Results are in the table of that section. Without the window, the 1,000-row screen at 100 ms ticks was killed by `OutOfMemoryError` (heap limit 192 MB) after 100 to 110 s in all three runs, with 363, 366 and 378 documents received, all pending, none shown, and memory at 254, 272 and 254 MB. With it, all three runs lived 300 s with a peak of 134 to 139 MB.
+  - No acknowledgement timeout fired on either side in any run.
+- P63 ran on 2026-12-09 in the same setup (`RESULTS.md`, probe B), for spreading the first off-screen measuring. The off-screen tree composed its components in batches, one batch per frame, sized from a budget of 4, 8 or 16 ms. Screens of 50, 200 and 500 expandable panels or tickers, three runs per cell, 72 runs.
+  - From the screen request to the first screen drawn, 500 panels: 4,838 ms today, 12,386 ms at 4 ms, 12,193 ms at 8 ms, 7,791 ms at 16 ms. 500 tickers: 1,284 ms today, 9,265, 8,226 and 1,703 ms.
+  - Longest frame while measuring, 500 panels: 1,013 ms today, 903, 844 and 839 ms.
+  - The frame that shows the final screen, 500 panels: 1,685 ms today, 1,470, 1,492 and 1,660 ms. At 200 panels it stayed near 0.6 s.
+  - No run logged an ANR, and every run drew its screen.
 
 ### Guardrails proposed for the rules
 
