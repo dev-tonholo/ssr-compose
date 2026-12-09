@@ -40,7 +40,7 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0028](0028-live-session-wakes-on-its-own-scene-invalidations.md) | A live session wakes only when its own scene reports a change | Accepted |
 | [0029](0029-one-font-resolver-keyed-by-file-fingerprint.md) | One font resolver for every scene, with each font named by its file's fingerprint | Superseded by 0030 |
 | [0030](0030-one-font-resolver-per-font-bundle-version.md) | One font resolver per font bundle version, loaded up front in a fixed order | Accepted |
-| [0031](0031-app-components-measured-under-the-producers-constraints.md) | App components are measured under the producer's constraints, against what the document holds | Accepted |
+| [0031](0031-app-components-measured-under-the-producers-constraints.md) | App components are measured under the producer's constraints, against what the document holds | Accepted, amended by 0039 |
 | [0032](0032-one-coroutine-owns-each-producer-session.md) | One coroutine owns each producer session | Accepted |
 | [0033](0033-ui-inputs-use-immutable-collections.md) | UI inputs use immutable collections, and core marks its UI types immutable | Accepted |
 | [0034](0034-producer-reports-events-through-a-flow.md) | The producer reports events through a Flow | Accepted |
@@ -48,3 +48,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0036](0036-target-compose-desktop-in-the-consumer.md) | Target Compose Desktop in the consumer | Accepted |
 | [0037](0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) | The producer unpacks the layoutlib runtime from its class path | Accepted |
 | [0038](0038-server-text-refuses-ontextlayout-for-now.md) | Server text refuses onTextLayout for now | Accepted |
+| [0039](0039-one-frame-in-flight-and-the-device-confirms.md) | One frame in flight per screen, and the device confirms a pending document | Accepted |

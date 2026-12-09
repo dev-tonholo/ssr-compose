@@ -1,6 +1,6 @@
 # 0031. App components are measured under the producer's constraints, against what the document holds
 
-- Status: Accepted on 2026-11-29 by the owner, with option 2. It replaces [ADR 0016](0016-app-components-measured-on-the-device.md).
+- Status: Accepted on 2026-11-29 by the owner, with option 2. It replaces [ADR 0016](0016-app-components-measured-on-the-device.md). Amended by [ADR 0039](0039-one-frame-in-flight-and-the-device-confirms.md).
 - Date: 2026-11-29
 - Modules: `core`, `producer`, `consumer`
 
