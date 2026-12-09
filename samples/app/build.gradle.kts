@@ -1,8 +1,29 @@
+import com.android.build.api.variant.BuildConfigField
+import java.net.URI
+import java.net.URISyntaxException
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.detekt)
     alias(libs.plugins.kotlin.compose)
 }
+
+val sampleServerProperty = "ssrComposeSampleServer"
+val sampleServerUrl = providers.gradleProperty(sampleServerProperty).orElse("ws://127.0.0.1:8788").get()
+val sampleServerUrlError =
+    "$sampleServerProperty must be a ws:// or wss:// URL with a host, a port from 1 to 65535 if any, and no user info"
+val sampleServerUri = try {
+    URI(sampleServerUrl)
+} catch (_: URISyntaxException) {
+    throw IllegalArgumentException(sampleServerUrlError)
+}
+val noExplicitPort = -1
+val tcpPorts = 1..65535
+val hasValidScheme = sampleServerUri.scheme in setOf("ws", "wss")
+val hasHost = sampleServerUri.host != null
+val hasValidPort = sampleServerUri.port == noExplicitPort || sampleServerUri.port in tcpPorts
+val hasNoUserInfo = sampleServerUri.rawUserInfo == null
+require(hasValidScheme && hasHost && hasValidPort && hasNoUserInfo) { sampleServerUrlError }
 
 android {
     namespace = "dev.tonholo.ssrcompose.samples.app"
@@ -27,6 +48,20 @@ android {
     productFlavors {
         create("current") { dimension = "catalog" }
         create("catalogV1") { dimension = "catalog" }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val requiresTls = variant.buildType != "debug"
+        val scheme = sampleServerUri.scheme
+        val url = sampleServerUri.toASCIIString()
+        val releaseUrlError = "$sampleServerProperty must be a wss:// URL for non-debug builds"
+        val buildConfigFields = checkNotNull(variant.buildConfigFields)
+        buildConfigFields.put("SAMPLE_SERVER_URL", providers.provider {
+            require(!requiresTls || scheme == "wss") { releaseUrlError }
+            BuildConfigField("String", "\"$url\"", null)
+        })
     }
 }
 
