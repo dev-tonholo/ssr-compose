@@ -43,6 +43,33 @@ Expected:
 
 Then break each of these in the sample server, one at a time, and build: a component name that does not exist, a missing required parameter, a text where a choice is expected. Expected: each fails to compile at that line.
 
+### Connect over Wi-Fi
+
+Complete the Story 1 catalog dump, copy and sync steps first. On the server,
+find its LAN IP with `ipconfig getifaddr en0` on macOS or `hostname -I` on Linux.
+
+Start the server in one terminal.
+
+```sh
+SSRCOMPOSE_SAMPLE_HOST='<server-lan-ip>' SSRCOMPOSE_SAMPLE_PORT=8788 ./gradlew -p samples/server run
+```
+
+The server command keeps running. In another terminal, build the debug APK.
+
+```sh
+./gradlew -p samples/app assembleCurrentDebug -PssrComposeSampleServer='ws://<server-lan-ip>:8788'
+```
+
+Allow TCP port 8788 in the server firewall only from `<lan-subnet>` (for example,
+`192.168.1.0/24`). The sample server has no login, so anyone on the network can
+connect while the port is open. Release builds require a `wss://` endpoint.
+
+With the phone on the same Wi-Fi network, install and run the APK as in Story 1.
+
+```sh
+android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes under samples/app/build/outputs/apk/current/debug/> --activity=<the sample activity>
+```
+
 ## 3. Story 2: a tap runs a lambda on the server
 
 ```sh
