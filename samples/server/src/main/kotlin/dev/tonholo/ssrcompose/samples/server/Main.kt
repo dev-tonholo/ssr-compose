@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.samples.server.bridge.v1.CATALOG_VERSION
+import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -14,11 +15,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
 
-private const val HOST = "127.0.0.1"
-private const val PORT = 8788
 private const val HOME = "home"
 
 fun main() {
+    val address = sampleServerAddress(System::getenv)
     val limits = ProducerLimits()
     val producer = Producer {
         this.limits = limits
@@ -26,7 +26,7 @@ fun main() {
             screen(name = HOME) { HomeScreenV1() }
         }
     }
-    embeddedServer(factory = Netty, host = HOST, port = PORT) {
+    val server = embeddedServer(factory = Netty, host = address.host, port = address.port) {
         install(WebSockets) { maxFrameSize = limits.documentBytes.toLong() }
         printProducerEvents(producer = producer)
         routing {
@@ -34,7 +34,11 @@ fun main() {
                 producer.serveSampleConnection(connection = WebSocketConnection(session = this))
             }
         }
-    }.start(wait = true)
+    }
+    server.monitor.subscribe(ServerReady) {
+        println("Sample server listening on ${address.host}:${address.port}")
+    }
+    server.start(wait = true)
 }
 
 internal suspend fun Producer.serveSampleConnection(connection: Connection, log: (String) -> Unit = ::println) =
