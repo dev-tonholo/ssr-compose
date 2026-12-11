@@ -49,3 +49,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0037](0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) | The producer unpacks the layoutlib runtime from its class path | Accepted |
 | [0038](0038-server-text-refuses-ontextlayout-for-now.md) | Server text refuses onTextLayout for now | Accepted |
 | [0039](0039-one-frame-in-flight-and-the-device-confirms.md) | One frame in flight per screen, and the device confirms a pending document | Accepted |
+| [0040](0040-the-consumer-session-is-main-thread-only.md) | The consumer session is main-thread-only | Accepted |
