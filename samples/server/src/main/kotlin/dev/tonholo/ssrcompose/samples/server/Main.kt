@@ -34,6 +34,7 @@ fun main() {
             webSocket(path = "/") {
                 producer.serveSampleConnection(connection = WebSocketConnection(session = this))
             }
+            clockWebSocket()
         }
     }
     server.monitor.subscribe(ServerReady) {
