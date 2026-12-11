@@ -41,8 +41,14 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         changed.trySend(element = Unit)
     }
 
+    /** Drops the waiting reports and the acknowledgement, and ends every wait for them. */
     fun clear() {
         acknowledgement = null
+        clearKeepingAcknowledgement()
+    }
+
+    /** Drops the waiting reports and ends every wait for them. The acknowledgement still goes out. */
+    fun clearKeepingAcknowledgement() {
         dropWaiting()
         changed.trySend(element = Unit)
     }
@@ -79,7 +85,7 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         when {
             remaining > Duration.ZERO -> withTimeoutOrNull(timeout = remaining) { changed.receive() }
             else -> {
-                val settledNumber = reportsQueuedBeforeAcknowledgement()
+                val settledNumber = acknowledgement?.let { queued -> queued.sequence - 1 } ?: progress.queued
                 progress.settlingAfter(number = settledNumber) { send(takeReport()) }
                 pacer.sent()
             }
@@ -102,9 +108,6 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         waiting.clear()
         progress.settle(number = progress.queued)
     }
-
-    private fun reportsQueuedBeforeAcknowledgement(): Long =
-        acknowledgement?.let { queued -> queued.sequence - 1 } ?: progress.queued
 
     private fun takeReport(): ConsumerMessage.ComponentMeasured {
         val message = ConsumerMessage.ComponentMeasured(revision = revision, components = waiting.values.toList())

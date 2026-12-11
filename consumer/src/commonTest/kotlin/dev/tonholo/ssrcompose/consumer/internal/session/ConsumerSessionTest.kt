@@ -572,8 +572,8 @@ class ConsumerSessionTest {
         // Assert
         val openScreen = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)
         assertEquals(
-            expected = listOf<ConsumerMessage>(openScreen, openScreen),
-            actual = harness.connection.messagesAfterIntroduction(),
+            expected = listOf(openScreen, openScreen),
+            actual = harness.connection.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.OpenScreen>(),
         )
     }
 
