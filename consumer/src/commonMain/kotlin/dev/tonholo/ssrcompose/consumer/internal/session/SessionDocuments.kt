@@ -32,18 +32,27 @@ internal class SessionDocuments(
         get() = pending.value?.revision ?: (state.value as? SessionState.Showing)?.revision
 
     /**
-     * Drops the pending document, publishes [next], then drops the waiting reports.
-     * A shown [next] is the frame to wait for; anything else gives up the wait.
+     * Drops the pending document, publishes [next], then drops the waiting reports, and the acknowledgement unless
+     * [keepAcknowledgement]. A shown [next] is the frame to wait for; anything else gives up the wait.
      */
-    fun replace(next: SessionState) {
+    fun replace(next: SessionState, keepAcknowledgement: Boolean = false) {
         stateLed.components.retain(document = (next as? SessionState.Showing)?.document)
         pending.update { null }
         state.update { next }
-        clearReports()
+        clearReports(keepAcknowledgement = keepAcknowledgement)
         when (next) {
             is SessionState.Showing -> handledFrames.expect(revision = next.revision)
             is SessionState.Connecting, is SessionState.Problem -> handledFrames.abandon()
         }
+    }
+
+    /**
+     * Replaces the documents with [problem] while the conversation goes on. The frame that was still waiting to be
+     * handled is acknowledged as not shown, and an acknowledgement still waiting to be sent is kept.
+     */
+    fun replaceWithProblem(problem: SessionState.Problem) {
+        handledFrames.unansweredRevision?.let { revision -> reports.acknowledge(revision = revision, shown = false) }
+        replace(next = problem, keepAcknowledgement = true)
     }
 
     /** Keeps [document] aside, as the frame to wait for, and drops the waiting reports, leaving the state as it is. */
@@ -99,9 +108,9 @@ internal class SessionDocuments(
         }
     }
 
-    private fun clearReports() {
+    private fun clearReports(keepAcknowledgement: Boolean = false) {
         queuedGenerations.clear()
-        reports.clear()
+        if (keepAcknowledgement) reports.clearKeepingAcknowledgement() else reports.clear()
     }
 
     fun isHolding(revision: Long): Boolean = isShowing(revision = revision) || pending.value?.revision == revision

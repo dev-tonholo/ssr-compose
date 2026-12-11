@@ -91,7 +91,7 @@ internal class ConsumerSession(
     fun reportMismatch(revision: Long, component: String) {
         if (documents.isHolding(revision = revision)) {
             val mismatch = SessionState.Problem(problem = ScreenProblem.Mismatch(component = component))
-            documents.replace(next = mismatch)
+            documents.replaceWithProblem(problem = mismatch)
         }
     }
 
@@ -286,7 +286,7 @@ internal class ConsumerSession(
         private fun onUnavailable(message: ProducerMessage.ScreenUnavailable) {
             if (message.screen != screen) return
             val unavailable = SessionState.Problem(problem = ScreenProblem.Unavailable(reason = message.reason))
-            documents.replace(next = unavailable)
+            documents.replaceWithProblem(problem = unavailable)
         }
     }
 }

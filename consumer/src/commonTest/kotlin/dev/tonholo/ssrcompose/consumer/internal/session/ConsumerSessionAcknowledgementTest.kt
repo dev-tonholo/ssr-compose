@@ -2,12 +2,15 @@
 
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -102,17 +105,32 @@ class ConsumerSessionAcknowledgementTest {
         }
 
     @Test
-    fun `given a problem that replaces the document, when the frame is handled, then nothing is acknowledged`() =
+    fun `given a frame not yet handled, when a problem replaces it, then it is acknowledged as not shown`() = runTest {
+        // Arrange
+        val harness = showingDocument(revision = SHOWN_REVISION)
+
+        // Act
+        harness.session.reportMismatch(revision = SHOWN_REVISION, component = COMPONENT)
+        runCurrent()
+
+        // Assert
+        val expected = listOf(ConsumerMessage.ScreenApplied(revision = SHOWN_REVISION, shown = false))
+        assertEquals(expected = expected, actual = harness.acknowledgementsSent())
+    }
+
+    @Test
+    fun `given a held-aside pending frame, when a mismatch is reported, then it is acknowledged as not shown`() =
         runTest {
             // Arrange
-            val harness = showingDocument(revision = SHOWN_REVISION)
-            harness.session.reportMismatch(revision = SHOWN_REVISION, component = COMPONENT)
+            val harness = holdingPending(revision = PENDING_REVISION)
 
             // Act
-            harness.handle(revision = SHOWN_REVISION, shown = true)
+            harness.session.reportMismatch(revision = PENDING_REVISION, component = COMPONENT)
+            runCurrent()
 
             // Assert
-            assertEquals(expected = emptyList(), actual = harness.acknowledgementsSent())
+            val expected = listOf(ConsumerMessage.ScreenApplied(revision = PENDING_REVISION, shown = false))
+            assertEquals(expected = expected, actual = harness.acknowledgementsSent())
         }
 
     @Test
@@ -139,6 +157,84 @@ class ConsumerSessionAcknowledgementTest {
         }
 
     @Test
+    fun `given a frame already handled, when a problem replaces it, then it is not acknowledged again`() = runTest {
+        // Arrange
+        val harness = showingDocument(revision = SHOWN_REVISION)
+        harness.handle(revision = SHOWN_REVISION, shown = true)
+
+        // Act
+        harness.session.reportMismatch(revision = SHOWN_REVISION, component = COMPONENT)
+        runCurrent()
+
+        // Assert
+        val expected = listOf(ConsumerMessage.ScreenApplied(revision = SHOWN_REVISION, shown = true))
+        assertEquals(expected = expected, actual = harness.acknowledgementsSent())
+    }
+
+    @Test
+    fun `given a frame not yet handled, when the screen is asked for again, then nothing is acknowledged`() = runTest {
+        // Arrange
+        val harness = showingDocument(revision = SHOWN_REVISION)
+
+        // Act
+        harness.session.retry()
+        runCurrent()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = harness.acknowledgementsSent())
+    }
+
+    @Test
+    fun `given a handled frame, when ScreenUnavailable arrives, then only that frame was acknowledged`() = runTest {
+        // Arrange
+        val harness = showingDocument(revision = SHOWN_REVISION)
+
+        // Act
+        harness.deliverUnavailable()
+
+        // Assert
+        val expected = listOf(ConsumerMessage.ScreenApplied(revision = SHOWN_REVISION, shown = true))
+        assertEquals(expected = ScreenProblem.Unavailable(reason = UNAVAILABLE_REASON), actual = harness.problem())
+        assertEquals(expected = expected, actual = harness.acknowledgementsSent())
+    }
+
+    @Test
+    fun `given a handled frame acknowledged behind a held report, when a mismatch replaces it, then it is sent`() =
+        runTest {
+            // Arrange
+            val harness = showingDocumentWithHeldReport()
+            harness.handle(revision = SHOWN_REVISION, shown = true)
+
+            // Act
+            harness.session.reportMismatch(revision = SHOWN_REVISION, component = COMPONENT)
+            runCurrent()
+
+            // Assert
+            val expected = listOf(ConsumerMessage.ScreenApplied(revision = SHOWN_REVISION, shown = true))
+            assertEquals(expected = ScreenProblem.Mismatch(component = COMPONENT), actual = harness.problem())
+            assertEquals(expected = expected, actual = harness.acknowledgementsSent())
+        }
+
+    @Test
+    fun `given a handled frame acknowledged behind a held report, when ScreenUnavailable arrives, then it is sent`() =
+        runTest {
+            // Arrange
+            val harness = showingDocumentWithHeldReport()
+            harness.handle(revision = SHOWN_REVISION, shown = true)
+
+            // Act
+            harness.connection.deliver(
+                message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
+            )
+            runCurrent()
+
+            // Assert
+            val expected = listOf(ConsumerMessage.ScreenApplied(revision = SHOWN_REVISION, shown = true))
+            assertEquals(expected = ScreenProblem.Unavailable(reason = UNAVAILABLE_REASON), actual = harness.problem())
+            assertEquals(expected = expected, actual = harness.acknowledgementsSent())
+        }
+
+    @Test
     fun `given a revision the session does not hold, when it is handled, then nothing is acknowledged`() = runTest {
         // Arrange
         val harness = showingDocument(revision = SHOWN_REVISION)
@@ -156,3 +252,10 @@ private fun Harness.acknowledgementsSent(): List<ConsumerMessage.ScreenApplied> 
 
 private fun FakeConnection.sentAfterWindowFills(): List<ConsumerMessage> =
     messagesAfterIntroduction().drop(n = 1 + RATE_LIMIT_MESSAGES)
+
+private fun TestScope.showingDocumentWithHeldReport(): Harness {
+    val harness = showingDocument(revision = SHOWN_REVISION)
+    harness.report(revision = SHOWN_REVISION, MEASUREMENT)
+    harness.report(revision = SHOWN_REVISION, MEASUREMENT.copy(height = HELD_HEIGHT))
+    return harness
+}
