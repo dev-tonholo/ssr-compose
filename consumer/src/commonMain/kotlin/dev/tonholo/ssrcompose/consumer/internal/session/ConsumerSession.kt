@@ -94,6 +94,11 @@ internal class ConsumerSession(
         documents.report(revision = revision, components = components)
     }
 
+    /** Says the screen is done with [revision], so the next frame can be taken. [shown] tells if it showed it. */
+    fun reportHandled(revision: Long, shown: Boolean) {
+        documents.handled(revision = revision, shown = shown)
+    }
+
     /** Ends the conversation as unreadable when [revision] is shown or pending. */
     fun reportUnreadable(revision: Long) {
         if (documents.isHolding(revision = revision)) unreadableReports.trySend(element = revision)
