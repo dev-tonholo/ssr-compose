@@ -81,7 +81,7 @@ An action ID is a short text the producer assigns. It is unique inside a session
 
 ## Rules
 
-Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). Until the work for [#344](https://github.com/dev-tonholo/ssr-compose/issues/344) and [#346](https://github.com/dev-tonholo/ssr-compose/issues/346) merges, the code sends every changed `Screen` at once, sends no `ScreenApplied`, and never shows a `pending` document.
+Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). As of 2026-12-11 the code follows rules 13 and 14: the consumer takes one `Screen` at a time and sends `ScreenApplied` for each, and the producer keeps one `Screen` in flight and renders only when it may send. Rule 3f and the first sentence of rule 3b are not built yet. Until the work for [#346](https://github.com/dev-tonholo/ssr-compose/issues/346) merges, the consumer never shows a `pending` document.
 
 1. `Introduce` is the first message, and only the first frame may carry it. Anything else before acceptance gets `Refused`, kind "introduction not valid".
 2. No `Screen` is sent before `Accepted`.
@@ -119,7 +119,7 @@ Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were writ
     - When a problem replaces a held `Screen` before the consumer is done with it and the conversation goes on, the consumer is done with it at once and sends `ScreenApplied(revision, shown = false)`, so the producer can send the `Screen` that clears the problem.
     - When a `Screen` stops being held because the app opened a screen again or the conversation ended, the consumer sends no `ScreenApplied` for it and takes the next frame.
     - While the app draws no frame, as in the background, nothing is done and nothing is acknowledged, so the producer sends it no `Screen` and does no work for that screen.
-    - `ScreenUnavailable`, `Accepted` and `Refused` are never acknowledged.
+    - `ScreenUnavailable`, `Accepted` and `Refused` are never acknowledged. A `ScreenUnavailable` that replaces a held `Screen` sends no `ScreenApplied` for it, because the producer closed that screen.
 14. The producer keeps at most `FRAMES_IN_FLIGHT` `Screen` messages of the open screen unacknowledged. `FRAMES_IN_FLIGHT` is a named internal constant of the producer, 1 today. It is not public API, not a `ProducerLimits` value and not on the wire, and rule 13 holds for any value of it.
     - While the window is full the producer sends no `Screen` for that screen, and it renders and reads the screen only when it may send. So each `Screen` is rendered after the acknowledgement that made room for it, and holds the newest state.
     - It still takes and applies every consumer message while the window is full.
