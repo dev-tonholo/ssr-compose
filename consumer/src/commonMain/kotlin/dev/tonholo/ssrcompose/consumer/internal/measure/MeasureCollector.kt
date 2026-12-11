@@ -25,20 +25,28 @@ internal class MeasureCollector(
     private val componentsById: Map<Int, DocumentNode.Component> = indexComponents(document = document)
     private val lastSent = HashMap<Int, Measurement>()
 
-    /** Waits for measurements, then flushes differing components at the start of the next frame. */
-    suspend fun collect(): Nothing {
-        var replayIds = sources.replayIds().filter { id ->
-            val node = componentsById[id]
-            node != null && sources.measurementOf(node = node, density = density.density) != null
-        }
+    /**
+     * Flushes at the start of the next frame, then calls [onFirstFlush] whatever it flushed.
+     * After that it waits for measurements and flushes the differing components at the start of the frame after each.
+     */
+    suspend fun collect(onFirstFlush: () -> Unit = {}): Nothing {
+        flushOnNextFrame(replayIds = replayableIds())
+        onFirstFlush()
         while (true) {
-            if (replayIds.isEmpty()) sources.awaitChange()
-            withFrameNanos { }
-            val changedIds = sources.takeChangedIds()
-            val ids = if (replayIds.isEmpty()) changedIds else replayIds.union(other = changedIds)
-            replayIds = emptyList()
-            flush(ids = ids)
+            sources.awaitChange()
+            flushOnNextFrame(replayIds = emptyList())
         }
+    }
+
+    private fun replayableIds(): List<Int> = sources.replayIds().filter { id ->
+        val node = componentsById[id]
+        node != null && sources.measurementOf(node = node, density = density.density) != null
+    }
+
+    private suspend fun flushOnNextFrame(replayIds: List<Int>) {
+        withFrameNanos { }
+        val changedIds = sources.takeChangedIds()
+        flush(ids = if (replayIds.isEmpty()) changedIds else replayIds.union(other = changedIds))
     }
 
     private fun flush(ids: Collection<Int>) {

@@ -321,6 +321,7 @@ internal class FakeScreen(
     val density = mutableStateOf(value = Density(density = INITIAL_DENSITY))
     private val livePanel = mutableStateOf(value = false)
     private val reportBatches = mutableListOf<Pair<Long, List<Measurement>>>()
+    val handledFrames = mutableListOf<HandledFrame>()
     val stateLedEnabled = mutableStateOf(value = stateLed)
     var panelCompositions = 0
         private set
@@ -403,7 +404,13 @@ internal class FakeScreen(
         val shown by documents.state.collectAsState()
         val pending by documents.pending.collectAsState()
         val components = remember { AppComponents(bindings = bindings, fonts = DocumentFonts { null }) }
-        val reports = remember { ScreenReports(onReport = ::report, stateLed = tracking) }
+        val reports = remember {
+            ScreenReports(
+                onReport = ::report,
+                onHandled = { revision, shown -> handledFrames += HandledFrame(revision = revision, shown = shown) },
+                stateLed = tracking,
+            )
+        }
         CompositionLocalProvider(
             LocalDensity provides density.value,
             LocalStateLedMeasurements provides stateLedEnabled.value,
@@ -417,6 +424,8 @@ internal class FakeScreen(
         }
     }
 }
+
+internal data class HandledFrame(val revision: Long, val shown: Boolean)
 
 /** Advances composition and layout in the host test. */
 internal class FakeFrame(private val applier: FakeLayoutApplier, private val applyChanges: () -> Unit) {

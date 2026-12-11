@@ -23,8 +23,10 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberShownCollector
+import dev.tonholo.ssrcompose.consumer.internal.screen.HandledEffect
 import dev.tonholo.ssrcompose.consumer.internal.screen.PendingScreen
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
+import dev.tonholo.ssrcompose.consumer.internal.screen.completingOnDraw
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
@@ -35,6 +37,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -86,6 +89,7 @@ public fun SsrScreen(
             onReport = session::reportMeasurements,
             onMismatch = session::reportMismatch,
             onUnreadable = session::reportUnreadable,
+            onHandled = session::reportHandled,
             stateLed = session.stateLed,
         )
     }
@@ -107,6 +111,7 @@ internal class ScreenReports(
     val onReport: (Long, List<Measurement>) -> Unit = { _, _ -> },
     val onMismatch: (Long, String) -> Unit = { _, _ -> },
     val onUnreadable: (Long) -> Unit = {},
+    val onHandled: (Long, Boolean) -> Unit = { _, _ -> },
     val stateLed: StateLedMeasurementState? = null,
 )
 
@@ -151,6 +156,8 @@ private fun ShownScreen(
         UnreadableReportEffect(revision = shown.revision, report = rendering.reports.onUnreadable)
         return
     }
+    val firstDraw = remember(shown.revision) { CompletableDeferred<Unit>() }
+    HandledEffect(revision = shown.revision, drawn = firstDraw, onHandled = rendering.reports.onHandled)
     val sources = remember(rendering.shownSizes, rendering.stateLed) {
         MeasureSources(shown = rendering.shownSizes, stateLed = rendering.stateLed)
     }
@@ -170,8 +177,10 @@ private fun ShownScreen(
         problems = problems,
         sizes = rendering.shownSizes,
     )
-    val placedModifier = remember(modifier, problems, shown.document) {
-        modifier.placedOnlyWithoutProblems(problems = problems, document = shown.document)
+    val placedModifier = remember(modifier, problems, shown.document, firstDraw) {
+        modifier
+            .placedOnlyWithoutProblems(problems = problems, document = shown.document)
+            .completingOnDraw(drawn = firstDraw)
     }
     DrawnDocument(
         document = shown.document,
