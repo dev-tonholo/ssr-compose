@@ -65,6 +65,11 @@ public sealed interface ConsumerMessage {
         }
     }
 
+    /** The consumer is done with the `Screen` of [revision]; [shown] is true when it now shows that revision. */
+    @Serializable
+    @SerialName("ScreenApplied")
+    public data class ScreenApplied(val revision: Long, val shown: Boolean) : ConsumerMessage
+
     /** The app's fonts changed to [fontVersion] during the session; null when the app now declares no font. */
     @Serializable
     @SerialName("FontVersionChanged")
