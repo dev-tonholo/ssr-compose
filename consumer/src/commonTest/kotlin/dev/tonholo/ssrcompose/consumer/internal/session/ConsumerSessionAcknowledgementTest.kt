@@ -15,6 +15,7 @@ private const val SHOWN_REVISION = 1L
 private const val PENDING_REVISION = 2L
 private const val NEXT_REVISION = 3L
 private const val UNKNOWN_REVISION = 9L
+private const val HELD_HEIGHT = 99f
 private val MEASUREMENT = Measurement(id = COMPONENT_ID, width = 100f, height = 40f)
 
 class ConsumerSessionAcknowledgementTest {
@@ -63,6 +64,27 @@ class ConsumerSessionAcknowledgementTest {
             )
             val sent = harness.connection.messagesAfterIntroduction().drop(n = 1)
             assertEquals(expected = expected, actual = sent)
+        }
+
+    @Test
+    fun `given a pending report held by the rate limit, when it is handled, then the acknowledgement follows it`() =
+        runTest {
+            // Arrange
+            val harness = holdingPending(revision = PENDING_REVISION)
+            repeat(times = RATE_LIMIT_MESSAGES) { harness.report(revision = PENDING_REVISION, MEASUREMENT) }
+            harness.report(revision = PENDING_REVISION, MEASUREMENT.copy(height = HELD_HEIGHT))
+
+            // Act
+            harness.handle(revision = PENDING_REVISION, shown = false)
+            advance(milliseconds = RATE_LIMIT_WINDOW_MS)
+
+            // Assert
+            val held = ConsumerMessage.ComponentMeasured(
+                revision = PENDING_REVISION,
+                components = listOf(MEASUREMENT.copy(height = HELD_HEIGHT)),
+            )
+            val acknowledgement = ConsumerMessage.ScreenApplied(revision = PENDING_REVISION, shown = false)
+            assertEquals(expected = listOf(held, acknowledgement), actual = harness.connection.sentAfterWindowFills())
         }
 
     @Test
@@ -131,3 +153,6 @@ class ConsumerSessionAcknowledgementTest {
 
 private fun Harness.acknowledgementsSent(): List<ConsumerMessage.ScreenApplied> =
     connection.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.ScreenApplied>()
+
+private fun FakeConnection.sentAfterWindowFills(): List<ConsumerMessage> =
+    messagesAfterIntroduction().drop(n = 1 + RATE_LIMIT_MESSAGES)
