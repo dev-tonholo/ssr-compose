@@ -181,6 +181,7 @@ internal class ConsumerSession(
     ) {
         private var accepted = false
         private var sentDevice = device
+        private var previousScreenRevision: Long? = null
 
         /** Returns the problem that ended the conversation, or null when the connection ended by itself. */
         suspend fun talk(): ScreenProblem? {
@@ -271,6 +272,7 @@ internal class ConsumerSession(
 
         private suspend fun onScreen(message: ProducerMessage.Screen) {
             if (message.screen != screen) return
+            previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
             stateLed.fontsChanged(next = message.fontVersion)
             when {
                 message.pending -> documents.holdAside(
@@ -280,7 +282,7 @@ internal class ConsumerSession(
                     next = SessionState.Showing(revision = message.revision, document = message.content),
                 )
             }
-            documents.awaitHandled(revision = message.revision)
+            previousScreenRevision = message.revision
         }
 
         private fun onUnavailable(message: ProducerMessage.ScreenUnavailable) {

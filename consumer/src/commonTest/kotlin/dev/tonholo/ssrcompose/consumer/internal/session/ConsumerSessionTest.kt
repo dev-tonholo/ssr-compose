@@ -320,42 +320,34 @@ class ConsumerSessionTest {
     }
 
     @Test
-    fun `given an unhandled frame, when the connection ends, then the end is seen once the frame is handled`() =
-        runTest {
-            // Arrange
-            val harness = acceptedHarness()
-            harness.deliverScreen()
-            harness.connection.end()
-            runCurrent()
-            val stateBeforeHandled = harness.session.state.value
+    fun `given an unhandled frame, when the connection ends, then the end is seen at once`() = runTest {
+        // Arrange
+        val harness = acceptedHarness()
+        harness.deliverScreen()
 
-            // Act
-            harness.handleLastFrame()
+        // Act
+        harness.connection.end()
+        runCurrent()
 
-            // Assert
-            assertIs<SessionState.Showing>(value = stateBeforeHandled)
-            assertEquals(expected = ScreenProblem.ConnectionEnded, actual = harness.problem())
-        }
+        // Assert
+        assertEquals(expected = ScreenProblem.ConnectionEnded, actual = harness.problem())
+    }
 
     @Test
-    fun `given an unhandled frame, when ScreenUnavailable arrives, then it is seen once the frame is handled`() =
-        runTest {
-            // Arrange
-            val harness = acceptedHarness()
-            harness.deliverScreen()
-            harness.connection.deliver(
-                message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
-            )
-            runCurrent()
-            val stateBeforeHandled = harness.session.state.value
+    fun `given an unhandled frame, when ScreenUnavailable arrives, then it is seen at once`() = runTest {
+        // Arrange
+        val harness = acceptedHarness()
+        harness.deliverScreen()
 
-            // Act
-            harness.handleLastFrame()
+        // Act
+        harness.connection.deliver(
+            message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
+        )
+        runCurrent()
 
-            // Assert
-            assertIs<SessionState.Showing>(value = stateBeforeHandled)
-            assertEquals(expected = ScreenProblem.Unavailable(reason = UNAVAILABLE_REASON), actual = harness.problem())
-        }
+        // Assert
+        assertEquals(expected = ScreenProblem.Unavailable(reason = UNAVAILABLE_REASON), actual = harness.problem())
+    }
 
     @Test
     fun `given a failing connection, when the app is introduced, then the connection ended`() = runTest {
