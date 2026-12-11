@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:usesCleartextTraffic="true">
+        <activity
+            android:name=".BenchmarkActivity"
+            android:exported="true"
+            android:resizeableActivity="false"
+            android:screenOrientation="locked" />
+    </application>
+
+</manifest>
