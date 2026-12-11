@@ -10,6 +10,7 @@ kotlinx-coroutines = "1.11.0"
 kctfork = "0.15.0"
 ksp = "2.3.14"
 turbine = "1.2.1"
+androidx-annotation = "1.11.0"
 androidx-test-runner = "1.7.0"
 androidx-test-espresso = "3.7.0"
 detekt = "2.0.0-alpha.7"
@@ -55,6 +56,7 @@ compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-pre
 compose-ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "compose-multiplatform" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "androidx-test-espresso" }
 
