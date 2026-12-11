@@ -88,7 +88,10 @@ internal fun liveSessions(screen: @Composable (seed: Int) -> Unit): MemorySessio
         scope.launch {
             liveScreen.frames()
                 .catch { error -> firstFrame.completeExceptionally(error) }
-                .collect { frame -> firstFrame.complete(frame) }
+                .collect { frame ->
+                    if (frame is ScreenFrame.Sent) liveScreen.applied(revision = frame.revision, shown = true)
+                    firstFrame.complete(frame)
+                }
         }
         val frame = runBlocking { firstFrame.await() }
         check(frame is ScreenFrame.Sent) { "The memory screen was not sent: $frame" }

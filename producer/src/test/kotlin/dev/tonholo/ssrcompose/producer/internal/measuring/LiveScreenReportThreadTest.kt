@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.runUntilIdle
 import dev.tonholo.ssrcompose.producer.testing.sent
+import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,6 +40,7 @@ class LiveScreenReportThreadTest {
             val hole = ComponentHole()
             var latest: ScreenFrame? = null
             val screen = LiveScreen(
+                window = unboundedWindow(),
                 content = { HoleLayout(catalogVersion = CATALOG, name = CARD, hole = hole) },
                 setup = liveSetup(),
                 scaledTextScene = liveScaledTextScene(),

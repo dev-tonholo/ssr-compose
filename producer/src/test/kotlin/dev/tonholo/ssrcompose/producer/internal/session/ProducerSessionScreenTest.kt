@@ -303,13 +303,8 @@ class ProducerSessionScreenTest {
         val sending = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val count = mutableStateOf(value = INITIAL_COUNT)
-        val composed = List(size = UPDATE_COUNT + 1) { CompletableDeferred<Unit>() }
         val producer = screenProducer(
-            HOME to {
-                val value = count.value
-                ScreenText(text = value.toString())
-                SideEffect { composed[value].complete(Unit) }
-            },
+            HOME to { ScreenText(text = count.value.toString()) },
             DETAILS to {},
         )
         withClient(
@@ -322,12 +317,11 @@ class ProducerSessionScreenTest {
             // Act
             for (value in 1..UPDATE_COUNT) {
                 count.value = value
-                composed[value].awaitCompleted()
-                awaitInRealTime { withContext(sceneDispatcher) {} }
-                runCurrent()
             }
+            awaitInRealTime { withContext(sceneDispatcher) {} }
             release.complete(Unit)
             val first = client.awaitScreen()
+            client.send(message = ConsumerMessage.ScreenApplied(revision = first.revision, shown = true))
             val latest = client.awaitScreen()
             runCurrent()
             val next = client.open(screen = DETAILS)
@@ -376,6 +370,7 @@ class ProducerSessionScreenTest {
                 ) { client ->
                     client.request(screen = HOME)
                     sending.awaitCompleted()
+                    client.send(message = ConsumerMessage.ScreenApplied(revision = FIRST_REVISION, shown = true))
 
                     // Act
                     count.value = UPDATE_COUNT
@@ -502,6 +497,7 @@ class ProducerSessionScreenTest {
         val producer = screenProducer(HOME to { ScreenText(text = state.value) })
         withClient(producer = producer) { client ->
             val first = client.open(screen = HOME)
+            client.send(message = ConsumerMessage.ScreenApplied(revision = first.revision, shown = true))
 
             // Act
             state.value = DETAILS
@@ -654,6 +650,7 @@ class ProducerSessionScreenTest {
                 ) { client ->
                     client.request(screen = HOME)
                     sending.awaitCompleted()
+                    client.send(message = ConsumerMessage.ScreenApplied(revision = FIRST_REVISION, shown = true))
 
                     // Act
                     showLazyList.value = true

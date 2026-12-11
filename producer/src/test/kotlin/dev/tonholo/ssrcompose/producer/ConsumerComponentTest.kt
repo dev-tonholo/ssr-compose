@@ -28,6 +28,7 @@ import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
 import dev.tonholo.ssrcompose.producer.testing.shown
+import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -287,6 +288,7 @@ class ConsumerComponentTest {
             var deviceReaderCompositions = 0
             val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
             val screen = LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = FIRST_CATALOG_VERSION,
                 scaledTextScene = liveScaledTextScene(),
                 content = {

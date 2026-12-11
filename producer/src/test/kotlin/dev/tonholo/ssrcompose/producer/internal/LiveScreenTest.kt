@@ -54,6 +54,7 @@ import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.runUntilIdle
 import dev.tonholo.ssrcompose.producer.testing.shown
 import dev.tonholo.ssrcompose.producer.testing.textX
+import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
 import dev.tonholo.ssrcompose.producer.testing.withoutIds
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -297,6 +298,7 @@ class LiveScreenTest {
             val notifierDispatcher = ManualDispatcher()
             val notifier = SnapshotNotifier(dispatcher = notifierDispatcher)
             val blockedScreen = LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 scaledTextScene = liveScaledTextScene(),
                 content = { ShownText(text = FIRST_TEXT) },
@@ -306,6 +308,7 @@ class LiveScreenTest {
                 framePause = { yield() },
             )
             val watchedScreen = LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 scaledTextScene = liveScaledTextScene(),
                 content = { ShownText(text = text) },
@@ -342,6 +345,7 @@ class LiveScreenTest {
             val notifier = testNotifier()
             turbineScope {
                 val disposedScreen = LiveScreen(
+                    window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     scaledTextScene = liveScaledTextScene(),
                     content = { ShownText(text = FIRST_TEXT) },
@@ -350,6 +354,7 @@ class LiveScreenTest {
                     notifier = notifier,
                 ).frames().testIn(backgroundScope)
                 val keptScreen = LiveScreen(
+                    window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     scaledTextScene = liveScaledTextScene(),
                     content = { ShownText(text = text) },
@@ -383,6 +388,7 @@ class LiveScreenTest {
             val sceneDispatcher = ManualDispatcher()
             val notifierDispatcher = ManualDispatcher()
             val screen = LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 scaledTextScene = liveScaledTextScene(),
                 content = { error(COMPOSITION_ERROR) },
@@ -431,6 +437,7 @@ class LiveScreenTest {
             // Arrange
             var text by mutableStateOf(FIRST_TEXT)
             val screen = LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 scaledTextScene = liveScaledTextScene(),
                 content = { ShownText(text = text) },
@@ -518,6 +525,7 @@ class LiveScreenTest {
         revisions: Revisions = Revisions(),
         content: @Composable () -> Unit,
     ) = LiveScreen(
+        window = unboundedWindow(),
         catalogVersion = SESSION_CATALOG,
         scaledTextScene = scaledTextScene,
         content = content,

@@ -6,6 +6,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -83,7 +84,9 @@ class HomeScreenV1Test {
                 client.send(frame = codec.encode(message = open))
                 val first = assertIs<ProducerMessage.Screen>(value = message())
                 client.send(frame = codec.encode(message = first.measurement()))
+                client.acknowledge(screen = first)
                 val settled = assertIs<ProducerMessage.Screen>(value = message())
+                client.acknowledge(screen = settled)
                 startTick.send(Unit)
                 waitingForTick.await()
                 advanceTimeBy(delayTime = 3.seconds - 1.milliseconds)
@@ -110,6 +113,9 @@ class HomeScreenV1Test {
 }
 
 private suspend fun ReceiveTurbine<ByteArray>.message() = codec.decodeProducerMessage(frame = awaitItem())
+
+private suspend fun Connection.acknowledge(screen: ProducerMessage.Screen) =
+    send(frame = codec.encode(message = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)))
 
 private fun ProducerMessage.Screen.components() = content.root.children.filterIsInstance<DocumentNode.Component>()
 

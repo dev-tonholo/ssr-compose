@@ -150,8 +150,10 @@ class ProducerSessionMeasuringTest {
                     ),
                 ),
             )
+            client.acknowledge(screen = pending)
             val settled = client.awaitScreen()
             client.send(message = settled.measurement(height = LATER_HEIGHT_DP, name = FOOTER))
+            client.acknowledge(screen = settled)
             runCurrent()
 
             // Act
@@ -376,7 +378,13 @@ private suspend fun ScreenClient.report(
     screen: ProducerMessage.Screen,
     height: Float,
     slots: Map<String, SlotSpace> = emptyMap(),
-) = send(message = screen.measurement(height = height, slots = slots))
+) {
+    send(message = screen.measurement(height = height, slots = slots))
+    acknowledge(screen = screen)
+}
+
+private suspend fun ScreenClient.acknowledge(screen: ProducerMessage.Screen) =
+    send(message = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = false))
 
 private fun ProducerMessage.Screen.component(name: String = CARD) =
     content.root.children.filterIsInstance<DocumentNode.Component>().single { it.name == name }
