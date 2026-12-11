@@ -2,26 +2,11 @@
 
 package dev.tonholo.ssrcompose.samples.server
 
-import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
-import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
-import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.data.DataValue
-import dev.tonholo.ssrcompose.core.document.DocumentNode
-import dev.tonholo.ssrcompose.core.document.Measurement
-import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.Answer
-import dev.tonholo.ssrcompose.core.handshake.AppIdentity
-import dev.tonholo.ssrcompose.core.handshake.ContractVersion
-import dev.tonholo.ssrcompose.core.handshake.DeviceContext
-import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
-import dev.tonholo.ssrcompose.core.handshake.FontScalePoint
-import dev.tonholo.ssrcompose.core.handshake.Introduction
-import dev.tonholo.ssrcompose.core.handshake.LayoutDirection
-import dev.tonholo.ssrcompose.core.handshake.Theme
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.Producer
@@ -42,10 +27,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-
-private val codec = MessageCodec.json()
-private val contract = ContractVersion(value = 1)
-private val viewport = Viewport(width = 400f, height = 800f)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeScreenV1Test {
@@ -112,43 +93,5 @@ class HomeScreenV1Test {
     }
 }
 
-private suspend fun ReceiveTurbine<ByteArray>.message() = codec.decodeProducerMessage(frame = awaitItem())
-
-private suspend fun Connection.acknowledge(screen: ProducerMessage.Screen) =
-    send(frame = codec.encode(message = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)))
-
-private fun ProducerMessage.Screen.components() = content.root.children.filterIsInstance<DocumentNode.Component>()
-
 private fun ProducerMessage.Screen.count() =
     assertIs<DataValue.WholeNumber>(value = components().single { it.name == "Ticker" }.values["count"]).value
-
-private fun ProducerMessage.Screen.measurement() = ConsumerMessage.ComponentMeasured(
-    revision = revision,
-    components = components().map { component ->
-        Measurement(id = component.id, width = component.width, height = component.height)
-    },
-)
-
-private fun introductionFrame() = codec.encodeFirstFrame(
-    introduce = ConsumerMessage.Introduce(
-        introduction = Introduction(
-            contractVersion = contract,
-            catalogVersion = CatalogVersion(value = "1"),
-            app = AppIdentity(version = "1.0.0", variant = "test"),
-            device = testDevice(),
-        ),
-    ),
-)
-
-private fun testDevice() = DeviceContext(
-    density = 1f,
-    screenWidthPx = viewport.width.toInt(),
-    screenHeightPx = viewport.height.toInt(),
-    theme = Theme.Light,
-    language = "en-US",
-    fontScale = 1f,
-    fontScaleCurve = FontScaleCurve(
-        points = FontScaleCurve.SAMPLED_SIZES.map { size -> FontScalePoint(sp = size, dp = size) },
-    ),
-    layoutDirection = LayoutDirection.Ltr,
-)
