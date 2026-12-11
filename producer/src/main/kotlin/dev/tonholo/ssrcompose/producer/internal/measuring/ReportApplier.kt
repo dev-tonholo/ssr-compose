@@ -12,13 +12,15 @@ internal class ReportApplier(
     private val records: ComponentRecords,
     private val observer: MeasuringObserver,
     private val rounds: MeasuringRounds? = null,
+    private val window: SendWindow = SendWindow(),
 ) {
     /**
      * Takes [events] in order, laying out each component a report measured with its new size and slot spaces, at
-     * [density]. A component read before the measuring context rose to [measuringContext] ignores a report.
+     * [density], and opening the window for each acknowledgement. A component read before the measuring context rose to
+     * [measuringContext] ignores a report.
      *
      * @return false when every report is applied to no component, no hold released or started, and the context did not
-     * rise, so the screen need not be read again.
+     * rise, so the screen need not be read again. An acknowledgement alone asks for no read.
      */
     fun apply(events: List<MeasuringEvent>, density: Density, measuringContext: Long): Boolean {
         val eventRead = events.map { event ->
@@ -26,6 +28,10 @@ internal class ReportApplier(
                 is MeasuringEvent.Reported ->
                     applyReport(report = event, density = density, measuringContext = measuringContext)
                 is MeasuringEvent.FoldedRevisions -> applyFoldedRevisions(revisions = event.revisions)
+                is MeasuringEvent.Applied -> {
+                    window.applied(revision = event.revision)
+                    false
+                }
                 MeasuringEvent.ContextChanged -> {
                     rounds?.reset()
                     true
