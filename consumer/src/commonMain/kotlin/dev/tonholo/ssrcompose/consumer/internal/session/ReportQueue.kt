@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import androidx.annotation.MainThread
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import kotlin.time.Duration
@@ -17,7 +18,8 @@ private val SHOWN_REPORT_INTERVAL = 50.milliseconds
 private val REPORT_WINDOW = 1.seconds
 private const val MAX_REPORTS_PER_WINDOW = 20
 
-/** The measurements waiting to be sent, the latest one of each component. Use it on the main thread. */
+/** The measurements waiting to be sent, the latest of each component. They live on the main thread, with no locks. */
+@MainThread
 internal class ReportQueue(private val clock: TimeSource = TimeSource.Monotonic) {
     private var revision = 0L
     private val waiting = LinkedHashMap<Int, Measurement>()

@@ -13,6 +13,7 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
@@ -61,6 +62,7 @@ internal class Harness(
         },
         codec = MessageCodec.json(),
         decodingContext = decodingContext,
+        mainContext = EmptyCoroutineContext,
         clock = scope.testScheduler.timeSource,
     )
     val connection: FakeConnection get() = connections.first()

@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import androidx.annotation.MainThread
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
@@ -8,7 +9,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** The shown [state], the [pending] document and the reports about the latest of the two. Use it on the main thread. */
+/**
+ * The shown [state], the [pending] document and the reports about the latest of the two.
+ * They live on the main thread, so they have one owner and need no locks.
+ */
+@MainThread
 internal class SessionDocuments(
     clock: TimeSource = TimeSource.Monotonic,
     val stateLed: StateLedMeasurementState = StateLedMeasurementState(),
