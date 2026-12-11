@@ -1,4 +1,5 @@
 import com.android.build.api.variant.BuildConfigField
+import com.android.build.api.variant.HostTestBuilder
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -44,6 +45,17 @@ android {
 
     buildFeatures.buildConfig = true
 
+    buildTypes {
+        create("bench") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = false
+            applicationIdSuffix = ".bench"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+
     flavorDimensions += "catalog"
     productFlavors {
         create("current") { dimension = "catalog" }
@@ -52,8 +64,15 @@ android {
 }
 
 androidComponents {
+    beforeVariants(selector().withBuildType("bench")) { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+    }
     onVariants { variant ->
-        val requiresTls = variant.buildType != "debug"
+        if (variant.buildType == "bench") {
+            variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]
+                ?.sources?.kotlin?.addStaticSourceDirectory("src/bench/test/kotlin")
+        }
+        val requiresTls = variant.buildType == "release"
         val scheme = sampleServerUri.scheme
         val url = sampleServerUri.toASCIIString()
         val releaseUrlError = "$sampleServerProperty must be a wss:// URL for non-debug builds"
@@ -79,6 +98,8 @@ dependencies {
     add(sharedComposeUi.name, libs.compose.ui)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.websockets)
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.kotlin.test.junit)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
