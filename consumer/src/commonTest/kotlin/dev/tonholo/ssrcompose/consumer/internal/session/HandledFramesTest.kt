@@ -26,7 +26,7 @@ class HandledFramesTest {
         runCurrent()
 
         // Act
-        frames.handled(revision = EXPECTED_REVISION, shown = true)
+        frames.answer(revision = EXPECTED_REVISION, shown = true)
         runCurrent()
 
         // Assert
@@ -42,7 +42,7 @@ class HandledFramesTest {
         runCurrent()
 
         // Act
-        frames.handled(revision = EXPECTED_REVISION, shown = false)
+        frames.answer(revision = EXPECTED_REVISION, shown = false)
         runCurrent()
 
         // Assert
@@ -54,7 +54,7 @@ class HandledFramesTest {
         // Arrange
         val frames = HandledFrames()
         frames.expect(revision = EXPECTED_REVISION)
-        frames.handled(revision = EXPECTED_REVISION, shown = true)
+        frames.answer(revision = EXPECTED_REVISION, shown = true)
 
         // Act
         val waiting = async { frames.await(revision = EXPECTED_REVISION) }
@@ -73,7 +73,7 @@ class HandledFramesTest {
         runCurrent()
 
         // Act
-        frames.handled(revision = OTHER_REVISION, shown = true)
+        frames.answer(revision = OTHER_REVISION, shown = true)
         runCurrent()
 
         // Assert
@@ -90,8 +90,8 @@ class HandledFramesTest {
         runCurrent()
 
         // Act
-        frames.handled(revision = EXPECTED_REVISION, shown = false)
-        frames.handled(revision = EXPECTED_REVISION, shown = true)
+        frames.answer(revision = EXPECTED_REVISION, shown = false)
+        frames.answer(revision = EXPECTED_REVISION, shown = true)
         runCurrent()
 
         // Assert
@@ -158,7 +158,7 @@ class HandledFramesTest {
 
             // Act
             frames.abandon()
-            frames.handled(revision = OTHER_REVISION, shown = true)
+            frames.answer(revision = OTHER_REVISION, shown = true)
             runCurrent()
 
             // Assert

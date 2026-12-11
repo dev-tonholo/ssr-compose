@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val REVISION = 1L
-private const val FRAMES_SENT_WITH_A_REPORT = 3
+private const val FRAMES_TO_ACKNOWLEDGE = 4
 private val WAIT_LIMIT = 5.seconds
 private val POLL_INTERVAL = 10.milliseconds
 
@@ -78,9 +78,10 @@ class ConsumerSessionMainThreadTest {
                             revision = REVISION,
                             components = listOf(Measurement(id = COMPONENT_ID, width = 1f, height = 1f)),
                         )
+                        session.reportHandled(revision = REVISION, shown = true)
                     }
                     withTimeout(timeout = WAIT_LIMIT) {
-                        while (connection.sent.size < FRAMES_SENT_WITH_A_REPORT) delay(POLL_INTERVAL)
+                        while (connection.sent.size < FRAMES_TO_ACKNOWLEDGE) delay(POLL_INTERVAL)
                     }
                     running.cancelAndJoin()
                     observingState.cancelAndJoin()

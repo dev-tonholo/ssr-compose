@@ -53,9 +53,14 @@ internal class SessionDocuments(
         handledFrames.expect(revision = document.revision)
     }
 
-    /** Says the screen is done with [revision], and whether it [shown] it. Another revision is ignored. */
+    /**
+     * Says the screen is done with [revision], and whether it [shown] it, and queues the acknowledgement for it
+     * before the wait ends. Another revision, or one already answered, is ignored.
+     */
     fun handled(revision: Long, shown: Boolean) {
-        handledFrames.handled(revision = revision, shown = shown)
+        if (handledFrames.unansweredRevision != revision) return
+        reports.acknowledge(revision = revision, shown = shown)
+        handledFrames.answer(revision = revision, shown = shown)
     }
 
     /**
