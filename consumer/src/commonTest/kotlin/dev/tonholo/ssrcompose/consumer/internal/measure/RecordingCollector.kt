@@ -27,6 +27,9 @@ internal class RecordingCollector(
     private val clock = BroadcastFrameClock()
     private var frameTimeNanos = 0L
     val batches = mutableListOf<ReportedBatch>()
+
+    /** For each call of the first flush callback, how many batches had been sent by then. */
+    val batchesAtFirstFlush = mutableListOf<Int>()
     val collector = MeasureCollector(
         document = documentOf(*nodes.toTypedArray()),
         density = Density(density = density),
@@ -36,7 +39,9 @@ internal class RecordingCollector(
     val isAwaitingFrame: Boolean get() = clock.hasAwaiters
 
     init {
-        scope.backgroundScope.launch(context = clock) { collector.collect() }
+        scope.backgroundScope.launch(context = clock) {
+            collector.collect(onFirstFlush = { batchesAtFirstFlush += batches.size })
+        }
         scope.runCurrent()
     }
 

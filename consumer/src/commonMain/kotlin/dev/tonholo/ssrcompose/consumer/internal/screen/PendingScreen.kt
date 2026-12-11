@@ -81,6 +81,7 @@ private fun PendingReportsEffect(
 ) {
     val density = LocalDensity.current
     val report = rememberUpdatedState(newValue = rendering.reports.onReport)
+    val handled = rememberUpdatedState(newValue = rendering.reports.onHandled)
     val collector = remember(pending, owners, sizes, density, rendering.shownSizes, rendering.stateLed) {
         MeasureCollector(
             document = pending.document,
@@ -93,5 +94,7 @@ private fun PendingReportsEffect(
             send = { components -> report.value(pending.revision, components) },
         )
     }
-    LaunchedEffect(collector) { collector.collect() }
+    LaunchedEffect(collector) {
+        collector.collect(onFirstFlush = { handled.value(pending.revision, false) })
+    }
 }
