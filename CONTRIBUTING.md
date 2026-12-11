@@ -41,7 +41,7 @@ Open an issue with the feature request template. Say what problem you have, not 
 
 ### Setup
 
-You need JDK 17 or newer. The proof of concept also needs the Android SDK.
+You need JDK 17 or newer. The sample server and the layoutlib tests of `producer-text-layoutlib` need JDK 21 or later. The proof of concept also needs the Android SDK.
 
 ```
 git clone git@github.com:dev-tonholo/ssr-compose.git
