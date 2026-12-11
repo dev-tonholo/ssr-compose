@@ -35,6 +35,7 @@ import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.sentText
 import dev.tonholo.ssrcompose.producer.testing.shown
 import dev.tonholo.ssrcompose.producer.testing.textX
+import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
 import java.lang.ref.WeakReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -427,6 +428,7 @@ class LiveScreenWakeTest {
         fun screen(content: @Composable () -> Unit): CountedScreen {
             val clock = FakeFrameTimeSource()
             val screen = LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 content = content,
                 setup = liveSetup(),

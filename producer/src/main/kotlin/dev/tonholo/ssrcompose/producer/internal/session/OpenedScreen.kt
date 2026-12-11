@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import kotlinx.coroutines.CoroutineScope
@@ -16,7 +17,7 @@ internal class OpenedScreen(
     val name: String,
     private val screen: LiveScreen,
     scope: CoroutineScope,
-) {
+) : AcknowledgementTarget {
     private val frames = Channel<ScreenEvent>(capacity = Channel.CONFLATED)
     private val collecting = scope.launch {
         screen.frames(bufferCapacity = Channel.RENDEZVOUS)
@@ -34,6 +35,10 @@ internal class OpenedScreen(
     /** Passes the device's measurements to the hosted screen. */
     fun measured(report: LimitedReport.Measured) =
         screen.measured(revision = report.revision, components = report.components)
+
+    /** Tells the hosted screen the device is done with a frame, so it may send the next one. */
+    override fun applied(message: ConsumerMessage.ScreenApplied) =
+        screen.applied(revision = message.revision, shown = message.shown)
 
     /** Stops collecting and waits for the screen to dispose. */
     suspend fun close() {

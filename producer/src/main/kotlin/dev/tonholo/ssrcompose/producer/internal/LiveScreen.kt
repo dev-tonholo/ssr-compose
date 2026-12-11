@@ -12,6 +12,7 @@ import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEventQueue
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringRounds
 import dev.tonholo.ssrcompose.producer.internal.measuring.ReportApplier
+import dev.tonholo.ssrcompose.producer.internal.measuring.SendWindow
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenReading
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
@@ -60,6 +61,7 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * @param frameTime gives the scene the time of each frame it renders.
  * @param framePause waits between two frames of a screen that keeps asking for frames, 16 ms by default.
  * @param measuringObserver hears about the measurements the screen had to ignore.
+ * @param window the frames sent and not yet acknowledged. The screen renders only while it has room.
  */
 internal class LiveScreen(
     private val content: @Composable () -> Unit,
@@ -74,6 +76,7 @@ internal class LiveScreen(
     private val measuringObserver: MeasuringObserver = object : MeasuringObserver {},
     private val measuringRounds: Int = DEFAULT_MEASURING_ROUNDS,
     private val clock: TimeSource = TimeSource.Monotonic,
+    private val window: SendWindow = SendWindow(),
 ) {
     init {
         require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
@@ -88,10 +91,12 @@ internal class LiveScreen(
     /**
      * Lays the screen out for each collector and emits what it shows. It lays it out again whenever a state it reads
      * changes, an effect asks for a frame, a report from [measured] is applied to a component, or [contextChanged] is
-     * called. It then emits a frame when the document, or whether it is pending, differs from the last one, or a
-     * component it shows changed in a way no frame has shown, as after [contextChanged]. Another screen's change
-     * renders this one only if this one reads it. While an effect keeps asking for frames, such as an animation, the
-     * scene renders one frame per 16 ms. By default, a collector that falls behind gets the latest frame only.
+     * called, but only while the window has room: after a frame is emitted, it waits for [applied] to name that frame,
+     * takes reports meanwhile, and then renders once with the latest state. It emits a frame when the document, or
+     * whether it is pending, differs from the last one, or a component it shows changed in a way no frame has shown,
+     * as after [contextChanged]. Another screen's change renders this one only if this one reads it. While an effect
+     * keeps asking for frames, such as an animation, the scene renders at most one frame per 16 ms. By default, a
+     * collector that falls behind gets the latest frame only.
      * The flow fails with the error of a composition or an effect that throws. The scene is closed when the flow
      * ends, however it ends.
      */
@@ -110,6 +115,16 @@ internal class LiveScreen(
      */
     fun measured(revision: Long, components: List<Measurement>) {
         events.offer(event = MeasuringEvent.Reported(revision = revision, components = components))
+    }
+
+    /**
+     * Tells the screen the device is done with the frame at [revision], so it may send the next one. Call it from any
+     * thread. A revision that is not waiting for an acknowledgement is ignored.
+     *
+     * @param shown whether the device showed that frame.
+     */
+    fun applied(revision: Long, shown: Boolean) {
+        events.offer(event = MeasuringEvent.Applied(revision = revision, shown = shown))
     }
 
     /**
@@ -153,13 +168,13 @@ internal class LiveScreen(
             observer = measuringObserver,
         )
         val numbering = FrameNumbering(revisions = revisions, records = records, rounds = rounds)
-        val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds)
+        val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds, window = window)
         var markedHoles = emptyList<ComponentHole>()
         while (true) {
             markedHoles.requestMeasure()
             scene.render()
             val reading = reads.readWatched(scene = scene, records = records)
-            numbering.frameToSend(read = reading.outcome)?.let { frame -> send(element = frame) }
+            numbering.frameToSend(read = reading.outcome)?.let { frame -> send(frame = frame) }
             markedHoles = reading.markedHoles
             awaitWork(
                 changes = changes,
@@ -170,6 +185,11 @@ internal class LiveScreen(
                 hasOtherWork = { reads.haveChanged || scene.hasInvalidations() },
             )
         }
+    }
+
+    private suspend fun ProducerScope<ScreenFrame>.send(frame: ScreenFrame) {
+        if (frame is ScreenFrame.Sent) window.sent(revision = frame.revision)
+        send(element = frame)
     }
 
     private fun WatchedReads.readWatched(scene: ScreenScene, records: ComponentRecords): ScreenReading = read {
@@ -199,9 +219,10 @@ internal class LiveScreen(
     ) {
         changes.dropLeftoverSignal()
         if (hasOtherWork()) framePause()
+        var readOwed = false
         while (true) {
-            val needsARead = applyEvents(events.takeAll())
-            if (needsARead || hasOtherWork()) return
+            readOwed = applyEvents(events.takeAll()) || readOwed
+            if (window.hasRoom && (readOwed || hasOtherWork())) return
             val releaseAfter = untilHoldRelease()
             select {
                 changes.onReceive { }

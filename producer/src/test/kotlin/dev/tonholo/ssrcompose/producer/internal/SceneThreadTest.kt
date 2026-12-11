@@ -18,6 +18,7 @@ import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.shown
+import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -75,6 +76,7 @@ class SceneThreadTest {
             val texts = List(SCREEN_PAIR) { mutableStateOf(FIRST_TEXT) }
             val screens = List(SCREEN_PAIR) { index ->
                 LiveScreen(
+                    window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     scaledTextScene = liveScaledTextScene(),
                     content = {
@@ -119,6 +121,7 @@ class SceneThreadTest {
             val watchedShown = MutableStateFlow<List<String>?>(null)
             val blocking = launch {
                 LiveScreen(
+                    window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     scaledTextScene = liveScaledTextScene(),
                     content = {
@@ -250,6 +253,7 @@ class SceneThreadTest {
         release: CountDownLatch,
     ) =
         LiveScreen(
+            window = unboundedWindow(),
             catalogVersion = SESSION_CATALOG,
             scaledTextScene = liveScaledTextScene(),
             content = {
@@ -265,6 +269,7 @@ class SceneThreadTest {
     private fun CoroutineScope.collectShown(state: MutableState<String>, into: MutableStateFlow<List<String>?>): Job =
         launch {
             LiveScreen(
+                window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 content = { ShownText(text = state.value) },
                 setup = liveSetup(),

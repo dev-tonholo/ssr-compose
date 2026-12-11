@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.shown
+import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -153,6 +154,7 @@ class LiveScreenFrameTest {
         frameTime: FakeFrameTimeSource = FakeFrameTimeSource(),
         content: @Composable () -> Unit,
     ) = LiveScreen(
+        window = unboundedWindow(),
         catalogVersion = SESSION_CATALOG,
         content = content,
         setup = liveSetup(),

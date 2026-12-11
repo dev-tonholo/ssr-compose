@@ -13,10 +13,12 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 internal class Measurements(perSecond: Int, clock: TimeSource) {
     private val limiter = ReportLimiter(perSecond = perSecond, clock = clock)
     private var latestRevision: Long? = null
+    private var revisionAwaitingAcknowledgement: Long? = null
 
     fun sending(frame: ScreenFrame.Sent) {
         limiter.showing(components = componentSlots(root = frame.document.root))
         latestRevision = frame.revision
+        revisionAwaitingAcknowledgement = frame.revision
     }
 
     fun openingScreen() {
@@ -26,12 +28,19 @@ internal class Measurements(perSecond: Int, clock: TimeSource) {
 
     fun clearScreen() {
         limiter.showing(components = emptyMap())
+        revisionAwaitingAcknowledgement = null
     }
 
     fun receive(screen: OpenedScreen?, message: ConsumerMessage.ComponentMeasured) {
         val sentRevision = latestRevision ?: return
         if (message.revision > sentRevision) return
         apply(screen = screen, reports = limiter.offer(message = message))
+    }
+
+    fun applied(screen: AcknowledgementTarget?, message: ConsumerMessage.ScreenApplied) {
+        if (message.revision != revisionAwaitingAcknowledgement) return
+        revisionAwaitingAcknowledgement = null
+        screen?.applied(message = message)
     }
 
     fun untilDue() = limiter.untilDue()
