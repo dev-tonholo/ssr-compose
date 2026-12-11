@@ -2,7 +2,7 @@
 
 `ssr-compose` is an experimental server-side rendering library for Jetpack Compose. A JVM producer runs your composable logic and sends a positioned document, and an Android or Compose Desktop consumer renders it with your app's own components.
 
-Last reviewed: 2026-12-08.
+Last reviewed: 2026-12-11.
 
 ## How screen refusals work
 
@@ -141,6 +141,12 @@ Fixed consumer batching and ignored messages:
 - On `main`, the producer ignores `Trigger`, `ViewportChanged`, `DeviceChanged`, `FontVersionChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
 
 See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
+
+### One frame at a time
+
+The producer sends one `Screen` and waits until the device says it is done with it (`ScreenApplied`) before it sends the next one. A screen therefore updates at most once per round trip plus the time the device takes to show a frame, so a slow network lowers the update rate. Changes that come while the producer waits are not sent one by one; the next `Screen` shows the latest state.
+
+A device that never sends `ScreenApplied` gets no further updates of that screen. There is no timeout, by design ([ADR 0039](adr/0039-one-frame-in-flight-and-the-device-confirms.md)). The producer still takes every other message from the device while it waits. See [SendWindow.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/measuring/SendWindow.kt) and [messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rules 13 and 14.
 
 ### Viewport
 
