@@ -377,12 +377,12 @@ internal class FakeScreen(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun firstSent(): ConsumerMessage.ComponentMeasured {
-        val sent = mutableListOf<ConsumerMessage.ComponentMeasured>()
+        val sent = mutableListOf<ConsumerMessage>()
         runTest {
             backgroundScope.launch { documents.sendReports { sent += it } }
             runCurrent()
         }
-        return sent.single()
+        return sent.filterIsInstance<ConsumerMessage.ComponentMeasured>().single()
     }
 
     fun compose(interact: (FakeFrame) -> Unit) {

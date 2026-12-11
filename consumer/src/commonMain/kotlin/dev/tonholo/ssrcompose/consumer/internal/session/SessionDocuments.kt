@@ -76,19 +76,23 @@ internal class SessionDocuments(
         reports.add(revision = revision, components = components)
     }
 
-    /** Sends the queued reports with [send], paced, until cancelled. */
-    suspend fun sendReports(send: suspend (ConsumerMessage.ComponentMeasured) -> Unit): Nothing =
+    /** Sends the queued reports and acknowledgements with [send], paced, until cancelled. */
+    suspend fun sendReports(send: suspend (ConsumerMessage) -> Unit): Nothing =
         reports.sendPaced(
             isPending = { revision -> pending.value?.revision == revision },
             isCurrent = { revision -> latestRevision == revision },
-            send = { report ->
-                for (measurement in report.components) {
-                    val generation = checkNotNull(queuedGenerations.remove(key = measurement.id))
-                    stateLed.components.sent(measurement = measurement, generation = generation)
-                }
-                send(report)
+            send = { message ->
+                if (message is ConsumerMessage.ComponentMeasured) markSent(report = message)
+                send(message)
             },
         )
+
+    private fun markSent(report: ConsumerMessage.ComponentMeasured) {
+        for (measurement in report.components) {
+            val generation = checkNotNull(queuedGenerations.remove(key = measurement.id))
+            stateLed.components.sent(measurement = measurement, generation = generation)
+        }
+    }
 
     private fun clearReports() {
         queuedGenerations.clear()

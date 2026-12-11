@@ -3,9 +3,12 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ScreenApplied
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -21,6 +24,7 @@ private const val SHOWN_INTERVAL_MS = 50L
 private const val WINDOW_MS = 1_000L
 private const val WINDOW_CAPACITY = 20
 private const val SLOW_SEND_MS = 60L
+private const val SETTLE_MS = 300L
 private val FIRST = Measurement(id = 1, width = 100f, height = 40f)
 private val SECOND = Measurement(id = 2, width = 80f, height = 20f)
 private val UPDATED = SECOND.copy(height = 24f)
@@ -43,7 +47,8 @@ class ReportQueueTest {
         runCurrent()
 
         // Assert
-        assertEquals(expected = listOf(UPDATED, FIRST), actual = sent.drop(n = 1).single().components)
+        val report = assertIs<ComponentMeasured>(value = sent.drop(n = 1).single())
+        assertEquals(expected = listOf(UPDATED, FIRST), actual = report.components)
     }
 
     @Test
@@ -68,7 +73,8 @@ class ReportQueueTest {
 
         // Assert
         assertEquals(expected = WINDOW_CAPACITY, actual = beforeOpening)
-        assertEquals(expected = listOf(UPDATED, FIRST), actual = sent.drop(n = WINDOW_CAPACITY).single().components)
+        val report = assertIs<ComponentMeasured>(value = sent.drop(n = WINDOW_CAPACITY).single())
+        assertEquals(expected = listOf(UPDATED, FIRST), actual = report.components)
     }
 
     @Test
@@ -129,14 +135,180 @@ class ReportQueueTest {
         assertEquals(expected = 1, actual = beforeGap)
         assertEquals(expected = 2, actual = sent.size)
     }
+
+    @Test
+    fun `given waiting measurements, when their revision is acknowledged, then the acknowledgement follows them`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue)
+            queue.add(revision = PENDING, components = listOf(FIRST))
+
+            // Act
+            queue.acknowledge(revision = PENDING, shown = false)
+            runCurrent()
+
+            // Assert
+            val expected = listOf(
+                ComponentMeasured(revision = PENDING, components = listOf(FIRST)),
+                ScreenApplied(revision = PENDING, shown = false),
+            )
+            assertEquals(expected = expected, actual = sent)
+        }
+
+    @Test
+    fun `given a full window, when a revision is acknowledged, then the acknowledgement goes out at once`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue)
+            repeat(times = WINDOW_CAPACITY) {
+                queue.add(revision = PENDING, components = listOf(FIRST))
+                runCurrent()
+            }
+
+            // Act
+            queue.acknowledge(revision = PENDING, shown = true)
+            runCurrent()
+
+            // Assert
+            assertEquals(expected = ScreenApplied(revision = PENDING, shown = true), actual = sent.last())
+            assertEquals(expected = WINDOW_CAPACITY + 1, actual = sent.size)
+        }
+
+    @Test
+    fun `given a full window, when an acknowledgement is sent, then it does not take a place in the window`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue)
+            repeat(times = WINDOW_CAPACITY - 1) {
+                queue.add(revision = PENDING, components = listOf(FIRST))
+                runCurrent()
+            }
+            queue.acknowledge(revision = PENDING, shown = false)
+            runCurrent()
+
+            // Act
+            queue.add(revision = PENDING, components = listOf(SECOND))
+            runCurrent()
+
+            // Assert
+            val expected = ComponentMeasured(revision = PENDING, components = listOf(SECOND))
+            assertEquals(expected = expected, actual = sent.last())
+        }
+
+    @Test
+    fun `given two acknowledgements before one is sent, when it is sent, then only the latest goes out`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        queue.acknowledge(revision = SHOWN, shown = true)
+        queue.acknowledge(revision = PENDING, shown = false)
+
+        // Act
+        val sent = collectReports(queue = queue)
+        runCurrent()
+
+        // Assert
+        assertEquals(expected = listOf(ScreenApplied(revision = PENDING, shown = false)), actual = sent)
+    }
+
+    @Test
+    fun `given an acknowledgement waiting, when the queue is cleared, then it is never sent`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        queue.acknowledge(revision = PENDING, shown = false)
+
+        // Act
+        queue.clear()
+        val sent = collectReports(queue = queue)
+        runCurrent()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = sent)
+    }
+
+    @Test
+    fun `given an acknowledgement waiting, when the wait for sent messages starts, then it ends once it is sent`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            queue.acknowledge(revision = PENDING, shown = false)
+            var awaited = false
+            backgroundScope.launch {
+                queue.awaitSent()
+                awaited = true
+            }
+            runCurrent()
+            val beforeSending = awaited
+
+            // Act
+            collectReports(queue = queue)
+            runCurrent()
+
+            // Assert
+            assertEquals(expected = false, actual = beforeSending)
+            assertEquals(expected = true, actual = awaited)
+        }
+
+    @Test
+    fun `given reports coming during slow sends, when acknowledged, then it follows the waiting ones`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue, sendMillis = SLOW_SEND_MS)
+            var latestHeight = 0f
+            backgroundScope.launch {
+                while (true) {
+                    queue.add(revision = PENDING, components = listOf(FIRST.copy(height = latestHeight++)))
+                    delay(timeMillis = FRAME_MS)
+                }
+            }
+            advanceTimeBy(delayTimeMillis = SLOW_SEND_MS + FRAME_MS)
+            val heightWaitingAtAcknowledgement = latestHeight - 1
+
+            // Act
+            queue.acknowledge(revision = PENDING, shown = false)
+            advanceTimeBy(delayTimeMillis = SETTLE_MS)
+
+            // Assert
+            val acknowledgement = ScreenApplied(revision = PENDING, shown = false)
+            val before = sent.takeWhile { message -> message != acknowledgement }
+            assertEquals(expected = true, actual = acknowledgement in sent)
+            assertEquals(expected = true, actual = before.reportedHeights().max() >= heightWaitingAtAcknowledgement)
+        }
+
+    @Test
+    fun `given a report added after an acknowledgement and sent before it, when the wait starts, then it ends`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            collectReports(queue = queue, sendMillis = SLOW_SEND_MS)
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            runCurrent()
+            queue.add(revision = PENDING, components = listOf(SECOND))
+            queue.acknowledge(revision = PENDING, shown = false)
+            queue.add(revision = PENDING, components = listOf(UPDATED))
+            var awaited = false
+            backgroundScope.launch {
+                queue.awaitSent()
+                awaited = true
+            }
+
+            // Act
+            advanceTimeBy(delayTimeMillis = SETTLE_MS)
+
+            // Assert
+            assertEquals(expected = true, actual = awaited)
+        }
 }
 
 private fun TestScope.collectReports(
     queue: ReportQueue,
     isCurrent: (Long) -> Boolean = { true },
     sendMillis: Long = 0,
-): List<ComponentMeasured> {
-    val sent = mutableListOf<ComponentMeasured>()
+): List<ConsumerMessage> {
+    val sent = mutableListOf<ConsumerMessage>()
     backgroundScope.launch {
         queue.sendPaced(
             isPending = { it == PENDING },
@@ -149,3 +321,6 @@ private fun TestScope.collectReports(
     }
     return sent
 }
+
+private fun List<ConsumerMessage>.reportedHeights(): List<Float> =
+    filterIsInstance<ComponentMeasured>().flatMap { report -> report.components.map { it.height } }
