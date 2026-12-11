@@ -10,8 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -20,9 +18,7 @@ private const val PENDING_REVISION = 4L
 private const val NEWER_REVISION = 5L
 private const val REPORT_INTERVAL_MS = 50L
 private const val PENDING_REPORT_GAP_MS = 5L
-private const val PENDING_REPORT_WINDOW_MS = 1_000L
 private const val REPORTS_IN_A_SECOND = 25
-private const val MAX_MESSAGES_IN_A_SECOND = 20
 private const val FOREIGN_CANCELLATION = "The connection gave up"
 private val MEASUREMENT = Measurement(id = COMPONENT_ID, width = 100f, height = 40f)
 private val SECOND_MEASUREMENT = Measurement(id = 5, width = 80f, height = 20f)
@@ -123,11 +119,11 @@ class ConsumerSessionReportTest {
             advance(milliseconds = PENDING_REPORT_GAP_MS)
             harness.report(revision = PENDING_REVISION, size)
         }
-        advance(milliseconds = PENDING_REPORT_WINDOW_MS - (REPORTS_IN_A_SECOND - 1) * PENDING_REPORT_GAP_MS - 1)
+        advance(milliseconds = RATE_LIMIT_WINDOW_MS - (REPORTS_IN_A_SECOND - 1) * PENDING_REPORT_GAP_MS - 1)
         val sentInTheSecond = harness.reportsSent().size
 
         // Assert
-        assertEquals(expected = MAX_MESSAGES_IN_A_SECOND, actual = sentInTheSecond)
+        assertEquals(expected = RATE_LIMIT_MESSAGES, actual = sentInTheSecond)
     }
 
     @Test
@@ -149,18 +145,19 @@ class ConsumerSessionReportTest {
     }
 
     @Test
-    fun `given a report waiting to be sent, when a newer revision arrives, then the waiting one is never sent`() =
+    fun `given a report waiting to be sent, when a problem and a newer revision come, then it is never sent`() =
         runTest {
             // Arrange
             val harness = holdingPending(revision = PENDING_REVISION)
-            repeat(times = MAX_MESSAGES_IN_A_SECOND + 1) {
+            repeat(times = RATE_LIMIT_MESSAGES + 1) {
                 harness.report(revision = PENDING_REVISION, MEASUREMENT)
             }
 
             // Act
+            harness.session.reportMismatch(revision = PENDING_REVISION, component = COMPONENT)
             harness.deliverScreen(revision = NEWER_REVISION, pending = true)
             harness.report(revision = NEWER_REVISION, THIRD_MEASUREMENT)
-            advance(milliseconds = PENDING_REPORT_WINDOW_MS)
+            advance(milliseconds = RATE_LIMIT_WINDOW_MS)
 
             // Assert
             val newer = ConsumerMessage.ComponentMeasured(
@@ -168,7 +165,7 @@ class ConsumerSessionReportTest {
                 components = listOf(THIRD_MEASUREMENT),
             )
             assertEquals(expected = newer, actual = harness.reportsSent().last())
-            assertEquals(expected = MAX_MESSAGES_IN_A_SECOND, actual = harness.reportsSent().size - 1)
+            assertEquals(expected = RATE_LIMIT_MESSAGES, actual = harness.reportsSent().size - 1)
         }
 
     @Test
@@ -198,20 +195,21 @@ class ConsumerSessionReportTest {
     }
 
     @Test
-    fun `given a rate limited report, when its revision is no longer latest, then it is not sent`() =
+    fun `given a rate limited report, when a problem replaces its revision, then it is not sent`() =
         runTest {
             // Arrange
             val harness = holdingPending(revision = PENDING_REVISION)
-            repeat(times = MAX_MESSAGES_IN_A_SECOND + 1) {
+            repeat(times = RATE_LIMIT_MESSAGES + 1) {
                 harness.report(revision = PENDING_REVISION, MEASUREMENT)
             }
 
             // Act
+            harness.session.reportMismatch(revision = PENDING_REVISION, component = COMPONENT)
             harness.deliverScreen(revision = NEWER_REVISION)
-            advance(milliseconds = PENDING_REPORT_WINDOW_MS)
+            advance(milliseconds = RATE_LIMIT_WINDOW_MS)
 
             // Assert
-            assertEquals(expected = MAX_MESSAGES_IN_A_SECOND, actual = harness.reportsSent().size)
+            assertEquals(expected = RATE_LIMIT_MESSAGES, actual = harness.reportsSent().size)
             assertTrue(actual = harness.reportsSent().all { message -> message.revision == PENDING_REVISION })
         }
 
@@ -228,6 +226,7 @@ class ConsumerSessionReportTest {
             harness.report(revision = PENDING_REVISION, MEASUREMENT)
             harness.report(revision = PENDING_REVISION, SECOND_MEASUREMENT)
             val beforeEnd = harness.reportsSent().size
+            harness.handleLastFrame()
             harness.connection.end()
             runCurrent()
 
@@ -249,16 +248,3 @@ class ConsumerSessionReportTest {
             assertEquals(expected = listOf(own), actual = harness.reportsSent(on = second))
         }
 }
-
-private fun TestScope.advance(milliseconds: Long) {
-    advanceTimeBy(delayTimeMillis = milliseconds)
-    runCurrent()
-}
-
-private fun Harness.report(revision: Long, vararg components: Measurement) {
-    session.reportMeasurements(revision = revision, components = components.toList())
-    scope.runCurrent()
-}
-
-private fun Harness.reportsSent(on: FakeConnection = connection): List<ConsumerMessage.ComponentMeasured> =
-    on.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.ComponentMeasured>()

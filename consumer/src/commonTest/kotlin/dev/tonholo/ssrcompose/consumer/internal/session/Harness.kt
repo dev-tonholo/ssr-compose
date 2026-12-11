@@ -5,8 +5,10 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.Continuation
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 
 internal class Harness(
@@ -87,11 +90,13 @@ internal class Harness(
     }
 
     fun deliverUnavailable(screen: String = SCREEN) {
+        handleLastFrame()
         connection.deliver(message = ProducerMessage.ScreenUnavailable(screen = screen, reason = UNAVAILABLE_REASON))
         scope.runCurrent()
     }
 
     private var lastRevision = 0L
+    private var lastWasPending = false
 
     fun deliverScreen(
         document: ScreenDocument = DOCUMENT,
@@ -111,7 +116,20 @@ internal class Harness(
         pending: Boolean = false,
         on: FakeConnection = connection,
     ) {
+        handleLastFrame()
+        offerScreen(document = document, screen = screen, revision = revision, pending = pending, on = on)
+    }
+
+    /** Delivers a `Screen` without handling the one before it, so it waits until the session takes it. */
+    fun offerScreen(
+        document: ScreenDocument = DOCUMENT,
+        screen: String = SCREEN,
+        revision: Long = lastRevision + 1,
+        pending: Boolean = false,
+        on: FakeConnection = connection,
+    ) {
         lastRevision = revision
+        lastWasPending = pending
         val message = ProducerMessage.Screen(
             screen = screen,
             revision = revision,
@@ -119,6 +137,16 @@ internal class Harness(
             content = document,
         )
         on.deliver(message = message)
+    }
+
+    /** Handles the frame delivered last, so the session can see what follows it on the connection. */
+    fun handleLastFrame() {
+        handle(revision = lastRevision, shown = !lastWasPending)
+    }
+
+    fun handle(revision: Long, shown: Boolean) {
+        session.reportHandled(revision = revision, shown = shown)
+        scope.runCurrent()
     }
 }
 
@@ -139,3 +167,16 @@ internal fun TestScope.holdingPending(revision: Long): Harness =
 internal fun Harness.showing(): SessionState.Showing = assertIs<SessionState.Showing>(value = session.state.value)
 
 internal fun Harness.problem(): ScreenProblem = assertIs<SessionState.Problem>(value = session.state.value).problem
+
+internal fun TestScope.advance(milliseconds: Long) {
+    advanceTimeBy(delayTimeMillis = milliseconds)
+    runCurrent()
+}
+
+internal fun Harness.report(revision: Long, vararg components: Measurement) {
+    session.reportMeasurements(revision = revision, components = components.toList())
+    scope.runCurrent()
+}
+
+internal fun Harness.reportsSent(on: FakeConnection = connection): List<ConsumerMessage.ComponentMeasured> =
+    on.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.ComponentMeasured>()

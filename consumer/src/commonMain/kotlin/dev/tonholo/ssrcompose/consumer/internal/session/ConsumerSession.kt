@@ -257,14 +257,18 @@ internal class ConsumerSession(
             return null
         }
 
-        private fun onScreen(message: ProducerMessage.Screen) {
+        private suspend fun onScreen(message: ProducerMessage.Screen) {
             if (message.screen != screen) return
             stateLed.fontsChanged(next = message.fontVersion)
-            if (message.pending) {
-                documents.holdAside(document = PendingDocument(revision = message.revision, document = message.content))
-                return
+            when {
+                message.pending -> documents.holdAside(
+                    document = PendingDocument(revision = message.revision, document = message.content),
+                )
+                else -> documents.replace(
+                    next = SessionState.Showing(revision = message.revision, document = message.content),
+                )
             }
-            documents.replace(next = SessionState.Showing(revision = message.revision, document = message.content))
+            documents.awaitHandled(revision = message.revision)
         }
 
         private fun onUnavailable(message: ProducerMessage.ScreenUnavailable) {

@@ -20,12 +20,14 @@ internal class FakeConnection(
     var closed = false
         private set
     var sendFailure: Throwable? = null
+    var beforeSend: suspend () -> Unit = {}
 
     override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
 
     override suspend fun send(frame: ByteArray) {
         check(!failOnSend) { "The connection failed" }
         sendFailure?.let { throw it }
+        beforeSend()
         sent += frame
     }
 
