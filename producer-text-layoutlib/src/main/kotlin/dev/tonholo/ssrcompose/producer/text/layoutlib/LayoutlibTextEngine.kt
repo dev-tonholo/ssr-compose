@@ -60,6 +60,15 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
         )
     }
 
+    override fun intrinsics(request: TextRequest): TextIntrinsics {
+        val paint = paintFor(request)
+        val boringWidthPx = boringMetrics(text = request.text, paint = paint)?.width
+        return TextIntrinsics(
+            minWidthPx = composeMinIntrinsicWidthPx(text = request.text, paint = paint),
+            maxWidthPx = composeMaxIntrinsicWidthPx(text = request.text, paint = paint, boringWidthPx = boringWidthPx),
+        )
+    }
+
     private fun paintFor(request: TextRequest): TextPaint {
         val font = requireNotNull(request.font as? LayoutlibFont) { "the font was not loaded by this engine" }
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG)

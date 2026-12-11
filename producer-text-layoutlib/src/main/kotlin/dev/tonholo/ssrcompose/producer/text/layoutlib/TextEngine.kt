@@ -14,4 +14,7 @@ interface TextEngine {
 
     /** Lays [request] out. Its font must come from [loadFont] of this kind of engine. */
     fun measure(request: TextRequest): TextMeasurement
+
+    /** The intrinsic widths of [request]'s text, which no width or line limit changes. */
+    fun intrinsics(request: TextRequest): TextIntrinsics
 }
