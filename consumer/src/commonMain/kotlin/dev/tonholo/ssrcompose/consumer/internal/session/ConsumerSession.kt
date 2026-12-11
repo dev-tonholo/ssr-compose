@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import androidx.annotation.MainThread
 import androidx.compose.runtime.snapshotFlow
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
@@ -20,6 +21,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
@@ -48,8 +50,12 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * [run] waits for a window size, opens a connection with [openConnection], introduces the app, opens [screen] and
  * publishes what the producer sends in [state]. It runs until its coroutine is cancelled, which closes the connection.
  * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
- * [run] and the report and retry functions must be called on the main thread.
+ *
+ * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
+ * [mainContext] itself, whatever context it is called from. The report and retry functions must be called on the main
+ * thread.
  */
+@MainThread
 internal class ConsumerSession(
     private val screen: String,
     private val catalogVersion: CatalogVersion,
@@ -58,6 +64,7 @@ internal class ConsumerSession(
     private val openConnection: suspend () -> Connection,
     private val codec: MessageCodec,
     private val decodingContext: CoroutineContext,
+    private val mainContext: CoroutineContext = Dispatchers.Main.immediate,
     clock: TimeSource = TimeSource.Monotonic,
 ) {
     val stateLed = StateLedMeasurementState(currentDevice = { deviceValues.current })
@@ -71,6 +78,7 @@ internal class ConsumerSession(
     private val unreadableReports = Channel<Long>(capacity = Channel.CONFLATED)
 
     /** Asks for the screen again, or introduces the app again when the last conversation ended. */
+    @MainThread
     fun retry() {
         retries.trySend(element = Unit)
     }
@@ -79,6 +87,7 @@ internal class ConsumerSession(
      * Shows a mismatch of [component] when [revision] is shown or pending, which also drops a newer pending screen.
      * For any other revision, nothing changes.
      */
+    @MainThread
     fun reportMismatch(revision: Long, component: String) {
         if (documents.isHolding(revision = revision)) {
             val mismatch = SessionState.Problem(problem = ScreenProblem.Mismatch(component = component))
@@ -90,32 +99,35 @@ internal class ConsumerSession(
      * Sends the measured [components] of [revision], merged with others waiting, in at most 20 messages per second.
      * Only the pending revision, else the shown one, is reported. What still waits when that changes is dropped.
      */
+    @MainThread
     fun reportMeasurements(revision: Long, components: List<Measurement>) {
         documents.report(revision = revision, components = components)
     }
 
     /** Says the screen is done with [revision], so the next frame can be taken. [shown] tells if it showed it. */
+    @MainThread
     fun reportHandled(revision: Long, shown: Boolean) {
         documents.handled(revision = revision, shown = shown)
     }
 
     /** Ends the conversation as unreadable when [revision] is shown or pending. */
+    @MainThread
     fun reportUnreadable(revision: Long) {
         if (documents.isHolding(revision = revision)) unreadableReports.trySend(element = revision)
     }
 
-    suspend fun run(): Nothing {
+    @MainThread
+    suspend fun run(): Nothing = withContext(context = mainContext) { converseUntilCancelled() }
+
+    private suspend fun converseUntilCancelled(): Nothing {
         while (true) {
             documents.replace(next = SessionState.Connecting)
-            val device = devicesWithWindow().first()
+            val device = deviceValues.devicesWithWindow().first()
             val ending = SessionState.Problem(problem = converse(device = device))
             documents.replace(next = ending)
             retries.receive()
         }
     }
-
-    private fun devicesWithWindow() = snapshotFlow { deviceValues.current }
-        .filter { device -> device.screenWidthPx >= MIN_WINDOW_PX && device.screenHeightPx >= MIN_WINDOW_PX }
 
     /**
      * A connection that opens after the session is cancelled is closed without being used.
@@ -233,7 +245,7 @@ internal class ConsumerSession(
         }
 
         private suspend fun followDevice() {
-            devicesWithWindow()
+            deviceValues.devicesWithWindow()
                 .distinctUntilChanged()
                 .dropWhile { current -> current == device }
                 .collect { current ->
@@ -278,6 +290,9 @@ internal class ConsumerSession(
         }
     }
 }
+
+private fun DeviceValues.devicesWithWindow() = snapshotFlow { current }
+    .filter { device -> device.screenWidthPx >= MIN_WINDOW_PX && device.screenHeightPx >= MIN_WINDOW_PX }
 
 /** A send that the connection cancels while the conversation goes on ends the conversation as a failure. */
 private fun CoroutineScope.launchSending(send: suspend () -> Unit) = launch {

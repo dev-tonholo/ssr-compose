@@ -39,7 +39,6 @@ import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Connects to the producer, opens the server screen called [screen] and shows what the server renders for it.
@@ -79,7 +78,7 @@ public fun SsrScreen(
             decodingContext = Dispatchers.Default,
         )
     }
-    LaunchedEffect(session) { withContext(context = Dispatchers.Main.immediate) { session.run() } }
+    LaunchedEffect(session) { session.run() }
     val state by session.state.collectAsState()
     val pending by session.pendingDocument.collectAsState()
     val fonts = rememberBundledFonts()

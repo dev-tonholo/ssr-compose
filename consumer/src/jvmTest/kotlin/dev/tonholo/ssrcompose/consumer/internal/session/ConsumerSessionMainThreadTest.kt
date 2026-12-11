@@ -1,0 +1,95 @@
+package dev.tonholo.ssrcompose.consumer.internal.session
+
+import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.MessageCodec
+import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+private const val REVISION = 1L
+private const val FRAMES_SENT_WITH_A_REPORT = 3
+private val WAIT_LIMIT = 5.seconds
+private val POLL_INTERVAL = 10.milliseconds
+
+class ConsumerSessionMainThreadTest {
+    @Test
+    fun `given a session run from another dispatcher, when it talks and reports, then it stays on the main context`() =
+        runTest {
+            // Arrange
+            val main = Executors.newSingleThreadExecutor { task -> Thread(task) }.asCoroutineDispatcher()
+            val mainThread = withContext(context = main) { Thread.currentThread() }
+            val threads = ConcurrentLinkedQueue<Thread>()
+            val connection = FakeConnection().apply { beforeSend = { threads += Thread.currentThread() } }
+            val queueClock = object : TimeSource {
+                override fun markNow(): TimeMark {
+                    threads += Thread.currentThread()
+                    return TimeSource.Monotonic.markNow()
+                }
+            }
+            val session = ConsumerSession(
+                screen = SCREEN,
+                catalogVersion = CATALOG_VERSION,
+                app = APP,
+                deviceValues = FakeDeviceValues(initial = DEVICE),
+                openConnection = {
+                    threads += Thread.currentThread()
+                    connection
+                },
+                codec = MessageCodec.json(),
+                decodingContext = Dispatchers.Default,
+                mainContext = main,
+                clock = queueClock,
+            )
+
+            try {
+                withContext(context = Dispatchers.Default) {
+                    val observingState = launch(context = Dispatchers.Unconfined) {
+                        session.state.drop(count = 1).collect { threads += Thread.currentThread() }
+                    }
+                    val running = launch { session.run() }
+
+                    // Act
+                    connection.deliver(message = ACCEPTED)
+                    connection.deliver(message = ProducerMessage.Screen(
+                        screen = SCREEN,
+                        revision = REVISION,
+                        pending = false,
+                        content = DOCUMENT,
+                    ))
+                    withTimeout(timeout = WAIT_LIMIT) { session.state.first { it is SessionState.Showing } }
+                    withContext(context = main) {
+                        session.reportMeasurements(
+                            revision = REVISION,
+                            components = listOf(Measurement(id = COMPONENT_ID, width = 1f, height = 1f)),
+                        )
+                    }
+                    withTimeout(timeout = WAIT_LIMIT) {
+                        while (connection.sent.size < FRAMES_SENT_WITH_A_REPORT) delay(POLL_INTERVAL)
+                    }
+                    running.cancelAndJoin()
+                    observingState.cancelAndJoin()
+                }
+
+                // Assert
+                assertEquals(expected = setOf(mainThread), actual = threads.toSet())
+            } finally {
+                main.close()
+            }
+        }
+}

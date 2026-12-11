@@ -146,6 +146,7 @@ private suspend fun withSession(producer: Producer, verify: suspend (ConsumerSes
         openConnection = { client },
         codec = MessageCodec.json(),
         decodingContext = EmptyCoroutineContext,
+        mainContext = EmptyCoroutineContext,
     )
     val serving = launch { producer.serve(connection = server) }
     val consuming = launch { session.run() }

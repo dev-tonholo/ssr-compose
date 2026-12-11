@@ -1,13 +1,15 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import androidx.annotation.MainThread
 import kotlinx.coroutines.CompletableDeferred
 
 /**
- * Tracks the one frame the session waits on before it takes the next one. Use it on the main thread.
+ * Tracks the one frame the session waits on before it takes the next one. It lives on the main thread, with no locks.
  *
  * [expect] a revision, then [await] it. The screen answers with [handled], and anything that stops holding the frame
  * calls [abandon].
  */
+@MainThread
 internal class HandledFrames {
     private var expected: ExpectedFrame? = null
 
