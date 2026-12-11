@@ -113,6 +113,7 @@ internal class Conversation(
             is ConsumerMessage.DeviceChanged,
             is ConsumerMessage.FontVersionChanged,
             is ConsumerMessage.Introduce,
+            is ConsumerMessage.ScreenApplied,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
             is ConsumerMessage.ViewportChanged,
