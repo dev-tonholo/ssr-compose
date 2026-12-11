@@ -290,4 +290,81 @@ class MeasuringEventQueueTest {
         // Assert
         assertNull(actual = hole.measurement)
     }
+
+    @Test
+    fun `given an acknowledgement offered before a report, when drained, then it follows the report`() {
+        // Arrange
+        val queue = MeasuringEventQueue()
+        queue.offer(event = MeasuringEvent.Applied(revision = REV_1, shown = true))
+        queue.offer(
+            event = MeasuringEvent.Reported(
+                revision = REV_1,
+                components = listOf(Measurement(id = COMPONENT_A, width = WIDTH_DP, height = OLD_HEIGHT_DP)),
+            ),
+        )
+
+        // Act
+        val drained = queue.takeAll()
+
+        // Assert
+        assertEquals(
+            expected = listOf(MeasuringEvent.Reported::class, MeasuringEvent.Applied::class),
+            actual = drained.map { event -> event::class },
+        )
+    }
+
+    @Test
+    fun `given two acknowledgements, when drained, then only the latest is kept`() {
+        // Arrange
+        val queue = MeasuringEventQueue()
+        queue.offer(event = MeasuringEvent.Applied(revision = REV_1, shown = true))
+        queue.offer(event = MeasuringEvent.Applied(revision = REV_2, shown = false))
+
+        // Act
+        val drained = queue.takeAll()
+
+        // Assert
+        assertEquals(expected = listOf(MeasuringEvent.Applied(revision = REV_2, shown = false)), actual = drained)
+    }
+
+    @Test
+    fun `given an acknowledgement and reports over the bound, when compacted, then the acknowledgement is kept`() {
+        // Arrange
+        val queue = MeasuringEventQueue(maxMeasurements = MAX_TWO_MEASUREMENTS, maxSlotSpaces = MAX_SLOT_SPACES)
+        queue.offer(event = MeasuringEvent.Applied(revision = REV_1, shown = true))
+        repeat(times = CALLS_OVER_THIRTY) { index ->
+            queue.offer(
+                event = MeasuringEvent.Reported(
+                    revision = REV_2 + index,
+                    components = listOf(Measurement(id = index + 1, width = WIDTH_DP, height = OLD_HEIGHT_DP)),
+                ),
+            )
+        }
+
+        // Act
+        val drained = queue.takeAll()
+
+        // Assert
+        assertEquals(
+            expected = MeasuringEvent.Applied(revision = REV_1, shown = true),
+            actual = drained.last(),
+        )
+    }
+
+    @Test
+    fun `given an acknowledgement waiting, when the context changes, then the acknowledgement is kept`() {
+        // Arrange
+        val queue = MeasuringEventQueue()
+        queue.offer(event = MeasuringEvent.Applied(revision = REV_1, shown = true))
+
+        // Act
+        queue.offer(event = MeasuringEvent.ContextChanged)
+        val drained = queue.takeAll()
+
+        // Assert
+        assertEquals(
+            expected = listOf(MeasuringEvent.ContextChanged, MeasuringEvent.Applied(revision = REV_1, shown = true)),
+            actual = drained,
+        )
+    }
 }
