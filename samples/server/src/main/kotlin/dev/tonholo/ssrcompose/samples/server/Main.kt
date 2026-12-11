@@ -24,6 +24,7 @@ fun main() {
         this.limits = limits
         catalog(version = CATALOG_VERSION) {
             screen(name = HOME) { HomeScreenV1() }
+            probeScreens()
         }
     }
     val server = embeddedServer(factory = Netty, host = address.host, port = address.port) {
@@ -33,6 +34,7 @@ fun main() {
             webSocket(path = "/") {
                 producer.serveSampleConnection(connection = WebSocketConnection(session = this))
             }
+            clockWebSocket()
         }
     }
     server.monitor.subscribe(ServerReady) {
