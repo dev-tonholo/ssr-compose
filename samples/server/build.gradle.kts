@@ -1,5 +1,6 @@
 import java.util.Properties
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -12,6 +13,8 @@ plugins {
 ssrCompose {
     producer { }
 }
+
+val nativeAccessFlag = "--enable-native-access=ALL-UNNAMED"
 
 val repositoryVersion: Provider<String> =
     providers.fileContents(layout.projectDirectory.file("../../gradle.properties")).asText.map { content ->
@@ -31,6 +34,8 @@ dependencies {
     runtimeOnly(libs.skiko.runtime.macos.arm64)
     runtimeOnly(libs.skiko.runtime.macos.x64)
     runtimeOnly(libs.skiko.runtime.linux.x64)
+    runtimeOnly(variantOf(libs.layoutlib.runtime) { classifier("linux") })
+    runtimeOnly(variantOf(libs.layoutlib.runtime) { classifier("mac-arm") })
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.websockets)
     testImplementation(libs.kotlin.test.junit)
@@ -57,11 +62,23 @@ distributions.main {
 }
 
 kotlin {
-    jvmToolchain(libs.versions.jvm.target.get().toInt())
+    compilerOptions {
+        jvmTarget = JvmTarget.fromTarget(libs.versions.jvm.target.get())
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release = libs.versions.jvm.target.get().toInt()
 }
 
 application {
     mainClass = "dev.tonholo.ssrcompose.samples.server.MainKt"
+    applicationDefaultJvmArgs = listOf(nativeAccessFlag)
+}
+
+tasks.withType<Test>().configureEach {
+    jvmArgs(nativeAccessFlag)
+    systemProperty("ssrcompose.layoutlib.home", layout.buildDirectory.dir("layoutlib-home").get().asFile)
 }
 
 detekt {

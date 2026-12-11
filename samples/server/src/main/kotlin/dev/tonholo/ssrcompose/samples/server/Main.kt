@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.samples.server
 
+import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerLimits
@@ -18,6 +19,8 @@ import kotlinx.coroutines.job
 private const val HOME = "home"
 
 fun main() {
+    @OptIn(InternalSsrComposeApi::class)
+    startSampleTextEngine()
     val address = sampleServerAddress(System::getenv)
     val limits = ProducerLimits()
     val producer = Producer {
