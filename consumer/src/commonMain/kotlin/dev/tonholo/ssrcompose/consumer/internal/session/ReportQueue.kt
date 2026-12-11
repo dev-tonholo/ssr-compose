@@ -8,6 +8,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val SHOWN_REPORT_INTERVAL = 50.milliseconds
@@ -20,17 +23,29 @@ internal class ReportQueue(private val clock: TimeSource = TimeSource.Monotonic)
     private val waiting = LinkedHashMap<Int, Measurement>()
     private val changed = Channel<Unit>(capacity = Channel.CONFLATED)
     private val sentReportTimes = ArrayDeque<TimeMark>()
+    private var addedCount = 0L
+    private val settledCount = MutableStateFlow(value = 0L)
 
     fun add(revision: Long, components: List<Measurement>) {
-        if (revision != this.revision) waiting.clear()
+        if (revision != this.revision) dropWaiting()
         this.revision = revision
         components.forEach { measurement -> waiting[measurement.id] = measurement }
+        addedCount++
         changed.trySend(element = Unit)
     }
 
     fun clear() {
-        waiting.clear()
+        dropWaiting()
         changed.trySend(element = Unit)
+    }
+
+    /**
+     * Waits until the reports waiting or being sent now are sent or dropped. Reports added later are not waited for,
+     * so a component that keeps measuring cannot hold the caller back.
+     */
+    suspend fun awaitSent() {
+        val addedBefore = addedCount
+        settledCount.first { settled -> settled >= addedBefore }
     }
 
     /** Sends pending reports under the rolling limit and spaces shown reports by 50 ms. */
@@ -42,18 +57,35 @@ internal class ReportQueue(private val clock: TimeSource = TimeSource.Monotonic)
         while (true) {
             while (waiting.isEmpty()) changed.receive()
             if (!isCurrent(revision)) {
-                waiting.clear()
+                dropWaiting()
                 continue
             }
             val remaining = paceRemaining(isPending = isPending(revision))
             when {
                 remaining > Duration.ZERO -> withTimeoutOrNull(timeout = remaining) { changed.receive() }
-                else -> {
-                    send(take())
-                    sentReportTimes.addLast(element = clock.markNow())
-                }
+                else -> sendNext(send = send)
             }
         }
+    }
+
+    private fun dropWaiting() {
+        waiting.clear()
+        settle(through = addedCount)
+    }
+
+    private suspend fun sendNext(send: suspend (ConsumerMessage.ComponentMeasured) -> Unit) {
+        val message = take()
+        val takenCount = addedCount
+        try {
+            send(message)
+            sentReportTimes.addLast(element = clock.markNow())
+        } finally {
+            settle(through = takenCount)
+        }
+    }
+
+    private fun settle(through: Long) {
+        settledCount.update { settled -> maxOf(settled, through) }
     }
 
     private fun paceRemaining(isPending: Boolean): Duration {

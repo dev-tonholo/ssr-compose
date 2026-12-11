@@ -20,23 +20,47 @@ internal class SessionDocuments(
         field = MutableStateFlow<PendingDocument?>(null)
 
     private val reports = ReportQueue(clock = clock)
+    private val handledFrames = HandledFrames()
     private val queuedGenerations = HashMap<Int, Long>()
 
     private val latestRevision: Long?
         get() = pending.value?.revision ?: (state.value as? SessionState.Showing)?.revision
 
-    /** Drops the pending document, publishes [next], then drops the waiting reports. */
+    /**
+     * Drops the pending document, publishes [next], then drops the waiting reports.
+     * A shown [next] is the frame to wait for; anything else gives up the wait.
+     */
     fun replace(next: SessionState) {
         stateLed.components.retain(document = (next as? SessionState.Showing)?.document)
         pending.update { null }
         state.update { next }
         clearReports()
+        when (next) {
+            is SessionState.Showing -> handledFrames.expect(revision = next.revision)
+            is SessionState.Connecting, is SessionState.Problem -> handledFrames.abandon()
+        }
     }
 
-    /** Keeps [document] aside and drops the waiting reports, leaving the state as it is. */
+    /** Keeps [document] aside, as the frame to wait for, and drops the waiting reports, leaving the state as it is. */
     fun holdAside(document: PendingDocument) {
         pending.update { document }
         clearReports()
+        handledFrames.expect(revision = document.revision)
+    }
+
+    /** Says the screen is done with [revision], and whether it [shown] it. Another revision is ignored. */
+    fun handled(revision: Long, shown: Boolean) {
+        handledFrames.handled(revision = revision, shown = shown)
+    }
+
+    /**
+     * Waits until the screen is done with [revision], and returns whether it showed it, or null when the frame
+     * stopped being held first. A frame that was not shown also waits until its reports are sent.
+     */
+    suspend fun awaitHandled(revision: Long): Boolean? {
+        val shown = handledFrames.await(revision = revision)
+        if (shown == false) reports.awaitSent()
+        return shown
     }
 
     /** Queues [components] when [revision] is the pending one, or the shown one when nothing is pending. */
