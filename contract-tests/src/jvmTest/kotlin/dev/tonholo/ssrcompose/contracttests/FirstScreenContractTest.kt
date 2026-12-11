@@ -111,6 +111,7 @@ class FirstScreenContractTest {
 
                 // Act
                 session.reportMeasurements(revision = pending.revision, components = listOf(measurement))
+                session.reportHandled(revision = pending.revision, shown = false)
                 val shown = session.awaitShown()
 
                 // Assert

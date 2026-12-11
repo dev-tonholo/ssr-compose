@@ -73,6 +73,7 @@ class ConsumerSessionPendingDocumentTest {
     fun `given a pending document, when the connection ends, then nothing is pending`() = runTest {
         // Arrange
         val harness = holdingPending(revision = PENDING_REVISION)
+        harness.handleLastFrame()
 
         // Act
         harness.connection.end()

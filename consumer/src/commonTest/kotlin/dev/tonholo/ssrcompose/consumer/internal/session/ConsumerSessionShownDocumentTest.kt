@@ -234,6 +234,7 @@ class ConsumerSessionShownDocumentTest {
             runCurrent()
             harness.accept()
             harness.deliverScreen(revision = FIRST_REVISION)
+            harness.handleLastFrame()
             first.end()
             runCurrent()
             harness.session.retry()
@@ -262,6 +263,7 @@ class ConsumerSessionShownDocumentTest {
             runCurrent()
             harness.accept()
             harness.deliverScreen(revision = FIRST_REVISION)
+            harness.handleLastFrame()
             first.end()
             runCurrent()
 
