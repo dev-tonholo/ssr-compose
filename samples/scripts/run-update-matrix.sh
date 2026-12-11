@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# Runs the update speed matrix of the update pipeline design (section 10) on one device.
+# Needs ANDROID_SERIAL. Builds the sample server and the release-like sample app, installs the app, runs every
+# case three times (still, then scripted swipes) and prints the median of the runs. Removes the app when done.
+set -euo pipefail
+
+: "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the device serial}"
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly ROOT
+readonly PACKAGE="dev.tonholo.ssrcompose.samples.app.bench"
+readonly ACTIVITY="dev.tonholo.ssrcompose.samples.app.BenchmarkActivity"
+readonly FILES_DIR="/sdcard/Android/data/${PACKAGE}/files"
+readonly SERVER_BIN="${ROOT}/samples/server/build/install/sample-server/bin/sample-server"
+readonly SERVER_PORT=8788
+readonly SERVER_URL="ws://127.0.0.1:${SERVER_PORT}"
+readonly RUNS="${RUNS:-3}"
+readonly STILL_SECONDS="${STILL_SECONDS:-60}"
+readonly SCROLL_SECONDS="${SCROLL_SECONDS:-30}"
+readonly CASES="${CASES:-home-1000 home-100 rows-1000 rows-100 rows-0 nodes-1000 nodes-100}"
+readonly OUT="${OUT:-${ROOT}/samples/build/update-matrix}"
+readonly PHASE_TIMEOUT_SECONDS=$((STILL_SECONDS + SCROLL_SECONDS + 240))
+readonly SWIPE_MILLIS=400
+readonly SWIPE_GAP_SECONDS=1.6
+readonly COLUMN_WIDTH=14
+readonly COLUMNS="frames over16 over33 frameP50 frameP95 frameMax changeP50 changeP95 received shown heapEndMb heapPeakMb gcCount gcMillis bytesReceived"
+
+server_pid=""
+dead_runs=0
+readonly SERVER_START_TIMEOUT_SECONDS=120
+
+device() { adb -s "${ANDROID_SERIAL}" "$@"; }
+
+cleanup() {
+  [[ -n "${server_pid}" ]] && kill "${server_pid}" 2>/dev/null || true
+  device reverse --remove "tcp:${SERVER_PORT}" 2>/dev/null || true
+  device shell am force-stop "${PACKAGE}" 2>/dev/null || true
+  device uninstall "${PACKAGE}" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+build_and_install() {
+  (cd "${ROOT}" && ./gradlew --no-daemon -p samples/server installDist)
+  (cd "${ROOT}" && ./gradlew --no-daemon -p samples/app "-PssrComposeSampleServer=${SERVER_URL}" assembleCurrentBench)
+  device install -r "${ROOT}/samples/app/build/outputs/apk/current/bench/sample-app-current-bench.apk"
+  device shell cmd package compile -m speed -f "${PACKAGE}"
+}
+
+start_server() {
+  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
+  server_pid=$!
+  device reverse "tcp:${SERVER_PORT}" "tcp:${SERVER_PORT}"
+  local waited=0
+  until grep -q "listening" "${OUT}/server.log"; do
+    kill -0 "${server_pid}" 2>/dev/null || { echo "The sample server stopped, see ${OUT}/server.log" >&2; exit 1; }
+    waited=$((waited + 1))
+    [[ "${waited}" -le "${SERVER_START_TIMEOUT_SECONDS}" ]] || { echo "The sample server did not start in time" >&2; exit 1; }
+    sleep 1
+  done
+}
+
+cpu_time_millis() {
+  awk '{
+    time = $1
+    days = 0
+    if (index(time, "-")) {
+      split(time, parts, "-")
+      days = parts[1]
+      time = parts[2]
+    }
+    fields = split(time, units, ":")
+    seconds = 0
+    for (i = 1; i <= fields; i++) seconds = seconds * 60 + units[i]
+    printf "%d\n", (days * 86400 + seconds) * 1000
+  }'
+}
+
+server_cpu_millis() {
+  ps -o cputime= -p "${server_pid}" | cpu_time_millis
+}
+
+phase_of() { device shell cat "${FILES_DIR}/$1.status" 2>/dev/null | tr -d '\r' || true; }
+
+wait_for_phase() {
+  local label=$1 phase=$2 waited=0
+  until [[ "$(phase_of "${label}")" == "${phase}" ]]; do
+    device shell pidof "${PACKAGE}" >/dev/null || { echo "app died in ${label}" >&2; return 1; }
+    waited=$((waited + 1))
+    [[ "${waited}" -le "${PHASE_TIMEOUT_SECONDS}" ]] || { echo "timeout in ${label}" >&2; return 1; }
+    sleep 1
+  done
+}
+
+swipe() {
+  local from=$1 to=$2
+  device shell input swipe 540 "${from}" 540 "${to}" "${SWIPE_MILLIS}"
+}
+
+scripted_swipes() {
+  local end=$((SECONDS + SCROLL_SECONDS))
+  while [[ "${SECONDS}" -lt "${end}" ]]; do
+    swipe 1700 700
+    sleep "${SWIPE_GAP_SECONDS}"
+    [[ "${SECONDS}" -lt "${end}" ]] || break
+    swipe 700 1700
+    sleep "${SWIPE_GAP_SECONDS}"
+  done
+}
+
+run_once() {
+  local label="$1-r$2"
+  if ! run_phases "$@"; then
+    rm -f "${OUT}/${label}".*
+    dead_runs=$((dead_runs + 1))
+    echo "Run $1 $2 did not finish" >&2
+  fi
+}
+
+copy_result() {
+  local label=$1
+  device shell cat "${FILES_DIR}/${label}.result" | tr -d '\r' >"${OUT}/${label}.result" || return 1
+  grep -q "^phase=still " "${OUT}/${label}.result" || { echo "${label} has no still record" >&2; return 1; }
+  grep -q "^phase=scroll " "${OUT}/${label}.result" || { echo "${label} has no scroll record" >&2; return 1; }
+}
+
+run_phases() {
+  local case_name=$1 run=$2
+  local label="${case_name}-r${run}"
+  device shell am force-stop "${PACKAGE}" || return 1
+  device shell rm -f "${FILES_DIR}/${label}.*" || return 1
+  device shell input keyevent KEYCODE_WAKEUP || return 1
+  device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
+  device shell am start -n "${PACKAGE}/${ACTIVITY}" --es screen "${case_name}" --ez benchmark true \
+    --es label "${label}" --ei stillSeconds "${STILL_SECONDS}" --ei scrollSeconds "${SCROLL_SECONDS}" >/dev/null ||
+    return 1
+  wait_for_phase "${label}" still || return 1
+  local cpu_start cpu_end
+  cpu_start=$(server_cpu_millis) || return 1
+  wait_for_phase "${label}" scroll || return 1
+  cpu_end=$(server_cpu_millis) || return 1
+  device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.still.gfxinfo" || return 1
+  device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
+  scripted_swipes || return 1
+  wait_for_phase "${label}" "done" || return 1
+  device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.scroll.gfxinfo" || return 1
+  copy_result "${label}" || return 1
+  echo "serverCpuMillis=$((cpu_end - cpu_start))" >"${OUT}/${label}.server" || return 1
+}
+
+values_of() {
+  local case_name=$1 phase=$2 key=$3
+  for file in "${OUT}/${case_name}"-r*.result; do
+    [[ -f "${file}" ]] || continue
+    grep "^phase=${phase} " "${file}" | tr ' ' '\n' | sed -n "s/^${key}=//p"
+  done
+}
+
+median_of() { sort -g | awk '{ v[NR] = $1 } END { if (NR) print v[int((NR + 1) / 2)]; else print "died" }'; }
+
+server_cpu_per_shown() {
+  local case_name=$1
+  paste -d' ' <(values_of "${case_name}" still shown) \
+    <(for file in "${OUT}/${case_name}"-r*.server; do [[ -f "${file}" ]] && sed -n 's/^serverCpuMillis=//p' "${file}"; done) |
+    awk '$1 > 0 { printf "%.0f\n", $2 / $1 }' | median_of
+}
+
+print_table() {
+  local phase=$1
+  echo
+  local seconds=${STILL_SECONDS}
+  [[ "${phase}" == still ]] || seconds=${SCROLL_SECONDS}
+  echo "== ${phase}: median of ${RUNS} runs, ${seconds} s =="
+  printf '%-12s' case
+  for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "${column}"; done
+  printf '  %s\n' "serverCpuMs/shown (this Mac over adb reverse, not comparable to the laptop number)"
+  for case_name in ${CASES}; do
+    printf '%-12s' "${case_name}"
+    for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"; done
+    [[ "${phase}" == still ]] && printf '%*s' "${COLUMN_WIDTH}" "$(server_cpu_per_shown "${case_name}")"
+    echo
+  done
+}
+
+require_device() {
+  [[ "$(adb -s "${ANDROID_SERIAL}" get-state 2>/dev/null)" == "device" ]] ||
+    { echo "Device ${ANDROID_SERIAL} is not connected and ready" >&2; exit 1; }
+}
+
+main() {
+  require_device
+  mkdir -p "${OUT}"
+  rm -f "${OUT}"/*.result "${OUT}"/*.server "${OUT}"/*.gfxinfo
+  build_and_install
+  start_server
+  for case_name in ${CASES}; do
+    for run in $(seq "${RUNS}"); do
+      run_once "${case_name}" "${run}"
+    done
+  done
+  print_table still
+  print_table scroll
+  echo
+  echo "Frames held, frames waiting and main thread time per update are not measured: main has no window and no hold."
+  [[ "${dead_runs}" -eq 0 ]] || { echo "${dead_runs} run(s) did not finish" >&2; exit 1; }
+}
+
+main "$@"
