@@ -21,6 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+private const val COUNT_INCREMENT = 1L
 private val TickPeriod = 3.seconds
 private val ScreenPadding = 16.dp
 private val ItemSpacing = 12.dp
@@ -31,9 +32,11 @@ private val TitleSize = 24.sp
 internal fun HomeScreenV1(
     modifier: Modifier = Modifier,
     waitForTick: suspend (Duration) -> Unit = { delay(it) },
+    period: Duration = TickPeriod,
+    nextCount: (previous: Long) -> Long = { it + COUNT_INCREMENT },
 ) {
     val count = remember { mutableLongStateOf(value = 0L) }
-    TickerEffect(waitForTick = waitForTick, onTick = { count.longValue++ })
+    TickerEffect(waitForTick = waitForTick, period = period, onTick = { count.longValue = nextCount(count.longValue) })
 
     val font = LocalConsumer.current.fonts.default
     Column(
@@ -50,12 +53,12 @@ internal fun HomeScreenV1(
 }
 
 @Composable
-private fun TickerEffect(waitForTick: suspend (Duration) -> Unit, onTick: () -> Unit) {
+internal fun TickerEffect(waitForTick: suspend (Duration) -> Unit, period: Duration, onTick: () -> Unit) {
     val wait = rememberUpdatedState(newValue = waitForTick)
     val tick = rememberUpdatedState(newValue = onTick)
     LaunchedEffect(Unit) {
         while (isActive) {
-            wait.value(TickPeriod)
+            wait.value(period)
             tick.value()
         }
     }
