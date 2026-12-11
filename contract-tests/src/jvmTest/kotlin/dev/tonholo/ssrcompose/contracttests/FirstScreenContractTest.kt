@@ -47,20 +47,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
-private const val HOME = "home"
-private const val CATALOG = "1"
-private const val APP_VERSION = "1"
-private const val APP_VARIANT = "contract-test"
-private const val LANGUAGE = "en"
-private const val FONT_SCALE = 1f
-private const val FONT_SCALE_SAMPLE_SP = 1f
 private const val EXAMPLE_CHILD_COUNT = 2
 private const val GREETING = "Greeting"
 private const val MEASURED_WIDTH_DP = 120f
 private const val MEASURED_HEIGHT_DP = 40f
-private const val VIEWPORT_WIDTH_PX = 2057
-private const val VIEWPORT_HEIGHT_PX = 4217
-private const val DENSITY = 5f
 private const val PADDING_DP = 16
 private const val CARD_HEIGHT_DP = 96
 private const val CARD_RADIUS_DP = 12
@@ -128,63 +118,6 @@ private fun DocumentNode.Box.greeting(): DocumentNode.Component {
     val component = assertIs<DocumentNode.Component>(value = children.single())
     assertEquals(expected = GREETING, actual = component.name)
     return component
-}
-
-private fun producer(content: @Composable () -> Unit) = Producer {
-    catalog(version = CATALOG) {
-        screen(name = HOME, content = content)
-    }
-}
-
-private suspend fun withSession(producer: Producer, verify: suspend (ConsumerSession) -> Unit) = coroutineScope {
-    val (server, client) = InMemoryConnection.pair()
-    val session = ConsumerSession(
-        screen = HOME,
-        catalogVersion = CatalogVersion(value = CATALOG),
-        app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT),
-        deviceValues = FakeDeviceValues(),
-        openConnection = { client },
-        codec = MessageCodec.json(),
-        decodingContext = EmptyCoroutineContext,
-        mainContext = EmptyCoroutineContext,
-    )
-    val serving = launch { producer.serve(connection = server) }
-    val consuming = launch { session.run() }
-    try {
-        verify(session)
-    } finally {
-        consuming.cancel()
-        client.close()
-        serving.cancel()
-        server.close()
-    }
-}
-
-private suspend fun ConsumerSession.awaitShown() = state.first { it != SessionState.Connecting }.let { result ->
-    assertIs<SessionState.Showing>(value = result, message = result.toString())
-}
-
-private suspend fun ConsumerSession.awaitPending() =
-    state.combine(flow = pendingDocument) { current, pending -> current to pending }
-        .first { (current, pending) -> current != SessionState.Connecting || pending != null }
-        .let { (current, pending) ->
-            assertEquals(expected = SessionState.Connecting, actual = current)
-            assertNotNull(actual = pending)
-        }
-
-private class FakeDeviceValues : DeviceValues {
-    override val current = DeviceContext(
-        density = DENSITY,
-        screenWidthPx = VIEWPORT_WIDTH_PX,
-        screenHeightPx = VIEWPORT_HEIGHT_PX,
-        theme = Theme.Light,
-        language = LANGUAGE,
-        fontScale = FONT_SCALE,
-        fontScaleCurve = FontScaleCurve(
-            points = listOf(FontScalePoint(sp = FONT_SCALE_SAMPLE_SP, dp = FONT_SCALE_SAMPLE_SP * FONT_SCALE)),
-        ),
-        layoutDirection = LayoutDirection.Ltr,
-    )
 }
 
 @Composable
