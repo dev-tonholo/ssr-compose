@@ -1,0 +1,39 @@
+package dev.tonholo.ssrcompose.consumer.internal.session
+
+import kotlinx.coroutines.CompletableDeferred
+
+/**
+ * Tracks the one frame the session waits on before it takes the next one. Use it on the main thread.
+ *
+ * [expect] a revision, then [await] it. The screen answers with [handled], and anything that stops holding the frame
+ * calls [abandon].
+ */
+internal class HandledFrames {
+    private var expected: ExpectedFrame? = null
+
+    /** Waits for [revision], and gives up on any frame that was still expected. */
+    fun expect(revision: Long) {
+        abandon()
+        expected = ExpectedFrame(revision = revision)
+    }
+
+    /** Ends the wait for [revision] with whether it was [shown]. Another revision, or a second answer, is ignored. */
+    fun handled(revision: Long, shown: Boolean) {
+        expected?.takeIf { frame -> frame.revision == revision }?.outcome?.complete(value = shown)
+    }
+
+    /** Ends the wait with no answer. */
+    fun abandon() {
+        val abandoned = expected
+        expected = null
+        abandoned?.outcome?.complete(value = null)
+    }
+
+    /** Returns whether [revision] was shown, or null when it was abandoned or never expected. */
+    suspend fun await(revision: Long): Boolean? =
+        expected?.takeIf { frame -> frame.revision == revision }?.outcome?.await()
+
+    private class ExpectedFrame(val revision: Long) {
+        val outcome = CompletableDeferred<Boolean?>()
+    }
+}
