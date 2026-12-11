@@ -6,7 +6,7 @@ Module, task and file names below are the planned ones. They do not exist until 
 
 ## Before you start
 
-- JDK 17 or newer, and the Android SDK.
+- JDK 17 or newer (JDK 21 or later for the sample server and the layoutlib tests), and the Android SDK.
 - An emulator or a phone. Find its serial with `adb devices` and pass it to every device command. Ask the owner before using a physical phone.
 - The `android` CLI for screenshots and taps.
 - In the IDE registry, `kotlin.k2.only.bundled.compiler.plugins.enabled` turned off, to see what the compiler creates.
@@ -17,7 +17,7 @@ Module, task and file names below are the planned ones. They do not exist until 
 ./gradlew build detekt
 ```
 
-Expected: it passes, including the compiler plugin's compile tests, the unit tests and the contract tests. Nothing is published for the Gradle samples: they use the root build as an included build.
+Expected: it passes, including the compiler plugin's compile tests, the unit tests and the contract tests. The Gradle samples use the root build as an included build. Only `samples/server` needs a publication, of `producer-text-layoutlib`, described in the next section.
 
 ## 2. Story 1: a server screen places an app composable
 
@@ -26,6 +26,7 @@ The two samples are separate builds that share none of their own code: each uses
 ```sh
 ./gradlew -p samples/app ssrCatalogDump
 cp -R samples/app/ssr/catalogs/1 samples/catalogs/1
+./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
 ./gradlew -p samples/server ssrCatalogSync
 ./gradlew -p samples/server run
 adb -s <serial> reverse tcp:8788 tcp:8788
@@ -33,6 +34,8 @@ adb -s <serial> reverse tcp:8788 tcp:8788
 android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes under samples/app/build/outputs/apk/current/debug/> --activity=<the sample activity>
 android screen capture --device=<serial> -o story-1.png
 ```
+
+The `publish` line writes `producer-text-layoutlib` to `build/layoutlib-publication/`, which `samples/server` reads as a Maven repository. The module is not published anywhere else yet, and the init script sets up its publication without a change to its build file. Run it again after the module changes. The server needs JDK 21 or later, because layoutlib's classes are compiled for it.
 
 Expected:
 
@@ -112,7 +115,13 @@ Then rotate the device and capture again. Expected: the screen matches the theme
 
 ## 7. Same result with no network
 
-Disconnect the machine from the network and run `./gradlew -p samples/server build` on a clean checkout. Expected: it builds from the saved catalogs, and the output is the same as with a network.
+While the network is still up, write the layoutlib publication that `samples/server` reads, and keep the `build/layoutlib-publication/` folder:
+
+```sh
+./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
+```
+
+Then disconnect the machine from the network and run `./gradlew -p samples/server build`. The build needs the saved catalogs and the `build/layoutlib-publication/` folder, so a clean checkout must have both. Expected: it builds from the saved catalogs, and the output is the same as with a network.
 
 ## 8. Limits and load
 

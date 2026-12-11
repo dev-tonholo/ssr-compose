@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven {
+            url = uri("../../build/layoutlib-publication")
+            content { includeModule("dev.tonholo.ssrcompose", "producer-text-layoutlib") }
+        }
     }
     versionCatalogs {
         create("libs") {

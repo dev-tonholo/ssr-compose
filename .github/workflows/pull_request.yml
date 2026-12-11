@@ -80,6 +80,8 @@ jobs:
       - uses: ./.github/actions/setup-build
       - name: Check and assemble the sample app
         run: ./gradlew -p samples/app check assembleCurrentDebug
+      - name: Publish the text engine module for the sample server
+        run: ./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
       - name: Build the sample server
         run: ./gradlew -p samples/server build
       - name: Upload reports

@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
@@ -12,8 +13,16 @@ ssrCompose {
     producer { }
 }
 
+val repositoryVersion: Provider<String> =
+    providers.fileContents(layout.projectDirectory.file("../../gradle.properties")).asText.map { content ->
+        checkNotNull(Properties().apply { load(content.reader()) }.getProperty("version")) {
+            "no version in the repository's gradle.properties"
+        }
+    }
+
 dependencies {
     implementation("dev.tonholo.ssrcompose:producer")
+    implementation(repositoryVersion.map { "dev.tonholo.ssrcompose:producer-text-layoutlib:$it" })
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.kotlinx.coroutines.core)
