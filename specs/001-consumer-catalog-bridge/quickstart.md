@@ -2,7 +2,7 @@
 
 How to prove the feature end to end once it is built. Types are in [data-model.md](data-model.md) and the [contracts](contracts/).
 
-Module, task and file names below are the planned ones. They do not exist until the tasks are done.
+The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. `ssrCatalogSync` exists today as a stand-in that only logs, and the real `ssrCatalog*` Gradle tasks (`ssrCatalogDump`, `ssrCatalogSync`) are not built yet.
 
 ## Before you start
 
