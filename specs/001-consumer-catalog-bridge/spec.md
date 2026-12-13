@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-15
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "The catalog is the composables from the app that server-built UI can interact with. It is produced from annotated composables as a plain descriptor file, not as Kotlin types. The server project points at that file, fetches it at sync, and the compiler creates bridge composables with the same names and parameters. The server can then place the app's composable exactly where it was defined on the server and allow the interaction. The server may live in another repository."
 
