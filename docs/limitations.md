@@ -2,7 +2,7 @@
 
 `ssr-compose` is an experimental server-side rendering library for Jetpack Compose. A JVM producer runs your composable logic and sends a positioned document, and an Android or Compose Desktop consumer renders it with your app's own components.
 
-Last reviewed: 2026-12-11.
+Last reviewed: 2026-12-13.
 
 ## How screen refusals work
 
@@ -176,7 +176,7 @@ The consumer library targets Android (`minSdk` 23, built with `compileSdk` 37.1)
 
 The producer runs on JVM (`jvmTarget` 17). On `main`, the producer still lays out text with Skiko (tested with macOS arm64 and Linux x64 runtimes).
 
-The Android layoutlib text engine (`producer-text-layoutlib`, [ADR 0026](adr/0026-producer-measures-text-with-layoutlib.md), ADR 0037) is in the repository but not yet wired into `producer` on `main`. Its supported hosts are `Mac OS X/aarch64` and `Linux/amd64`, listed in [layoutlib-hosts.properties](../producer-text-layoutlib/src/main/resources/dev/tonholo/ssrcompose/producer/text/layoutlib/layoutlib-hosts.properties) (Linux CI for layoutlib is tracked in [issue #338](https://github.com/dev-tonholo/ssr-compose/issues/338)).
+The Android layoutlib text engine (`producer-text-layoutlib`, [ADR 0026](adr/0026-producer-measures-text-with-layoutlib.md), ADR 0037) is in the repository, and the sample server starts it at startup to check it runs on its host, but it is not yet wired into `producer` on `main`. Its supported hosts are `Mac OS X/aarch64` and `Linux/amd64`, listed in [layoutlib-hosts.properties](../producer-text-layoutlib/src/main/resources/dev/tonholo/ssrcompose/producer/text/layoutlib/layoutlib-hosts.properties) (Linux CI for layoutlib is tracked in [issue #338](https://github.com/dev-tonholo/ssr-compose/issues/338)).
 
 ## Versions and compatibility
 
