@@ -5,7 +5,7 @@
 Server-side rendering for Jetpack Compose.
 
 > [!NOTE]
-> This project is experimental and in early development. Nothing is published to Maven yet, and there is no stable API to depend on. So far the core protocol, the catalog bundle format and the consumer bindings are built and tested, and the compiler plugin and build tooling are proven only by small experiments. The first feature is the consumer catalog and bridge, which lets a server screen place an app's own composables. It is not finished, so do not use this in an app yet. APIs will change without notice.
+> This project is experimental and in early development. Nothing is published to Maven yet, and there is no stable API to depend on. See [Status](#status) for what exists today and what does not. Do not use this in an app yet; APIs will change without notice.
 
 A server runs your composable logic: state, effects, lambdas, conditions and loops. The app shows the result. It renders the components it already has natively, and plays the parts it does not have from a document the server sends.
 
@@ -25,12 +25,11 @@ The root Gradle build now holds the library modules, and the first feature is be
 
 What exists today:
 
-- The core protocol: the handshake, the messages, the connection and an in-memory connection for tests.
-- The catalog bundle: the model, its checks, and the reader and writer for the manifest and its parts.
-- Experiments for the compiler plugin and the build tooling, with their results written in the [research notes](specs/001-consumer-catalog-bridge/research.md).
-- The consumer bindings, which read the values a producer sends for a placed app composable.
+- The core protocol, catalog bundle format, and consumer bindings.
+- The producer serves screens, and the consumer session and `SsrScreen` draw them.
+- The sample server and sample app run a screen end to end, with server state and effects updating it, and app components measured on the device and holding server content in slots.
 
-What does not exist yet: a producer that serves screens, the consumer session and screen, and the Gradle tasks that tie the catalog to a build. No screen runs end to end with the new libraries. The only end-to-end demo is the proof of concept.
+What does not exist yet: the catalog build tasks (so the samples use hand-written bridges and bindings), taps, and following device changes. See [docs/limitations.md](docs/limitations.md) for current limits and the [task list](specs/001-consumer-catalog-bridge/tasks.md) for what is left.
 
 ## What is being built
 
