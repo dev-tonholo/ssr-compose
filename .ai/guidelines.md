@@ -22,7 +22,7 @@ Main stack:
 - Features go through Spec Kit: specify, plan, tasks, then checklists.
 - Layout decision for this repo: [ADR 0001](../docs/adr/0001-keep-the-poc-in-a-folder.md).
 
-State of the product: design stage. The root Gradle build and the library module shapes exist, with one trivial class each and one trivial contract test, and no feature code yet. The only working code is the proof of concept in `poc/`, which is a reference and is not held to the library's rules.
+State of the product: the first feature is in progress. See the [README status](../README.md#status).
 
 ## Module map
 
@@ -32,12 +32,16 @@ The root is a Gradle build with the library modules and the included build `buil
 |--------|----------|------|---------|---------------|
 | `core` | `:core` | Kotlin Multiplatform library (`jvm`, `android`) | Document format, catalog, handshake and messages shared by both sides | nothing in this repo |
 | `core-testing` | `:core-testing` | Kotlin Multiplatform library (`jvm`, `android`) | Published test support for `core`: `InMemoryConnection` and its `pair()` | `:core` |
+| `catalog-model` | `:catalog-model` | Kotlin JVM library | Catalog bundle model, checks, and reader/writer | `:core` |
 | `consumer` | `:consumer` | Kotlin Multiplatform library (`jvm`, `android`) | Consumer library that renders screens | `:core` |
 | `producer` | `:producer` | Kotlin JVM library | Producer library that runs composables | `:core` |
-| `compiler-plugin` | `:compiler-plugin` | Kotlin JVM | Kotlin compiler plugin | `:core` |
-| `tooling` | `:tooling` | Kotlin JVM library | Shared logic for the build-tool plugins | `:core` |
-| `gradle-plugin` | `:gradle-plugin` | Gradle plugin | Thin Gradle wrapper over `:tooling` | `:tooling` |
-| `contract-tests` | `:contract-tests` | Test-only module (Android host tests) | Runs the producer's output through the consumer's reader | `:core`, `:core-testing`, `:consumer`, `:producer` |
+| `producer-text-layoutlib` | `:producer-text-layoutlib` | Kotlin JVM library | Android layoutlib text engine for the producer | `:core` |
+| `compiler-plugin` | `:compiler-plugin` | Kotlin JVM | Kotlin compiler plugin | `:catalog-model` |
+| `tooling` | `:tooling` | Kotlin JVM library | Shared logic for the build-tool plugins | `:catalog-model` |
+| `gradle-plugin` | `:gradle-plugin` | Gradle plugin | Thin Gradle wrapper over `:tooling` | `:tooling`, `:catalog-model` |
+| `contract-tests` | `:contract-tests` | Test-only module (`jvmTest`, `androidHostTest`, `androidDeviceTest`) | Runs the producer's output through the consumer's reader | `:core`, `:core-testing`, `:consumer`, `:producer` |
+| `samples/app` | `:app` (in `samples/app`) | Android application | Sample consumer app | root build via included build |
+| `samples/server` | `:server` (in `samples/server`) | Kotlin JVM application | Sample producer server | root build via included build |
 | `build-logic` | included build | Gradle convention plugins | Shared build setup, named `dev.tonholo.ssrcompose.conventions.<concern>` | nothing in this repo |
 | `poc/protocol` | `:protocol` | Kotlin JVM library | Node tree, service interface and component contracts shared by both sides | nothing in this repo |
 | `poc/server` | `:server` | Kotlin JVM application | Ktor server that runs composables and serves sessions | `:protocol` |
@@ -57,6 +61,7 @@ Run all commands from the repo root.
 | Build and test the root modules | `./gradlew build` |
 | Run detekt on the root modules (config in `config/detekt/detekt.yml`; `./gradlew build` runs it too) | `./gradlew detekt` |
 | List the root modules | `./gradlew projects` |
+| Run the contract tests (JVM producer-consumer pair) | `./gradlew :contract-tests:jvmTest` |
 | Run the contract tests (Android host tests) | `./gradlew :contract-tests:testAndroidHostTest` |
 | Build and test the PoC, with detekt | `./poc/gradlew -p poc build detekt` |
 | Run one PoC module's tests | `./poc/gradlew -p poc :server:test` |
@@ -90,7 +95,7 @@ More detail: [skills/build-and-verify/SKILL.md](skills/build-and-verify/SKILL.md
 |---|---|---|
 | PoC server | `./poc/gradlew -p poc :server:run`, then `lsof -ti tcp:8787 -sTCP:LISTEN` to confirm it listens | The process ID on port 8787 and the output of `./poc/gradlew -p poc :server:test` |
 | PoC Android app | With the server running: `adb devices`, `adb -s <serial> reverse tcp:8787 tcp:8787`, `./poc/gradlew -p poc :app:assembleDebug`, then `android run --device=<serial> --apks=poc/app/build/outputs/apk/debug/app-debug.apk --activity=dev.tonholo.ssrcompose.app.MainActivity` (Not verified: not run with the `android` CLI when this file was written) | A screenshot from `android screen capture --device=<serial> -o <file>.png` and the session log from `adb -s <serial> logcat -d -s SsrSession:D` |
-| Library modules (consumer, producer, core, compiler plugin) | `./gradlew build` | Exit status 0 of `./gradlew build`. This is the only evidence until T041 brings a real contract test. |
+| Library modules (consumer, producer, core, compiler plugin) | `./gradlew build` and `./gradlew :contract-tests:jvmTest` | Exit status 0 of `./gradlew build` and `./gradlew :contract-tests:jvmTest`. |
 
 A target with no known way to run it is listed with "none found"; QA returns `INCOMPLETE` for it.
 
