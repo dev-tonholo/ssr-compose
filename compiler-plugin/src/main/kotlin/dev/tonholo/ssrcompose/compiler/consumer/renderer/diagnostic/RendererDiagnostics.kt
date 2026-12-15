@@ -10,10 +10,12 @@ import org.jetbrains.kotlin.diagnostics.rendering.BaseSourcelessDiagnosticRender
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers
 
 /**
- * Compiler diagnostics reported on invalid `@ConsumerComposable` declarations during FIR analysis.
+ * Compiler diagnostics reported during FIR analysis on invalid `@ConsumerComposable` declarations, and on a choice read
+ * of an enum with no entries.
  */
 internal object RendererDiagnostics : KtDiagnosticsContainer() {
     val INVALID_MARKED_COMPOSABLE: KtDiagnosticFactory1<String> by error1<PsiElement, String>()
+    val EMPTY_ENUM_CHOICE_READ: KtDiagnosticFactory1<String> by error1<PsiElement, String>()
 
     override fun getRendererFactory(): BaseDiagnosticRendererFactory = RendererDiagnosticRenderers
 }
@@ -23,6 +25,11 @@ internal object RendererDiagnosticRenderers : BaseSourcelessDiagnosticRendererFa
         KtDiagnosticFactoryToRendererMap("RendererDiagnostics") { map ->
             map.put(
                 factory = RendererDiagnostics.INVALID_MARKED_COMPOSABLE,
+                message = MESSAGE_PLACEHOLDER,
+                rendererA = CommonRenderers.STRING,
+            )
+            map.put(
+                factory = RendererDiagnostics.EMPTY_ENUM_CHOICE_READ,
                 message = MESSAGE_PLACEHOLDER,
                 rendererA = CommonRenderers.STRING,
             )

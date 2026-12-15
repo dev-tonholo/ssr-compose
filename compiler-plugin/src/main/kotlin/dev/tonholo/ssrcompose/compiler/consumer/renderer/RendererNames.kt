@@ -22,6 +22,16 @@ internal object RendererNames {
         className = FqName(scopeClassName.asString()),
         callableName = Name.identifier("text"),
     )
+    val choice: CallableId = CallableId(
+        packageName = consumerPackage,
+        className = FqName(scopeClassName.asString()),
+        callableName = Name.identifier("choice"),
+    )
+    val choiceOrNull: CallableId = CallableId(
+        packageName = consumerPackage,
+        className = null,
+        callableName = Name.identifier("choiceOrNull"),
+    )
 
     /** The callable identifier of the renderer created for [composable]. */
     fun rendererCallableId(composable: CallableId): CallableId =
