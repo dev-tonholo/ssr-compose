@@ -19,7 +19,13 @@ The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `produ
 
 Expected: it passes, including the compiler plugin's compile tests, the unit tests and the contract tests. The Gradle samples use the root build as an included build. Only `samples/server` needs a publication, of `producer-text-layoutlib`, described in the next section.
 
-## 2. Story 1: a server screen places an app composable
+## 1a. Story 1: the server renders a screen
+
+Use the empty-catalog fixture from T148. Start the producer and open its server-only screen on the device. Capture the initial layout, scroll to the remaining content and wait for the server-driven text update. Use the device accessibility service to check that the text can be read. Record the revision, device and results in `research.md`.
+
+Expected: the screen opens with no marked app composables. The app shows the layout and text from the producer, scrolling reveals the remaining content in the expected order, and the server’s text update appears without reopening the screen.
+
+## 2. Story 2: a server screen places an app composable
 
 The two samples are separate builds that share none of their own code: each uses only the root build, its version catalog and the shared folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
 
@@ -48,7 +54,7 @@ Then break each of these in the sample server, one at a time, and build: a compo
 
 ### Connect over Wi-Fi
 
-Complete the Story 1 catalog dump, copy and sync steps first. On the server,
+Complete the Story 2 catalog dump, copy and sync steps first. On the server,
 find its LAN IP with `ipconfig getifaddr en0` on macOS or `hostname -I` on Linux.
 
 Start the server in one terminal.
@@ -67,13 +73,13 @@ Allow TCP port 8788 in the server firewall only from `<lan-subnet>` (for example
 `192.168.1.0/24`). The sample server has no login, so anyone on the network can
 connect while the port is open. Release builds require a `wss://` endpoint.
 
-With the phone on the same Wi-Fi network, install and run the APK as in Story 1.
+With the phone on the same Wi-Fi network, install and run the APK as in Story 2.
 
 ```sh
 android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes under samples/app/build/outputs/apk/current/debug/> --activity=<the sample activity>
 ```
 
-## 3. Story 2: a tap runs a lambda on the server
+## 3. Story 3: a tap runs a lambda on the server
 
 ```sh
 android input --device=<serial> tap 'text=Add one'
@@ -82,7 +88,7 @@ android screen capture --device=<serial> -o story-2.png
 
 Expected: the count on screen goes up, and the server's output shows the lambda ran in that session. Record the time from the tap to the updated screen from the session log.
 
-## 4. Story 3: server content inside an app composable
+## 4. Story 4: server content inside an app composable
 
 Open the sample screen that fills a container's slot with two other composables.
 
@@ -90,7 +96,7 @@ Expected: both appear inside the container, where the app places its slot, in th
 
 Then try to fill a slot that passes arguments in the sample server. Expected: a compile error that names the component and the slot, and says that slots with arguments are not supported yet.
 
-## 5. Story 4: apps that did not update keep working
+## 5. Story 5: apps that did not update keep working
 
 Build the sample app's `catalogV1` flavor, which is built from an older set of marked composables and has catalog version 1, and the `current` flavor, which has catalog version 3. Run both against one server that holds the catalogs of versions 1, 2 and 3, each with its own bridge, and registers a `home` screen for version 1 and for version 3.
 
@@ -102,7 +108,7 @@ On the older app, open a screen name that is registered only for version 3. Expe
 
 Restart the server without the version 1 registration and reopen the older app. Expected: a refusal with a reason and what to do.
 
-## 6. Story 5: a screen follows the device
+## 6. Story 6: a screen follows the device
 
 With the adaptive sample screen open and its counter above zero:
 
