@@ -106,7 +106,7 @@ The Gradle and compiler plugins enforce structural rules on app components and f
 
 See [BridgeLimits.kt](../compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/BridgeLimits.kt) and [CatalogLimits.kt](../catalog-model/src/main/kotlin/dev/tonholo/ssrcompose/catalog/validation/CatalogLimits.kt).
 
-On the consumer, a choice read on an enum with no entries throws `PlacedValueException` even inside `SsrScreen` ([issue #188](https://github.com/dev-tonholo/ssr-compose/issues/188)). If a screen places a component without a binding or a text with an unknown font family, `SsrScreen` displays `ScreenProblem.Mismatch`, but does not report the mismatch back to the producer ([issue #186](https://github.com/dev-tonholo/ssr-compose/issues/186)).
+In consumer mode, the build rejects `choice` and `choiceOrNull` calls when the enum is known at the call site to have no entries ([issue #188](https://github.com/dev-tonholo/ssr-compose/issues/188)). See the [consumer API contract](../specs/001-consumer-catalog-bridge/contracts/consumer-api.md#reading-values) for the type-parameter limitation and runtime behavior. If a screen places a component without a binding or a text with an unknown font family, `SsrScreen` displays `ScreenProblem.Mismatch`, but does not report the mismatch back to the producer ([issue #186](https://github.com/dev-tonholo/ssr-compose/issues/186)).
 
 ## Screens and sessions
 
