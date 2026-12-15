@@ -315,7 +315,7 @@ The device checkpoint for US2 is T058. A placed app composable appears inside se
 - [ ] T099 [US6] Add an `AdaptiveScreen.kt` in `samples/server/.../`, registered under the `current` flavor's catalog version, that picks its text by theme and orientation and holds a counter with `remember`, and a way to open it in `samples/app/.../MainActivity.kt`.
 - [ ] T100 [US6] Run quickstart.md step 6 on an emulator (dark theme with `adb -s <serial> shell cmd uimode night yes`, then rotate), look at the screenshots, and report their paths and the time from each change to the updated screen from the session log (SC-007).
 
-**Checkpoint**: All five user stories work on a device.
+**Checkpoint**: All six user stories work on a device.
 
 ---
 
