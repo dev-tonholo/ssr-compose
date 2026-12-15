@@ -33,11 +33,11 @@
 
 ## Requirement Consistency
 
-- [x] CHK018 Do the parameter kinds in the requirements, the key entities and User Stories 2 and 3 name the same set, including callbacks with up to four arguments? [Consistency, Spec §FR-004, §Key Entities]
-- [x] CHK019 Do the requirements agree on what happens to a required slot with arguments: the scenario, the requirement and the edge case? [Consistency, Spec §FR-036, §User Story 3]
+- [x] CHK018 Do the parameter kinds in the requirements, the key entities and User Stories 3 and 4 name the same set, including callbacks with up to four arguments? [Consistency, Spec §FR-004, §Key Entities]
+- [x] CHK019 Do the requirements agree on what happens to a required slot with arguments: the scenario, the requirement and the edge case? [Consistency, Spec §FR-036, §User Story 4]
 - [x] CHK020 Is the first-time case, a version with no saved catalog, consistent between the requirement and the edge cases? [Consistency, Spec §FR-010, §Edge Cases]
 - [x] CHK021 Do "the bridge comes from one named catalog" and "serve many catalog versions at once" fit together without a case where a screen cannot be written? [Consistency, Spec §FR-020, §FR-045, §FR-048]
-- [x] CHK022 Is the list of refusal kinds the same in the requirements and in User Story 4, including a catalog the producer holds but does not support? [Consistency, Spec §FR-030, §FR-046]
+- [x] CHK022 Is the list of refusal kinds the same in the requirements and in User Story 5, including a catalog the producer holds but does not support? [Consistency, Spec §FR-030, §FR-046]
 - [x] CHK023 Are "component" and "composable" used the same way across the spec, as the key entities define them? [Consistency, Spec §Key Entities]
 
 ## Acceptance Criteria Quality

@@ -26,14 +26,17 @@ two sides talk to each other. The compiler plugin comes with a thin plugin for e
 build tool, over one shared tooling library. They count as part of the compiler plugin
 deliverable.
 
-- Everything both sides must agree on (document format, catalog format, handshake, messages,
-  action bindings) MUST have exactly one definition, and it lives in the core library.
+- Every shared contract MUST have exactly one definition. Runtime contracts, including the
+  document format, handshake, messages and action bindings, live in the core library. The
+  build-time catalog format lives in `catalog-model`, part of the compiler plugin deliverable.
+  The consumer and producer libraries MUST NOT depend on `catalog-model`.
 - The consumer library MUST NOT depend on the producer library, and the producer library MUST NOT
-  depend on the consumer library. Both depend on the core library only.
+  depend on the consumer library. Both depend on the core library for shared runtime contracts.
+  The producer may also depend on the text engine that embeds Layoutlib under Principle III.
 - The core library MUST NOT depend on Android, on a server framework, or on a transport.
 - The build MUST produce each catalog from annotated composables: the compiler plugin reads them,
   and a build step puts the catalog together. The compiler plugin MUST create, from a catalog
-  file, the bridge that lets one side call the other side's composables by their own names and
+  bundle, the bridge that lets one side call the other side's composables by their own names and
   parameters. Users MUST NOT have to write or keep names, parameters or IDs in sync by hand.
 - Every build-tool plugin MUST offer the same steps with the same behaviour. Their logic lives in
   the shared tooling library, so no build tool gets a feature the others lack.
@@ -57,7 +60,11 @@ it. The format is ours.
 
 - The format is inspired by AndroidX Remote Compose. Shipped artifacts MUST NOT depend on AndroidX
   Remote Compose.
-- A document MUST be producible on a plain JVM with no Android classes, stubs or emulators.
+- A document MUST be produced on a server JVM. The producer MAY run layoutlib, the Android
+  rendering library Android Studio uses for previews, inside its own process, at one pinned
+  version, only while tests that replay layouts recorded on real devices pass for that version.
+  The producer MUST NOT need a real device, an emulator, an Android system image or an Android SDK
+  installation.
 - The format MUST carry a version, and a consumer MUST reject a document it cannot read with a
   clear error.
 - The format MUST support interactions that need no round trip to the producer.
@@ -76,12 +83,13 @@ screen is produced.
 
 - There are two catalogs. The consumer catalog describes the app's composables that server-built UI
   may use. The producer catalog describes the server's composables that the app may use.
-- A catalog MUST be produced from annotated composables. It is never written by hand. It is a plain
-  descriptor file, not code, and it has a version.
-- The app's code and the server's code MUST be able to live in different repositories. A catalog
-  file MUST be the only thing the two builds share.
-- A catalog file from the other side MUST be fetched in the build tool's sync step, never during
-  compilation, and MUST be saved and pinned so the same commit always builds the same way.
+- A catalog MUST be produced from annotated composables. It is never written by hand. It is a
+  versioned bundle of plain descriptor files with a manifest and parts.
+- The app's code and the server's code MUST be able to live in different repositories. The two
+  builds MAY share only the catalog bundle and a separately versioned, pinned bundle of app fonts
+  used to measure and draw server text.
+- A catalog bundle from the other side MUST be fetched in the build tool's sync step, never
+  during compilation, and MUST be saved and pinned so the same commit always builds the same way.
 - The producer MUST always know the catalog of every consumer it serves. The consumer sends its
   catalog version, never the catalog.
 - At first connection the consumer MUST send: device density, device orientation, screen size,
@@ -173,7 +181,8 @@ versions, a server release breaks every app that has not updated.
 ## Technology and Platform Constraints
 
 - Language: Kotlin with the K2 compiler, on the newest stable version the toolchain allows.
-- Producer library: runs on a plain JVM server. It MUST NOT need Android.
+- Producer library: runs on a JVM server. It MUST NOT need a device, an emulator or an Android SDK
+  installation; it may embed layoutlib as principle III allows.
 - Consumer library: a Kotlin Multiplatform library that renders with Compose on Android and JVM
   desktop. Platform-independent code lives in common code, and public API MUST NOT expose
   platform-specific types where a common one exists.
@@ -216,4 +225,7 @@ versions, a server release breaks every app that has not updated.
 - Day-to-day guidance for people and agents lives in `README.md` and the agent instruction files.
   They follow this constitution and never override it.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-14 | **Last Amended**: 2026-12-07
+Version 1.4.0 allows a build-time home for the catalog format, a pinned font bundle for text
+measurement and a pinned Layoutlib runtime backed by real-device layout replay tests.
+
+**Version**: 1.4.0 | **Ratified**: 2026-11-14 | **Last Amended**: 2026-12-15

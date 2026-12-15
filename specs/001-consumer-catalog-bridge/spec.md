@@ -64,11 +64,28 @@ Three people are served by this feature:
 
 Every screen is server-rendered: the producer composes it, measures it with the device's values and arranges it, and the app draws what it receives. The app's own composables are places inside that content.
 
-### User Story 1 - A server screen places an app composable (Priority: P1)
+### User Story 1 - The server renders a screen (Priority: P1)
+
+A server developer writes a screen with text, layout and scrolling. The producer measures and places the content for the device. The app draws the screen using the positions and sizes the producer supplied. An app with no marked composables can show the screen. When server state changes, the app shows the updated screen.
+
+**Why this priority**: A server-rendered screen on a device is the first useful result. It gives the other stories a working screen to extend.
+
+**Independent Test**: Connect a sample app with an empty catalog to a server that serves a screen with text, boxes and a scroll container. Check the layout on a device, scroll the content, and watch server state change the displayed text.
+
+**Acceptance Scenarios**:
+
+1. **Given** a server screen with text, boxes and a scroll container and no app composable, **When** an app with no marked composable asks for it, **Then** the app shows it, arranged and sized as the server laid it out.
+2. **Given** that the server-rendered screen is open, **When** server state changes the text, **Then** the app shows the updated text without a new screen request.
+3. **Given** a screen whose server content extends beyond the visible area, **When** the user scrolls, **Then** the remaining content is visible in the order and positions the producer laid out.
+4. **Given** that the screen contains server-rendered text, **When** the user navigates it with an accessibility service, **Then** the service can read that text.
+
+---
+
+### User Story 2 - A server screen places an app composable (Priority: P2)
 
 An app developer marks a composable as usable by the server. Building the app produces a catalog that describes it: its name, its parameters, and any choice types they use. The server developer points the server project at that catalog. After a sync, the server developer can call the composable by the same name with the same parameters, as if it were part of the server project, even though none of the app's code is there. The app connects, introduces itself, and shows the screen. The screen's own content is rendered by the server, and the composable is drawn by the app's own code, with the values the server gave, at the place the server gave it.
 
-**Why this priority**: It is the smallest slice that proves the whole chain: mark, produce, share, bridge, connect, render. It puts something on a real device, and every other story builds on it.
+**Why this priority**: It adds the app’s own composables to an already working server-rendered screen and proves the full catalog and bridge workflow.
 
 **Independent Test**: Mark one composable in a sample app, build it, point a sample server in a separate build at the produced catalog, write one screen that calls it, run both, and see the composable on a device with the server's values.
 
@@ -85,13 +102,12 @@ An app developer marks a composable as usable by the server. Building the app pr
 9. **Given** no saved catalog and a location that cannot be reached, **When** the server project is synced, **Then** the sync fails with a message that names the location.
 10. **Given** an app with marked composables in two modules, **When** the app is built, **Then** the catalog has one manifest and one part for each of the two modules, and together they describe every marked composable.
 11. **Given** a manifest that names a part with a folder, a parent folder or a scheme in its file name, **When** the server project is synced, **Then** the catalog is rejected, nothing is saved, and the message names the manifest and the part.
-12. **Given** a server screen with text, boxes and a scroll container and no app composable, **When** an app with no marked composable asks for it, **Then** the app shows it, arranged and sized as the server laid it out.
-13. **Given** a server screen that places an app composable between two server texts, **When** the app shows it, **Then** the composable has the size the app's own code gives it, and the server's content is arranged around it.
-14. **Given** a server text in a font the app declared, **When** the app shows it, **Then** it is drawn in that font, within the box the server measured with that same font.
+12. **Given** a server screen that places an app composable between two server texts, **When** the app shows it, **Then** the composable has the size the app's own code gives it, and the server's content is arranged around it.
+13. **Given** a server text in a font the app declared, **When** the app shows it, **Then** it is drawn in that font, within the box the server measured with that same font.
 
 ---
 
-### User Story 2 - A tap in the app runs a lambda on the server (Priority: P2)
+### User Story 3 - A tap in the app runs a lambda on the server (Priority: P3)
 
 An app composable has a callback, such as "pay was clicked". On the server, that callback is a lambda the server developer writes. When the user taps, the lambda runs on the server, the server's state changes, and the screen in the app updates. A callback can also carry data from the app, such as the result of a scan.
 
@@ -109,7 +125,7 @@ An app composable has a callback, such as "pay was clicked". On the server, that
 
 ---
 
-### User Story 3 - Server content sits inside an app composable (Priority: P3)
+### User Story 4 - Server content sits inside an app composable (Priority: P4)
 
 An app composable has a slot: a place where it shows content given to it. The server developer fills that slot on the server with server-rendered content, which can hold other catalog composables. The server lays that content out in the space the app's composable gives the slot. In the app, it appears exactly where the composable puts its slot, and it can be nested.
 
@@ -126,11 +142,11 @@ An app composable has a slot: a place where it shows content given to it. The se
 
 ---
 
-### User Story 4 - Apps that did not update keep working (Priority: P4)
+### User Story 5 - Apps that did not update keep working (Priority: P5)
 
 People can stop an app from updating. So apps of several releases are connected to the same producer, each with the catalog it shipped with. The server project holds the catalog of every release it serves, and each one has its own bridge. The server developer writes screens for each catalog version and registers them under that version. Each app gets the screens written for its own catalog version, so it only ever receives what its catalog has. When the server developer stops serving a catalog version, its apps are refused clearly, and the user is told why and what to do.
 
-**Why this priority**: Without this, every server release risks breaking installed apps. It comes after the first three stories because there is nothing to keep compatible until they exist.
+**Why this priority**: Without this, every server release risks breaking installed apps. It builds on the catalog and bridge workflow, callbacks and slots.
 
 **Independent Test**: Run one producer with screens for two catalog versions against two app builds made from those versions, and against one app whose catalog version the producer does not serve.
 
@@ -145,7 +161,7 @@ People can stop an app from updating. So apps of several releases are connected 
 
 ---
 
-### User Story 5 - A screen adapts to the device and follows its changes (Priority: P5)
+### User Story 6 - A screen adapts to the device and follows its changes (Priority: P6)
 
 A server developer writes a screen that reads what the app said about itself: density, orientation, screen size, theme, language and app details. When one of these changes while the screen is open, the screen follows without losing what the user was doing.
 
@@ -337,7 +353,7 @@ Server-rendered content ([research.md R20](research.md#r20-server-rendered-conte
 
 - **SC-001**: A developer who knows Compose and the build tool, and has never used the library, can mark one composable, point a separate server project at the produced catalog, write one screen that calls it, and see it on a device in under 30 minutes by following the library's quickstart guide and nothing else.
 - **SC-002**: Across every pairing of served app release and producer release, a user sees an unknown or broken composable zero times.
-- **SC-003**: A sample server builds and runs with none of the sample app's code available to it, sharing only the catalog.
+- **SC-003**: The sample server builds and runs without access to the sample app’s code. It uses only the app’s pinned catalog bundle and, when needed for server text, its separately pinned font bundle.
 - **SC-004**: A wrong name, a missing required parameter and a value of the wrong kind each stop the server from building, in every case of the test set. The test set has, for each kind of parameter in FR-004, one screen with a wrong composable name, one that leaves out that parameter when it is required, and one that gives it a value of another kind.
 - **SC-005**: An app is accepted and shows its first screen in under 1 second on a local network.
 - **SC-006**: After a tap, the updated screen is visible in under 300 milliseconds on a local network.

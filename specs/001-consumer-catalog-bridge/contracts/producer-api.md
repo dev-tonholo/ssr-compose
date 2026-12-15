@@ -137,7 +137,7 @@ public fun ConsumerComponent(
 )
 ```
 
-Before T065 introduces `Callback`, US1 uses a transitional `actions: ImmutableMap<String, RemoteAction1<String>?> = persistentMapOf()` parameter in place of `callbacks` ([research.md R18](../research.md#2-interfaces-and-contracts)). Each map keeps its entries in the order given, so build it with `persistentMapOf` or `toImmutableMap()`, never a hash map. The maps are `ImmutableMap` so the call's parameters are stable ([research.md R21](../research.md#r21-immutable-collections-for-ui-inputs-294)).
+Before T065 introduces `Callback`, US2 uses a transitional `actions: ImmutableMap<String, RemoteAction1<String>?> = persistentMapOf()` parameter in place of `callbacks` ([research.md R18](../research.md#2-interfaces-and-contracts)). Each map keeps its entries in the order given, so build it with `persistentMapOf` or `toImmutableMap()`, never a hash map. The maps are `ImmutableMap` so the call's parameters are stable ([research.md R21](../research.md#r21-immutable-collections-for-ui-inputs-294)).
 
 Example bridge function (compiler-generated bridges attach `@OptIn(InternalSsrComposeApi::class)` in FIR so server callers never need their own opt-in; a hand-written bridge writes `@OptIn(InternalSsrComposeApi::class)` itself):
 
