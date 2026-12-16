@@ -23,6 +23,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
  * its own x and y, in dp from the top-left corner of this layout, which is [width] by [height] dp.
  *
  * [content] must draw each node as exactly one layout, such as [NodeBox] or another [PlacedNodes].
+ * With a [window], only the nodes near what it shows are placed; every node is still composed and measured.
  */
 @Composable
 internal fun PlacedNodes(
@@ -30,6 +31,7 @@ internal fun PlacedNodes(
     width: Float,
     height: Float,
     modifier: Modifier = Modifier,
+    window: ScrollWindow? = null,
     content: @Composable (node: DocumentNode) -> Unit,
 ) {
     Layout(
@@ -42,6 +44,7 @@ internal fun PlacedNodes(
             nodes = nodes,
             width = width,
             height = height,
+            window = window,
         )
     }
 }
@@ -53,6 +56,7 @@ internal fun MeasureScope.measurePlacedNodes(
     nodes: List<DocumentNode>,
     width: Float,
     height: Float,
+    window: ScrollWindow? = null,
 ): MeasureResult {
     val placeables = measurables.fastMapIndexed { index, measurable ->
         val node = nodes[index]
@@ -60,9 +64,19 @@ internal fun MeasureScope.measurePlacedNodes(
     }
     val size = constraints.constrain(size = IntSize(width = width.dp.roundToPx(), height = height.dp.roundToPx()))
     return layout(width = size.width, height = size.height) {
-        placeables.fastForEachIndexed { index, placeable ->
-            val node = nodes[index]
-            placeable.place(x = node.x.dp.roundToPx(), y = node.y.dp.roundToPx())
+        if (window == null) {
+            placeables.fastForEachIndexed { index, placeable ->
+                val node = nodes[index]
+                placeable.place(x = node.x.dp.roundToPx(), y = node.y.dp.roundToPx())
+            }
+        } else {
+            placeNear(
+                window = window,
+                measure = this@measurePlacedNodes,
+                placeables = placeables,
+                nodes = nodes,
+                contentWidth = size.width,
+            )
         }
     }
 }

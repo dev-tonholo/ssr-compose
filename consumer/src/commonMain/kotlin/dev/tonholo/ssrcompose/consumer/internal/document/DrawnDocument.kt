@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,9 +20,16 @@ internal fun DrawnDocument(
     document: ScreenDocument,
     fonts: DocumentFonts,
     modifier: Modifier = Modifier,
+    scrollIndexes: ScrollIndexes? = null,
     component: @Composable (node: DocumentNode.Component) -> Unit,
 ) {
-    DrawnNode(node = document.root, fonts = fonts, component = component, modifier = modifier)
+    DrawnNode(
+        node = document.root,
+        fonts = fonts,
+        component = component,
+        modifier = modifier,
+        scrollIndexes = scrollIndexes,
+    )
 }
 
 @Composable
@@ -30,9 +38,10 @@ internal fun DrawnNode(
     fonts: DocumentFonts,
     component: @Composable (node: DocumentNode.Component) -> Unit,
     modifier: Modifier = Modifier,
+    scrollIndexes: ScrollIndexes? = null,
 ) {
     val drawChild: @Composable (DocumentNode) -> Unit = { child ->
-        DrawnNode(node = child, fonts = fonts, component = component)
+        DrawnNode(node = child, fonts = fonts, component = component, scrollIndexes = scrollIndexes)
     }
     when (node) {
         is DocumentNode.Box -> PlacedNodes(
@@ -51,11 +60,10 @@ internal fun DrawnNode(
                 modifier = Modifier.nodeSemantics(semantics = node.semantics),
             )
         }
-        is DocumentNode.Scroll -> PlacedNodes(
-            nodes = node.children,
-            width = node.contentWidth,
-            height = node.contentHeight,
-            modifier = modifier.scrolling(orientation = node.orientation),
+        is DocumentNode.Scroll -> ScrolledNodes(
+            node = node,
+            scrollIndexes = scrollIndexes,
+            modifier = modifier,
             content = drawChild,
         )
         is DocumentNode.Switcher -> PlacedNodes(
@@ -69,11 +77,28 @@ internal fun DrawnNode(
     }
 }
 
+/** Draws the children of [node] in a scroll, and places only those near its viewport when it has an index. */
 @Composable
-private fun Modifier.scrolling(orientation: DocumentNode.Scroll.Orientation): Modifier {
+private fun ScrolledNodes(
+    node: DocumentNode.Scroll,
+    scrollIndexes: ScrollIndexes?,
+    modifier: Modifier,
+    content: @Composable (node: DocumentNode) -> Unit,
+) {
+    val index = scrollIndexes?.get(id = node.id)
     val state = rememberScrollState()
-    return when (orientation) {
+    PlacedNodes(
+        nodes = node.children,
+        width = node.contentWidth,
+        height = node.contentHeight,
+        modifier = modifier.scrolling(orientation = node.orientation, state = state),
+        window = index?.let { ScrollWindow(state = state, orientation = node.orientation, index = it) },
+        content = content,
+    )
+}
+
+private fun Modifier.scrolling(orientation: DocumentNode.Scroll.Orientation, state: ScrollState): Modifier =
+    when (orientation) {
         DocumentNode.Scroll.Orientation.Vertical -> verticalScroll(state = state)
         DocumentNode.Scroll.Orientation.Horizontal -> horizontalScroll(state = state)
     }
-}
