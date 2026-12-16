@@ -43,27 +43,48 @@ internal object DocumentReconciler {
 private fun collectPreOrder(root: DocumentNode): List<PendingEntry> {
     val stack = ArrayDeque<PendingEntry>()
     val result = ArrayList<PendingEntry>()
-    stack.addLast(element = PendingEntry(node = root, slotParent = null))
+    stack.addLast(element = PendingEntry(node = root, slotParent = null, onDrawPath = true))
     while (stack.isNotEmpty()) {
         val entry = stack.removeLast()
         result.add(element = entry)
         when (val node = entry.node) {
             is DocumentNode.Text -> Unit
             is DocumentNode.Box -> node.children.asReversed().forEach { child ->
-                stack.addLast(element = PendingEntry(node = child, slotParent = entry.slotParent))
+                stack.addLast(
+                    element = PendingEntry(
+                        node = child,
+                        slotParent = entry.slotParent,
+                        onDrawPath = entry.onDrawPath,
+                    ),
+                )
             }
             is DocumentNode.Scroll -> node.children.asReversed().forEach { child ->
-                stack.addLast(element = PendingEntry(node = child, slotParent = entry.slotParent))
+                stack.addLast(
+                    element = PendingEntry(
+                        node = child,
+                        slotParent = entry.slotParent,
+                        onDrawPath = entry.onDrawPath,
+                    ),
+                )
             }
-            is DocumentNode.Switcher -> node.variants.asReversed().forEach { variant ->
-                variant.asReversed().forEach { child ->
-                    stack.addLast(element = PendingEntry(node = child, slotParent = entry.slotParent))
+            is DocumentNode.Switcher -> for (index in node.variants.indices.reversed()) {
+                val variantOnDrawPath = entry.onDrawPath && index == node.selected
+                node.variants[index].asReversed().forEach { child ->
+                    stack.addLast(
+                        element = PendingEntry(
+                            node = child,
+                            slotParent = entry.slotParent,
+                            onDrawPath = variantOnDrawPath,
+                        ),
+                    )
                 }
             }
             is DocumentNode.Component -> node.slots.entries.toList().asReversed().forEach { (slotName, slotContent) ->
                 val childParent = SlotParent(componentId = node.id, slotName = slotName)
                 slotContent.nodes.asReversed().forEach { child ->
-                    stack.addLast(element = PendingEntry(node = child, slotParent = childParent))
+                    stack.addLast(
+                        element = PendingEntry(node = child, slotParent = childParent, onDrawPath = entry.onDrawPath),
+                    )
                 }
             }
         }

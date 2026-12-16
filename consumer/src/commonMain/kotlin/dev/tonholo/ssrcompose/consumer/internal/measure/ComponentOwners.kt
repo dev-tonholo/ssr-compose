@@ -1,26 +1,23 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
-import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.toComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
-import dev.tonholo.ssrcompose.consumer.internal.screen.drawnChildren
-import dev.tonholo.ssrcompose.consumer.internal.screen.drawnChildrenWithSlots
 import dev.tonholo.ssrcompose.core.document.DocumentNode
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
 /** Ownership and placement for the components in one latest document. */
 internal class ComponentOwners(
     private val shown: ShownComponents,
-    latest: ScreenDocument,
-    toPixels: (Float) -> Int,
+    private val latest: AppliedDocument,
+    private val toPixels: (Float) -> Int,
 ) {
     constructor(
-        shown: ScreenDocument?,
-        latest: ScreenDocument,
+        shown: AppliedDocument?,
+        latest: AppliedDocument,
         shownComponentIds: Set<Int>,
         toPixels: (Float) -> Int,
     ) : this(
-        shown = ShownComponents(document = shown, composedIds = shownComponentIds),
+        shown = ShownComponents(applied = shown, composedIds = shownComponentIds),
         latest = latest,
         toPixels = toPixels,
     )
@@ -38,91 +35,82 @@ internal class ComponentOwners(
     /** A latest component and the context for its off-screen copy. */
     data class OffScreenComponent(val node: DocumentNode.Component, val placement: Placement)
 
-    private val shownComponents = shown.document?.root?.depthFirst { it.drawnChildrenWithSlots }
-        ?.filterIsInstance<DocumentNode.Component>()
-        ?.filter { it.id in shown.composedIds }
-        ?.associateBy { it.id }
-        .orEmpty()
+    private val owners = HashMap<Int, Tree>()
 
-    private val shownOwners = mutableSetOf<Int>()
-    val offScreenComponents = collectOffScreen(root = latest.root, stateLedIds = shown.stateLedIds, toPixels = toPixels)
-        .neededForMeasurement()
+    val offScreenComponents: List<OffScreenComponent> = buildOffScreenComponents()
 
-    private val offScreenIds = offScreenComponents.mapTo(mutableSetOf()) { it.node.id }
+    private val offScreenIds: Set<Int> = offScreenComponents.mapTo(destination = HashSet()) { it.node.id }
 
-    fun measuresOffScreen(id: Int) = id in offScreenIds
+    fun measuresOffScreen(id: Int): Boolean = id in offScreenIds
 
     /** The node measured on the shown screen, when that tree owns [id]. */
-    fun shownNode(id: Int) = shownComponents[id]?.takeIf { id in shownOwners }
+    fun shownNode(id: Int): DocumentNode.Component? =
+        composedShownNode(id = id)?.takeIf { ownerOf(id = id) == Tree.Shown }
 
-    fun composedShownNode(id: Int) = shownComponents[id]
+    fun composedShownNode(id: Int): DocumentNode.Component? =
+        shown.applied?.takeIf { id in shown.composedIds && id in it.drawOrder }?.componentsById?.get(key = id)
 
-    fun isStateLed(id: Int) = id in shown.stateLedIds && id in shownComponents
+    fun isStateLed(id: Int): Boolean = id in shown.stateLedIds && composedShownNode(id = id) != null
 
-    fun ownerOf(id: Int) = if (id in shownOwners) Tree.Shown else Tree.OffScreen
+    fun ownerOf(id: Int): Tree = owners.getOrPut(key = id) { decideOwner(id = id) }
 
-    private fun collectOffScreen(root: DocumentNode, stateLedIds: Set<Int>, toPixels: (Float) -> Int) = buildList {
-        val shownInputs = shownComponents.mapValues { (_, node) -> node.input(toPixels = toPixels) }
-        val pending = ArrayDeque<Visit>()
-        pending.addLast(element = Visit(node = root, placement = Placement.Root))
-        while (pending.isNotEmpty()) {
-            val (node, placement) = pending.removeLast()
-            when (node) {
-                is DocumentNode.Component if node.id in shownComponents &&
-                    (node.id in stateLedIds || shownInputs[node.id] == node.input(toPixels = toPixels) &&
-                        !node.requestsFreshSlotSpace(shown = shownComponents[node.id])) -> {
-                    shownOwners.add(element = node.id)
-                    pending.addSlotChildren(node = node, ownedByShown = true)
-                }
-                is DocumentNode.Component -> {
-                    add(element = OffScreenComponent(node = node, placement = placement))
-                    pending.addSlotChildren(node = node, ownedByShown = false)
-                }
-                else -> pending.addChildren(children = node.drawnChildren, placement = placement)
-            }
+    private fun decideOwner(id: Int): Tree {
+        val shownNode = composedShownNode(id = id)
+        val latestNode = latest.componentsById[id]
+        return when {
+            id !in latest.drawOrder || shownNode == null || latestNode == null -> Tree.OffScreen
+            id in shown.stateLedIds || latestNode === shownNode -> Tree.Shown
+            shownNode.input(toPixels = toPixels) == latestNode.input(toPixels = toPixels) &&
+                !latestNode.requestsFreshSlotSpace(shown = shownNode) -> Tree.Shown
+            else -> Tree.OffScreen
         }
     }
 
-    private fun List<OffScreenComponent>.neededForMeasurement() = run {
-        val needed = mutableSetOf<Int>()
-        for ((node, placement) in asReversed()) {
-            if (node.measured && node.id !in needed) continue
-            needed.add(element = node.id)
-            if (placement is Placement.OffScreenParent) needed.add(element = placement.componentId)
+    private fun buildOffScreenComponents(): List<OffScreenComponent> {
+        val result = ArrayList<OffScreenComponent>()
+        val seen = HashSet<Int>()
+        for (askedId in latest.askedIds) {
+            if (askedId !in latest.drawOrder || askedId in seen || ownerOf(id = askedId) == Tree.Shown) continue
+            addOffScreenChain(askedId = askedId, seen = seen, destination = result)
         }
-        filter { it.node.id in needed }
+        return result.sortedBy { component -> latest.drawOrder.getValue(key = component.node.id) }
     }
 
-    private fun ArrayDeque<Visit>.addSlotChildren(node: DocumentNode.Component, ownedByShown: Boolean) {
-        for ((name, slot) in node.slots.entries.toList().asReversed()) {
-            val placement = when (ownedByShown) {
-                true -> Placement.ShownSlot(componentId = node.id, name = name)
-                false -> Placement.OffScreenParent(componentId = node.id)
-            }
-            addChildren(children = slot.nodes, placement = placement)
+    private fun addOffScreenChain(
+        askedId: Int,
+        seen: MutableSet<Int>,
+        destination: MutableList<OffScreenComponent>,
+    ) {
+        var currentId: Int? = askedId
+        while (currentId != null && currentId !in seen) {
+            val node = latest.componentsById[currentId] ?: break
+            val placement = placementOf(id = currentId)
+            destination.add(element = OffScreenComponent(node = node, placement = placement))
+            seen.add(element = currentId)
+            currentId = (placement as? Placement.OffScreenParent)?.componentId
         }
     }
 
-    private fun ArrayDeque<Visit>.addChildren(children: List<DocumentNode>, placement: Placement) {
-        for (child in children.asReversed()) {
-            addLast(element = Visit(node = child, placement = placement))
+    private fun placementOf(id: Int): Placement {
+        val parent = latest.slotParents[id] ?: return Placement.Root
+        return when (ownerOf(id = parent.componentId)) {
+            Tree.Shown -> Placement.ShownSlot(componentId = parent.componentId, name = parent.slotName)
+            Tree.OffScreen -> Placement.OffScreenParent(componentId = parent.componentId)
         }
     }
-
-    private data class Visit(val node: DocumentNode, val placement: Placement)
 }
 
 /** The shown document, its live instances and the ids allowed to answer after an input change. */
 internal class ShownComponents(
-    val document: ScreenDocument?,
+    val applied: AppliedDocument?,
     val composedIds: Set<Int>,
     val stateLedIds: Set<Int> = emptySet(),
 )
 
-private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?) =
+private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?): Boolean =
     !measured && shown?.slots?.any { (name, slot) -> slot.space != null && slots[name]?.space == null } == true
 
-private fun DocumentNode.Component.input(toPixels: (Float) -> Int) = ComponentInput(
+private fun DocumentNode.Component.input(toPixels: (Float) -> Int): ComponentInput = ComponentInput(
     call = toComponentCall(),
     constraints = PixelBounds(
         minWidth = toPixels(minWidth),

@@ -8,6 +8,7 @@ import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 internal data class PendingEntry(
     val node: DocumentNode,
     val slotParent: SlotParent?,
+    val onDrawPath: Boolean,
 )
 
 internal data class ReconciledTreeState(
@@ -25,6 +26,7 @@ private class IndexedNodes(
     val componentsById: Map<Int, DocumentNode.Component>,
     val slotParents: Map<Int, SlotParent>,
     val askedIds: List<Int>,
+    val drawOrder: Map<Int, Int>,
 )
 
 internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResult {
@@ -45,6 +47,7 @@ internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResul
             componentsById = indexed.componentsById,
             slotParents = indexed.slotParents,
             askedIds = indexed.askedIds,
+            drawOrder = indexed.drawOrder,
             measurable = measurable,
             confirmed = confirmed,
         ),
@@ -64,13 +67,15 @@ private fun indexNodes(
     val componentsById = LinkedHashMap<Int, DocumentNode.Component>()
     val slotParents = HashMap<Int, SlotParent>()
     val askedIds = ArrayList<Int>()
-    for ((receivedNode, slotParent) in preOrder) {
+    val drawOrder = HashMap<Int, Int>()
+    for ((receivedNode, slotParent, onDrawPath) in preOrder) {
         val node = reconciledById.getValue(key = receivedNode.id)
         nodesById[node.id] = node
         if (node is DocumentNode.Component) {
             componentsById[node.id] = node
             if (slotParent != null) slotParents[node.id] = slotParent
             if (!node.measured) askedIds.add(element = node.id)
+            if (onDrawPath) drawOrder[node.id] = drawOrder.size
         }
     }
     return IndexedNodes(
@@ -78,6 +83,7 @@ private fun indexNodes(
         componentsById = componentsById,
         slotParents = slotParents,
         askedIds = askedIds,
+        drawOrder = drawOrder,
     )
 }
 

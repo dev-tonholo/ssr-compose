@@ -13,6 +13,7 @@ internal class AppliedDocument(
     val componentsById: Map<Int, DocumentNode.Component>,
     val slotParents: Map<Int, SlotParent>,
     val askedIds: List<Int>,
+    val drawOrder: Map<Int, Int>,
     val measurable: MeasurableCheck,
     val confirmed: ScreenDocument,
 )
