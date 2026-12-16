@@ -51,7 +51,7 @@ class BridgeScaleTest {
 
         // Assert
         assertEquals(expected = before.keys, actual = after.keys)
-        before.forEach { (name, bytes) ->
+        before.forEach { [name, bytes] ->
             assertContentEquals(expected = bytes, actual = after.getValue(name), message = name)
         }
     }
@@ -68,7 +68,7 @@ class BridgeScaleTest {
         // Assert
         assertEquals(expected = before.keys, actual = after.keys)
         assertTrue(actual = before.isNotEmpty())
-        before.forEach { (name, bytes) ->
+        before.forEach { [name, bytes] ->
             assertContentEquals(expected = bytes, actual = after.getValue(name), message = name)
         }
     }

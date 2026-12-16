@@ -54,7 +54,7 @@ internal object BridgeLimits {
     fun classRefusals(componentNames: List<String>, classRule: BridgeClassRule): Map<String, String> =
         componentNames.groupBy { name -> classRule.fileNameOf(componentName = name) }
             .filterValues { names -> names.size > MAX_FUNCTIONS_PER_CLASS }
-            .flatMap { (fileName, names) ->
+            .flatMap { [fileName, names] ->
                 names.map { name ->
                     name to "The composable '$name' cannot get a bridge: the bridge class ${fileName}Kt would hold " +
                         "${names.size} functions, and one class can hold at most $MAX_FUNCTIONS_PER_CLASS."

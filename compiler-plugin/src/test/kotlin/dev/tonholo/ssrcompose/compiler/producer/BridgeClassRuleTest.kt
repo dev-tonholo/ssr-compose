@@ -146,7 +146,7 @@ class BridgeClassRuleTest {
         classFileName.removePrefix(CLASS_PREFIX).substringBefore(BUCKET_END).toInt()
 
     private fun bridgeClassesOf(names: List<String>): Map<String, Int> =
-        bridgeClassFilesOf(names = names).mapValues { (_, className) -> bucketOf(classFileName = className) }
+        bridgeClassFilesOf(names = names).mapValues { [_, className] -> bucketOf(classFileName = className) }
 
     private fun bridgeClassFilesOf(names: List<String>): Map<String, String> {
         val result = compile(names = names)

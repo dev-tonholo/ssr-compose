@@ -179,7 +179,7 @@ internal class BridgeBodyGenerator(
             typeArguments[1] = valueType
             arguments[0] = irVararg(
                 elementType = pair.typeWith(keyType, valueType),
-                values = entries.map { (name, value) -> pairCall(valueType = valueType, name = name, value = value) },
+                values = entries.map { [name, value] -> pairCall(valueType = valueType, name = name, value = value) },
             )
         }
     }

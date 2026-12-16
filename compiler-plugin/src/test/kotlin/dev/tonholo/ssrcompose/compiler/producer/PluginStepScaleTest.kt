@@ -56,7 +56,7 @@ class PluginStepScaleTest {
         }
 
         // Assert
-        samples.forEach { (held, rounds) -> report(held = held, rounds = rounds) }
+        samples.forEach { [held, rounds] -> report(held = held, rounds = rounds) }
         assertEquals(expected = HELD_CATALOG_COUNTS.toSet(), actual = samples.keys)
     }
 

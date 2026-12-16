@@ -41,7 +41,7 @@ class NamedBridgeCreationTest {
 
     @TestFactory
     fun `given each way code can name a bridge, when compiled, then the bridge is created`() =
-        NAMING_SHAPES.map { (shape, source) ->
+        NAMING_SHAPES.map { [shape, source] ->
             dynamicTest(shape) {
                 // Arrange
                 val held = PLAIN_CATALOG
@@ -97,7 +97,7 @@ class NamedBridgeCreationTest {
 
     @TestFactory
     fun `given a false match of a component the plugin cannot create, when compiled, then the build passes`() =
-        FALSE_MATCHES.map { (shape, sources) ->
+        FALSE_MATCHES.map { [shape, sources] ->
             dynamicTest(shape) {
                 // Arrange
                 val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, UNSUPPORTED_COMPONENT)
@@ -116,7 +116,7 @@ class NamedBridgeCreationTest {
 
     @TestFactory
     fun `given a real use of a component the plugin cannot create, when compiled, then the error names it`() =
-        REAL_USES.map { (shape, source) ->
+        REAL_USES.map { [shape, source] ->
             dynamicTest(shape) {
                 // Arrange
                 val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, UNSUPPORTED_COMPONENT)
@@ -133,7 +133,7 @@ class NamedBridgeCreationTest {
 
     @TestFactory
     fun `given a name that is not a use of a refused component, when compiled, then only Kotlin reports it`() =
-        KOTLIN_ONLY_ERRORS.map { (shape, sources, kotlinError) ->
+        KOTLIN_ONLY_ERRORS.map { [shape, sources, kotlinError] ->
             dynamicTest(shape) {
                 // Arrange
                 val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, UNSUPPORTED_COMPONENT)

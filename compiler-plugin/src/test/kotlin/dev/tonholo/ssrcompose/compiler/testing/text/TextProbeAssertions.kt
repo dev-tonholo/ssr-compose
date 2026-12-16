@@ -34,7 +34,7 @@ internal fun assertWithinOnePixel(expected: List<TextProbe>, actual: List<TextPr
     val marks = { probes: List<TextProbe> -> probes.map { probe -> probe.markSizeSp } }
     assertEquals(expected = marks(expected), actual = marks(actual), message = message)
     assertEquals(expected = expected.size, actual = actual.size, message = message)
-    expected.zip(actual).forEach { (want, got) ->
+    expected.zip(actual).forEach { [want, got] ->
         assertTrue(actual = abs(want.heightPx - got.heightPx) <= ONE_PX, message = message)
     }
 }

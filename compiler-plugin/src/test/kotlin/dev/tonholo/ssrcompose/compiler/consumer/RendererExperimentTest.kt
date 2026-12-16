@@ -137,7 +137,7 @@ class RendererExperimentTest {
         assertEquals(expected = ExitCode.COMPILATION_ERROR, actual = result.exitCode, message = result.messages)
         val lines = result.errorLines()
         assertEquals(expected = expectedSuffixes.size, actual = lines.size, message = result.messages)
-        expectedSuffixes.zip(lines).forEach { (expectedSuffix, line) ->
+        expectedSuffixes.zip(lines).forEach { [expectedSuffix, line] ->
             assertTrue(actual = line.endsWith(suffix = expectedSuffix), message = result.messages)
         }
     }

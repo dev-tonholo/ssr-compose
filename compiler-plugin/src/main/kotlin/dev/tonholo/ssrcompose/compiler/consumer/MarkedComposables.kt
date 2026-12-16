@@ -55,7 +55,7 @@ internal class MarkedComposables(private val session: FirSession) {
         val problems = namedFunctionsIn(file = file)
             .filter(markable::concerns)
             .associateWith { function -> markable.problemsOf(function = function) }
-        val functionErrors = problems.flatMap { (function, found) ->
+        val functionErrors = problems.flatMap { [function, found] ->
             found.map { problem ->
                 UnmarkableFunction(
                     function = function.name.asString(),

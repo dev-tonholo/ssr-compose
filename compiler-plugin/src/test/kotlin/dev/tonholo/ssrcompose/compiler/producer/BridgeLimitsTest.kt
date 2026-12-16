@@ -42,7 +42,7 @@ class BridgeLimitsTest {
 
     @TestFactory
     fun `given the largest parameter count, when compiled, then the bridge loads within the method size ceiling`() =
-        SHAPES.map { (shapeName, shape) ->
+        SHAPES.map { [shapeName, shape] ->
             dynamicTest(shapeName) {
                 // Arrange
                 val component = componentOf(name = COMPONENT, parameters = MAX_PARAMETERS, shape = shape)
@@ -118,7 +118,7 @@ class BridgeLimitsTest {
     @Tag(SCALE_TAG)
     @TestFactory
     fun `given the widest class at the function limit, when compiled, then it stays within every class file limit`() =
-        WIDEST_SHAPES.flatMap { (shapeName, shape) ->
+        WIDEST_SHAPES.flatMap { [shapeName, shape] ->
             listOf(false, true).map { sourceInformation ->
                 dynamicTest("$shapeName, source information $sourceInformation") {
                     // Arrange
@@ -232,7 +232,7 @@ class BridgeLimitsTest {
             "app.lpt9" to "lpt9",
             "nul" to "nul",
             "app.PRN" to "PRN",
-        ).map { (bridgePackage, segment) ->
+        ).map { [bridgePackage, segment] ->
             dynamicTest(bridgePackage) {
                 // Arrange
                 val components = listOf(SMALL_COMPONENT)
