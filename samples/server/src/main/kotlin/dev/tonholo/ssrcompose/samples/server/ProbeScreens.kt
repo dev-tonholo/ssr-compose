@@ -42,6 +42,7 @@ internal enum class ProbeShape(val prefix: String) {
     Home(prefix = "home"),
     Rows(prefix = "rows"),
     Nodes(prefix = "nodes"),
+    RowsPanel(prefix = "rows-panel"),
 }
 
 /**
@@ -64,6 +65,7 @@ internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
             )
             ProbeShape.Rows -> RowsScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
             ProbeShape.Nodes -> NodesScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
+            ProbeShape.RowsPanel -> RowsPanelScreen()
         }
     }
 }
@@ -76,6 +78,7 @@ internal val ProbeScreens = listOf(
     ProbeScreen(shape = ProbeShape.Rows, period = null),
     ProbeScreen(shape = ProbeShape.Nodes, period = SlowTick),
     ProbeScreen(shape = ProbeShape.Nodes, period = FastTick),
+    ProbeScreen(shape = ProbeShape.RowsPanel, period = null),
 )
 
 internal fun CatalogScope.probeScreens() {

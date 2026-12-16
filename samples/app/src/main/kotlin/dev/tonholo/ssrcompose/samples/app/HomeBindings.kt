@@ -3,6 +3,9 @@ package dev.tonholo.ssrcompose.samples.app
 import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.samples.app.components.ExpandablePanel
+import dev.tonholo.ssrcompose.samples.app.components.FocusField
+import dev.tonholo.ssrcompose.samples.app.components.PlacementProbe
+import dev.tonholo.ssrcompose.samples.app.components.PopupButton
 import dev.tonholo.ssrcompose.samples.app.components.Ticker
 
 /** Renders the app components in the version 1 home screen. */
@@ -17,4 +20,7 @@ internal fun homeBindings(tickerModifier: (count: Long) -> Modifier = { Modifier
         val count = placed.whole(name = "count")
         Ticker(count = count, modifier = tickerModifier(count))
     }
+    bind(name = "FocusField") { placed -> FocusField(label = placed.text(name = "label")) }
+    bind(name = "PopupButton") { placed -> PopupButton(label = placed.text(name = "label")) }
+    bind(name = "PlacementProbe") { placed -> PlacementProbe(label = placed.text(name = "label")) }
 }
