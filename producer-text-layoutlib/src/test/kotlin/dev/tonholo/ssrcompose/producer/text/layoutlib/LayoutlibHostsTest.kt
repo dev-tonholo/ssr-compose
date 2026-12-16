@@ -12,7 +12,7 @@ class LayoutlibHostsTest {
         val hosts = listOf("Mac OS X" to "aarch64", "Linux" to "amd64")
 
         // Act
-        val runtimes = hosts.map { (os, arch) -> layoutlibRuntimeName(os = os, arch = arch) }
+        val runtimes = hosts.map { [os, arch] -> layoutlibRuntimeName(os = os, arch = arch) }
 
         // Assert
         assertEquals(expected = listOf("mac-arm", "linux"), actual = runtimes)
@@ -24,12 +24,12 @@ class LayoutlibHostsTest {
         val hosts = listOf("Windows 11" to "amd64", "Mac OS X" to "x86_64", "Linux" to "aarch64")
 
         // Act
-        val failures = hosts.map { (os, arch) ->
+        val failures = hosts.map { [os, arch] ->
             "$os $arch" to runCatching { layoutlibRuntimeName(os = os, arch = arch) }.exceptionOrNull()
         }
 
         // Assert
-        failures.forEach { (host, failure) ->
+        failures.forEach { [host, failure] ->
             val refusal = assertIs<IllegalStateException>(value = failure, message = host)
             assertTrue(actual = host in refusal.message.orEmpty(), message = refusal.message)
         }

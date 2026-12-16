@@ -53,7 +53,7 @@ private data class ReplayedRow(
         }
 
     private fun List<Float>.isWithin(tolerancePx: Float, others: List<Float>): Boolean =
-        size == others.size && zip(others).all { (mine, other) -> abs(mine - other) <= tolerancePx }
+        size == others.size && zip(others).all { [mine, other] -> abs(mine - other) <= tolerancePx }
 }
 
 private data class Outcome(val rows: Int, val differingRows: Int, val firstDifferences: List<String>)
@@ -69,13 +69,13 @@ class LayoutlibTextEngineReplayTest {
         val recordings = DeviceRecording.namesInTheFolder().associateWith(DeviceRecording::named)
 
         // Act
-        val replayed = recordings.mapValues { (name, recording) -> replay(name = name, rows = recording.measurements) }
+        val replayed = recordings.mapValues { [name, recording] -> replay(name = name, rows = recording.measurements) }
 
         // Assert
         val everyRowSame = Outcome(rows = ROWS_PER_RECORDING, differingRows = 0, firstDifferences = emptyList())
         assertEquals(
             expected = LISTED_RECORDINGS.associateWith { everyRowSame },
-            actual = replayed.mapValues { (_, rows) -> outcome(rows) },
+            actual = replayed.mapValues { [_, rows] -> outcome(rows) },
         )
     }
 
@@ -85,7 +85,7 @@ class LayoutlibTextEngineReplayTest {
         val recordings = DeviceRecording.namesInTheFolder().associateWith(DeviceRecording::named)
 
         // Act
-        val replayed = recordings.mapValues { (name, recording) ->
+        val replayed = recordings.mapValues { [name, recording] ->
             val oneDpInPx = recording.density
             replay(name = name, rows = recording.measurements, extraSizePx = oneDpInPx)
         }
@@ -94,7 +94,7 @@ class LayoutlibTextEngineReplayTest {
         val noRowSame = Control(rows = ROWS_PER_RECORDING, matchingRows = 0)
         assertEquals(
             expected = LISTED_RECORDINGS.associateWith { noRowSame },
-            actual = replayed.mapValues { (_, rows) ->
+            actual = replayed.mapValues { [_, rows] ->
                 Control(rows = rows.size, matchingRows = rows.count { it.isSameAsDevice })
             },
         )
@@ -132,7 +132,7 @@ class LayoutlibTextEngineReplayTest {
     }
 
     private fun checkSameFontBytes(rows: List<DeviceRow>) {
-        rows.map { it.fontFile to it.fontSha256 }.distinct().forEach { (fontFile, deviceSha256) ->
+        rows.map { it.fontFile to it.fontSha256 }.distinct().forEach { [fontFile, deviceSha256] ->
             val digest = MessageDigest.getInstance("SHA-256").digest(classpathBytes(fontFile))
             check(digest.toHexString() == deviceSha256) { "$fontFile is not the font the device measured with" }
         }

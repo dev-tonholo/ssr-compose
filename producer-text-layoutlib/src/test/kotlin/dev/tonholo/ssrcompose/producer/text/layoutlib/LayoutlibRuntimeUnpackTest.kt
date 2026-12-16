@@ -171,7 +171,7 @@ class LayoutlibRuntimeUnpackTest {
             FONT_ENTRY to font,
         )
         JarOutputStream(Files.newOutputStream(jar)).use { output ->
-            entries.forEach { (name, contents) -> output.writeEntry(name = name, contents = contents) }
+            entries.forEach { [name, contents] -> output.writeEntry(name = name, contents = contents) }
             extraEntry?.let { output.writeEntry(name = it, contents = "outside") }
         }
         return jar

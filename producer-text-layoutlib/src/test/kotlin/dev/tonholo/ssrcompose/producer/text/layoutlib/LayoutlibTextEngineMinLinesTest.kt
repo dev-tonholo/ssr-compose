@@ -17,7 +17,7 @@ class LayoutlibTextEngineMinLinesTest {
         val recordings = DeviceRecording.namesInTheFolder().associateWith(valueSelector = DeviceRecording::named)
 
         // Act
-        val differences = recordings.flatMap { (name, recording) ->
+        val differences = recordings.flatMap { [name, recording] ->
             val fonts = engine.loadFonts(rows = recording.measurements)
             recording.measurements.mapNotNull { row ->
                 val request = row.request(font = fonts.getValue(key = row.fontFile))
