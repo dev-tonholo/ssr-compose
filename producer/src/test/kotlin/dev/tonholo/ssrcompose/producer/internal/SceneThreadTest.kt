@@ -25,6 +25,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -166,15 +167,19 @@ class SceneThreadTest {
             val release = CountDownLatch(1)
             val blocked = CompletableDeferred<Unit>()
             val blocking = mutableStateOf(FIRST_TEXT)
+            val blockingShown = MutableStateFlow<List<String>?>(null)
             val screenCount = 2 * Runtime.getRuntime().availableProcessors()
             val states = List(screenCount) { mutableStateOf(FIRST_TEXT) }
             val shown = List(screenCount) { MutableStateFlow<List<String>?>(null) }
             val blockingCollector = launch {
-                blockingScreen(state = blocking, blocked = blocked, release = release).frames().collect {}
+                blockingScreen(state = blocking, blocked = blocked, release = release)
+                    .frames()
+                    .collect { blockingShown.value = it.shown().texts }
             }
             val collectors = states.mapIndexed { index, state -> collectShown(state = state, into = shown[index]) }
             try {
                 shown.forEach { screen -> screen.first { it != null } }
+                blockingShown.first { it != null }
                 blocking.value = SECOND_TEXT
                 blocked.await()
 
@@ -198,14 +203,18 @@ class SceneThreadTest {
             val release = CountDownLatch(1)
             val blocked = CompletableDeferred<Unit>()
             val blocking = mutableStateOf(FIRST_TEXT)
+            val blockingShown = MutableStateFlow<List<String>?>(null)
             val watched = mutableStateOf(FIRST_TEXT)
             val watchedShown = MutableStateFlow<List<String>?>(null)
             val blockingCollector = launch {
-                blockingScreen(state = blocking, blocked = blocked, release = release).frames().collect {}
+                blockingScreen(state = blocking, blocked = blocked, release = release)
+                    .frames()
+                    .collect { blockingShown.value = it.shown().texts }
             }
             val watching = collectShown(state = watched, into = watchedShown)
             try {
                 watchedShown.first { it != null }
+                blockingShown.first { it != null }
                 blocking.value = SECOND_TEXT
                 blocked.await()
                 watched.value = SECOND_TEXT
@@ -297,11 +306,24 @@ class SceneThreadTest {
         Thread(test, GUARDED_THREAD_NAME).apply { isDaemon = true }.start()
         try {
             test.get(GUARD_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+        } catch (timeout: TimeoutException) {
+            dumpAllThreads()
+            throw timeout
         } catch (failure: ExecutionException) {
             throw failure.cause ?: failure
         } finally {
             test.cancel(true)
         }
+    }
+
+    private fun dumpAllThreads() {
+        val report = buildString {
+            Thread.getAllStackTraces().forEach { (thread, frames) ->
+                appendLine("Thread \"${thread.name}\" state=${thread.state}")
+                frames.forEach { frame -> appendLine("    at $frame") }
+            }
+        }
+        System.err.println(report)
     }
 
     private fun changedText(index: Int) = "$SECOND_TEXT $index"
