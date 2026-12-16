@@ -14,10 +14,10 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.core.document.Measurement
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlinx.coroutines.flow.filterNotNull
 
 /** Runs the shown collector while there is no pending revision. */
@@ -27,15 +27,18 @@ internal fun rememberShownCollector(
     sources: MeasureSources,
     enabled: Boolean,
     onReport: (revision: Long, components: List<Measurement>) -> Unit,
+    unsettled: UnsettledComponents? = null,
 ): MeasureCollector {
     val density = LocalDensity.current
     val latestOnReport by rememberUpdatedState(newValue = onReport)
     val latestRevision by rememberUpdatedState(newValue = shown.revision)
-    val collector = remember(sources, density) {
+    val resolvedUnsettled = unsettled ?: remember { UnsettledComponents() }
+    val collector = remember(sources, density, resolvedUnsettled) {
         MeasureCollector(
             density = density,
             sources = sources,
             send = { batch -> latestOnReport(latestRevision, batch) },
+            unsettled = resolvedUnsettled,
         )
     }
     SideEffect { collector.show(revision = shown.revision, applied = shown.applied, changes = shown.changes) }
@@ -43,17 +46,17 @@ internal fun rememberShownCollector(
     return collector
 }
 
-/** Remembers [PlacedProblems] and reports the first failing component of [document] in draw order. */
+/** Remembers [PlacedProblems] and reports the first failing component of [applied] in draw order. */
 @Composable
 internal fun rememberPlacedProblems(
     revision: Long,
-    document: ScreenDocument,
+    applied: AppliedDocument,
     onMismatch: (revision: Long, component: String) -> Unit,
 ): PlacedProblems {
     val problems = remember { PlacedProblems() }
     val latestOnMismatch by rememberUpdatedState(newValue = onMismatch)
-    LaunchedEffect(problems, revision, document) {
-        snapshotFlow { problems.firstComponent(document = document) }
+    LaunchedEffect(problems, revision, applied) {
+        snapshotFlow { problems.firstComponent(applied = applied) }
             .filterNotNull()
             .collect { component -> latestOnMismatch(revision, component) }
     }

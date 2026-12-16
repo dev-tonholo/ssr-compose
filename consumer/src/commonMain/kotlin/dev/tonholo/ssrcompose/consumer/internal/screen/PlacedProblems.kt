@@ -1,12 +1,11 @@
 package dev.tonholo.ssrcompose.consumer.internal.screen
 
 import androidx.compose.runtime.mutableStateMapOf
-import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.toComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.consumer.internal.read.PlacedProblemReporter
 import dev.tonholo.ssrcompose.core.document.DocumentNode
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
 /**
  * The app components of a shown screen that could not be drawn, by node id.
@@ -17,15 +16,19 @@ internal class PlacedProblems {
     private val failed = mutableStateMapOf<Int, ComponentCall>()
 
     /**
-     * The name of the first component of [document], in the order it is drawn, with a problem, or null when all of
-     * them can be drawn.
+     * The name of the first component of [applied], in draw order, with a problem, or null when all can be drawn.
      */
-    fun firstComponent(document: ScreenDocument): String? {
+    fun firstComponent(applied: AppliedDocument): String? {
         if (failed.isEmpty()) return null
-        return document.root.depthFirst { node -> node.drawnChildrenWithSlots }
-            .filterIsInstance<DocumentNode.Component>()
-            .firstOrNull { node -> failed[node.id] == node.toComponentCall() }
-            ?.name
+        return failed.entries
+            .asSequence()
+            .mapNotNull { (id, call) ->
+                val order = applied.drawOrder[id] ?: return@mapNotNull null
+                val node = applied.componentsById[id] ?: return@mapNotNull null
+                if (call == node.toComponentCall()) order to node.name else null
+            }
+            .minByOrNull { (order, _) -> order }
+            ?.second
     }
 
     fun reporterFor(id: Int) = PlacedProblemReporter { call -> failed[id] = call }

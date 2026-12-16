@@ -64,6 +64,9 @@ private val NESTED_BEFORE_A_LOWER_ID = documentOf(
     componentNode(id = LOW_ID, name = THIRD),
 )
 
+private fun ScreenDocument.reconciled(): AppliedDocument =
+    DocumentReconciler.reconcile(held = null, received = this, density = 1f).applied
+
 @Composable
 private fun BoundDocument(document: ScreenDocument, bindings: ComponentBindings, problems: PlacedProblems) {
     InHeadlessUi {
@@ -114,7 +117,7 @@ class DrawnDocumentBindingsTest {
         composeOnce { BoundDocument(document = document, bindings = bindings, problems = problems) }
 
         // Assert
-        assertEquals(expected = SECOND, actual = problems.firstComponent(document = document))
+        assertEquals(expected = SECOND, actual = problems.firstComponent(applied = document.reconciled()))
     }
 
     @Test
@@ -127,7 +130,10 @@ class DrawnDocumentBindingsTest {
         problems.reporterFor(id = HIGH_ID).report(call = ComponentCall(name = FIRST))
 
         // Assert
-        assertEquals(expected = FIRST, actual = problems.firstComponent(document = NESTED_BEFORE_A_LOWER_ID))
+        assertEquals(
+            expected = FIRST,
+            actual = problems.firstComponent(applied = NESTED_BEFORE_A_LOWER_ID.reconciled()),
+        )
     }
 
     @Test
@@ -140,7 +146,10 @@ class DrawnDocumentBindingsTest {
         problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = THIRD))
 
         // Assert
-        assertEquals(expected = FIRST, actual = problems.firstComponent(document = NESTED_BEFORE_A_LOWER_ID))
+        assertEquals(
+            expected = FIRST,
+            actual = problems.firstComponent(applied = NESTED_BEFORE_A_LOWER_ID.reconciled()),
+        )
     }
 
     @Test
@@ -176,7 +185,7 @@ class DrawnDocumentBindingsTest {
             composeOnce {
                 BoundDocument(document = document, bindings = ComponentBindings {}, problems = problems)
             }
-            problems.firstComponent(document = document)
+            problems.firstComponent(applied = document.reconciled())
         }
 
         // Assert
@@ -201,7 +210,7 @@ class DrawnDocumentBindingsTest {
         problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = SECOND))
 
         // Assert
-        assertEquals(expected = SECOND, actual = problems.firstComponent(document = documentOf(holder)))
+        assertEquals(expected = SECOND, actual = problems.firstComponent(applied = documentOf(holder).reconciled()))
     }
 
     @Test
@@ -224,7 +233,7 @@ class DrawnDocumentBindingsTest {
         problems.reporterFor(id = LOW_ID).report(call = ComponentCall(name = FIRST))
 
         // Assert
-        assertNull(actual = problems.firstComponent(document = documentOf(switcher)))
+        assertNull(actual = problems.firstComponent(applied = documentOf(switcher).reconciled()))
     }
 
     @Test
@@ -245,7 +254,7 @@ class DrawnDocumentBindingsTest {
         )
 
         // Assert
-        assertNull(actual = problems.firstComponent(document = healthy))
+        assertNull(actual = problems.firstComponent(applied = healthy.reconciled()))
     }
 
     @Test
@@ -266,7 +275,7 @@ class DrawnDocumentBindingsTest {
         )
 
         // Assert
-        assertEquals(expected = FIRST, actual = problems.firstComponent(document = equalDocument))
+        assertEquals(expected = FIRST, actual = problems.firstComponent(applied = equalDocument.reconciled()))
     }
 
     @Test
@@ -280,7 +289,7 @@ class DrawnDocumentBindingsTest {
         composeOnce { BoundDocument(document = document, bindings = bindings, problems = problems) }
 
         // Assert
-        assertNull(actual = problems.firstComponent(document = document))
+        assertNull(actual = problems.firstComponent(applied = document.reconciled()))
     }
 
     @Test
@@ -297,7 +306,7 @@ class DrawnDocumentBindingsTest {
         composeOnce { BoundDocument(document = document, bindings = bindings, problems = problems) }
 
         // Assert
-        assertEquals(expected = UNKNOWN, actual = problems.firstComponent(document = document))
+        assertEquals(expected = UNKNOWN, actual = problems.firstComponent(applied = document.reconciled()))
     }
 
     @Test
@@ -392,7 +401,7 @@ class DrawnDocumentBindingsTest {
 
     private var boxSkippedCompositions = 0
 
-    @Composable
+@Composable
     private fun BoxSkippedRenderer(scope: PlacedComponentScope) {
         boxSkippedCompositions++
         scope.textOrNull(name = PARAMETER)

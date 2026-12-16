@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,8 +57,10 @@ class MeasuredComponentTest {
             val clock = BroadcastFrameClock()
             val batches = mutableListOf<List<Measurement>>()
             val sizes = MeasuredSizes()
+            val pending = pendingFrame(revision = 1L, document = documentOf(node))
             val collector = MeasureCollector(
-                document = documentOf(node),
+                applied = pending.applied,
+                changes = pending.changes,
                 density = Density(density = DENSITY),
                 sources = MeasureSources(shown = sizes),
                 send = { components -> batches += components },
@@ -104,8 +107,10 @@ class MeasuredComponentTest {
         val clock = BroadcastFrameClock()
         val batches = mutableListOf<List<Measurement>>()
         val sizes = MeasuredSizes()
+        val pending = pendingFrame(revision = 1L, document = documentOf(node))
         val collector = MeasureCollector(
-            document = documentOf(node),
+            applied = pending.applied,
+            changes = pending.changes,
             density = Density(density = DENSITY),
             sources = MeasureSources(shown = sizes),
             send = { components -> batches += components },
