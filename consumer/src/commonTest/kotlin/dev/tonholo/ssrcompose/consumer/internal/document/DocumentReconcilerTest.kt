@@ -384,8 +384,9 @@ class DocumentReconcilerTest {
         val result = DocumentReconciler.reconcile(held = null, received = received, density = DEFAULT_DENSITY)
 
         // Assert
-        assertEquals(expected = expectedConfirmed, actual = result.applied.confirmed)
-        assertSame(expected = unchanged, actual = result.applied.confirmed.root.children[1])
+        val confirmed = result.applied.asConfirmed().document
+        assertEquals(expected = expectedConfirmed, actual = confirmed)
+        assertSame(expected = unchanged, actual = confirmed.root.children[1])
     }
 
     @Test
@@ -399,7 +400,7 @@ class DocumentReconcilerTest {
         val result = DocumentReconciler.reconcile(held = null, received = received, density = DEFAULT_DENSITY)
 
         // Assert
-        assertSame(expected = result.applied.document, actual = result.applied.confirmed)
+        assertSame(expected = result.applied.document, actual = result.applied.asConfirmed().document)
     }
 
     @Test

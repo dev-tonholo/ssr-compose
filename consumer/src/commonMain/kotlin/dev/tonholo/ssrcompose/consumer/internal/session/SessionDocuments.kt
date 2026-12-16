@@ -30,6 +30,7 @@ internal class SessionDocuments(
     private val handledFrames = HandledFrames()
     private val queuedGenerations = HashMap<Int, Long>()
     private var pendingChanges: DocumentChanges? = null
+    private var pendingQueueMark = 0L
 
     val held: AppliedDocument?
         get() = pending.value?.applied ?: (state.value as? SessionState.Showing)?.applied
@@ -73,7 +74,30 @@ internal class SessionDocuments(
         pendingChanges = pendingChanges?.plus(document.changes) ?: document.changes
         pending.update { document }
         clearReports()
+        pendingQueueMark = reports.position
         handledFrames.expect(revision = document.revision)
+    }
+
+    /**
+     * Promotes [revision] from pending to shown after any waiting reports for it have left.
+     * Does nothing if [revision] is no longer the pending document.
+     */
+    suspend fun confirm(revision: Long) {
+        if (pending.value?.revision != revision || handledFrames.unansweredRevision != revision) return
+        val sent = reports.awaitSent(since = pendingQueueMark)
+        val confirmedPending = pending.value?.takeIf {
+            sent && it.revision == revision && handledFrames.unansweredRevision == revision
+        } ?: return
+        val shown = SessionState.Showing(
+            revision = revision,
+            applied = confirmedPending.applied.asConfirmed(),
+            changes = pendingChanges ?: confirmedPending.changes,
+        )
+        stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
+        pendingChanges = null
+        pending.update { null }
+        state.update { shown }
+        clearReports()
     }
 
     /**
@@ -127,8 +151,6 @@ internal class SessionDocuments(
         if (keepAcknowledgement) reports.clearKeepingAcknowledgement() else reports.clear()
     }
 
-    fun isHolding(revision: Long): Boolean = isShowing(revision = revision) || pending.value?.revision == revision
-
-    private fun isShowing(revision: Long): Boolean =
-        state.value.let { current -> current is SessionState.Showing && current.revision == revision }
+    fun isHolding(revision: Long): Boolean =
+        (state.value as? SessionState.Showing)?.revision == revision || pending.value?.revision == revision
 }
