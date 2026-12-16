@@ -18,7 +18,7 @@ class TextAlignReadingTest {
         )
 
         // Act
-        val actual = expected.keys.associateWith { (align, direction) -> align.toAlign(direction = direction) }
+        val actual = expected.keys.associateWith { [align, direction] -> align.toAlign(direction = direction) }
 
         // Assert
         assertEquals(expected = expected, actual = actual)

@@ -100,7 +100,7 @@ internal fun heightOfBasicText(
 
 internal fun assertHeights(expected: List<Float>, actual: List<Int>) {
     assertTrue(actual = expected.size == actual.size, message = "expected $expected px but was $actual px")
-    expected.zip(actual).forEach { (want, got) ->
+    expected.zip(actual).forEach { [want, got] ->
         assertTrue(actual = abs(want - got) <= ONE_PX, message = "expected $expected px but was $actual px")
     }
 }

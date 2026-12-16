@@ -186,7 +186,7 @@ internal class ReportApplier(
         measuringContext: Long,
         holding: Boolean,
     ): MeasurementOutcome {
-        val (id, measurement, revision) = report
+        (val id, val measurement, val revision) = report
         val record = records[id]
         val latest = sent?.takeIf { it.frame.revision == revision }
         val node = latest?.components?.get(key = id)
@@ -249,7 +249,7 @@ private fun DocumentNode.componentsById(): Map<Int, DocumentNode.Component> = bu
 private fun DocumentNode.Component.matches(measurement: HoleMeasurement, density: Density): Boolean = with(density) {
     measurement.size.width == width.dp.roundToPx() && measurement.size.height == height.dp.roundToPx() &&
         measurement.slots.size == slots.values.count { slot -> slot.space != null } &&
-        measurement.slots.all { (name, constraints) ->
+        measurement.slots.all { [name, constraints] ->
             slots[name]?.space?.matches(constraints = constraints, density = density) == true
         }
 }

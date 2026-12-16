@@ -42,7 +42,7 @@ internal fun HoleLayout(
     }
     Layout(
         content = {
-            givenSlots.forEach { (slotName, slotContent) ->
+            givenSlots.forEach { [slotName, slotContent] ->
                 key(slotName) {
                     SlotLayout(name = slotName, content = slotContent)
                 }
@@ -54,5 +54,5 @@ internal fun HoleLayout(
 }
 
 internal fun <V : Any> Map<String, V?>.withoutOmitted(): Map<String, V> = buildMap {
-    this@withoutOmitted.forEach { (key, value) -> if (value != null) put(key = key, value = value) }
+    this@withoutOmitted.forEach { [key, value] -> if (value != null) put(key = key, value = value) }
 }

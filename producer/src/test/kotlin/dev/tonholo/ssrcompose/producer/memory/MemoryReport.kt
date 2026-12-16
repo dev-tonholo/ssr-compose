@@ -23,7 +23,7 @@ private val allocatorVariables =
  */
 fun main(arguments: Array<String>) {
     require(arguments.size == ARGUMENT_COUNT) { "Usage: MemoryReportKt <scenario> <screens>" }
-    val (label, screens) = arguments
+    [val label, val screens] = arguments
     val guard = HostGuard(
         floorMb = longProperty(name = "memory.hostFloorMb", default = DEFAULT_FLOOR_MB),
         marginMb = longProperty(name = "memory.hostMarginMb", default = DEFAULT_MARGIN_MB),

@@ -72,7 +72,7 @@ class ProducerSessionTest {
     @Test
     fun `given valid introduction, when served, then Accepted 1 is sent first`() = runTest {
         // Arrange
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val producer = createProducer()
         val introduction = createIntroduction()
         val serveJob = launch { producer.serve(connection = server) }
@@ -174,7 +174,7 @@ class ProducerSessionTest {
     @Test
     fun `given accepted session, when app closes, then serve returns`() = runTest {
         // Arrange
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val producer = createProducer()
         val introduction = createIntroduction()
         val serveJob = launch { producer.serve(connection = server) }
@@ -231,7 +231,7 @@ class ProducerSessionTest {
     fun `given an open screen, when a frame is unreadable, then reports it and can reopen`() = runTest {
         // Arrange
         val producer = createProducer()
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val serveJob = launch { producer.serve(connection = server) }
         client.acceptSession()
         val first = client.openHome()
@@ -254,7 +254,7 @@ class ProducerSessionTest {
         // Arrange
         val limit = 2
         val producer = createProducer(limits = ProducerLimits(callbacksPerSecond = limit))
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val serveJob = launch { producer.serve(connection = server) }
         client.acceptSession()
 
@@ -282,7 +282,7 @@ class ProducerSessionTest {
     fun `given 10001 measurements, when the frame arrives, then reports refusal and keeps serving`() = runTest {
         // Arrange
         val producer = createProducer()
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val serveJob = launch { producer.serve(connection = server) }
         client.acceptSession()
         val measurements = (1..OVERSIZED_MEASUREMENT_COUNT).joinToString { id ->
@@ -376,7 +376,7 @@ class ProducerSessionTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun `given messages after acceptance, when served, then ignores them and sends nothing`() = runTest {
         // Arrange
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val producer = createProducer()
         val introduction = createIntroduction()
         val serveJob = launch { producer.serve(connection = server) }
@@ -569,7 +569,7 @@ class ProducerSessionTest {
         replyTo(frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
 
     private suspend fun Producer.replyTo(frame: ByteArray): ProducerMessage {
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         client.send(frame = frame)
         server.use { serve(connection = it) }
         return jsonCodec.decodeProducerMessage(frame = client.awaitOnlyReply())

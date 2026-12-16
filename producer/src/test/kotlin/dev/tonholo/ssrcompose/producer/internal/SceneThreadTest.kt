@@ -417,7 +417,7 @@ class SceneThreadTest {
 
     private fun dumpAllThreads() {
         val report = buildString {
-            Thread.getAllStackTraces().forEach { (thread, frames) ->
+            Thread.getAllStackTraces().forEach { [thread, frames] ->
                 appendLine("Thread \"${thread.name}\" state=${thread.state}")
                 frames.forEach { frame -> appendLine("    at $frame") }
             }

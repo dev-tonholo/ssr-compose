@@ -149,7 +149,7 @@ class ServerTextMeasurePolicyTest {
         )
 
         // Act
-        val (first, second) = openTestScene(spec = spec) {
+        [val first, val second] = openTestScene(spec = spec) {
             ScaledBasicText(text = "Sample home", style = robotoStyle(sizeSp = 24))
         }.use { scene ->
             scene.render()

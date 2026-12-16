@@ -198,7 +198,7 @@ internal class MeasuringEventQueue(
                 extrasByRevision.getOrPut(key = entry.revision) { HashMap() }[entry.measurement.id] = entry.extraCalls
             }
         }
-        return componentsByRevision.map { (revision, components) ->
+        return componentsByRevision.map { [revision, components] ->
             MeasuringEvent.Reported(
                 revision = revision,
                 components = components,

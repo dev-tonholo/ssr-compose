@@ -51,4 +51,4 @@ internal fun SemanticsNode.refuseTransformedLayout() {
 }
 
 private fun Matrix.isMove(): Boolean =
-    values.withIndex().all { (index, value) -> index in translationIndices || value == identityValues[index] }
+    values.withIndex().all { (val index, val value) -> index in translationIndices || value == identityValues[index] }
