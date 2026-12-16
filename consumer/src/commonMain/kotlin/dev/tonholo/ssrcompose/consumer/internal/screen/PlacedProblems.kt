@@ -20,15 +20,18 @@ internal class PlacedProblems {
      */
     fun firstComponent(applied: AppliedDocument): String? {
         if (failed.isEmpty()) return null
-        return failed.entries
-            .asSequence()
-            .mapNotNull { (id, call) ->
-                val order = applied.drawOrder[id] ?: return@mapNotNull null
-                val node = applied.componentsById[id] ?: return@mapNotNull null
-                if (call == node.toComponentCall()) order to node.name else null
+        var bestOrder = Int.MAX_VALUE
+        var bestName: String? = null
+        for ((id, call) in failed) {
+            val order = applied.drawOrder[id]
+            val node = applied.componentsById[id]
+            if (order == null || node == null) continue
+            if (order < bestOrder && call == node.toComponentCall()) {
+                bestOrder = order
+                bestName = node.name
             }
-            .minByOrNull { (order, _) -> order }
-            ?.second
+        }
+        return bestName
     }
 
     fun reporterFor(id: Int) = PlacedProblemReporter { call -> failed[id] = call }
