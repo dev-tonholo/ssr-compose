@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
@@ -201,9 +202,12 @@ private fun ShownScreen(
     val component: @Composable (DocumentNode.Component) -> Unit = remember(tree) {
         { node -> tree.Component(node = node) }
     }
+    val scrollIndexes = remember { ScrollIndexes() }
+    scrollIndexes.update(indexes = shown.applied.scrollIndexes)
     DrawnDocument(
         document = shown.document,
         fonts = rendering.components.fonts,
+        scrollIndexes = scrollIndexes,
         modifier = modifier
             .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)
             .completingOnDraw(drawn = firstDraw),
