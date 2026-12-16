@@ -46,7 +46,15 @@ internal class StateLedComponents(private val onChanged: (id: Int, stateLed: Boo
     private data class SentMeasurement(val measurement: Measurement, val generation: Long)
 }
 
-private fun Measurement.matches(node: DocumentNode.Component) =
-    width == node.width && height == node.height && slots == node.slots.mapNotNull { (name, slot) ->
-        slot.space?.let { name to it }
-    }.toMap()
+private fun Measurement.matches(node: DocumentNode.Component): Boolean =
+    width == node.width && height == node.height && hasMatchingSlotSpaces(node = node)
+
+private fun Measurement.hasMatchingSlotSpaces(node: DocumentNode.Component): Boolean {
+    var expectedCount = 0
+    for ((name, slot) in node.slots) {
+        val space = slot.space ?: continue
+        expectedCount++
+        if (slots[name] != space) return false
+    }
+    return expectedCount == slots.size
+}
