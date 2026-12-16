@@ -3481,7 +3481,7 @@ tasks.md is outside the system-architect's scope, so these are proposed only:
 
 ### One frame in flight and a confirmed show (#344, #346)
 
-Written on 2026-12-09 in design mode, against `origin/main` at a5764073. It records two owner decisions of 2026-12-09 on the update pipeline, in [ADR 0039](../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md). The rules themselves are in [contracts/messages.md](contracts/messages.md#rules), rules 3b, 3f, 13 and 14, and are not repeated here. None of it is built yet.
+Written on 2026-12-09 in design mode, against `origin/main` at a5764073. It records two owner decisions of 2026-12-09 on the update pipeline, in [ADR 0039](../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md). The rules themselves are in [contracts/messages.md](contracts/messages.md#rules), rules 3b, 3f, 13 and 14, and are not repeated here. Slices 0 to 3 (T131 to T134) are on main.
 
 #### The decision
 
@@ -3581,6 +3581,98 @@ spec.md and tasks.md are outside the system-architect's scope, so these are prop
 
 - spec.md has no requirement for update rate, bounded memory or update smoothness, and principle VII asks for a named upper bound for update rate. The system-architect's report of 2026-12-09 holds draft success criteria.
 - The work splits into five slices, in this order: the consumer handles one frame at a time; `ScreenApplied` in `core` with both sides passing it on; the producer's window and render on demand; the producer's side of a confirmed show; the consumer confirms and shows. The first three end the crash. Each slice gets its tasks in [tasks.md](tasks.md) when the work is planned, with the invariants above as its tests.
+
+#### Reconciling and working by change (#343)
+
+Recorded from the 2026-12-09 update pipeline design for [#343](https://github.com/dev-tonholo/ssr-compose/issues/343) (slices 4, 5, 6a and 6b; tasks T135 to T138).
+
+##### Terms
+
+Frame, handled, and confirmed are defined in [contracts/messages.md](contracts/messages.md#rules) (rules 3f, 13 and 14) and in [One frame in flight and a confirmed show](#one-frame-in-flight-and-a-confirmed-show-344-346) above.
+
+- Held document: the latest document the consumer received for the open screen, shown or held aside.
+- Asked component: a `Component` node with `measured = false`.
+- Unsettled: a component whose measurement differs from its node in the held document, whether or not a report for it was sent.
+
+##### Rules and boundaries
+
+1. Identity. The consumer reconciles every received document against the held one, off the main thread. A node whose own fields and whole subtree equal the held node with the same id is replaced by the held object. A child list or a slot content whose nodes are all held objects is replaced by the held one. The result carries, besides the document: its nodes and components by id, the component and slot that hold each component, the asked ids in document order, whether it can be measured at the device's density, its confirmed form (under the Boundaries subsection of [One frame in flight and a confirmed show](#one-frame-in-flight-and-a-confirmed-show-344-346) and [rule 3f](contracts/messages.md#rules)), and what changed since the held document: the changed or new nodes and the components that left.
+2. Nothing heavy per document. No remembered object under `ShownScreen` or `PendingScreen` is rebuilt per document unless building it costs the same whatever the size of the document. A measure policy is remembered on the node it reads.
+3. Work by change. Every main-thread step that runs once per document touches only changed, left, asked and unsettled ids. The shown collector lives as long as the screen.
+
+Boundaries:
+
+- `core` owns the confirmed form (`withEveryComponentMeasured`) and knows nothing of reconciling.
+- `consumer`, package `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document`: `DocumentReconciler` and `AppliedDocument` (new, plain Kotlin, no Compose runtime). They know documents only. They know nothing of sessions, measuring or the wire.
+- `consumer`, package `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session`: the session decides when a frame is taken, when it is handled, and what is sent. It calls the reconciler in the decoding context. It never reads a node's content.
+- `consumer`, packages `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure` and `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/screen`: decide confirmed or not, from the owners and the sizes they already hold. They do not know about acknowledgements.
+- Reconciling with [ADR 0040](../../docs/adr/0040-the-consumer-session-is-main-thread-only.md): the session state stays main-thread-only; the reconciler runs in the decoding context on an immutable `AppliedDocument` handed to it as a value, and only the result is published on the main thread.
+
+##### Invariants (continued)
+
+9. Reconciling changes nothing a reader can see: the reconciled document equals the decoded one. Test: slice 4 (T135), random documents and the three probe screens.
+10. An unchanged subtree is the held object. Test: slice 4 (T135), `===` on every node outside the changed path.
+11. An update that changes one node recomposes that node and its ancestors only, and measures no other component. Test: slice 5 (T136), counted with fakes the composables already call.
+12. No step that runs once per document walks the document on the main thread. Test: slices 6a and 6b (T137, T138), a document whose child lists count their own iteration, applied with one changed node.
+13. A component whose size differs from its node is sent again for every new revision until the node matches. Test: slice 6a (T137), a report the model producer ignores.
+
+##### Slices
+
+###### T135 (#375): Slice 4, the reconciler (rule 1), about 700 lines, consumer, plain Kotlin
+
+Touches: principle I (the reconciler changes no position, size or order: invariant 9), principle II (`withEveryComponentMeasured` is in `core`), principle VIII (all internal), and the stability rule of [ADR 0033](../../docs/adr/0033-ui-inputs-use-immutable-collections.md).
+
+- `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/AppliedDocument.kt`, new, a plain class compared by identity: `document`, `nodesById`, `componentsById`, `slotParents` (for a component inside a slot: the component and the slot name that hold it), `askedIds`, `measurable` (the density it was checked at and the result), `confirmed` (the same document in its confirmed form under the Boundaries subsection of [One frame in flight and a confirmed show](#one-frame-in-flight-and-a-confirmed-show-344-346) and [rule 3f](contracts/messages.md#rules), or itself when nothing is asked).
+- `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/DocumentChanges.kt`, new: `changedNodes`, `changedComponentIds`, `leftComponentIds`, and `plus` to join two steps.
+- `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/DocumentReconciler.kt`, new: `reconcile(held: AppliedDocument?, received: ScreenDocument, density: Float)` returns the applied document and its changes. It builds each node with reconciled children, and returns the held node when the two are equal. Equal child lists and slot contents are replaced by the held ones, so `ComponentSlots.update`, which compares slot contents by identity, writes nothing for them (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/ComponentSlots.kt`). The measurable check runs on changed nodes only when the held document passed at the same density. `canMeasure` in `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/MeasurableDocument.kt` becomes internal for it.
+- `core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/MeasuredDocument.kt`, new: `ScreenDocument.withEveryComponentMeasured()`, the one definition of the confirmed form.
+
+Tests: invariants 9 and 10. A moved node keeps its child list object. A changed leaf gives new objects on its path only. A component that left is in the left ids. An asked component is in the asked ids, in document order. Slot and switcher children are reconciled, and an unchanged slot content is the held object. No held document gives every node as changed. The confirmed form equals the document with every component measured and shares every other node. A density change checks every node. Break: return the held node without comparing, and invariant 9 fails.
+
+###### T136 (#376): Slice 5, the apply path uses it (rule 2), about 750 lines, consumer
+
+Touches: principle I and architecture rule 14 (still one exhaustive `when` over the node kinds, nothing arranged), principle VI (looked at on a device), the Compose rules and [ADR 0033](../../docs/adr/0033-ui-inputs-use-immutable-collections.md).
+
+- `ConsumerSession.Conversation.decode` reconciles in the decoding context against the held document (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt`).
+- `SessionState.Showing` and `PendingDocument` hold an `AppliedDocument` and the `DocumentChanges` since the last shown document, or since the held one for a pending document. `SessionDocuments` joins the changes of pending steps until a document is shown (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/SessionDocuments.kt`).
+- `ShownScreen` (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/SsrScreen.kt`): `rememberIsMeasurable` reads `applied.measurable` when the density matches and checks on the spot only when it does not. The root modifier is built once and reads the document through `rememberUpdatedState`. `MeasuredComponent` (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure/MeasuredComponent.kt`) remembers its policy on the node and the sizes.
+- `AppliedDocument` and `DocumentChanges` follow [ADR 0033](../../docs/adr/0033-ui-inputs-use-immutable-collections.md): every field is a `val` of an immutable type, and each is marked `@Immutable` since a composable takes it.
+
+Tests: invariant 11 on 1,000 rows. Scroll position and a fake binding's state survive an update. A pending update still recomposes no shown binding. Count with fakes the composables already call: the binding for components, the fonts for texts. If a text cannot be counted through its fonts, stop and ask before adding a hook to production code. Device check: the `rows` screen updates with no visible freeze. Run the Moto G6 check below after this slice. Break: key the root modifier on the document again, and the count test fails.
+
+###### T137 (#377): Slice 6a, the collector and the per-document helpers work by change (rule 3), about 650 lines, consumer
+
+Touches: FR-076 and ADR 0031 (a difference is still reported, case 3 kept by the unsettled set). Consumer only. No wire, no public API.
+
+- `MeasureCollector` (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure/MeasureCollector.kt`): built from the density, the sources and `send`, with no document. `show(revision, applied, changes)` takes the component index from `applied`, forgets `lastSent` for the changed, asked and left ids, and queues changed, asked and unsettled ids to be checked. It keeps `unsettled`: an id is added when its measurement differs from its node and removed when it matches or leaves. `collect` flushes the queued and the measured-again ids at the next frame. No replay of every measured id. `indexComponents` and `MeasureSources.replayIds` (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure/MeasureSources.kt`) are removed for the shown side.
+- `rememberShownCollector`: one collector per `sources` and density. A `SideEffect` calls `show` (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure/MeasuringDocument.kt`).
+- `StateLedComponents` (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure/StateLedComponents.kt`): `retain(document)` becomes `forget(leftIds)` and `clear()`. `SessionDocuments.replace` passes the left ids since the last shown document (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/SessionDocuments.kt`).
+
+Tests: invariants 12 and 13. A component that measures again is still compared and sent. A state-led mark is dropped when its id leaves. A report dropped by a new document is sent again for it (two-trees invariant 10). The two-trees collector tests pass unchanged. Break: drop the unsettled set, and invariant 13 fails.
+
+###### T138 (#378): Slice 6b, the component owners work by change (rule 3), about 450 lines, consumer
+
+Touches: the two-trees rules 1 to 4 as merged (same answers, same tests). Consumer only. No wire, no public API.
+
+- `ShownComponents` holds the shown `AppliedDocument` in place of the document (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/measure/ComponentOwners.kt`).
+- `ComponentOwners` takes the latest `AppliedDocument`. Its answers stay: `measuresOffScreen`, `shownNode`, `composedShownNode`, `isStateLed`, `ownerOf`, `offScreenComponents`. Inside, the owner of an id is decided when asked and kept: the shown screen owns it when it has the component composed and either the id is state-led, or the latest node is the shown object, or the two inputs are equal and the node does not ask for a fresh slot space. `offScreenComponents` is built from `askedIds`: each asked id the off-screen tree owns, plus each off-screen parent up the `slotParents` chain, with the same placements as today. No walk of either document.
+- `PendingScreen.rememberOwners` passes the applied documents (`consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/screen/PendingScreen.kt`). The pending collector's first flush checks asked ids, the ids its own sizes measured, and unsettled ids.
+
+Tests: invariant 12 for a pending document. `ComponentOwnersTest`, `PendingOwnershipTest`, `PendingCompositionTest` and `MeasuringDocumentTest` pass with only their construction changed. Given 1,000 composed components and one asked, then one input is built. Break: decide every composed id up front, and the count test fails.
+
+##### Device check after T136
+
+Run the Moto G6 harness in [samples/scripts/run-update-matrix.sh](../../samples/scripts/run-update-matrix.sh) after T136 and record the pass lines below.
+
+| Case | Line |
+|---|---|
+| `rows`, 1 s ticks, still | frames over 16.7 ms no more than the same screen with no ticks, no frame over 33 ms, main thread per update 8 ms median and 16 ms p95 |
+| `rows`, 1 s ticks, scrolling | janky frames within 2 points of the case above |
+| `rows` and `nodes`, 100 ms ticks, 10 minutes | no crash, at least 3 updates shown per second, at most 1 frame waiting, heap peak within 16 MB of the 1 s case. The window alone gave no crash and 0.33 updates per second on `rows` for 5 minutes (probe A), so the rate waits for slices 4 to 6b |
+| `home`, 1 s ticks | change to drawn under 100 ms median, one frame per update |
+| Server, 1 session, `rows`, 1 s | CPU per shown update at or under today's 115 to 122 ms, reported |
+
+The lines for slices not yet merged are reported, not gated.
 
 ### Probes
 
