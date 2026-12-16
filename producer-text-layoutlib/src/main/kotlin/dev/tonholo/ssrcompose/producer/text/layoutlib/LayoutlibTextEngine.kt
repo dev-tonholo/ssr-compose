@@ -6,6 +6,7 @@ import android.graphics.fonts.FontFamily
 import android.text.BoringLayout
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristic
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
@@ -62,7 +63,7 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
 
     override fun intrinsics(request: TextRequest): TextIntrinsics {
         val paint = paintFor(request)
-        val boringWidthPx = boringMetrics(text = request.text, paint = paint)?.width
+        val boringWidthPx = boringMetrics(text = request.text, paint = paint, direction = request.textDirection)?.width
         return TextIntrinsics(
             minWidthPx = composeMinIntrinsicWidthPx(text = request.text, paint = paint),
             maxWidthPx = composeMaxIntrinsicWidthPx(text = request.text, paint = paint, boringWidthPx = boringWidthPx),
@@ -81,7 +82,7 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
     private fun layOut(text: CharSequence, request: TextRequest, paint: TextPaint): Layout {
         val desiredWidth = ceil(Layout.getDesiredWidth(text, paint)).toInt()
         val width = min(a = desiredWidth, b = request.widthPx)
-        val boring = boringMetrics(text = text, paint = paint)
+        val boring = boringMetrics(text = text, paint = paint, direction = request.textDirection)
         return if (boring != null && boring.width <= width) {
             boringLayout(text = text, paint = paint, width = width, metrics = boring)
         } else {
@@ -89,13 +90,11 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
         }
     }
 
-    private fun boringMetrics(text: CharSequence, paint: TextPaint): BoringLayout.Metrics? = BoringLayout.isBoring(
-        text,
-        paint,
-        TextDirectionHeuristics.FIRSTSTRONG_LTR,
-        USE_FALLBACK_LINE_SPACING,
-        null,
-    )
+    private fun boringMetrics(
+        text: CharSequence,
+        paint: TextPaint,
+        direction: TextDirectionHeuristic,
+    ): BoringLayout.Metrics? = BoringLayout.isBoring(text, paint, direction, USE_FALLBACK_LINE_SPACING, null)
 
     private fun boringLayout(text: CharSequence, paint: TextPaint, width: Int, metrics: BoringLayout.Metrics) =
         BoringLayout(
@@ -113,7 +112,8 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
         )
 
     private fun staticLayout(text: CharSequence, request: TextRequest, paint: TextPaint, width: Int): StaticLayout {
-        val builder = composeStaticLayout(text = text, paint = paint, width = width).setMaxLines(request.maxLines)
+        val builder = composeStaticLayout(text = text, paint = paint, width = width, direction = request.textDirection)
+            .setMaxLines(request.maxLines)
         if (request.overflow == TextOverflow.Ellipsis) {
             builder.setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(width)
         }
@@ -123,10 +123,20 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
     private class LayoutlibFont(val typeface: Typeface) : TextFont
 }
 
-internal fun composeStaticLayout(text: CharSequence, paint: TextPaint, width: Int): StaticLayout.Builder =
-    StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+private val TextRequest.textDirection: TextDirectionHeuristic
+    get() = when (layoutDirection) {
+        TextLayoutDirection.Ltr -> TextDirectionHeuristics.LTR
+        TextLayoutDirection.Rtl -> TextDirectionHeuristics.RTL
+    }
+
+internal fun composeStaticLayout(
+    text: CharSequence,
+    paint: TextPaint,
+    width: Int,
+    direction: TextDirectionHeuristic = TextDirectionHeuristics.LTR,
+): StaticLayout.Builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-        .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+        .setTextDirection(direction)
         .setLineSpacing(SPACING_ADDED, SPACING_MULTIPLIER)
         .setIncludePad(INCLUDE_FONT_PADDING)
         .setUseLineSpacingFromFallbacks(USE_FALLBACK_LINE_SPACING)
