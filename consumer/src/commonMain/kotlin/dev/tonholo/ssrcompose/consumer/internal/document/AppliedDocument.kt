@@ -16,6 +16,8 @@ internal class AppliedDocument(
     val askedIds: List<Int>,
     /** Component ids on the draw path mapped to their pre-order draw index, iterated in draw order. */
     val drawOrder: Map<Int, Int>,
+    /** The index of each scroll that is not inside a component slot, by node id. */
+    val scrollIndexes: Map<Int, ScrollIndex>,
     val measurable: MeasurableCheck,
 ) {
     /** Returns this document with every component marked measured and [askedIds] cleared. */
@@ -35,6 +37,7 @@ internal class AppliedDocument(
             slotParents = slotParents,
             askedIds = emptyList(),
             drawOrder = drawOrder,
+            scrollIndexes = scrollIndexes,
             measurable = measurable,
         )
     }
