@@ -63,12 +63,31 @@ fun Test.runsFunctionalTests() {
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+val androidShardClasses: List<String> = listOf(
+    "AndroidFontVersionTest",
+    "KmpAndroidFragmentsTest",
+    "FontAppTasksTest",
+)
+
+val functionalTestShard: String? = providers.gradleProperty("ssrcompose.functionalTestShard").orNull
+
 val functionalTestTask = tasks.register<Test>("functionalTest") {
     description = "Runs the Gradle TestKit tests."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     runsFunctionalTests()
     skipsScaleTests()
     shouldRunAfter(tasks.test)
+    val shardPatterns = androidShardClasses.map { className ->
+        "dev.tonholo.ssrcompose.gradle.$className"
+    }
+    when (functionalTestShard) {
+        null -> Unit
+        "android" -> filter { shardPatterns.forEach(::includeTestsMatching) }
+        "rest" -> filter { shardPatterns.forEach(::excludeTestsMatching) }
+        else -> throw GradleException(
+            "Invalid ssrcompose.functionalTestShard='$functionalTestShard'. Allowed values: android, rest.",
+        )
+    }
 }
 
 tasks.register<Test>("functionalScaleTest") {
