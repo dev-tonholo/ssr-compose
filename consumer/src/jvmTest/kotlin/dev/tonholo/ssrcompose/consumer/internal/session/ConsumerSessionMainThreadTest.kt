@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -29,12 +31,15 @@ private val POLL_INTERVAL = 10.milliseconds
 
 class ConsumerSessionMainThreadTest {
     @Test
-    fun `given a session run from another dispatcher, when it talks and reports, then it stays on the main context`() =
+    fun `given separate contexts, when a session receives a screen, then it reconciles before main publishes`() =
         runTest {
             // Arrange
             val main = Executors.newSingleThreadExecutor { task -> Thread(task) }.asCoroutineDispatcher()
             val mainThread = withContext(context = main) { Thread.currentThread() }
             val threads = ConcurrentLinkedQueue<Thread>()
+            val decoding = Executors.newSingleThreadExecutor { task -> Thread(task) }.asCoroutineDispatcher()
+            val decodingThread = withContext(context = decoding) { Thread.currentThread() }
+            val documentReads = ConcurrentLinkedQueue<Thread>()
             val connection = FakeConnection().apply { beforeSend = { threads += Thread.currentThread() } }
             val queueClock = object : TimeSource {
                 override fun markNow(): TimeMark {
@@ -51,8 +56,8 @@ class ConsumerSessionMainThreadTest {
                     threads += Thread.currentThread()
                     connection
                 },
-                codec = MessageCodec.json(),
-                decodingContext = Dispatchers.Default,
+                codec = FakeDocumentReadCodec(documentReads = documentReads),
+                decodingContext = decoding,
                 mainContext = main,
                 clock = queueClock,
             )
@@ -89,8 +94,37 @@ class ConsumerSessionMainThreadTest {
 
                 // Assert
                 assertEquals(expected = setOf(mainThread), actual = threads.toSet())
+                assertEquals(expected = setOf(decodingThread), actual = documentReads.toSet())
             } finally {
+                decoding.close()
                 main.close()
             }
         }
+}
+
+private class FakeDocumentReadCodec(
+    private val documentReads: ConcurrentLinkedQueue<Thread>,
+    private val codec: MessageCodec = MessageCodec.json(),
+) : MessageCodec by codec {
+    override fun decodeProducerMessage(frame: ByteArray): ProducerMessage {
+        val message = codec.decodeProducerMessage(frame = frame)
+        if (message !is ProducerMessage.Screen) return message
+        val root = message.content.root
+        val children = FakeDocumentChildren(nodes = root.children, documentReads = documentReads)
+        val decoded = message.copy(content = ScreenDocument(root = root.copy(children = children)))
+        documentReads.clear()
+        return decoded
+    }
+}
+
+private class FakeDocumentChildren(
+    private val nodes: List<DocumentNode>,
+    private val documentReads: ConcurrentLinkedQueue<Thread>,
+) : AbstractList<DocumentNode>() {
+    override val size: Int get() = nodes.size
+
+    override fun get(index: Int): DocumentNode {
+        documentReads += Thread.currentThread()
+        return nodes[index]
+    }
 }

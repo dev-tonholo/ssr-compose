@@ -4,9 +4,13 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
+import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runCurrent
@@ -15,6 +19,9 @@ import kotlinx.coroutines.test.runTest
 private const val SHOWN_REVISION = 3L
 private const val PENDING_REVISION = 4L
 private const val OTHER_SCREEN = "profile"
+private const val NEW_COMPONENT_ID = 3
+private const val NEXT_PENDING_REVISION = 5L
+private const val FINAL_REVISION = 6L
 
 class ConsumerSessionPendingDocumentTest {
     @Test
@@ -27,11 +34,39 @@ class ConsumerSessionPendingDocumentTest {
             harness.deliverScreen(document = OTHER_DOCUMENT, revision = PENDING_REVISION, pending = true)
 
             // Assert
-            val expected = PendingDocument(revision = PENDING_REVISION, document = OTHER_DOCUMENT)
-            assertEquals(expected = expected, actual = harness.session.pendingDocument.value)
-            val shown = SessionState.Showing(revision = SHOWN_REVISION, document = DOCUMENT)
-            assertEquals(expected = shown, actual = harness.session.state.value)
+            val pending = assertNotNull(actual = harness.session.pendingDocument.value)
+            assertEquals(expected = PENDING_REVISION, actual = pending.revision)
+            assertEquals(expected = OTHER_DOCUMENT, actual = pending.document)
+            val shown = harness.showing()
+            assertEquals(expected = SHOWN_REVISION, actual = shown.revision)
+            assertEquals(expected = DOCUMENT, actual = shown.document)
         }
+
+    @Test
+    fun `given two pending steps, when their document is shown, then both changes are published`() = runTest {
+        // Arrange
+        val removed = componentNode(id = COMPONENT_ID, name = COMPONENT)
+        val added = componentNode(id = NEW_COMPONENT_ID, name = OTHER_COMPONENT)
+        val harness = showingDocument(revision = SHOWN_REVISION)
+        harness.deliverScreen(document = documentOf(removed, added), revision = PENDING_REVISION, pending = true)
+        val first = assertNotNull(actual = harness.session.pendingDocument.value)
+        val latest = documentOf(added)
+        harness.deliverScreen(document = latest, revision = NEXT_PENDING_REVISION, pending = true)
+        val second = assertNotNull(actual = harness.session.pendingDocument.value)
+
+        // Act
+        harness.deliverScreen(document = latest, revision = FINAL_REVISION)
+
+        // Assert
+        val shown = harness.showing()
+        assertEquals(expected = setOf(NEW_COMPONENT_ID), actual = shown.changes.changedComponentIds)
+        assertEquals(expected = setOf(COMPONENT_ID), actual = shown.changes.leftComponentIds)
+        assertSame(
+            expected = first.applied.componentsById.getValue(key = NEW_COMPONENT_ID),
+            actual = second.applied.componentsById.getValue(key = NEW_COMPONENT_ID),
+        )
+        assertSame(expected = second.document, actual = shown.document)
+    }
 
     @Test
     fun `given an open screen, when a pending Screen of another name arrives, then nothing is pending`() = runTest {

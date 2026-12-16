@@ -12,11 +12,12 @@ import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.SlotHost
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
-import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import kotlin.test.Test
@@ -56,7 +57,7 @@ class MeasuredTreeTest {
         val components = AppComponents(bindings = bindings, fonts = DocumentFonts { null })
         val reports = ScreenReports()
         var shown by mutableStateOf(
-            value = SessionState.Showing(revision = FIRST_REVISION, document = documentOf(cardNode(text = FIRST_TEXT))),
+            value = shownFrame(revision = FIRST_REVISION, document = documentOf(cardNode(text = FIRST_TEXT))),
         )
 
         // Act
@@ -69,7 +70,7 @@ class MeasuredTreeTest {
                 }
             },
             interact = { recompose ->
-                shown = SessionState.Showing(
+                shown = shownFrame(
                     revision = SECOND_REVISION,
                     document = documentOf(cardNode(text = SECOND_TEXT)),
                 )
@@ -90,7 +91,7 @@ class MeasuredTreeTest {
             bind(name = CARD) { shownCompositions++ }
             bind(name = BADGE) {}
         }
-        val shown = SessionState.Showing(revision = FIRST_REVISION, document = documentOf(cardNode(text = FIRST_TEXT)))
+        val shown = shownFrame(revision = FIRST_REVISION, document = documentOf(cardNode(text = FIRST_TEXT)))
         val components = AppComponents(bindings = bindings, fonts = DocumentFonts { null })
         val reports = ScreenReports()
         var pending by mutableStateOf<PendingDocument?>(value = null)
@@ -106,7 +107,7 @@ class MeasuredTreeTest {
             },
             interact = { recompose ->
                 for (revision in PENDING_START_REVISION..PENDING_END_REVISION) {
-                    pending = PendingDocument(
+                    pending = pendingFrame(
                         revision = revision,
                         document = documentOf(componentNode(id = BADGE_ID, name = BADGE)),
                     )

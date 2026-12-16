@@ -3,6 +3,8 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
+import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,6 +19,8 @@ private const val FIRST_REVISION = 3L
 private const val STALE_REVISION = 2L
 private const val MISMATCHED_REVISION = 5L
 private const val NEXT_REVISION = FIRST_REVISION + 1
+private const val SECOND_COMPONENT_ID = 3
+private const val SECOND_COMPONENT_NAME = "Badge"
 
 class ConsumerSessionShownDocumentTest {
     @Test
@@ -97,8 +101,9 @@ class ConsumerSessionShownDocumentTest {
             harness.session.reportMismatch(revision = STALE_REVISION, component = COMPONENT)
 
             // Assert
-            val expected = SessionState.Showing(revision = FIRST_REVISION, document = DOCUMENT)
-            assertEquals(expected = expected, actual = harness.session.state.value)
+            val shown = harness.showing()
+            assertEquals(expected = FIRST_REVISION, actual = shown.revision)
+            assertEquals(expected = DOCUMENT, actual = shown.document)
         }
 
     @Test
@@ -153,8 +158,9 @@ class ConsumerSessionShownDocumentTest {
         runCurrent()
 
         // Assert
-        val expected = SessionState.Showing(revision = FIRST_REVISION, document = DOCUMENT)
-        assertEquals(expected = expected, actual = harness.session.state.value)
+        val shown = harness.showing()
+        assertEquals(expected = FIRST_REVISION, actual = shown.revision)
+        assertEquals(expected = DOCUMENT, actual = shown.document)
         assertFalse(actual = harness.connection.closed)
     }
 
@@ -174,8 +180,9 @@ class ConsumerSessionShownDocumentTest {
             runCurrent()
 
             // Assert
-            val expected = SessionState.Showing(revision = NEXT_REVISION, document = DOCUMENT)
-            assertEquals(expected = expected, actual = harness.session.state.value)
+            val shown = harness.showing()
+            assertEquals(expected = NEXT_REVISION, actual = shown.revision)
+            assertEquals(expected = DOCUMENT, actual = shown.document)
             assertFalse(actual = harness.connection.closed)
         }
 
@@ -217,8 +224,9 @@ class ConsumerSessionShownDocumentTest {
             runCurrent()
 
             // Assert
-            val expected = SessionState.Showing(revision = NEXT_REVISION, document = DOCUMENT)
-            assertEquals(expected = expected, actual = harness.session.state.value)
+            val shown = harness.showing()
+            assertEquals(expected = NEXT_REVISION, actual = shown.revision)
+            assertEquals(expected = DOCUMENT, actual = shown.document)
             assertFalse(actual = harness.connection.closed)
         }
 
@@ -246,8 +254,9 @@ class ConsumerSessionShownDocumentTest {
             harness.deliverScreen(revision = FIRST_REVISION, on = second)
 
             // Assert
-            val expected = SessionState.Showing(revision = FIRST_REVISION, document = DOCUMENT)
-            assertEquals(expected = expected, actual = harness.session.state.value)
+            val shown = harness.showing()
+            assertEquals(expected = FIRST_REVISION, actual = shown.revision)
+            assertEquals(expected = DOCUMENT, actual = shown.document)
             assertFalse(actual = second.closed)
         }
 
@@ -275,4 +284,36 @@ class ConsumerSessionShownDocumentTest {
             assertEquals(expected = SessionState.Connecting, actual = harness.session.state.value)
             assertFalse(actual = second.closed)
         }
+
+    @Test
+    fun `given held changed mid-reconcile, when screen is published, then changes match current held`() = runTest {
+        // Arrange
+        val decoding = HeldDispatcher()
+        val harness = Harness(scope = this, decodingContext = decoding)
+        harness.start()
+        runCurrent()
+        harness.accept()
+        harness.deliverScreen(revision = FIRST_REVISION)
+        harness.handleLastFrame()
+        val updated = documentOf(
+            componentNode(id = COMPONENT_ID, name = COMPONENT),
+            componentNode(id = SECOND_COMPONENT_ID, name = SECOND_COMPONENT_NAME),
+        )
+        decoding.hold()
+        harness.deliverScreen(revision = NEXT_REVISION, document = updated)
+        decoding.releaseNext()
+
+        // Act
+        harness.session.reportMismatch(revision = FIRST_REVISION, component = COMPONENT)
+        decoding.release()
+        runCurrent()
+
+        // Assert
+        val showing = harness.showing()
+        assertEquals(expected = NEXT_REVISION, actual = showing.revision)
+        assertEquals(
+            expected = setOf(COMPONENT_ID, SECOND_COMPONENT_ID),
+            actual = showing.changes.changedComponentIds,
+        )
+    }
 }

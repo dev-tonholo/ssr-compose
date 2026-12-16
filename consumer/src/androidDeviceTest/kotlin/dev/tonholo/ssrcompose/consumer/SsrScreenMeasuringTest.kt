@@ -1,9 +1,9 @@
 package dev.tonholo.ssrcompose.consumer
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
-import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.APP
 import dev.tonholo.ssrcompose.consumer.testing.CATALOG_VERSION
 import dev.tonholo.ssrcompose.consumer.testing.FakeConnection
@@ -37,6 +36,7 @@ import dev.tonholo.ssrcompose.consumer.testing.SCREEN
 import dev.tonholo.ssrcompose.consumer.testing.awaitOpenedScreen
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.reportsFor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -96,7 +96,7 @@ class SsrScreenMeasuringTest {
             maxHeight = null,
             measured = false,
         )
-        val pending = PendingDocument(revision = PENDING_REVISION, document = documentOf(largeNode, smallNode))
+        val pending = pendingFrame(revision = PENDING_REVISION, document = documentOf(largeNode, smallNode))
         val bindings = ComponentBindings {
             bind(LARGE_COMPONENT) {
                 Box(modifier = Modifier.size(width = OVERSIZED_WIDTH_DP.dp, height = UNDERSIZED_HEIGHT_DP.dp))
@@ -132,7 +132,7 @@ class SsrScreenMeasuringTest {
         // Arrange
         var placedCount = 0
         val node = componentNode(id = LARGE_ID, name = LARGE_COMPONENT).copy(measured = false)
-        val pending = PendingDocument(revision = PENDING_REVISION, document = documentOf(node))
+        val pending = pendingFrame(revision = PENDING_REVISION, document = documentOf(node))
         val bindings = ComponentBindings {
             bind(LARGE_COMPONENT) {
                 Box(
