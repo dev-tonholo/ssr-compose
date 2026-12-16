@@ -26,10 +26,11 @@ private class IndexedNodes(
     val slotParents: Map<Int, SlotParent>,
     val askedIds: List<Int>,
     val drawOrder: Map<Int, Int>,
+    val scrollIndexes: Map<Int, ScrollIndex>,
 )
 
 internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResult {
-    val indexed = indexNodes(preOrder = state.preOrder, reconciledById = state.reconciledById)
+    val indexed = indexNodes(held = state.held, preOrder = state.preOrder, reconciledById = state.reconciledById)
     val document = selectDocument(held = state.held, received = state.received, nodesById = indexed.nodesById)
     val measurable = checkMeasurable(
         held = state.held,
@@ -46,6 +47,7 @@ internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResul
             slotParents = indexed.slotParents,
             askedIds = indexed.askedIds,
             drawOrder = indexed.drawOrder,
+            scrollIndexes = indexed.scrollIndexes,
             measurable = measurable,
         ),
         changes = DocumentChanges(
@@ -57,6 +59,7 @@ internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResul
 }
 
 private fun indexNodes(
+    held: AppliedDocument?,
     preOrder: List<PendingEntry>,
     reconciledById: Map<Int, DocumentNode>,
 ): IndexedNodes {
@@ -65,6 +68,7 @@ private fun indexNodes(
     val slotParents = HashMap<Int, SlotParent>()
     val askedIds = ArrayList<Int>()
     val drawOrder = LinkedHashMap<Int, Int>()
+    val scrollIndexes = HashMap<Int, ScrollIndex>()
     for ((val receivedNode = node, val slotParent, val onDrawPath) in preOrder) {
         val node = reconciledById.getValue(key = receivedNode.id)
         nodesById[node.id] = node
@@ -74,6 +78,9 @@ private fun indexNodes(
             if (!node.measured) askedIds.add(element = node.id)
             if (onDrawPath) drawOrder[node.id] = drawOrder.size
         }
+        if (node is DocumentNode.Scroll && slotParent == null) {
+            scrollIndexes[node.id] = held?.reusableScrollIndex(node = node) ?: ScrollIndex.of(scroll = node)
+        }
     }
     return IndexedNodes(
         nodesById = nodesById,
@@ -81,8 +88,12 @@ private fun indexNodes(
         slotParents = slotParents,
         askedIds = askedIds,
         drawOrder = drawOrder,
+        scrollIndexes = scrollIndexes,
     )
 }
+
+private fun AppliedDocument.reusableScrollIndex(node: DocumentNode.Scroll): ScrollIndex? =
+    if (nodesById[node.id] === node) scrollIndexes[node.id] else null
 
 private fun selectDocument(
     held: AppliedDocument?,
