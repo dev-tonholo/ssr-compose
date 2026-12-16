@@ -14,8 +14,159 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      everything: ${{ github.event_name == 'push' || steps.filter.outputs.everything == 'true' || steps.unknown.outputs.unknown == 'true' }}
+      library: ${{ github.event_name == 'push' || steps.filter.outputs.library == 'true' }}
+      samples: ${{ github.event_name == 'push' || steps.filter.outputs.samples == 'true' }}
+      poc: ${{ github.event_name == 'push' || steps.filter.outputs.poc == 'true' }}
+    steps:
+      - name: Classify known path groups
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            everything:
+              - '.github/**'
+              - 'build-logic/**'
+              - 'gradle/**'
+              - 'config/**'
+              - 'gradlew'
+              - 'gradlew.bat'
+              - 'build.gradle.kts'
+              - 'settings.gradle.kts'
+              - 'gradle.properties'
+              - 'LICENSE'
+              - 'NOTICE'
+              - '.editorconfig'
+              - '.gitattributes'
+            library:
+              - 'core/**'
+              - 'core-testing/**'
+              - 'catalog-model/**'
+              - 'consumer/**'
+              - 'producer/**'
+              - 'producer-text-layoutlib/**'
+              - 'compiler-plugin/**'
+              - 'tooling/**'
+              - 'gradle-plugin/**'
+              - 'contract-tests/**'
+            samples:
+              - 'samples/**'
+            poc:
+              - 'poc/**'
+
+      # The docs patterns at the end form the docs group (quick checks only); any file outside every pattern turns on everything.
+      - name: Detect files outside every known group
+        if: github.event_name == 'pull_request'
+        id: unknown
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            unknown:
+              - '!.github/**'
+              - '!build-logic/**'
+              - '!gradle/**'
+              - '!config/**'
+              - '!gradlew'
+              - '!gradlew.bat'
+              - '!build.gradle.kts'
+              - '!settings.gradle.kts'
+              - '!gradle.properties'
+              - '!LICENSE'
+              - '!NOTICE'
+              - '!.editorconfig'
+              - '!.gitattributes'
+              - '!core/**'
+              - '!core-testing/**'
+              - '!catalog-model/**'
+              - '!consumer/**'
+              - '!producer/**'
+              - '!producer-text-layoutlib/**'
+              - '!compiler-plugin/**'
+              - '!tooling/**'
+              - '!gradle-plugin/**'
+              - '!contract-tests/**'
+              - '!samples/**'
+              - '!poc/**'
+              - '!*.md'
+              - '!docs/**'
+              - '!specs/**'
+              - '!.ai/**'
+              - '!.claude/**'
+              - '!.agents/**'
+              - '!.specify/**'
+              - '!.coderabbit.yaml'
+              - '!.gitignore'
+
+  quick-checks:
+    name: Quick checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Gradle wrappers
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          min-wrapper-count: 2
+      - name: Lint GitHub Actions workflows
+        run: |
+          archive="$RUNNER_TEMP/actionlint_1.7.12_linux_amd64.tar.gz"
+          curl -sfLo "$archive" --retry 3 "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+      - name: Check the generated agent files
+        run: python3 .ai/scripts/sync-agents.py --check
+      - name: Check agent links
+        run: python3 .ai/scripts/check-links.py
+      - name: Lint agent roles
+        run: python3 .ai/scripts/lint-roles.py .ai/agents
+      # Skip .agents and .claude: their files are generated copies or symlinks checked at .ai/ by sync-agents.py and check-links.py.
+      - name: Check Markdown links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --hidden --exclude-path '(^|/)\.(agents|claude)/' --no-progress '**/*.md'
+
+  detekt:
+    name: Detekt
+    needs: [changes, quick-checks]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.library == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+      - name: Run detekt with the configuration cache
+        run: ./gradlew detekt --configuration-cache
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: detekt-reports
+          retention-days: 7
+          path: |
+            **/build/reports/
+
+  # Keep job id "build": setup-gradle keys its cache by job id, so this keeps reading what main saved.
   build:
     name: Build
+    needs: [changes, quick-checks]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.library == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -24,8 +175,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
-      - name: Build and detekt with the configuration cache
-        run: ./gradlew build detekt --configuration-cache
+      - name: Build and test root modules with the configuration cache
+        run: ./gradlew build -x detekt -x functionalTest --configuration-cache
       - name: Test the build logic
         run: ./gradlew -p build-logic test
       - name: Upload reports
@@ -38,38 +189,58 @@ jobs:
             **/build/reports/
             **/build/test-results/
 
-  wrapper-validation:
-    name: Gradle wrapper validation
+  functional-tests:
+    name: Functional tests (${{ matrix.shard }})
+    needs: [changes, quick-checks]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.library == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [android, rest]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Validate Gradle wrappers
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.github/actions/setup-build
+      # Gradle requires GRADLE_RO_DEP_CACHE not to be modified while in use, so copy modules-2 away from the outer build's cache.
+      - name: Prepare read-only dependency cache for TestKit
+        run: |
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          modules_dir="$gradle_home/caches/modules-2"
+          if [ -d "$modules_dir" ]; then
+            ro_cache="$RUNNER_TEMP/gradle-ro-dep-cache"
+            mkdir -p "$ro_cache"
+            start_ns=$(date +%s%N)
+            rsync -a --exclude='*.lock' --exclude='gc.properties' "$modules_dir" "$ro_cache/"
+            end_ns=$(date +%s%N)
+            elapsed_ms=$(( (end_ns - start_ns) / 1000000 ))
+            size=$(du -sh "$ro_cache/modules-2" | cut -f1)
+            echo "Copied read-only dependency cache ($size) in ${elapsed_ms} ms"
+            echo "GRADLE_RO_DEP_CACHE=$ro_cache" >> "$GITHUB_ENV"
+          else
+            echo "No dependency cache to copy at $modules_dir"
+          fi
+      - name: Run functional tests (${{ matrix.shard }})
+        run: ./gradlew :gradle-plugin:functionalTest -Pssrcompose.functionalTestShard=${{ matrix.shard }} --configuration-cache
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          min-wrapper-count: 2
+          name: functional-test-reports-${{ matrix.shard }}
+          retention-days: 7
+          path: |
+            gradle-plugin/build/reports/
+            gradle-plugin/build/test-results/
 
-  agents:
-    name: Agent files
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check the generated agent files
-        run: python3 .ai/scripts/sync-agents.py --check
-      - name: Check the links
-        run: python3 .ai/scripts/check-links.py
-      - name: Lint agent roles
-        run: python3 .ai/scripts/lint-roles.py .ai/agents
-
+  # Keep job id "samples": setup-gradle keys its cache by job id, and cache-read-only stays true to shrink cache storage.
   samples:
     name: Samples
+    needs: [changes, quick-checks]
+    # Samples build against the root modules, so library changes run them too.
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.library == 'true' || needs.changes.outputs.samples == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -78,6 +249,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
+        with:
+          cache-read-only: 'true'
       - name: Check and assemble the sample app
         run: ./gradlew -p samples/app check assembleCurrentDebug
       - name: Publish the text engine module for the sample server
@@ -94,8 +267,11 @@ jobs:
             samples/**/build/reports/
             samples/**/build/test-results/
 
+  # Keep job id "poc": setup-gradle keys its cache by job id, so this keeps reading what main saved.
   poc:
     name: Proof of concept
+    needs: [changes, quick-checks]
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.poc == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
