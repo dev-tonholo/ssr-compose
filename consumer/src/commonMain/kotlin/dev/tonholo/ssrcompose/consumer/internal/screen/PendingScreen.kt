@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.ScreenRendering
 import dev.tonholo.ssrcompose.consumer.UnreadableReportEffect
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.measure.ComponentOwners
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureCollector
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
@@ -22,13 +23,12 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.rememberIsMeasurable
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
 /** Checks and measures the latest pending revision while the live screen stays on its shown document. */
 @Composable
 internal fun PendingScreen(
     pending: PendingDocument,
-    shown: ScreenDocument?,
+    shown: AppliedDocument?,
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
 ) {
@@ -37,7 +37,7 @@ internal fun PendingScreen(
         return
     }
     val sizes = rememberMeasuredSizes()
-    val owners = rememberOwners(shown = shown, latest = pending.document, rendering = rendering)
+    val owners = rememberOwners(shown = shown, latest = pending.applied, rendering = rendering)
     PendingReportsEffect(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
     val problems = rememberPlacedProblems(
         revision = pending.revision,
@@ -52,8 +52,8 @@ internal fun PendingScreen(
 
 @Composable
 private fun rememberOwners(
-    shown: ScreenDocument?,
-    latest: ScreenDocument,
+    shown: AppliedDocument?,
+    latest: AppliedDocument,
     rendering: ScreenRendering,
 ): State<ComponentOwners> {
     val density = LocalDensity.current
@@ -61,7 +61,7 @@ private fun rememberOwners(
         derivedStateOf {
             ComponentOwners(
                 shown = ShownComponents(
-                    document = shown,
+                    applied = shown,
                     composedIds = rendering.shownSizes.composedIds,
                     stateLedIds = rendering.stateLed?.ids.orEmpty(),
                 ),

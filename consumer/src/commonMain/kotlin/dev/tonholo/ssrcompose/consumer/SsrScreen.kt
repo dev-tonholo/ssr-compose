@@ -141,7 +141,7 @@ internal fun ScreenContent(
     Box(modifier = modifier) {
         unavailable()
         if (shown != null) ShownScreen(shown = shown, hasPending = pending != null, rendering = rendering)
-        if (pending != null) PendingScreen(pending = pending, shown = shown?.document, rendering = rendering)
+        if (pending != null) PendingScreen(pending = pending, shown = shown?.applied, rendering = rendering)
     }
 }
 

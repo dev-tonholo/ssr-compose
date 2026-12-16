@@ -19,6 +19,7 @@ import dev.tonholo.ssrcompose.consumer.LocalStateLedMeasurements
 import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
 import dev.tonholo.ssrcompose.consumer.internal.session.DEVICE
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionDocuments
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
@@ -358,8 +359,12 @@ internal class FakeScreen(
     }
 
     fun ownerOf(id: Int, pending: ScreenDocument) = ComponentOwners(
-        shown = shown,
-        latest = pending,
+        shown = initial?.applied,
+        latest = DocumentReconciler.reconcile(
+            held = initial?.applied,
+            received = pending,
+            density = density.value.density,
+        ).applied,
         shownComponentIds = setOf(id),
         toPixels = { with(density.value) { it.dp.roundToPx() } },
     ).ownerOf(id = id)

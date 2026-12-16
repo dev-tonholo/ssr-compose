@@ -528,4 +528,40 @@ class DocumentReconcilerTest {
         assertEquals(expected = second, actual = result.applied.document)
         assertEquals(expected = DEEP_CHAIN_DEPTH + 1, actual = result.changes.changedNodes.size)
     }
+
+    @Test
+    fun `given a component in an inactive variant, when reconciled, then drawOrder omits it until selected`() {
+        // Arrange
+        val firstVariant = componentNode(id = 2, name = "Card").copy(width = 50f, height = 50f, maxWidth = 50f)
+        val secondVariant = componentNode(id = 3, name = "Badge").copy(width = 50f, height = 50f, maxWidth = 50f)
+        val switcher = DocumentNode.Switcher(
+            id = 10,
+            x = 0f,
+            y = 0f,
+            width = 100f,
+            height = 100f,
+            largestWidth = 200f,
+            largestHeight = 200f,
+            selected = 0,
+            variants = listOf(listOf(firstVariant), listOf(secondVariant)),
+        )
+        val firstDoc = ScreenDocument(root = boxNode(id = ROOT_ID, switcher))
+        val secondDoc = ScreenDocument(root = boxNode(id = ROOT_ID, switcher.copy(selected = 1)))
+
+        // Act
+        val firstApplied = DocumentReconciler.reconcile(
+            held = null,
+            received = firstDoc,
+            density = DEFAULT_DENSITY,
+        ).applied
+        val secondApplied = DocumentReconciler.reconcile(
+            held = firstApplied,
+            received = secondDoc,
+            density = DEFAULT_DENSITY,
+        ).applied
+
+        // Assert
+        assertEquals(expected = mapOf(firstVariant.id to 0), actual = firstApplied.drawOrder)
+        assertEquals(expected = mapOf(secondVariant.id to 0), actual = secondApplied.drawOrder)
+    }
 }
