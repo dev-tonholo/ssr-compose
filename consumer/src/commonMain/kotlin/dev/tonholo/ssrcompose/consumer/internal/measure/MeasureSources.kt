@@ -63,6 +63,21 @@ internal class MeasureSources(
         return MeasuredNode(size = size, source = source, slotReference = slotReference)
     }
 
+    fun confirmedMeasurementOf(
+        node: DocumentNode.Component,
+        density: Density,
+        toPixels: (Float) -> Int,
+    ): MeasuredNode? {
+        val owners = pending?.owners?.value
+        val shownNode = owners?.shownNode(id = node.id)
+        val matchesInput = shownNode == null ||
+            shownNode === node ||
+            shownNode.hasSameInputAs(other = node, toPixels = toPixels)
+        val source = if (pending == null || shownNode != null) shown else pending.sizes
+        val size = if (matchesInput) source.sizeOf(node = shownNode ?: node, density = density.density) else null
+        return size?.let { measuredSize -> MeasuredNode(size = measuredSize, source = source, slotReference = node) }
+    }
+
     fun refreshShownBaseline(source: MeasuredSizes, measurement: Measurement) {
         val tracking = stateLed ?: return
         if (source !== shown) return

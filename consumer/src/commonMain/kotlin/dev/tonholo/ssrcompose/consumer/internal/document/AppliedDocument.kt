@@ -14,6 +14,7 @@ internal class AppliedDocument(
     val componentsById: Map<Int, DocumentNode.Component>,
     val slotParents: Map<Int, SlotParent>,
     val askedIds: List<Int>,
+    /** Component ids on the draw path mapped to their pre-order draw index, iterated in draw order. */
     val drawOrder: Map<Int, Int>,
     val measurable: MeasurableCheck,
 ) {

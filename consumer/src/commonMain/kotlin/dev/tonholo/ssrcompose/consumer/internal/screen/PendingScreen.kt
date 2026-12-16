@@ -82,6 +82,7 @@ private fun PendingReportsEffect(
     val density = LocalDensity.current
     val report = rememberUpdatedState(newValue = rendering.reports.onReport)
     val handled = rememberUpdatedState(newValue = rendering.reports.onHandled)
+    val confirmed = rememberUpdatedState(newValue = rendering.reports.onConfirmed)
     val collector = remember(
         pending,
         owners,
@@ -105,6 +106,14 @@ private fun PendingReportsEffect(
         )
     }
     LaunchedEffect(collector) {
-        collector.collect(onFirstFlush = { handled.value(pending.revision, false) })
+        collector.collect(
+            onFirstFlush = { isConfirmed ->
+                if (isConfirmed) {
+                    confirmed.value(pending.revision)
+                } else {
+                    handled.value(pending.revision, false)
+                }
+            },
+        )
     }
 }

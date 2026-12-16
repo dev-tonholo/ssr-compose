@@ -64,7 +64,7 @@ private fun indexNodes(
     val componentsById = LinkedHashMap<Int, DocumentNode.Component>()
     val slotParents = HashMap<Int, SlotParent>()
     val askedIds = ArrayList<Int>()
-    val drawOrder = HashMap<Int, Int>()
+    val drawOrder = LinkedHashMap<Int, Int>()
     for ((val receivedNode = node, val slotParent, val onDrawPath) in preOrder) {
         val node = reconciledById.getValue(key = receivedNode.id)
         nodesById[node.id] = node

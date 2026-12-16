@@ -108,7 +108,7 @@ internal class ShownComponents(
 private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?): Boolean =
     !measured && shown?.slots?.any { [name, slot] -> slot.space != null && slots[name]?.space == null } == true
 
-private fun DocumentNode.Component.hasSameInputAs(
+internal fun DocumentNode.Component.hasSameInputAs(
     other: DocumentNode.Component,
     toPixels: (Float) -> Int,
 ): Boolean = name == other.name &&

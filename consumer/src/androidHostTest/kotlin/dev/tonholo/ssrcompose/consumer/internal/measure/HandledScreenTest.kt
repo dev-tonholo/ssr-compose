@@ -22,13 +22,13 @@ class HandledScreenTest {
     }
 
     @Test
-    fun `given a pending document that measures nothing, when a frame runs, then it is handled as not shown`() {
+    fun `given an unconfirmed pending document, when a frame runs, then it is handled as not shown`() {
         // Arrange
         val probe = FakeScreen(shown = null, mode = PanelMode.Size)
 
         probe.compose { frame ->
             // Act
-            probe.hold(document = documentOf())
+            probe.hold(document = documentOf(rowNode()))
             frame.measure()
 
             // Assert
