@@ -25,8 +25,9 @@ internal fun HandledEffect(revision: Long, drawn: Deferred<Unit>, onHandled: (Lo
     }
 }
 
-/** Completes [drawn] when this is drawn for the first time. */
-internal fun Modifier.completingOnDraw(drawn: CompletableDeferred<Unit>): Modifier = drawWithContent {
-    drawContent()
-    drawn.complete(value = Unit)
-}
+/** Completes [drawn] when this is drawn. */
+internal fun Modifier.completingOnDraw(drawn: CompletableDeferred<Unit>): Modifier =
+    this then Modifier.drawWithContent {
+        drawContent()
+        drawn.complete(value = Unit)
+    }

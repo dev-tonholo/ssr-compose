@@ -20,13 +20,14 @@ import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.session.DEVICE
-import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionDocuments
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
@@ -312,7 +313,7 @@ internal class FakeScreen(
         currentDevice = { DEVICE.copy(density = density.value.density, fontScale = density.value.fontScale) },
     )
     val documents = SessionDocuments(stateLed = tracking)
-    private val initial = shown?.let { SessionState.Showing(revision = SHOWN, document = it) }
+    private val initial = shown?.let { shownFrame(revision = SHOWN, document = it) }
     private var nextRowWidth = if (shown?.root?.children?.any { it.id == ROW_ID } == true) {
         ROW_WIDTH
     } else {
@@ -370,7 +371,7 @@ internal class FakeScreen(
     fun collapse() { livePanel.value = false }
 
     fun hold(document: ScreenDocument, revision: Long = PENDING) {
-        documents.holdAside(document = PendingDocument(revision = revision, document = document))
+        documents.holdAside(document = pendingFrame(revision = revision, document = document))
     }
 
     fun reported(revision: Long = PENDING) = reportBatches.filter { it.first == revision }.flatMap { it.second }

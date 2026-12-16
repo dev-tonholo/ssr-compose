@@ -9,9 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
@@ -27,6 +27,7 @@ import dev.tonholo.ssrcompose.consumer.internal.screen.HandledEffect
 import dev.tonholo.ssrcompose.consumer.internal.screen.PendingScreen
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.screen.completingOnDraw
+import dev.tonholo.ssrcompose.consumer.internal.screen.placedOnlyWithoutProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
@@ -151,7 +152,7 @@ private fun ShownScreen(
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
 ) {
-    if (!rememberIsMeasurable(document = shown.document)) {
+    if (!rememberIsMeasurable(applied = shown.applied)) {
         UnreadableReportEffect(revision = shown.revision, report = rendering.reports.onUnreadable)
         return
     }
@@ -176,17 +177,22 @@ private fun ShownScreen(
         problems = problems,
         sizes = rendering.shownSizes,
     )
-    val placedModifier = remember(modifier, problems, shown.document, firstDraw) {
-        modifier
-            .placedOnlyWithoutProblems(problems = problems, document = shown.document)
-            .completingOnDraw(drawn = firstDraw)
-    }
     DrawnDocument(
         document = shown.document,
         fonts = rendering.components.fonts,
-        modifier = placedModifier,
+        modifier = modifier
+            .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)
+            .completingOnDraw(drawn = firstDraw),
         component = { node -> tree.Component(node = node) },
     )
+}
+
+@Composable
+private fun rememberIsMeasurable(applied: AppliedDocument): Boolean {
+    val density = LocalDensity.current
+    val checked = applied.measurable
+    if (checked.density == density.density) return checked.isMeasurable
+    return remember(applied, density) { applied.document.isMeasurableAt(density = density) }
 }
 
 @Composable
@@ -200,12 +206,3 @@ internal fun UnreadableReportEffect(revision: Long, report: (Long) -> Unit) {
     val latest = rememberUpdatedState(newValue = report)
     LaunchedEffect(revision) { latest.value(revision) }
 }
-
-/** Keeps content with a reported problem off the screen in the frame that composed it. */
-private fun Modifier.placedOnlyWithoutProblems(problems: PlacedProblems, document: ScreenDocument): Modifier =
-    layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints = constraints)
-        layout(width = placeable.width, height = placeable.height) {
-            if (problems.firstComponent(document = document) == null) placeable.place(x = 0, y = 0)
-        }
-    }

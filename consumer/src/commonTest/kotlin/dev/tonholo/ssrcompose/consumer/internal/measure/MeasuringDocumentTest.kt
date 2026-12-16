@@ -18,13 +18,13 @@ import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
-import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.InHeadlessUi
 import dev.tonholo.ssrcompose.consumer.testing.NoopApplier
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.composeOnce
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import kotlin.test.Test
@@ -71,7 +71,7 @@ class MeasuringDocumentTest {
                 SLOT_NAME to SlotContent(width = SLOT_SIDE_DP, height = SLOT_SIDE_DP, nodes = listOf(nested)),
             ),
         )
-        val pending = PendingDocument(revision = PENDING_REVISION, document = documentOf(top))
+        val pending = pendingFrame(revision = PENDING_REVISION, document = documentOf(top))
 
         // Act
         composeOnce {
@@ -99,7 +99,7 @@ class MeasuringDocumentTest {
         val unreadableRevisions = mutableListOf<Long>()
         val bindings = ComponentBindings { bind(TOP_COMPONENT) { composed += TOP_COMPONENT } }
         val unmeasurable = componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(maxWidth = TOO_LONG_DP)
-        val pending = PendingDocument(revision = PENDING_REVISION, document = documentOf(unmeasurable))
+        val pending = pendingFrame(revision = PENDING_REVISION, document = documentOf(unmeasurable))
 
         // Act
         composeAndRecompose(
@@ -127,7 +127,7 @@ class MeasuringDocumentTest {
     fun `given a pending document with a missing binding, when the pending tree composes, then mismatch reports`() {
         // Arrange
         val mismatches = mutableListOf<Pair<Long, String>>()
-        val pending = PendingDocument(
+        val pending = pendingFrame(
             revision = PENDING_REVISION,
             document = documentOf(componentNode(id = TOP_ID, name = MISSING_COMPONENT).copy(measured = false)),
         )

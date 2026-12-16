@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -36,7 +37,7 @@ internal fun MeasuredComponent(
     Layout(
         content = content,
         modifier = modifier,
-        measurePolicy = measuredComponentPolicy(node = node, sizes = sizes),
+        measurePolicy = remember(node, sizes) { measuredComponentPolicy(node = node, sizes = sizes) },
     )
 }
 

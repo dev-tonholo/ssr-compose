@@ -17,6 +17,12 @@ internal class HeldDispatcher : CoroutineDispatcher() {
         holding = true
     }
 
+    fun releaseNext(): Boolean {
+        val next = waiting.removeFirstOrNull() ?: return false
+        next.run()
+        return true
+    }
+
     fun release() {
         holding = false
         val released = waiting.toList()

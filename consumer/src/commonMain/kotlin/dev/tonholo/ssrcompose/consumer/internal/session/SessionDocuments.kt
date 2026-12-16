@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
 import androidx.annotation.MainThread
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
@@ -27,6 +29,10 @@ internal class SessionDocuments(
     private val reports = ReportQueue(clock = clock)
     private val handledFrames = HandledFrames()
     private val queuedGenerations = HashMap<Int, Long>()
+    private var pendingChanges: DocumentChanges? = null
+
+    val held: AppliedDocument?
+        get() = pending.value?.applied ?: (state.value as? SessionState.Showing)?.applied
 
     private val latestRevision: Long?
         get() = pending.value?.revision ?: (state.value as? SessionState.Showing)?.revision
@@ -36,9 +42,13 @@ internal class SessionDocuments(
      * [keepAcknowledgement]. A shown [next] is the frame to wait for; anything else gives up the wait.
      */
     fun replace(next: SessionState, keepAcknowledgement: Boolean = false) {
-        stateLed.components.retain(document = (next as? SessionState.Showing)?.document)
+        val shown = (next as? SessionState.Showing)?.let { showing ->
+            pendingChanges?.let { changes -> showing.copy(changes = changes + showing.changes) } ?: showing
+        }
+        stateLed.components.retain(document = shown?.document)
+        pendingChanges = null
         pending.update { null }
-        state.update { next }
+        state.update { shown ?: next }
         clearReports(keepAcknowledgement = keepAcknowledgement)
         when (next) {
             is SessionState.Showing -> handledFrames.expect(revision = next.revision)
@@ -57,6 +67,7 @@ internal class SessionDocuments(
 
     /** Keeps [document] aside, as the frame to wait for, and drops the waiting reports, leaving the state as it is. */
     fun holdAside(document: PendingDocument) {
+        pendingChanges = pendingChanges?.plus(document.changes) ?: document.changes
         pending.update { document }
         clearReports()
         handledFrames.expect(revision = document.revision)

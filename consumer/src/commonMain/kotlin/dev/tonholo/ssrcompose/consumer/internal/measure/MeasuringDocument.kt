@@ -32,7 +32,8 @@ internal fun rememberDocumentCollector(
 ): MeasureCollector {
     val sources = remember(sizes) { MeasureSources(shown = sizes) }
     return rememberShownCollector(
-        shown = SessionState.Showing(revision = revision, document = document),
+        revision = revision,
+        document = document,
         sources = sources,
         enabled = enabled,
         onReport = onReport,
@@ -46,15 +47,30 @@ internal fun rememberShownCollector(
     sources: MeasureSources,
     enabled: Boolean,
     onReport: (revision: Long, components: List<Measurement>) -> Unit,
+): MeasureCollector = rememberShownCollector(
+    revision = shown.revision,
+    document = shown.document,
+    sources = sources,
+    enabled = enabled,
+    onReport = onReport,
+)
+
+@Composable
+private fun rememberShownCollector(
+    revision: Long,
+    document: ScreenDocument,
+    sources: MeasureSources,
+    enabled: Boolean,
+    onReport: (revision: Long, components: List<Measurement>) -> Unit,
 ): MeasureCollector {
     val density = LocalDensity.current
     val latestOnReport by rememberUpdatedState(newValue = onReport)
-    val collector = remember(shown, sources, density) {
+    val collector = remember(revision, document, sources, density) {
         MeasureCollector(
-            document = shown.document,
+            document = document,
             density = density,
             sources = sources,
-            send = { batch -> latestOnReport(shown.revision, batch) },
+            send = { batch -> latestOnReport(revision, batch) },
         )
     }
     LaunchedEffect(collector, enabled) { if (enabled) collector.collect() }

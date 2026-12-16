@@ -1,0 +1,24 @@
+package dev.tonholo.ssrcompose.consumer.testing
+
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
+import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
+import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
+
+private const val UNIT_DENSITY = 1f
+
+internal fun shownFrame(
+    revision: Long,
+    document: ScreenDocument,
+    held: AppliedDocument? = null,
+    density: Float = UNIT_DENSITY,
+): SessionState.Showing {
+    val (applied, changes) = DocumentReconciler.reconcile(held = held, received = document, density = density)
+    return SessionState.Showing(revision = revision, applied = applied, changes = changes)
+}
+
+internal fun pendingFrame(revision: Long, document: ScreenDocument): PendingDocument {
+    val (applied, changes) = DocumentReconciler.reconcile(held = null, received = document, density = UNIT_DENSITY)
+    return PendingDocument(revision = revision, applied = applied, changes = changes)
+}

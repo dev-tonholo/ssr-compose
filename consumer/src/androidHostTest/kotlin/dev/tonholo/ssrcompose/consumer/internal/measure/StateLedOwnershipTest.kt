@@ -1,8 +1,8 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.ui.unit.Density
-import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -241,5 +241,5 @@ private fun DocumentNode.Component.withSlotWidth(width: Int) = copy(
 )
 
 private fun FakeScreen.show(document: ScreenDocument, revision: Long) {
-    documents.replace(next = SessionState.Showing(revision = revision, document = document))
+    documents.replace(next = shownFrame(revision = revision, document = document))
 }
