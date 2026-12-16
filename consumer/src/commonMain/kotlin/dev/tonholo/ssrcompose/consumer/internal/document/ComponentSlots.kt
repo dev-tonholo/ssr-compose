@@ -38,7 +38,7 @@ internal class ComponentSlots(val componentId: Int, host: SlotHost) {
         Snapshot.withoutReadObservation {
             contents.keys.retainAll { name -> name in next }
             composables.keys.retainAll { name -> name in next }
-            next.forEach { (name, content) ->
+            next.forEach { [name, content] ->
                 if (contents[name] !== content) contents[name] = content
             }
             this.host = host

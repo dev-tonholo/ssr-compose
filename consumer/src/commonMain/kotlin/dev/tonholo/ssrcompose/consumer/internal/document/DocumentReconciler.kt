@@ -79,7 +79,7 @@ private fun collectPreOrder(root: DocumentNode): List<PendingEntry> {
                     )
                 }
             }
-            is DocumentNode.Component -> node.slots.entries.toList().asReversed().forEach { (slotName, slotContent) ->
+            is DocumentNode.Component -> node.slots.entries.toList().asReversed().forEach { [slotName, slotContent] ->
                 val childParent = SlotParent(componentId = node.id, slotName = slotName)
                 slotContent.nodes.asReversed().forEach { child ->
                     stack.addLast(
@@ -232,7 +232,7 @@ private fun reconcileSlots(
     var matchesReceived = true
     val result = LinkedHashMap<String, SlotContent>(slots.size)
     val heldEntries = heldSlots?.entries?.iterator()
-    for ((name, slot) in slots) {
+    for ([name, slot] in slots) {
         val heldEntry = if (heldEntries != null && heldEntries.hasNext()) heldEntries.next() else null
         val heldSlot = heldSlots?.get(key = name)
         val nextSlot = reconcileSlotContent(slot = slot, heldSlot = heldSlot, reconciledById = reconciledById)

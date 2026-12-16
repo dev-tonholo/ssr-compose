@@ -63,7 +63,7 @@ class DesktopBundledFontsTest {
                     bundledWidths = ReferenceFace.entries.associateWith { face ->
                         measurer.measure(text = SAMPLE, style = face.textStyle(family = bundled)).size.width
                     }
-                    referenceWidths = referenceFamilies.mapValues { (face, family) ->
+                    referenceWidths = referenceFamilies.mapValues { [face, family] ->
                         measurer.measure(text = SAMPLE, style = face.textStyle(family = family)).size.width
                     }
                 }

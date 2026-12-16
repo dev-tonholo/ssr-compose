@@ -38,7 +38,7 @@ internal class LiveSlotSpaces {
     fun spacesOf(
         componentId: Int,
         isDocumentSpace: (slot: String, space: Constraints) -> Boolean,
-    ): Map<String, Constraints> = byComponent[componentId].orEmpty().mapValues { (slot, copies) ->
+    ): Map<String, Constraints> = byComponent[componentId].orEmpty().mapValues { [slot, copies] ->
         selectCopy(copies = copies) { space -> isDocumentSpace(slot, space) }.value
     }
 
@@ -47,6 +47,6 @@ internal class LiveSlotSpaces {
             ?.let { selectCopy(copies = it, matches = matches).key }
 
     private fun selectCopy(copies: CopySpaces, matches: (Constraints) -> Boolean) =
-        copies.entries.firstOrNull { (_, space) -> matches(space) }
-            ?: copies.entries.minBy { (copy, _) -> copy.compositionOrder }
+        copies.entries.firstOrNull { [_, space] -> matches(space) }
+            ?: copies.entries.minBy { [copy, _] -> copy.compositionOrder }
 }

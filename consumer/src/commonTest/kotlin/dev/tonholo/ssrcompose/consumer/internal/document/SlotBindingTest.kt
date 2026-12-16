@@ -169,7 +169,7 @@ class SlotBindingTest {
         )
 
         // Assert
-        val (bindingRunsBefore, holderRunsBefore) = runsBeforeChange
+        [val bindingRunsBefore, val holderRunsBefore] = runsBeforeChange
         assertEquals(expected = bindingRunsBefore + 1, actual = bindingRuns)
         assertEquals(expected = holderRunsBefore, actual = holderRuns)
     }

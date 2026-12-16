@@ -106,7 +106,7 @@ internal class ShownComponents(
 )
 
 private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?): Boolean =
-    !measured && shown?.slots?.any { (name, slot) -> slot.space != null && slots[name]?.space == null } == true
+    !measured && shown?.slots?.any { [name, slot] -> slot.space != null && slots[name]?.space == null } == true
 
 private fun DocumentNode.Component.hasSameInputAs(
     other: DocumentNode.Component,
@@ -125,7 +125,7 @@ private fun DocumentNode.Component.hasSameSlotSizesAs(
     other: DocumentNode.Component,
     toPixels: (Float) -> Int,
 ): Boolean {
-    for ((slotName, slot) in slots) {
+    for ([slotName, slot] in slots) {
         val otherSlot = other.slots[slotName]
         if (otherSlot == null ||
             toPixels(slot.width) != toPixels(otherSlot.width) ||

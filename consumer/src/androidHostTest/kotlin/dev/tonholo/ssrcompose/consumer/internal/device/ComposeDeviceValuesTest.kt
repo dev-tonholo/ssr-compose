@@ -132,7 +132,7 @@ class ComposeDeviceValuesTest {
             Configuration.UI_MODE_NIGHT_NO to Theme.Light,
         )
 
-        themesByNightMode.forEach { (nightMode, expected) ->
+        themesByNightMode.forEach { [nightMode, expected] ->
             // Act
             val actual = deviceContext(nightMode = nightMode)
 

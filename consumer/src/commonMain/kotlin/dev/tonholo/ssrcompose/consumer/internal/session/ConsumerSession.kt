@@ -280,7 +280,7 @@ internal class ConsumerSession(
         private suspend fun onScreen(message: ProducerMessage.Screen) {
             if (message.screen != screen) return
             previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
-            val (applied, changes) = decode(message = message)
+            (val applied, val changes) = decode(message = message)
             stateLed.fontsChanged(next = message.fontVersion)
             when {
                 message.pending -> documents.holdAside(
