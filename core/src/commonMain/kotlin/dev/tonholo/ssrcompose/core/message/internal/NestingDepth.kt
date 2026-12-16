@@ -11,7 +11,7 @@ internal fun JsonElement.exceedsNestingDepth(limit: Int): Boolean {
     val pending = ArrayDeque<Pair<JsonElement, Int>>()
     pending.addLast(element = this to 1)
     while (pending.isNotEmpty()) {
-        val (element, depth) = pending.removeLast()
+        [val element, val depth] = pending.removeLast()
         val children = when (element) {
             is JsonObject -> element.values
             is JsonArray -> element

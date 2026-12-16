@@ -89,7 +89,7 @@ class DocumentRulesTest {
         val sizes = listOf(infinite to 1f, 1f to infinite)
 
         // Act
-        val actual = sizes.map { (largestWidth, largestHeight) ->
+        val actual = sizes.map { [largestWidth, largestHeight] ->
             runCatching { switcherNode(largestWidth = largestWidth, largestHeight = largestHeight) }
                 .exceptionOrNull()?.let { it::class }
         }
@@ -105,7 +105,7 @@ class DocumentRulesTest {
         val minimums = listOf(infinite to 0f, 0f to infinite)
 
         // Act
-        val actual = minimums.map { (minWidth, minHeight) ->
+        val actual = minimums.map { [minWidth, minHeight] ->
             runCatching { unboundedComponentNode(minWidth = minWidth, minHeight = minHeight) }
                 .exceptionOrNull()?.let { it::class }
         }
