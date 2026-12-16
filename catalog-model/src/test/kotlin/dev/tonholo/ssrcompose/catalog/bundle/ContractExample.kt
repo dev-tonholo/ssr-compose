@@ -13,7 +13,7 @@ import dev.tonholo.ssrcompose.core.data.ValueKind
 private val style = ValueKind.Choice(listName = "Style")
 
 /**
- * The catalog of the example in `contracts/catalog-bundle.md`: version 3, from `:app` and `:feature:payment`.
+ * The catalog of the golden example in `golden/example/`: version 3, from `:app` and `:feature:payment`.
  */
 internal fun contractExampleCatalog(): Catalog = Catalog(
     version = CatalogVersion(value = "3"),

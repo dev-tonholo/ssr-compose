@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "part": "feature-payment",
+  "choices": [],
+  "components": [
+    {
+      "name": "CameraScanner",
+      "parameters": [
+        {
+          "name": "cancel",
+          "kind": "slot",
+          "arguments": [
+            {
+              "kind": "text"
+            }
+          ],
+          "accepts": "any",
+          "required": true
+        },
+        {
+          "name": "onCancelClick",
+          "kind": "callback",
+          "required": true
+        },
+        {
+          "name": "onScan",
+          "kind": "callback",
+          "arguments": [
+            {
+              "kind": "bytes"
+            }
+          ],
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "PaymentSection",
+      "parameters": [
+        {
+          "name": "title",
+          "kind": "text",
+          "required": true
+        },
+        {
+          "name": "onPayClick",
+          "kind": "callback",
+          "required": true
+        },
+        {
+          "name": "content",
+          "kind": "slot",
+          "accepts": "consumer",
+          "required": false
+        }
+      ]
+    }
+  ]
+}
