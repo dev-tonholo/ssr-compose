@@ -150,36 +150,44 @@ internal fun ScreenContent(
             unsettled = unsettled,
         )
     }
+    val measurable = shown != null && rememberIsMeasurable(applied = shown.applied)
+    if (shown != null && measurable) {
+        ShownCollector(shown = shown, rendering = rendering, enabled = pending == null)
+    }
     Box(modifier = modifier) {
         unavailable()
-        if (shown != null) ShownScreen(shown = shown, hasPending = pending != null, rendering = rendering)
+        if (shown != null) ShownScreen(shown = shown, measurable = measurable, rendering = rendering)
         if (pending != null) PendingScreen(pending = pending, shown = shown?.applied, rendering = rendering)
     }
 }
 
 @Composable
-private fun ShownScreen(
-    shown: SessionState.Showing,
-    hasPending: Boolean,
-    rendering: ScreenRendering,
-    modifier: Modifier = Modifier,
-) {
-    if (!rememberIsMeasurable(applied = shown.applied)) {
-        UnreadableReportEffect(revision = shown.revision, report = rendering.reports.onUnreadable)
-        return
-    }
-    val firstDraw = remember(shown.revision) { CompletableDeferred<Unit>() }
-    HandledEffect(revision = shown.revision, drawn = firstDraw, onHandled = rendering.reports.onHandled)
+private fun ShownCollector(shown: SessionState.Showing, rendering: ScreenRendering, enabled: Boolean) {
     val sources = remember(rendering.shownSizes, rendering.stateLed) {
         MeasureSources(shown = rendering.shownSizes, stateLed = rendering.stateLed)
     }
     rememberShownCollector(
         shown = shown,
         sources = sources,
-        enabled = !hasPending,
+        enabled = enabled,
         onReport = rendering.reports.onReport,
         unsettled = rendering.unsettled,
     )
+}
+
+@Composable
+private fun ShownScreen(
+    shown: SessionState.Showing,
+    measurable: Boolean,
+    rendering: ScreenRendering,
+    modifier: Modifier = Modifier,
+) {
+    if (!measurable) {
+        UnreadableReportEffect(revision = shown.revision, report = rendering.reports.onUnreadable)
+        return
+    }
+    val firstDraw = remember(shown.revision) { CompletableDeferred<Unit>() }
+    HandledEffect(revision = shown.revision, drawn = firstDraw, onHandled = rendering.reports.onHandled)
     val problems = rememberPlacedProblems(
         revision = shown.revision,
         applied = shown.applied,

@@ -9,10 +9,13 @@ import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.session.DEVICE
+import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.acceptedHarness
 import dev.tonholo.ssrcompose.consumer.internal.session.showing
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -23,6 +26,8 @@ import kotlinx.coroutines.test.runTest
 
 private const val SMALL_ROWS = 20
 private const val LARGE_ROWS = 40
+private const val CHANGED_ROW_INDEX = SMALL_ROWS - 1
+private const val EXPECTED_SHOWN_SCREEN_RECOMPOSITIONS = 1
 private const val FIRST_ROW_ID = 2
 private const val ROW = "row"
 private const val LABEL = "label"
@@ -34,6 +39,7 @@ private const val ROW_HEIGHT = 20f
 private const val SCENE_DENSITY = 1f
 private const val CONSUMER_TRACE = "dev.tonholo.ssrcompose.consumer."
 private const val DOCUMENT_TRACE = "dev.tonholo.ssrcompose.consumer.internal.document."
+private const val SHOWN_SCREEN_TRACE = "dev.tonholo.ssrcompose.consumer.ShownScreen "
 
 @OptIn(InternalComposeTracingApi::class)
 class ShownRecompositionCountTest {
@@ -48,6 +54,48 @@ class ShownRecompositionCountTest {
 
             // Assert
             assertEquals(expected = smallCount, actual = largeCount)
+        }
+
+    @Test
+    fun `given a shown screen, when a pending update arrives and is confirmed, then ShownScreen recomposes once`() =
+        runTest {
+            // Arrange
+            val components = rowComponents()
+            val reports = ScreenReports()
+            val initialDocument = componentRows(rows = SMALL_ROWS)
+            val updatedDocument = componentRows(rows = SMALL_ROWS, updatedRow = CHANGED_ROW_INDEX)
+            val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = initialDocument))
+            val pending = mutableStateOf<PendingDocument?>(value = null)
+
+            withTraceCount(matches = ::isShownScreenTrace) { recompositions ->
+                withDesktopScene { scene ->
+                    scene.setContent {
+                        ScreenContent(
+                            shown = shown.value,
+                            pending = pending.value,
+                            components = components,
+                            reports = reports,
+                        )
+                    }
+                    scene.render().close()
+                    assertEquals(expected = EXPECTED_SHOWN_SCREEN_RECOMPOSITIONS, actual = recompositions.value)
+                    recompositions.reset()
+
+                    // Act
+                    pending.value = pendingFrame(revision = SECOND_REVISION, document = updatedDocument)
+                    scene.render().close()
+                    pending.value = null
+                    shown.value = shownFrame(
+                        revision = SECOND_REVISION,
+                        document = updatedDocument,
+                        held = shown.value.applied,
+                    )
+                    scene.render().close()
+
+                    // Assert
+                    assertEquals(expected = EXPECTED_SHOWN_SCREEN_RECOMPOSITIONS, actual = recompositions.value)
+                }
+            }
         }
 }
 
@@ -79,6 +127,8 @@ private fun TestScope.countRecompositionsOnLastRowUpdate(rows: Int): Int {
 
 private fun isConsumerTrace(info: String) =
     info.startsWith(prefix = CONSUMER_TRACE) && !info.startsWith(prefix = DOCUMENT_TRACE)
+
+private fun isShownScreenTrace(info: String) = info.startsWith(prefix = SHOWN_SCREEN_TRACE)
 
 private fun rowComponents() = AppComponents(
     fonts = DocumentFonts { null },
