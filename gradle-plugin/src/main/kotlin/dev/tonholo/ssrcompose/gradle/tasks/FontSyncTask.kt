@@ -50,7 +50,7 @@ internal abstract class FontSyncTask : DefaultTask() {
             lockFile = lockFile.get().asFile,
             report = { message -> logger.warn(message) },
         ).run(
-            held = bundles.get().map { (version, location) -> HeldFontBundle(version = version, location = location) },
+            held = bundles.get().map { [version, location] -> HeldFontBundle(version = version, location = location) },
             update = update.get(),
         )
     }

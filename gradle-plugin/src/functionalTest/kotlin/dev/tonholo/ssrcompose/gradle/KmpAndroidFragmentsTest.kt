@@ -106,7 +106,7 @@ class KmpAndroidFragmentsTest {
 
     private fun fixtureIn(folder: File): KmpAndroidFixtureProject {
         val project = KmpAndroidFixtureProject(directory = folder)
-        KmpAndroidSources.ALL.forEach { (path, text) -> project.addFile(relativePath = path, text = text) }
+        KmpAndroidSources.ALL.forEach { [path, text] -> project.addFile(relativePath = path, text = text) }
         return project
     }
 
