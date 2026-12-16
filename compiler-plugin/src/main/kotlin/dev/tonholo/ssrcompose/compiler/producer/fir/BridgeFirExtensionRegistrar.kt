@@ -17,7 +17,7 @@ internal class BridgeFirExtensionRegistrar(
             }
         }
         val refusals = catalogs.flatMap { catalog ->
-            catalog.refusals.map { (name, refusal) ->
+            catalog.refusals.map { [name, refusal] ->
                 CallableId(catalog.bridgePackage, Name.identifier(name)) to refusal
             }
         }.toMap()

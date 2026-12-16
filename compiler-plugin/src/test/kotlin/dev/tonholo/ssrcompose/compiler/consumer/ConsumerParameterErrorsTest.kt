@@ -106,7 +106,7 @@ class ConsumerParameterErrorsTest {
         assertEquals(expected = ExitCode.COMPILATION_ERROR, actual = result.exitCode, message = result.messages)
         val lines = result.errorLines()
         assertEquals(expected = COLLECTION_PARAMETER_LOCATIONS.size, actual = lines.size, message = result.messages)
-        COLLECTION_PARAMETER_LOCATIONS.forEach { (location, parameter) ->
+        COLLECTION_PARAMETER_LOCATIONS.forEach { [location, parameter] ->
             val line = lines.single { it.contains(other = location) }
             assertTrue(
                 actual = line.contains(other = "of the marked composable CollectionsCard"),

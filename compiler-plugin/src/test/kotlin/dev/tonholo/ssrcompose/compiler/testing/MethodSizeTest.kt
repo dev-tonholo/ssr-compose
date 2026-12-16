@@ -12,7 +12,7 @@ class MethodSizeTest {
             "([J)V" to 1,
             "([[DJ)V" to 3,
             "()V" to 0,
-        ).map { (descriptor, units) ->
+        ).map { [descriptor, units] ->
             dynamicTest(descriptor) {
                 // Arrange
                 val method = MethodSize(

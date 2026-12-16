@@ -37,7 +37,7 @@ internal fun JvmCompilationResult.probe(screen: String, withCurve: Boolean = tru
     return (probe.invoke(null, screen, withCurve) as String)
         .split(TEXT_SEPARATOR)
         .map { text ->
-            val (height, mark) = text.split(FIELD_SEPARATOR)
+            [val height, val mark] = text.split(FIELD_SEPARATOR)
             TextProbe(heightPx = height.toInt(), markSizeSp = mark.takeIf { value -> value != NO_MARK }?.toFloat())
         }
 }

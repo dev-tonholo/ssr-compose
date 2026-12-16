@@ -135,13 +135,13 @@ internal class CompileTestSupport(
             classpaths = classpath
             compilerPluginRegistrars = registrars
             commandLineProcessors = listOfNotNull(SsrCommandLineProcessor().takeIf { runsSsrPlugin }, composeProcessor)
-            pluginOptions = options.map { (name, value) ->
+            pluginOptions = options.map { [name, value] ->
                 PluginOption(
                     pluginId = CompilerPluginBuildConfig.COMPILER_PLUGIN_ID,
                     optionName = name,
                     optionValue = value,
                 )
-            } + composeOptions.map { (name, value) ->
+            } + composeOptions.map { [name, value] ->
                 PluginOption(pluginId = composeProcessor.pluginId, optionName = name, optionValue = value)
             }
             inheritClassPath = true

@@ -84,7 +84,7 @@ class LargeModuleScaleTest {
         assertEquals(expected = casesWithCatalog.associateWith { FULL_CALLED }, actual = created)
 
         // Act
-        val reports = MEASURED_CASES.partition { case -> case.isClean }.let { (clean, edited) ->
+        val reports = MEASURED_CASES.partition { case -> case.isClean }.let { [clean, edited] ->
             measureInRotation(module = module, cases = clean, plan = CLEAN_PLAN) +
                 measureInRotation(module = module, cases = edited, plan = EDIT_PLAN)
         }

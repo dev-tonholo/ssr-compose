@@ -62,9 +62,9 @@ private fun List<HoleCall>.describe(): String =
     joinToString(separator = ", ", prefix = "[", postfix = "]") { it.describe() }
 
 private fun HoleCall.describe(): String {
-    val slotDescriptions = slots.entries.map { (slotName, children) -> "slot $slotName${children.describe()}" }
+    val slotDescriptions = slots.entries.map { [slotName, children] -> "slot $slotName${children.describe()}" }
     val inner = slotDescriptions.joinToString(separator = ", ", prefix = "[", postfix = "]")
-    return "$name@${catalogVersion.value}${values.mapValues { (_, value) -> value.describe() }}$inner"
+    return "$name@${catalogVersion.value}${values.mapValues { [_, value] -> value.describe() }}$inner"
 }
 
 private fun DataValue.describe(): String = (this as? DataValue.Text)?.value ?: toString()
