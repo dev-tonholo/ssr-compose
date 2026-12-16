@@ -115,6 +115,7 @@ class LiveScreenAlternatingOwnersTest {
         val sized = awaitItem()
         assertTrue(actual = sized.sent().pending)
         screen.reportSection(frame = sized, width = COLLAPSED_WIDTH)
+        screen.applied(revision = sized.sent().revision, shown = false)
         return awaitItem().also { shown ->
             assertFalse(actual = shown.sent().pending)
             assertEquals(expected = COLLAPSED_WIDTH, actual = shown.slotWidth())

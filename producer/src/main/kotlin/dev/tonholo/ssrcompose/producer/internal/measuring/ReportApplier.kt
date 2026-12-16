@@ -1,7 +1,12 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.SlotSpace
+import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 
 /**
@@ -14,32 +19,81 @@ internal class ReportApplier(
     private val rounds: MeasuringRounds? = null,
     private val window: SendWindow = SendWindow(),
 ) {
+    data class Application(
+        val needsARead: Boolean,
+        val shownRevision: Long? = null,
+        val correctionRevision: Long? = null,
+    )
+
+    private var sent: SentMeasurements? = null
+    private val pendingCacheWrites = LinkedHashSet<ComponentRecord>()
+
+    fun sent(frame: ScreenFrame.Sent, measuringContext: Long) {
+        window.sent(revision = frame.revision)
+        val components = if (records.deepestNesting == 0) emptyMap() else frame.document.root.componentsById()
+        sent = SentMeasurements(frame = frame, measuringContext = measuringContext, components = components)
+    }
+
+    fun cacheConfirmedMeasurements() {
+        if (pendingCacheWrites.isEmpty()) return
+        Snapshot.withMutableSnapshot { pendingCacheWrites.forEach { record -> record.cacheConfirmedMeasurement() } }
+        pendingCacheWrites.clear()
+    }
+
     /**
      * Takes [events] in order, laying out each component a report measured with its new size and slot spaces, at
      * [density], and opening the window for each acknowledgement. A component read before the measuring context rose to
      * [measuringContext] ignores a report.
      *
-     * @return false when every report is applied to no component, no hold released or started, and the context did not
-     * rise, so the screen need not be read again. An acknowledgement alone asks for no read.
+     * Reports equal to the frame lay nothing out. Declining to show a pending frame asks the producer to read again.
      */
-    fun apply(events: List<MeasuringEvent>, density: Density, measuringContext: Long): Boolean {
-        val eventRead = events.map { event ->
+    fun apply(events: List<MeasuringEvent>, density: Density, measuringContext: Long): Application {
+        var eventRead = false
+        var acknowledgement = Application(needsARead = false)
+        for (event in events) {
             when (event) {
-                is MeasuringEvent.Reported ->
-                    applyReport(report = event, density = density, measuringContext = measuringContext)
-                is MeasuringEvent.FoldedRevisions -> applyFoldedRevisions(revisions = event.revisions)
+                is MeasuringEvent.Reported -> {
+                    eventRead = applyReport(report = event, density = density, measuringContext = measuringContext) ||
+                        eventRead
+                }
+                is MeasuringEvent.FoldedRevisions -> {
+                    eventRead = applyFoldedRevisions(revisions = event.revisions) || eventRead
+                }
                 is MeasuringEvent.Applied -> {
-                    window.applied(revision = event.revision)
-                    false
+                    val result = applyAcknowledgement(event = event, measuringContext = measuringContext)
+                    if (result != null) acknowledgement = result
                 }
                 MeasuringEvent.ContextChanged -> {
                     rounds?.reset()
-                    true
+                    eventRead = true
                 }
             }
-        }.any { needsARead -> needsARead }
+        }
         val released = rounds?.releaseIfDue(records = records, measuringContext = measuringContext) == true
-        return eventRead || released
+        return acknowledgement.copy(needsARead = acknowledgement.needsARead || eventRead || released)
+    }
+
+    private fun applyAcknowledgement(event: MeasuringEvent.Applied, measuringContext: Long): Application? {
+        window.applied(revision = event.revision)
+        val latest = sent ?: return null
+        return when {
+            event.revision != latest.frame.revision || latest.shown != null -> null
+            latest.measuringContext != measuringContext -> null
+            !latest.frame.pending -> {
+                latest.shown = event.shown
+                if (event.shown) rounds?.onFrameShown()
+                null
+            }
+            event.shown && latest.unconfirmed.isEmpty() -> {
+                latest.shown = true
+                rounds?.onFrameShown()
+                Application(needsARead = false, shownRevision = event.revision)
+            }
+            else -> {
+                latest.shown = false
+                Application(needsARead = true, correctionRevision = event.revision.takeIf { event.shown })
+            }
+        }
     }
 
     private fun applyFoldedRevisions(revisions: List<Long>): Boolean {
@@ -78,9 +132,8 @@ internal class ReportApplier(
                 val measurementRevision = report.revisionsById[measurement.id] ?: report.revision
                 val inPixels = measurement.toHoleMeasurementOrNull(density = density)
                 val outcome = applyOne(
-                    id = measurement.id,
-                    inPixels = inPixels,
-                    revision = measurementRevision,
+                    report = Report(id = measurement.id, measurement = inPixels, revision = measurementRevision),
+                    density = density,
                     measuringContext = measuringContext,
                     holding = wasHolding,
                 )
@@ -104,7 +157,8 @@ internal class ReportApplier(
         } else {
             false
         }
-        return MeasurementOutcome.Applied in outcomes || reachedLimit
+        val confirmedAfterDecline = sent?.pendingShowDeclined == true && MeasurementOutcome.Confirmed in outcomes
+        return MeasurementOutcome.Applied in outcomes || reachedLimit || confirmedAfterDecline
     }
 
     private fun notifyObservers(
@@ -127,33 +181,81 @@ internal class ReportApplier(
         if (extraCallsById.isEmpty()) 0 else ids.maxOfOrNull { id -> extraCallsById[id] ?: 0 } ?: 0
 
     private fun applyOne(
-        id: Int,
-        inPixels: HoleMeasurement?,
-        revision: Long,
+        report: Report,
+        density: Density,
         measuringContext: Long,
         holding: Boolean,
     ): MeasurementOutcome {
+        val (id, measurement, revision) = report
         val record = records[id]
-        return when {
-            inPixels == null -> MeasurementOutcome.MeasurementTooLarge
+        val latest = sent?.takeIf { it.frame.revision == revision }
+        val node = latest?.components?.get(key = id)
+        val matchesFrame = measurement != null && node?.matches(measurement = measurement, density = density) == true
+        val outcome = when {
+            measurement == null -> MeasurementOutcome.MeasurementTooLarge
             record == null -> MeasurementOutcome.UnknownComponent
             holding && record.hasAnyReport -> {
                 rounds?.hold(
                     id = id,
                     revision = revision,
-                    measurement = inPixels,
+                    measurement = measurement,
                     givenSlots = record.input.slots.keys,
                 )
                 MeasurementOutcome.Held
             }
-            else -> {
-                val applied = record.report(
-                    revision = revision,
-                    measuringContext = measuringContext,
-                    measurement = inPixels,
-                )
-                if (applied) MeasurementOutcome.Applied else MeasurementOutcome.Stale
+            else -> record.report(
+                revision = revision, measuringContext = measuringContext, measurement = measurement,
+                matchesFrame = matchesFrame,
+            )
+        }
+        if (node != null && latest.frame.pending && latest.shown == null) {
+            if (outcome == MeasurementOutcome.Confirmed) latest.unconfirmed.remove(element = id)
+            else latest.unconfirmed.add(element = id)
+        }
+        if (outcome == MeasurementOutcome.Confirmed && record != null) pendingCacheWrites.add(element = record)
+        return outcome
+    }
+
+    private data class Report(val id: Int, val measurement: HoleMeasurement?, val revision: Long)
+
+    private class SentMeasurements(
+        val frame: ScreenFrame.Sent,
+        val measuringContext: Long,
+        val components: Map<Int, DocumentNode.Component>,
+    ) {
+        val unconfirmed = components.values.filterNot { node -> node.measured }.mapTo(HashSet()) { node -> node.id }
+        var shown: Boolean? = null
+        val pendingShowDeclined: Boolean get() = frame.pending && shown == false
+    }
+}
+
+private fun DocumentNode.componentsById(): Map<Int, DocumentNode.Component> = buildMap {
+    val remaining = ArrayDeque<DocumentNode>()
+    remaining.addLast(element = this@componentsById)
+    while (remaining.isNotEmpty()) {
+        when (val node = remaining.removeLast()) {
+            is DocumentNode.Box -> remaining.addAll(elements = node.children)
+            is DocumentNode.Scroll -> remaining.addAll(elements = node.children)
+            is DocumentNode.Switcher -> node.variants.forEach { remaining.addAll(elements = it) }
+            is DocumentNode.Component -> {
+                put(key = node.id, value = node)
+                node.slots.values.forEach { remaining.addAll(elements = it.nodes) }
             }
+            is DocumentNode.Text -> Unit
         }
     }
+}
+
+private fun DocumentNode.Component.matches(measurement: HoleMeasurement, density: Density): Boolean = with(density) {
+    measurement.size.width == width.dp.roundToPx() && measurement.size.height == height.dp.roundToPx() &&
+        measurement.slots.size == slots.values.count { slot -> slot.space != null } &&
+        measurement.slots.all { (name, constraints) ->
+            slots[name]?.space?.matches(constraints = constraints, density = density) == true
+        }
+}
+
+private fun SlotSpace.matches(constraints: Constraints, density: Density): Boolean = with(density) {
+    minWidth.dp.roundToPx() == constraints.minWidth && minHeight.dp.roundToPx() == constraints.minHeight &&
+        (maxWidth?.dp?.roundToPx() ?: Constraints.Infinity) == constraints.maxWidth &&
+        (maxHeight?.dp?.roundToPx() ?: Constraints.Infinity) == constraints.maxHeight
 }

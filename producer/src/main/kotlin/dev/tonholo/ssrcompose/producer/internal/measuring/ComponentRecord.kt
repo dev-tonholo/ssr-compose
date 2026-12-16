@@ -11,13 +11,14 @@ import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
  */
 internal class ComponentRecord(val input: ComponentInput, private val hole: ComponentHole) {
     private var inputSince: Long? = null
+    private var confirmedMeasurement: HoleMeasurement? = null
 
-    /** Whether a report was applied for the input. */
+    /** Whether a report was accepted for the input. */
     var isMeasured: Boolean = false
         private set
 
-    /** Whether any report has ever been applied to this component's hole. */
-    val hasAnyReport: Boolean get() = hole.measurement != null
+    /** Whether this component's hole has a report. */
+    val hasAnyReport: Boolean get() = confirmedMeasurement != null || hole.measurement != null
 
     /** Whether a numbered frame shows the input. */
     val isNumbered: Boolean get() = inputSince != null
@@ -30,14 +31,33 @@ internal class ComponentRecord(val input: ComponentInput, private val hole: Comp
     /**
      * Lays the component out with [measurement], unless the input appeared after [revision] or [measuringContext] has
      * risen past the input's. A space for a slot the component does not give is not kept.
-     *
-     * @return whether the measurement was applied.
+     * An equal report is cached when the scene next renders, so it does not invalidate this layout.
      */
-    fun report(revision: Long, measuringContext: Long, measurement: HoleMeasurement): Boolean {
-        if (input.measuringContext != measuringContext || isStale(revision = revision)) return false
-        hole.measurement = measurement.copy(slots = measurement.slots.filterKeys { name -> name in input.slots })
+    fun report(
+        revision: Long,
+        measuringContext: Long,
+        measurement: HoleMeasurement,
+        matchesFrame: Boolean = false,
+    ): MeasurementOutcome {
+        if (input.measuringContext != measuringContext || isStale(revision = revision)) return MeasurementOutcome.Stale
+        val filtered = measurement.copy(slots = measurement.slots.filterKeys { name -> name in input.slots })
         isMeasured = true
-        return true
+        return when {
+            matchesFrame -> {
+                confirmedMeasurement = filtered
+                MeasurementOutcome.Confirmed
+            }
+            else -> {
+                confirmedMeasurement = null
+                hole.measurement = filtered
+                MeasurementOutcome.Applied
+            }
+        }
+    }
+
+    fun cacheConfirmedMeasurement() {
+        confirmedMeasurement?.let { measurement -> hole.measurement = measurement }
+        confirmedMeasurement = null
     }
 
     private fun isStale(revision: Long): Boolean = inputSince?.let { since -> revision < since } != false

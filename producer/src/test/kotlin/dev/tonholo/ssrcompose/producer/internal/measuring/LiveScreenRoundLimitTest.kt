@@ -120,17 +120,13 @@ class LiveScreenRoundLimitTest {
                 reportInitialSection(screen = screen, frame = awaitItem(), slots = space)
                 slotHeight += 1
                 var previous = awaitItem()
-                screen.measured(
-                    revision = previous.sent().revision,
-                    components = listOf(
-                        previous.reportOf(
-                            name = SECTION,
-                            width = SECTION_WIDTH_DP,
-                            height = BASE_HEIGHT_DP,
-                            slots = space,
-                        ),
+                reportSection(
+                    screen = screen,
+                    report = SectionReport(
+                        frame = previous, revision = previous.sent().revision, height = BASE_HEIGHT_DP, slots = space,
                     ),
                 )
+                screen.applied(revision = previous.sent().revision, shown = false)
                 previous = awaitItem()
 
                 // Act
@@ -165,6 +161,7 @@ class LiveScreenRoundLimitTest {
                         slots = space,
                     ),
                 )
+                screen.applied(revision = releasedPending.sent().revision, shown = false)
                 val settled = awaitItem()
 
                 // Assert

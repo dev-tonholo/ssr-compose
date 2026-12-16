@@ -142,9 +142,7 @@ private suspend fun ReceiveTurbine<ByteArray>.openAndMeasure(
     val first = assertIs<ProducerMessage.Screen>(value = message())
     client.send(frame = codec.encode(message = first.measurement()))
     client.acknowledge(screen = first)
-    val settled = assertIs<ProducerMessage.Screen>(value = message())
-    client.acknowledge(screen = settled)
-    return settled
+    return first
 }
 
 private fun ProducerMessage.Screen.firstTicker() =

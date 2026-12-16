@@ -179,6 +179,7 @@ class LiveScreenNestingTest {
                         siblingReport(frame = second, name = SECOND_SIBLING, height = SECOND_SIBLING_HEIGHT_DP),
                     ),
                 )
+                screen.applied(revision = second.sent().revision, shown = false)
                 val third = awaitItem()
 
                 // Assert

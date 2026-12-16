@@ -65,7 +65,7 @@ class HomeScreenV1Test {
                 client.send(frame = codec.encode(message = open))
                 val first = assertIs<ProducerMessage.Screen>(value = message())
                 client.send(frame = codec.encode(message = first.measurement()))
-                client.acknowledge(screen = first)
+                client.acknowledge(screen = first, shown = false)
                 val settled = assertIs<ProducerMessage.Screen>(value = message())
                 client.acknowledge(screen = settled)
                 startTick.send(Unit)

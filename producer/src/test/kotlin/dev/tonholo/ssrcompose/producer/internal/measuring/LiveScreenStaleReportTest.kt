@@ -171,6 +171,7 @@ class LiveScreenStaleReportTest {
 
                 // Act
                 screen.measured(revision = changed.sent().revision, components = listOf(report))
+                screen.applied(revision = changed.sent().revision, shown = false)
                 val settled = awaitItem()
 
                 // Assert
