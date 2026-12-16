@@ -9,6 +9,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
@@ -229,6 +230,49 @@ class SceneThreadTest {
             } finally {
                 release.countDown()
                 listOf(blockingCollector, watching).forEach { it.cancelAndJoin() }
+            }
+        }
+
+    @Test
+    fun `given a screen in first composition, when state changes before release, then it shows the new value`() =
+        withGuard {
+            // Arrange
+            val composed = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val state = mutableStateOf(FIRST_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            val notified = CompletableDeferred<Unit>()
+            val applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                if (state in changed) notified.complete(Unit)
+            }
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    scaledTextScene = liveScaledTextScene(),
+                    content = {
+                        ShownText(text = state.value)
+                        composed.complete(Unit)
+                        release.await()
+                    },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                composed.await()
+
+                // Act
+                state.value = SECOND_TEXT
+                notified.await()
+                release.countDown()
+                val actual = shown.first { it == listOf(SECOND_TEXT) }
+
+                // Assert
+                assertEquals(expected = listOf(SECOND_TEXT), actual = actual)
+            } finally {
+                applyHandle.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
             }
         }
 
