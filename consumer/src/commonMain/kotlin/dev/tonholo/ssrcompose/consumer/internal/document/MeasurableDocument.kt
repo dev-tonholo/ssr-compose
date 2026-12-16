@@ -33,7 +33,7 @@ internal fun Density.componentConstraintsOrNull(node: DocumentNode.Component): C
     )
 }
 
-private fun Density.canMeasure(node: DocumentNode): Boolean =
+internal fun Density.canMeasure(node: DocumentNode): Boolean =
     canHold(width = node.width, height = node.height) && when (node) {
         is DocumentNode.Scroll -> canLayOut(side = node.contentWidth) && canLayOut(side = node.contentHeight)
         is DocumentNode.Component -> canHoldComponent(node = node)
