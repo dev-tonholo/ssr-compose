@@ -56,6 +56,7 @@ dependencies {
 
     testImplementation(projects.coreTesting)
     testImplementation(libs.kotlin.metadata.jvm)
+    testImplementation(libs.open.sans.fonts) { isTransitive = false }
     testRuntimeOnly(libs.skiko.runtime.macos.arm64)
     testRuntimeOnly(libs.skiko.runtime.linux.x64)
     testRuntimeOnly(variantOf(libs.layoutlib.runtime) { classifier("mac-arm") })

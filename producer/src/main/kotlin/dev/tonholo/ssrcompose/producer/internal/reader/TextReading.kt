@@ -29,6 +29,7 @@ import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextColor
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextMark
+import dev.tonholo.ssrcompose.producer.internal.text.scaledTextMaxLines
 import kotlin.math.abs
 
 private const val TEXT_SEPARATOR = ""
@@ -69,6 +70,7 @@ internal fun SemanticsNode.readText(
         overrideColor = color?.invoke() ?: Color.Unspecified,
     )
     val overflow = mark.overflow.toOverflow()
+    val maxLines = config.getOrNull(scaledTextMaxLines)?.invoke() ?: mark.maxLines
     val semantics = readSemantics()
     return documentValue {
         DocumentNode.Text(
@@ -79,7 +81,7 @@ internal fun SemanticsNode.readText(
             height = placement.height,
             text = texts.joinToString(separator = TEXT_SEPARATOR) { it.text },
             style = style,
-            maxLines = mark.maxLines.takeUnless { it == Int.MAX_VALUE },
+            maxLines = maxLines.takeUnless { it == Int.MAX_VALUE },
             overflow = overflow,
             semantics = semantics,
         )

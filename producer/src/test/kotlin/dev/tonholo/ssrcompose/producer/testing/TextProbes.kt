@@ -40,16 +40,14 @@ internal fun bandSpec(): SceneSpec = SceneSpec(
 internal fun heightOf(spec: SceneSpec, sizeSp: Int): Int =
     heightOf(spec = spec, text = SAMPLE_TEXT, style = robotoStyle(sizeSp = sizeSp))
 
-/** The height in pixels of [text] in [style] drawn by `ScaledBasicText` in a scene made from [spec]. */
-internal fun heightOf(spec: SceneSpec, text: String, style: TextStyle): Int {
-    var height = 0
-    withRenderedScene(
-        spec = spec,
-        content = { ScaledBasicText(text = text, style = style, onTextLayout = { height = it.size.height }) },
-        read = {},
-    )
-    return height
-}
+/** The height in pixels of [text] in [style] measured by `ScaledBasicText` in a scene made from [spec]. */
+internal fun heightOf(spec: SceneSpec, text: String, style: TextStyle): Int = withRenderedScene(
+    spec = spec,
+    content = { ScaledBasicText(text = text, style = style) },
+    read = { scene ->
+        scene.read { roots -> roots.single().textNode().layoutInfo.coordinates.size.height }
+    },
+)
 
 /** The height in pixels of the sample text drawn by `ScaledBasicText` in a scene with no producer screen. */
 internal fun bareHeightOf(spec: SceneSpec, sizeSp: Int): Int {

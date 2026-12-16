@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -27,6 +28,7 @@ import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.withoutIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // R20 example 1's viewport, 411.4 by 843.4 dp, is 2057 by 4217 whole pixels at density 5.
 private const val DENSITY = 5f
@@ -53,9 +55,9 @@ class ExampleOneReaderTest {
     @Test
     fun `given R20 example 1 as foundation code, when read, then it gives example 1's nodes without the click`() {
         // Arrange
-        var cardText = IntSize.Zero
-        var footerText = IntSize.Zero
         val spec = SceneSpec(widthPx = VIEWPORT_WIDTH_PX, heightPx = VIEWPORT_HEIGHT_PX, density = Density(DENSITY))
+        var cardTextSizePx = IntSize.Zero
+        var footerSizePx = IntSize.Zero
 
         // Act
         val actual = documentOf(spec = spec) {
@@ -70,28 +72,42 @@ class ExampleOneReaderTest {
                 ) {
                     ScaledBasicText(
                         text = CARD_TEXT,
+                        modifier = Modifier.onGloballyPositioned { coordinates -> cardTextSizePx = coordinates.size },
                         style = robotoStyle(sizeSp = CARD_TEXT_SIZE_SP, weight = FontWeight.Medium)
                             .copy(color = Color.White),
-                        onTextLayout = { cardText = it.size },
                     )
                 }
                 Spacer(Modifier.height(SCREEN_PADDING_DP.dp))
                 ScaledBasicText(
                     text = FOOTER_TEXT,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coordinates -> footerSizePx = coordinates.size },
                     style = robotoStyle(sizeSp = FOOTER_TEXT_SIZE_SP).copy(color = FOOTER_COLOR),
                     maxLines = FOOTER_MAX_LINES,
                     overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { footerText = it.size },
                 )
             }
         }.root.withoutIds()
 
         // Assert
-        assertEquals(expected = expectedExampleOne(cardText = cardText, footerText = footerText), actual = actual)
+        assertTrue(actual = cardTextSizePx.width > 0 && cardTextSizePx.height > 0)
+        assertTrue(actual = footerSizePx.height > 0)
+        assertEquals(
+            expected = expectedExampleOne(
+                cardTextWidth = cardTextSizePx.width / DENSITY,
+                cardTextHeight = cardTextSizePx.height / DENSITY,
+                footerHeight = footerSizePx.height / DENSITY,
+            ),
+            actual = actual,
+        )
     }
 
-    private fun expectedExampleOne(cardText: IntSize, footerText: IntSize): DocumentNode.Box {
+    private fun expectedExampleOne(
+        cardTextWidth: Float,
+        cardTextHeight: Float,
+        footerHeight: Float,
+    ): DocumentNode.Box {
         val radius = CARD_CORNER_DP.toFloat()
         val padding = SCREEN_PADDING_DP.toFloat()
         val card = DocumentNode.Box(
@@ -114,8 +130,8 @@ class ExampleOneReaderTest {
                     id = 0,
                     x = padding,
                     y = padding,
-                    width = cardText.width / DENSITY,
-                    height = cardText.height / DENSITY,
+                    width = cardTextWidth,
+                    height = cardTextHeight,
                     text = CARD_TEXT,
                     style = TextStyleSpec(
                         size = CARD_TEXT_SIZE_SP.toFloat(),
@@ -130,7 +146,7 @@ class ExampleOneReaderTest {
             x = padding,
             y = FOOTER_Y_DP,
             width = CARD_WIDTH_DP,
-            height = footerText.height / DENSITY,
+            height = footerHeight,
             text = FOOTER_TEXT,
             style = TextStyleSpec(
                 size = FOOTER_TEXT_SIZE_SP.toFloat(),
