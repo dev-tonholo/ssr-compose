@@ -32,7 +32,7 @@ private const val TWO_LINES = 2
  * @throws IllegalArgumentException when [minLines] is less than 1.
  */
 @InternalSsrComposeApi
-fun TextEngine.minLinesHeightPx(request: TextRequest, minLines: Int): Int {
+public fun TextEngine.minLinesHeightPx(request: TextRequest, minLines: Int): Int {
     require(value = minLines >= 1) { "minLines must be 1 or more, not $minLines" }
     val oneLineHeightPx = measureReference(request = request, text = REFERENCE_CHARACTERS, maxLines = 1)
     val twoLinesHeightPx = measureReference(request = request, text = TWO_REFERENCE_LINES, maxLines = TWO_LINES)

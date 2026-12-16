@@ -8,4 +8,4 @@ import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
  * one line.
  */
 @InternalSsrComposeApi
-data class TextIntrinsics(val minWidthPx: Int, val maxWidthPx: Int)
+public data class TextIntrinsics(public val minWidthPx: Int, public val maxWidthPx: Int)

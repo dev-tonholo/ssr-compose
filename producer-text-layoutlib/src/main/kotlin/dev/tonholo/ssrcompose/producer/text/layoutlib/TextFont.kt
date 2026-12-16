@@ -4,4 +4,4 @@ import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 
 /** A font loaded by [TextEngine.loadFont]. */
 @InternalSsrComposeApi
-interface TextFont
+public interface TextFont

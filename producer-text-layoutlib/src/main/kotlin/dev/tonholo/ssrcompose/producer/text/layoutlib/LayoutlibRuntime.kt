@@ -10,6 +10,9 @@ import java.util.Properties
 internal const val LAYOUTLIB_HOME_PROPERTY = "ssrcompose.layoutlib.home"
 internal const val BUILD_PROPERTIES = "build.prop"
 internal const val DATA_FOLDER = "data"
+private const val USER_HOME_PROPERTY = "user.home"
+private const val CACHE_FOLDER = ".ssr-compose"
+private const val LAYOUTLIB_FOLDER = "layoutlib"
 private const val LIBRARIES_FOLDER = "lib64"
 private const val VERSION_RESOURCE = "layoutlib.properties"
 private const val VERSION_PROPERTY = "version"
@@ -18,12 +21,25 @@ private const val MAC_LIBRARY_SUFFIX = "dylib"
 private const val LINUX_LIBRARY_SUFFIX = "so"
 
 /**
+ * Returns the layoutlib runtime cache folder, using `ssrcompose.layoutlib.home` when set or
+ * `~/.ssr-compose/layoutlib` under `user.home`.
+ *
+ * @throws IllegalStateException when neither `ssrcompose.layoutlib.home` nor `user.home` is set.
+ */
+@InternalSsrComposeApi
+public fun defaultLayoutlibHome(property: (String) -> String? = System::getProperty): Path {
+    property(LAYOUTLIB_HOME_PROPERTY)?.let { return Path.of(it) }
+    val userHome = checkNotNull(value = property(USER_HOME_PROPERTY)) { "Missing $USER_HOME_PROPERTY" }
+    return Path.of(userHome, CACHE_FOLDER, LAYOUTLIB_FOLDER)
+}
+
+/**
  * Starts the classpath's layoutlib runtime, unpacking it under [home] when it is packaged in a jar.
  *
  * @throws IllegalStateException when the runtime cannot be found, unpacked or started.
  */
 @InternalSsrComposeApi
-fun startLayoutlibTextEngine(home: Path): TextEngine {
+public fun startLayoutlibTextEngine(home: Path): TextEngine {
     val runtime = findLayoutlibRuntime(home = home, classLoader = LayoutlibBridge::class.java.classLoader)
     return LayoutlibTextEngine(runtimeRoot = runtime)
 }
