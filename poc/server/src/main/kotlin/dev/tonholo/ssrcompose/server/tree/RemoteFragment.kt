@@ -21,13 +21,13 @@ private val serverProfile = RcProfile(
         RcProfiles.PROFILE_ANDROIDX,
         RcPlatformServices.None,
     ) { _, profile, _ -> RemoteComposeWriter(profile) },
-    experimental = true,
+    isExperimental = true,
 )
 
 private fun buildDocument(widthPx: Int, heightPx: Int, content: RcScope.() -> Unit): ByteArray =
     createRcBuffer(
         serverProfile,
-        true,
+        RcHeaderTag.compress(true),
         RcHeaderTag.docWidth(widthPx),
         RcHeaderTag.docHeight(heightPx),
         content = content,
