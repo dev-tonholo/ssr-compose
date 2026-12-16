@@ -56,6 +56,9 @@ private fun NodeReader.readDocument(roots: List<SemanticsNode>, holes: List<Hole
     holes.refuseTooManyComponents()
     val root = roots.singleOrNull() ?: refuse(reason = NotSendableReason.SeveralWindows)
     val rootBox = readRoot(root = root)
+    if (holes.any { call -> call.markedHole != null }) {
+        refuse(reason = NotSendableReason.ComponentIntrinsicSize)
+    }
     return ScreenRead.Document(document = ScreenDocument(root = rootBox), components = components)
 }
 
@@ -92,6 +95,7 @@ private class NodeReader(
         level: Int,
         inUnspacedSlot: Boolean,
     ): List<DocumentNode> {
+        if (!node.layoutInfo.isPlaced) return emptyList()
         val modifiers = node.inspectedModifiers()
         node.refuseUnsupported(modifiers = modifiers)
         modifiers.refuseGraphicsLayers()
@@ -132,7 +136,6 @@ private class NodeReader(
         inUnspacedSlot: Boolean,
     ): DocumentNode.Component {
         val info = config[ComponentHoleKey]
-        if (info.hole.intrinsicsAsked) refuse(reason = NotSendableReason.ComponentIntrinsicSize)
         val constraints = info.hole.constraints ?: Constraints()
         val reportedSlots = info.hole.measurement?.slots.orEmpty()
         val slotContents = readSlots(reportedSlots = reportedSlots, level = level, inUnspacedSlot = inUnspacedSlot)
