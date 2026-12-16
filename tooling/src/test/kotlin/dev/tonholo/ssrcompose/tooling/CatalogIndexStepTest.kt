@@ -162,7 +162,7 @@ class CatalogIndexStepTest {
     private fun saveCatalog(folder: File) {
         val files = CatalogBundleWriter.write(catalog = CATALOG)
         folder.resolve(MANIFEST).writeBytes(array = files.manifest)
-        files.parts.forEach { (name, bytes) -> folder.resolve(name).writeBytes(array = bytes) }
+        files.parts.forEach { [name, bytes] -> folder.resolve(name).writeBytes(array = bytes) }
     }
 
     private companion object {

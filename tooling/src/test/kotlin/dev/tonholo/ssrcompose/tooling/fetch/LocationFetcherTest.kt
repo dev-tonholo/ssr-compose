@@ -127,7 +127,7 @@ class LocationFetcherTest {
 
         // Assert
         assertEquals(expected = locations.map { StepException::class }, actual = failures.map { it?.let { it::class } })
-        locations.zip(failures).forEach { (location, failure) ->
+        locations.zip(failures).forEach { [location, failure] ->
             assertContains(charSequence = failure?.message.orEmpty(), other = SUBJECT)
             assertContains(charSequence = failure?.message.orEmpty(), other = location)
         }
