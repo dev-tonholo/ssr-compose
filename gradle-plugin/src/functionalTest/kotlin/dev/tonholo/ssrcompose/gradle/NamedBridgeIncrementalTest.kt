@@ -118,14 +118,14 @@ class NamedBridgeIncrementalTest {
 
     private fun compiledFixture(sources: Map<String, String>): NamedBridgeFixture {
         val fixture = NamedBridgeFixture(directory = incrementalDir)
-        sources.forEach { (path, text) -> fixture.writeSource(relativePath = path, text = text) }
+        sources.forEach { [path, text] -> fixture.writeSource(relativePath = path, text = text) }
         fixture.compile()
         untouchedClassTime = fixture.classTime(relativePath = PLAIN_CLASS)
         return fixture
     }
 
     private fun NamedBridgeFixture.applyAndCompile(sources: Map<String, String>): String {
-        sources.forEach { (path, text) -> writeSource(relativePath = path, text = text) }
+        sources.forEach { [path, text] -> writeSource(relativePath = path, text = text) }
         return compile().output
     }
 
@@ -140,7 +140,7 @@ class NamedBridgeIncrementalTest {
 
     private fun assertMatchesCleanBuild(fixture: NamedBridgeFixture, sources: Map<String, String>) {
         val clean = NamedBridgeFixture(directory = cleanDir)
-        sources.forEach { (path, text) -> clean.writeSource(relativePath = path, text = text) }
+        sources.forEach { [path, text] -> clean.writeSource(relativePath = path, text = text) }
         clean.compile()
         assertEquals(expected = clean.classFiles(), actual = fixture.classFiles())
     }
