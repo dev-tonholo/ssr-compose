@@ -5,19 +5,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.internal.session.ACCEPTED
-import dev.tonholo.ssrcompose.consumer.internal.session.APP
-import dev.tonholo.ssrcompose.consumer.internal.session.CATALOG_VERSION
 import dev.tonholo.ssrcompose.consumer.internal.session.FakeConnection
 import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.hasText
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
-import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
+import dev.tonholo.ssrcompose.consumer.testing.renderUntil
+import dev.tonholo.ssrcompose.consumer.testing.runSsrScreen
+import dev.tonholo.ssrcompose.consumer.testing.awaitText
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
@@ -26,14 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val FIRST_REVISION = 1L
 private const val SECOND_REVISION = 2L
@@ -47,8 +38,6 @@ private const val NEW_TEXT = "New screen"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
 private const val DIFFERENT_HEIGHT_DP = 41f
-private val FRAME_INTERVAL = 16.milliseconds
-private val SCREEN_TIMEOUT = 5.seconds
 
 class ConfirmedShowUiTest {
     @Test
@@ -69,13 +58,8 @@ class ConfirmedShowUiTest {
         // Act
         var shownBeforeReportLeft = false
         var shownAfterReportLeft = false
-        runScene(connection = connection, bindings = bindings) { scene ->
-            withTimeout(timeout = SCREEN_TIMEOUT) {
-                while (!measurementReachedConnection.isCompleted) {
-                    scene.render().close()
-                    delay(duration = FRAME_INTERVAL)
-                }
-            }
+        runSsrScreen(connection = connection, bindings = bindings) { scene ->
+            assertTrue(actual = scene.renderUntil { measurementReachedConnection.isCompleted })
             scene.render().close()
             shownBeforeReportLeft = scene.hasText(text = CARD_TEXT)
             reportGate.complete(value = Unit)
@@ -111,7 +95,7 @@ class ConfirmedShowUiTest {
         // Act
         var oldStillShown = false
         var newShown = false
-        runScene(connection = connection, bindings = bindings) { scene ->
+        runSsrScreen(connection = connection, bindings = bindings) { scene ->
             assertTrue(actual = scene.awaitText(text = OLD_TEXT))
             scene.awaitApplied(connection = connection, revision = FIRST_REVISION)
             connection.deliver(
@@ -208,53 +192,11 @@ class ConfirmedShowUiTest {
         }
     }
 
-    private fun runScene(
-        connection: FakeConnection,
-        bindings: ComponentBindings,
-        block: suspend (ImageComposeScene) -> Unit,
-    ) {
-        runBlocking(context = Dispatchers.Main.immediate) {
-            withDesktopScene(context = coroutineContext) { scene ->
-                scene.setContent {
-                    SsrScreen(
-                        screen = SCREEN,
-                        bindings = bindings,
-                        catalogVersion = CATALOG_VERSION,
-                        connection = { connection },
-                        app = APP,
-                    )
-                }
-                block(scene)
-            }
-        }
-    }
-
-    private suspend fun ImageComposeScene.awaitText(text: String) =
-        withTimeoutOrNull(timeout = SCREEN_TIMEOUT) {
-            while (!hasText(text = text)) {
-                render().close()
-                delay(duration = FRAME_INTERVAL)
-            }
-            true
-        } ?: false
-
     private suspend fun ImageComposeScene.awaitApplied(connection: FakeConnection, revision: Long) {
-        withTimeoutOrNull(timeout = SCREEN_TIMEOUT) {
-            while (
-                connection.messagesAfterIntroduction()
-                    .filterIsInstance<ConsumerMessage.ScreenApplied>()
-                    .none { it.revision == revision }
-            ) {
-                render().close()
-                delay(duration = FRAME_INTERVAL)
-            }
+        renderUntil {
+            connection.messagesAfterIntroduction()
+                .filterIsInstance<ConsumerMessage.ScreenApplied>()
+                .any { applied -> applied.revision == revision }
         }
     }
-
-    private fun ImageComposeScene.hasText(text: String): Boolean =
-        semanticsOwners.any { owner -> owner.rootSemanticsNode.containsText(text = text) }
-
-    private fun SemanticsNode.containsText(text: String): Boolean =
-        config.getOrNull(key = SemanticsProperties.Text).orEmpty().any { it.text == text } ||
-            children.any { child -> child.containsText(text = text) }
 }

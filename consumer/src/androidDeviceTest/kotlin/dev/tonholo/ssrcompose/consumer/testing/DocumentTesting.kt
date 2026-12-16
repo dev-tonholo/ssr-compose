@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -12,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
@@ -30,7 +33,13 @@ fun DrawnTestDocument(document: ScreenDocument, bindings: ComponentBindings = Co
     val problems = remember { PlacedProblems() }
     val components = remember(bindings, fonts) { AppComponents(bindings = bindings, fonts = fonts) }
     val tree = rememberMeasuredTree(components = components, problems = problems, sizes = sizes)
-    DrawnDocument(document = document, fonts = fonts) { node ->
+    val density = LocalDensity.current
+    val reconciled = remember(document, density) {
+        DocumentReconciler.reconcile(held = null, received = document, density = density.density)
+    }
+    val scrollIndexes = remember { ScrollIndexes() }
+    scrollIndexes.update(indexes = reconciled.applied.scrollIndexes)
+    DrawnDocument(document = document, fonts = fonts, scrollIndexes = scrollIndexes) { node ->
         tree.Component(node = node)
     }
 }
