@@ -41,6 +41,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "EMPTY_CATALOG", "false")
     }
 
     buildFeatures.buildConfig = true
@@ -60,6 +61,11 @@ android {
     productFlavors {
         create("current") { dimension = "catalog" }
         create("catalogV1") { dimension = "catalog" }
+        create("emptyCatalog") {
+            dimension = "catalog"
+            applicationIdSuffix = ".emptycatalog"
+            buildConfigField("boolean", "EMPTY_CATALOG", "true")
+        }
     }
 }
 
