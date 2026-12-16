@@ -48,6 +48,7 @@ import dev.tonholo.ssrcompose.producer.testing.TEST_DENSITY
 import dev.tonholo.ssrcompose.producer.testing.TWO_LINES_TEXT
 import dev.tonholo.ssrcompose.producer.testing.firstText
 import dev.tonholo.ssrcompose.producer.testing.heightOfBasicText
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
@@ -300,6 +301,7 @@ class LiveScreenTest {
             val blockedScreen = LiveScreen(
                 window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 content = { ShownText(text = FIRST_TEXT) },
                 setup = liveSetup(),
@@ -310,6 +312,7 @@ class LiveScreenTest {
             val watchedScreen = LiveScreen(
                 window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 content = { ShownText(text = text) },
                 setup = liveSetup(),
@@ -347,7 +350,8 @@ class LiveScreenTest {
                 val disposedScreen = LiveScreen(
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
-                    scaledTextScene = liveScaledTextScene(),
+                    textLayout = fakeServerTextLayout(),
+                scaledTextScene = liveScaledTextScene(),
                     content = { ShownText(text = FIRST_TEXT) },
                     setup = liveSetup(),
                     dispatcher = dispatcher,
@@ -356,7 +360,8 @@ class LiveScreenTest {
                 val keptScreen = LiveScreen(
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
-                    scaledTextScene = liveScaledTextScene(),
+                    textLayout = fakeServerTextLayout(),
+                scaledTextScene = liveScaledTextScene(),
                     content = { ShownText(text = text) },
                     setup = liveSetup(),
                     dispatcher = dispatcher,
@@ -390,6 +395,7 @@ class LiveScreenTest {
             val screen = LiveScreen(
                 window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 content = { error(COMPOSITION_ERROR) },
                 setup = liveSetup(),
@@ -439,6 +445,7 @@ class LiveScreenTest {
             val screen = LiveScreen(
                 window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 content = { ShownText(text = text) },
                 setup = liveSetup(),
@@ -527,6 +534,7 @@ class LiveScreenTest {
     ) = LiveScreen(
         window = unboundedWindow(),
         catalogVersion = SESSION_CATALOG,
+        textLayout = fakeServerTextLayout(),
         scaledTextScene = scaledTextScene,
         content = content,
         setup = setup,

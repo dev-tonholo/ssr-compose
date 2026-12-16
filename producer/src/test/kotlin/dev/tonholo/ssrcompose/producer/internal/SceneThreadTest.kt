@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownText
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.shown
@@ -78,6 +79,7 @@ class SceneThreadTest {
                 LiveScreen(
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
                     scaledTextScene = liveScaledTextScene(),
                     content = {
                         RecordingScreen(text = texts[index].value, threads = threads, done = effectsDone[index])
@@ -123,6 +125,7 @@ class SceneThreadTest {
                 LiveScreen(
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
                     scaledTextScene = liveScaledTextScene(),
                     content = {
                         ShownText(text = FIRST_TEXT)
@@ -255,6 +258,7 @@ class SceneThreadTest {
         LiveScreen(
             window = unboundedWindow(),
             catalogVersion = SESSION_CATALOG,
+            textLayout = fakeServerTextLayout(),
             scaledTextScene = liveScaledTextScene(),
             content = {
                 ShownText(text = state.value)
@@ -273,6 +277,7 @@ class SceneThreadTest {
                 catalogVersion = SESSION_CATALOG,
                 content = { ShownText(text = state.value) },
                 setup = liveSetup(),
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
             )
                 .frames()

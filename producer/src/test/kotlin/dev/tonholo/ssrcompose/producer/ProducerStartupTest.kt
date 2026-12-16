@@ -2,6 +2,11 @@ package dev.tonholo.ssrcompose.producer
 
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextFont
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextIntrinsics
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextMeasurement
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -24,10 +29,10 @@ class ProducerStartupTest {
 
         // Act
         val first = assertFailsWith<AssertionError> {
-            Producer(checkSkiko = {}, startTextEngine = runtime::engine) {}
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
         }
         val repeated = assertFailsWith<AssertionError> {
-            Producer(checkSkiko = {}, startTextEngine = runtime::engine) {}
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
         }
 
         // Assert
@@ -48,10 +53,10 @@ class ProducerStartupTest {
 
         // Act
         val first = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, startTextEngine = runtime::engine) {}
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
         }
         val repeated = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, startTextEngine = runtime::engine) {}
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
         }
 
         // Assert
@@ -69,7 +74,7 @@ class ProducerStartupTest {
 
         // Act
         val failure = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, startTextEngine = runtime::engine) {}
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
         }
 
         // Assert
@@ -137,6 +142,35 @@ class ProducerStartupTest {
 
         // Assert
         assertTrue(actual = configured)
+    }
+
+    @Test
+    fun `given a failing bundled font load, when creating two producers, then both throw the same IllegalStateException without retrying`() {
+        // Arrange
+        var loadAttempts = 0
+        val engine = object : TextEngine {
+            override fun loadFont(bytes: ByteArray): TextFont {
+                loadAttempts++
+                throw IllegalArgumentException("Bad font")
+            }
+
+            override fun measure(request: TextRequest): TextMeasurement = error(message = "Unexpected measure")
+
+            override fun intrinsics(request: TextRequest): TextIntrinsics = error(message = "Unexpected intrinsics")
+        }
+        val runtime = TextEngineRuntime(start = { engine })
+
+        // Act
+        val first = assertFailsWith<IllegalStateException> {
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+        }
+        val repeated = assertFailsWith<IllegalStateException> {
+            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+        }
+
+        // Assert
+        assertSame(expected = first, actual = repeated)
+        assertEquals(expected = 1, actual = loadAttempts)
     }
 }
 

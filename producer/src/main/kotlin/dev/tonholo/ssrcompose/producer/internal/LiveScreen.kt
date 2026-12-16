@@ -20,6 +20,7 @@ import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -66,6 +67,7 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
 internal class LiveScreen(
     private val content: @Composable () -> Unit,
     private val setup: SceneSetup,
+    private val textLayout: ServerTextLayout,
     private val scaledTextScene: () -> ScaledTextScene,
     private val catalogVersion: CatalogVersion,
     private val dispatcher: CoroutineDispatcher = sceneDispatcher,
@@ -146,6 +148,7 @@ internal class LiveScreen(
             setup = setup,
             coroutineContext = dispatcher + failEffects,
             frameTime = frameTime,
+            textLayout = textLayout,
             readScaledTextScene = scaledTextScene,
             onInvalidated = wake,
         ).use { scene ->

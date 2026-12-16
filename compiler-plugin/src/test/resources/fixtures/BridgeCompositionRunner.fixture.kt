@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import app.bridge.v1.Greeting as FirstGreeting
 import app.bridge.v2.Greeting as SecondGreeting
 import app.bridge.v4.Banner
+import app.fixture.FixtureTextEngine
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.core.handshake.FontScalePoint
@@ -17,7 +18,9 @@ import dev.tonholo.ssrcompose.producer.internal.hole.HoleCall
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
+import dev.tonholo.ssrcompose.producer.internal.text.EngineFonts
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import kotlinx.coroutines.Dispatchers
 
 private const val SCENE_WIDTH_PX = 400
@@ -33,6 +36,7 @@ private fun openScene(content: @Composable () -> Unit): ScreenScene = ScreenScen
         layoutDirection = LayoutDirection.Ltr,
     ),
     coroutineContext = Dispatchers.Unconfined,
+    textLayout = ServerTextLayout(engine = FixtureTextEngine, fonts = EngineFonts.empty()),
     readScaledTextScene = {
         ScaledTextScene(
             curve = FontScaleCurve(

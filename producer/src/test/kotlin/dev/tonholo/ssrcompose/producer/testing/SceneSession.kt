@@ -10,6 +10,8 @@ import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.scene.withSceneLock
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
+import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 
@@ -23,6 +25,8 @@ internal data class SceneSpec(
     val layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     val fontScaleCurve: () -> FontScaleCurve = { linearCurve(scale = density.fontScale) },
     val fontScale: () -> Float = { density.fontScale },
+    val locale: Locale = Locale.US,
+    val textLayout: ServerTextLayout = testServerTextLayout(),
     val dispatcher: CoroutineContext = Dispatchers.Unconfined,
     val onInvalidated: () -> Unit = {},
 )
@@ -35,7 +39,10 @@ internal fun openTestScene(spec: SceneSpec, content: @Composable () -> Unit): Sc
         layoutDirection = spec.layoutDirection,
     ),
     coroutineContext = spec.dispatcher,
-    readScaledTextScene = { ScaledTextScene(curve = spec.fontScaleCurve(), fontScale = spec.fontScale()) },
+    textLayout = spec.textLayout,
+    readScaledTextScene = {
+        ScaledTextScene(curve = spec.fontScaleCurve(), fontScale = spec.fontScale(), locale = spec.locale)
+    },
     onInvalidated = spec.onInvalidated,
 ).apply { setContent(content = content) }
 

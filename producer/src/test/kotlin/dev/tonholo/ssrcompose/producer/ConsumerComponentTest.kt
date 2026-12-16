@@ -24,6 +24,7 @@ import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.documentOf
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
@@ -290,6 +291,7 @@ class ConsumerComponentTest {
             val screen = LiveScreen(
                 window = unboundedWindow(),
                 catalogVersion = FIRST_CATALOG_VERSION,
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 content = {
                     CompositionLocalProvider(LocalConsumer provides consumer) {

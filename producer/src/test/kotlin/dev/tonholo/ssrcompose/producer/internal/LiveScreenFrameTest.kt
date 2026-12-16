@@ -11,6 +11,7 @@ import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownFrame
 import dev.tonholo.ssrcompose.producer.testing.ShownText
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.shown
@@ -158,6 +159,7 @@ class LiveScreenFrameTest {
         catalogVersion = SESSION_CATALOG,
         content = content,
         setup = liveSetup(),
+        textLayout = fakeServerTextLayout(),
         scaledTextScene = liveScaledTextScene(),
         dispatcher = StandardTestDispatcher(scheduler = testScheduler),
         notifier = SnapshotNotifier(dispatcher = StandardTestDispatcher(scheduler = testScheduler)),

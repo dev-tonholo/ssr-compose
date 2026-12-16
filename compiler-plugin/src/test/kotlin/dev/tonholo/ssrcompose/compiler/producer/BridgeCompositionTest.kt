@@ -17,7 +17,7 @@ class BridgeCompositionTest {
     @BeforeTest
     fun compileRunner() {
         compiled = CompileTestSupport().compile(
-            fixtureName = RUNNER_FIXTURE,
+            fixtures = listOf(RUNNER_FIXTURE, TEXT_ENGINE_FIXTURE),
             options = producerOptions(
                 catalog(catalog = TestCatalogs.first, bridgePackage = FIRST_PACKAGE),
                 catalog(catalog = TestCatalogs.second, bridgePackage = SECOND_PACKAGE),
@@ -121,6 +121,7 @@ class BridgeCompositionTest {
 
     private companion object {
         const val RUNNER_FIXTURE = "BridgeCompositionRunner"
+        const val TEXT_ENGINE_FIXTURE = "FixtureTextEngine"
         const val RUNNER_CLASS = "app.caller.BridgeCompositionRunner"
         const val PRODUCER_CLASS = "dev.tonholo.ssrcompose.producer.ConsumerComponentKt"
         const val FIRST_PACKAGE = "app.bridge.v1"

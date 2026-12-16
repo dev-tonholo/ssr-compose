@@ -1,5 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.runtime
 
+import dev.tonholo.ssrcompose.producer.internal.text.EngineFonts
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
 import dev.tonholo.ssrcompose.producer.text.layoutlib.defaultLayoutlibHome
 import dev.tonholo.ssrcompose.producer.text.layoutlib.startLayoutlibTextEngine
@@ -16,11 +18,15 @@ internal class TextEngineRuntime(
 ) {
     private val result by lazy { startEngine() }
 
-    fun engine(): TextEngine = result.getOrThrow()
+    fun engine(): TextEngine = result.getOrThrow().engine
 
-    private fun startEngine(): Result<TextEngine> = try {
+    fun textLayout(): ServerTextLayout = result.getOrThrow().textLayout
+
+    private fun startEngine(): Result<StartedRuntime> = try {
         checkJavaVersion()
-        Result.success(value = start())
+        val engine = start()
+        val textLayout = ServerTextLayout(engine = engine, fonts = EngineFonts.bundledRoboto(engine = engine))
+        Result.success(value = StartedRuntime(engine = engine, textLayout = textLayout))
     } catch (failure: IllegalStateException) {
         Result.failure(exception = failure)
     } catch (failure: IllegalArgumentException) {
@@ -44,6 +50,8 @@ internal class TextEngineRuntime(
         }
     }
 
-    private fun startupFailure(cause: Throwable): Result<TextEngine> =
+    private fun startupFailure(cause: Throwable): Result<StartedRuntime> =
         Result.failure(exception = IllegalStateException("Could not start the layoutlib text engine", cause))
+
+    private data class StartedRuntime(val engine: TextEngine, val textLayout: ServerTextLayout)
 }
