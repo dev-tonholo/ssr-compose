@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
 import dev.tonholo.ssrcompose.producer.testing.ManualDispatcher
 import dev.tonholo.ssrcompose.producer.testing.component
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.runUntilIdle
@@ -43,6 +44,7 @@ class LiveScreenReportThreadTest {
                 window = unboundedWindow(),
                 content = { HoleLayout(catalogVersion = CATALOG, name = CARD, hole = hole) },
                 setup = liveSetup(),
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 catalogVersion = CATALOG,
                 dispatcher = sceneThread,

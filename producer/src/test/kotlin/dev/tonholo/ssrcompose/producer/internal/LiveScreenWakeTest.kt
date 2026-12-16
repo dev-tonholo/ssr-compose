@@ -29,6 +29,7 @@ import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.afterCollectingGarbage
 import dev.tonholo.ssrcompose.producer.testing.describedBySemanticsNode
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
@@ -432,6 +433,7 @@ class LiveScreenWakeTest {
                 catalogVersion = SESSION_CATALOG,
                 content = content,
                 setup = liveSetup(),
+                textLayout = fakeServerTextLayout(),
                 scaledTextScene = liveScaledTextScene(),
                 dispatcher = dispatcher,
                 notifier = notifier,

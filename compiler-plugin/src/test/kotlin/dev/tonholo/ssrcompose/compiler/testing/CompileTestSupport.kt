@@ -44,6 +44,7 @@ internal class CompileTestSupport(
         fixtures: List<String>,
         options: List<Pair<String, String>> = emptyList(),
         classpath: List<File> = emptyList(),
+        friendPaths: List<File> = emptyList(),
         fileNames: Map<String, String> = emptyMap(),
     ): JvmCompilationResult =
         compileSources(
@@ -52,6 +53,7 @@ internal class CompileTestSupport(
             },
             options = options,
             classpath = classpath,
+            friendPaths = friendPaths,
         )
 
     /**
@@ -65,9 +67,11 @@ internal class CompileTestSupport(
         composeOptions: List<Pair<String, String>> = emptyList(),
         friendPaths: List<File> = emptyList(),
         moduleName: String? = null,
+        fixtures: List<String> = emptyList(),
     ): JvmCompilationResult =
         compileSources(
-            sources = listOf(SourceFile.kotlin(name = fileName, contents = source)),
+            sources = listOf(SourceFile.kotlin(name = fileName, contents = source)) +
+                fixtures.map { fixtureName -> sourceFile(fixtureName = fixtureName, fileName = fixtureName) },
             options = options,
             classpath = classpath,
             friendPaths = friendPaths,

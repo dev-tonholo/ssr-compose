@@ -37,6 +37,7 @@ internal fun TestScope.testLiveScreen(
 ): LiveScreen = LiveScreen(
     content = content,
     setup = setup,
+    textLayout = testServerTextLayout(),
     scaledTextScene = scaledTextScene,
     catalogVersion = SESSION_CATALOG,
     dispatcher = StandardTestDispatcher(scheduler = testScheduler),

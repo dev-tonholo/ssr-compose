@@ -24,6 +24,7 @@ import dev.tonholo.ssrcompose.producer.testing.FIRST_MEASURING_CONTEXT
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.noReports
+import dev.tonholo.ssrcompose.producer.testing.testServerTextLayout
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +80,7 @@ internal fun liveSessions(screen: @Composable (seed: Int) -> Unit): MemorySessio
             catalogVersion = SESSION_CATALOG,
             content = { screen(seed) },
             setup = memoryScreenSetup,
+            textLayout = testServerTextLayout(),
             scaledTextScene = liveScaledTextScene(),
             frameTime = {
                 frameTimesRead.incrementAndGet()

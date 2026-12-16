@@ -12,7 +12,7 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
-import dev.tonholo.ssrcompose.producer.testing.FakeTextEngine
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -134,7 +134,7 @@ class ProducerRegistrationTest {
             val codec = MessageCodec.json()
             val (server, client) = InMemoryConnection.pair()
             val testEnvironment = ProducerEnvironment(
-                textLayout = FakeTextEngine,
+                textLayout = fakeServerTextLayout(),
                 sessionContext = StandardTestDispatcher(scheduler = testScheduler),
             )
             val configuredProducer = Producer {

@@ -7,7 +7,7 @@ import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
 import dev.tonholo.ssrcompose.producer.internal.session.ProducerSession
-import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,25 +42,25 @@ public interface Producer {
  */
 public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
     skikoRuntime.check()
-    return createProducer(textEngine = textEngineRuntime.engine(), configure = configure)
+    return createProducer(textLayout = textEngineRuntime.textLayout(), configure = configure)
 }
 
 /** Creates a producer with injected runtime startup checks. */
 internal fun Producer(
     checkSkiko: () -> Unit,
-    startTextEngine: () -> TextEngine = textEngineRuntime::engine,
+    textLayout: () -> ServerTextLayout = textEngineRuntime::textLayout,
     configure: ProducerBuilder.() -> Unit,
 ): Producer {
     skikoRuntime.check(load = checkSkiko)
-    return createProducer(textEngine = startTextEngine(), configure = configure)
+    return createProducer(textLayout = textLayout(), configure = configure)
 }
 
-private fun createProducer(textEngine: TextEngine, configure: ProducerBuilder.() -> Unit): Producer {
+private fun createProducer(textLayout: ServerTextLayout, configure: ProducerBuilder.() -> Unit): Producer {
     val builder = ProducerBuilder().apply(configure)
     return DefaultProducer(
         registration = builder.build(),
         limits = builder.limits,
-        environment = ProducerEnvironment(textLayout = textEngine),
+        environment = ProducerEnvironment(textLayout = textLayout),
     )
 }
 

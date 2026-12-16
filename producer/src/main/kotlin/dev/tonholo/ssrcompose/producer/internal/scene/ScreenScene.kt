@@ -14,7 +14,9 @@ import dev.tonholo.ssrcompose.producer.internal.compat.SceneHost
 import dev.tonholo.ssrcompose.producer.internal.compat.openSceneHost
 import dev.tonholo.ssrcompose.producer.internal.font.robotoFontResolver
 import dev.tonholo.ssrcompose.producer.internal.text.LocalScaledTextScene
+import dev.tonholo.ssrcompose.producer.internal.text.LocalServerTextLayout
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -31,6 +33,7 @@ internal class ScreenScene(
     setup: SceneSetup,
     coroutineContext: CoroutineContext,
     private val frameTime: FrameTimeSource = FrameTimeSource.Monotonic,
+    private val textLayout: ServerTextLayout,
     private val readScaledTextScene: () -> ScaledTextScene,
     onInvalidated: () -> Unit = {},
 ) : AutoCloseable {
@@ -50,6 +53,7 @@ internal class ScreenScene(
                 CompositionLocalProvider(
                     LocalFontFamilyResolver provides fontResolver,
                     LocalScaledTextScene provides readScaledTextScene(),
+                    LocalServerTextLayout provides textLayout,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) { content() }
                 }
