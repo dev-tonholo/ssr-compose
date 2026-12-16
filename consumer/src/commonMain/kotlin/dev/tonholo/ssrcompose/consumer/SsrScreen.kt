@@ -35,6 +35,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
@@ -189,13 +190,16 @@ private fun ShownScreen(
         problems = problems,
         sizes = rendering.shownSizes,
     )
+    val component: @Composable (DocumentNode.Component) -> Unit = remember(tree) {
+        { node -> tree.Component(node = node) }
+    }
     DrawnDocument(
         document = shown.document,
         fonts = rendering.components.fonts,
         modifier = modifier
             .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)
             .completingOnDraw(drawn = firstDraw),
-        component = { node -> tree.Component(node = node) },
+        component = component,
     )
 }
 
