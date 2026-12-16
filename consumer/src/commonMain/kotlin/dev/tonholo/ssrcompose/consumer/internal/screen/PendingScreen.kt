@@ -32,7 +32,7 @@ internal fun PendingScreen(
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
 ) {
-    if (!rememberIsMeasurable(document = pending.document)) {
+    if (!rememberIsMeasurable(applied = pending.applied)) {
         UnreadableReportEffect(revision = pending.revision, report = rendering.reports.onUnreadable)
         return
     }
@@ -41,7 +41,7 @@ internal fun PendingScreen(
     PendingReportsEffect(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
     val problems = rememberPlacedProblems(
         revision = pending.revision,
-        document = pending.document,
+        applied = pending.applied,
         onMismatch = rendering.reports.onMismatch,
     )
     val latestOwners = rememberUpdatedState(newValue = owners)
@@ -82,9 +82,18 @@ private fun PendingReportsEffect(
     val density = LocalDensity.current
     val report = rememberUpdatedState(newValue = rendering.reports.onReport)
     val handled = rememberUpdatedState(newValue = rendering.reports.onHandled)
-    val collector = remember(pending, owners, sizes, density, rendering.shownSizes, rendering.stateLed) {
+    val collector = remember(
+        pending,
+        owners,
+        sizes,
+        density,
+        rendering.shownSizes,
+        rendering.stateLed,
+        rendering.unsettled,
+    ) {
         MeasureCollector(
-            document = pending.document,
+            applied = pending.applied,
+            changes = pending.changes,
             density = density,
             sources = MeasureSources(
                 shown = rendering.shownSizes,
@@ -92,6 +101,7 @@ private fun PendingReportsEffect(
                 stateLed = rendering.stateLed,
             ),
             send = { components -> report.value(pending.revision, components) },
+            unsettled = rendering.unsettled,
         )
     }
     LaunchedEffect(collector) {

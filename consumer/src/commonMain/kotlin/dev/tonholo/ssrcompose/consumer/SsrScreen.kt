@@ -19,6 +19,7 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
+import dev.tonholo.ssrcompose.consumer.internal.measure.UnsettledComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
@@ -35,7 +36,6 @@ import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Measurement
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import kotlinx.coroutines.CompletableDeferred
@@ -121,6 +121,7 @@ internal class ScreenRendering(
     val reports: ScreenReports,
     val shownSizes: MeasuredSizes,
     val stateLed: StateLedMeasurementState?,
+    val unsettled: UnsettledComponents,
 )
 
 /** Hosts the live screen and the off-screen measuring tree. */
@@ -133,10 +134,18 @@ internal fun ScreenContent(
     modifier: Modifier = Modifier,
     unavailable: @Composable () -> Unit = {},
 ) {
+    val density = LocalDensity.current
     val stateLed = reports.stateLed.takeIf { LocalStateLedMeasurements.current }
     val sizes = rememberMeasuredSizes(stateLed = stateLed)
-    val rendering = remember(components, reports, sizes, stateLed) {
-        ScreenRendering(components = components, reports = reports, shownSizes = sizes, stateLed = stateLed)
+    val unsettled = remember(sizes, density) { UnsettledComponents() }
+    val rendering = remember(components, reports, sizes, stateLed, unsettled) {
+        ScreenRendering(
+            components = components,
+            reports = reports,
+            shownSizes = sizes,
+            stateLed = stateLed,
+            unsettled = unsettled,
+        )
     }
     Box(modifier = modifier) {
         unavailable()
@@ -166,10 +175,11 @@ private fun ShownScreen(
         sources = sources,
         enabled = !hasPending,
         onReport = rendering.reports.onReport,
+        unsettled = rendering.unsettled,
     )
     val problems = rememberPlacedProblems(
         revision = shown.revision,
-        document = shown.document,
+        applied = shown.applied,
         onMismatch = rendering.reports.onMismatch,
     )
     val tree = rememberMeasuredTree(
@@ -188,17 +198,11 @@ private fun ShownScreen(
 }
 
 @Composable
-private fun rememberIsMeasurable(applied: AppliedDocument): Boolean {
+internal fun rememberIsMeasurable(applied: AppliedDocument): Boolean {
     val density = LocalDensity.current
     val checked = applied.measurable
     if (checked.density == density.density) return checked.isMeasurable
     return remember(applied, density) { applied.document.isMeasurableAt(density = density) }
-}
-
-@Composable
-internal fun rememberIsMeasurable(document: ScreenDocument): Boolean {
-    val density = LocalDensity.current
-    return remember(document, density) { document.isMeasurableAt(density = density) }
 }
 
 @Composable

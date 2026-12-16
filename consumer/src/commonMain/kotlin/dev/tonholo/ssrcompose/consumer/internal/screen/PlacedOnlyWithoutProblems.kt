@@ -11,6 +11,6 @@ internal fun Modifier.placedOnlyWithoutProblems(
 ): Modifier = this then Modifier.layout { measurable, constraints ->
     val placeable = measurable.measure(constraints = constraints)
     layout(width = placeable.width, height = placeable.height) {
-        if (problems.firstComponent(document = applied.document) == null) placeable.place(x = 0, y = 0)
+        if (problems.firstComponent(applied = applied) == null) placeable.place(x = 0, y = 0)
     }
 }

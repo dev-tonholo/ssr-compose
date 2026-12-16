@@ -22,7 +22,7 @@ internal class MeasureSources(
 
     fun shownMeasuredIds(): Set<Int> = shown.measuredIds
 
-    fun pendingReplayIds(): Set<Int> = shown.measuredIds + pending?.sizes?.measuredIds.orEmpty()
+    fun pendingMeasuredIds(): Set<Int> = pending?.sizes?.measuredIds.orEmpty()
 
     suspend fun awaitChange(shownChanges: ReceiveChannel<Unit>) = select<Unit> {
         shownChanges.onReceive {}
