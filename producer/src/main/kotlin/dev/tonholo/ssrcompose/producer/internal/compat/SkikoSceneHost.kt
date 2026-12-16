@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
+import dev.tonholo.ssrcompose.producer.internal.scene.StaleReadTracker
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -41,6 +42,7 @@ internal class SkikoSceneHost(
     setup: SceneSetup,
     coroutineContext: CoroutineContext,
     onInvalidated: () -> Unit,
+    private val staleReadTracker: StaleReadTracker = StaleReadTracker.shared,
 ) : SceneHost {
     private val sceneSize = IntSize(width = setup.widthPx, height = setup.heightPx)
 
@@ -102,12 +104,18 @@ internal class SkikoSceneHost(
     )
 
     override fun setContent(content: @Composable () -> Unit) {
-        scene.setContent(content = content)
+        staleReadTracker.trackStep {
+            scene.setContent(content = content)
+        }
     }
 
     override fun renderFrame(nanoTime: Long) {
-        frameRecomposer.performFrame(frameTimeNanos = nanoTime)
-        scene.measureAndLayout()
+        staleReadTracker.trackStep {
+            frameRecomposer.performFrame(frameTimeNanos = nanoTime)
+        }
+        staleReadTracker.trackLayoutStep {
+            scene.measureAndLayout()
+        }
         settleStateWrittenWhileLayingOut()
         redrawRequestedSinceFrame = false
         semanticsChangedSinceFrame = false
@@ -125,7 +133,9 @@ internal class SkikoSceneHost(
 
     private fun settleStateWrittenWhileLayingOut() {
         Snapshot.sendApplyNotifications()
-        scene.measureAndLayout()
+        staleReadTracker.trackLayoutStep {
+            scene.measureAndLayout()
+        }
         Snapshot.notifyObjectsInitialized()
     }
 
