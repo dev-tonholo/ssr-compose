@@ -11,7 +11,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +60,7 @@ internal fun SemanticsNode.readText(
         !isOnCurve(mark = mark, curve = fontScaleCurve, sceneDensity = density) ->
             refuse(reason = NotSendableReason.UnscaledText)
         !mark.softWrap || mark.style.hasUnsentDrawing() -> refuse(reason = NotSendableReason.UnsupportedTextStyle)
+        mark.style.hasUnsentParagraphStyle() -> refuse(reason = NotSendableReason.UnsupportedTextStyle)
     }
     val color = config.getOrNull(scaledTextColor)
     val style = mark.style.toSpec(
@@ -124,6 +129,12 @@ private fun TextStyle.refuseUnavailableFace() {
 
 private fun TextOverflow.toOverflow(): DocumentNode.Text.Overflow =
     SENT_OVERFLOWS[this] ?: refuse(reason = NotSendableReason.UnsupportedTextStyle)
+
+private fun TextStyle.hasUnsentParagraphStyle(): Boolean =
+    textDirection != TextDirection.Unspecified ||
+        (lineHeightStyle != null && lineHeightStyle != LineHeightStyle.Default) ||
+        (lineBreak != LineBreak.Unspecified && lineBreak != LineBreak.Simple) ||
+        (hyphens != Hyphens.Unspecified && hyphens != Hyphens.None)
 
 private fun TextStyle.hasUnsentDrawing(): Boolean = listOf(
     letterSpacing != TextUnit.Unspecified,
