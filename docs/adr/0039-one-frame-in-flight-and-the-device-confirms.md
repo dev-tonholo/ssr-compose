@@ -52,6 +52,6 @@ Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/
 - Bad: a device that never acknowledges gets no further update. A dead connection is found by the later connection feature, not here.
 - Bad: a development build of either side from before this change stops after its first `Screen`.
 - Amends ADR 0031: its consequence "an update that changes an app component waits one round trip before it is shown" now holds only when a size or a slot space differs from what the document gives. A report whose measurements all equal what the producer laid out with is not a round. The rest of ADR 0031 stays.
-- Not run: the confirm rule, `shown = true` and the producer's check of it. P62 acknowledged every pending frame with `shown = false`.
+- Not run on a device: the confirm rule, `shown = true` and the producer's check of it. P62 acknowledged every pending frame with `shown = false`. Both sides of the confirm rule are built and verified in unit, desktop UI, and contract tests.
 - Not run: a window above 1.
 - Follow-up: the slices for [#344](https://github.com/dev-tonholo/ssr-compose/issues/344) and [#346](https://github.com/dev-tonholo/ssr-compose/issues/346) build it. spec.md gets success criteria for update rate and memory, which is the owner's text.

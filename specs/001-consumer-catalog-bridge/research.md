@@ -3607,7 +3607,7 @@ Read from the code at a5764073, and matched by P62's baseline runs:
 - It ran the window: one unacknowledged frame, the consumer taking the next frame only after the one before was handled, and `ScreenApplied` on the wire.
 - It sent the shown acknowledgement at the start of the frame after the first draw of that revision. Rule 13 is worded to match.
 - It had safety timeouts of 30 seconds on the app and 60 on the server. None fired in any run. The rule has no timeout.
-- It did not run the confirm rule. Every pending frame was acknowledged with `shown = false`, so rule 3f, the producer's check of `shown = true`, and invariants 3 to 7 below are not run.
+- It did not run the confirm rule. Every pending frame was acknowledged with `shown = false`, so P62 did not exercise rule 3f or the producer's check of `shown = true` (both sides were later built and verified in unit, desktop UI, and contract tests, not yet run on a device).
 - It did not run a window above 1.
 
 #### Invariants

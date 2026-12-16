@@ -81,7 +81,7 @@ An action ID is a short text the producer assigns. It is unique inside a session
 
 ## Rules
 
-Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). As of 2026-12-11 the code follows rules 13 and 14: the consumer takes one `Screen` at a time and sends `ScreenApplied` for each, and the producer keeps one `Screen` in flight and renders only when it may send. Rule 3f and the first sentence of rule 3b are not built yet. Until the work for [#346](https://github.com/dev-tonholo/ssr-compose/issues/346) merges, the consumer never shows a `pending` document.
+Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). As of 2026-12-16 the code follows rules 3b, 3f, 13 and 14: the consumer handles one `Screen` at a time, confirms and shows matching pending documents after their reports leave, and sends `ScreenApplied(revision, shown)`, while the producer keeps one `Screen` in flight, renders only when it may send, and settles confirmed revisions without a second `Screen`. The confirm rule has not been run on a physical device yet.
 
 1. `Introduce` is the first message, and only the first frame may carry it. Anything else before acceptance gets `Refused`, kind "introduction not valid".
 2. No `Screen` is sent before `Accepted`.
