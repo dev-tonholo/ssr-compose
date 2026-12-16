@@ -13,7 +13,7 @@ class InMemoryConnectionTest {
     @Test
     fun `given a pair, when one end closes outside a coroutine, then both incoming flows complete`() {
         // Arrange
-        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+        [val consumerEnd, val producerEnd] = InMemoryConnection.pair()
 
         // Act
         consumerEnd.close()
@@ -28,7 +28,7 @@ class InMemoryConnectionTest {
     @Test
     fun `given a pair, when the first end sends frames, then the second end receives them in order`() = runTest {
         // Arrange
-        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+        [val consumerEnd, val producerEnd] = InMemoryConnection.pair()
 
         // Act
         consumerEnd.send(frame = firstFrame)
@@ -47,7 +47,7 @@ class InMemoryConnectionTest {
     @Test
     fun `given a pair, when the second end sends frames, then the first end receives them in order`() = runTest {
         // Arrange
-        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+        [val consumerEnd, val producerEnd] = InMemoryConnection.pair()
 
         // Act
         producerEnd.send(frame = firstFrame)
@@ -64,7 +64,7 @@ class InMemoryConnectionTest {
     @Test
     fun `given a pair, when one end is closed, then the other end's incoming flow completes`() = runTest {
         // Arrange
-        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+        [val consumerEnd, val producerEnd] = InMemoryConnection.pair()
 
         // Act
         producerEnd.incoming.test {
@@ -78,7 +78,7 @@ class InMemoryConnectionTest {
     @Test
     fun `given a pair, when the second end is closed, then the first end's incoming flow completes`() = runTest {
         // Arrange
-        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+        [val consumerEnd, val producerEnd] = InMemoryConnection.pair()
 
         // Act
         consumerEnd.incoming.test {
@@ -92,7 +92,7 @@ class InMemoryConnectionTest {
     @Test
     fun `given frames sent before closing, when the end is closed, then the other end still receives them`() = runTest {
         // Arrange
-        val (consumerEnd, producerEnd) = InMemoryConnection.pair()
+        [val consumerEnd, val producerEnd] = InMemoryConnection.pair()
         consumerEnd.send(frame = firstFrame)
 
         // Act
