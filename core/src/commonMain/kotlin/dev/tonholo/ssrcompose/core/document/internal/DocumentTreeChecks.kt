@@ -23,7 +23,7 @@ private fun nodesOf(root: DocumentNode): List<DocumentNode> {
     while (pending.isNotEmpty()) {
         val node = pending.removeLast()
         found += node
-        pending.addAll(elements = node.childNodes)
+        node.forEachChild { child -> pending.addLast(element = child) }
     }
     return found
 }
@@ -35,11 +35,12 @@ private val DocumentNode.click: Click?
         is DocumentNode.Scroll, is DocumentNode.Switcher, is DocumentNode.Component -> null
     }
 
-private val DocumentNode.childNodes: List<DocumentNode>
-    get() = when (this) {
-        is DocumentNode.Box -> children
-        is DocumentNode.Text -> emptyList()
-        is DocumentNode.Scroll -> children
-        is DocumentNode.Switcher -> variants.flatten()
-        is DocumentNode.Component -> slots.values.flatMap { slot -> slot.nodes }
+internal inline fun DocumentNode.forEachChild(action: (DocumentNode) -> Unit) {
+    when (this) {
+        is DocumentNode.Box -> children.forEach(action)
+        is DocumentNode.Scroll -> children.forEach(action)
+        is DocumentNode.Switcher -> variants.forEach { variant -> variant.forEach(action) }
+        is DocumentNode.Component -> slots.values.forEach { slot -> slot.nodes.forEach(action) }
+        is DocumentNode.Text -> Unit
     }
+}
