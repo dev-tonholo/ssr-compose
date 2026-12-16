@@ -1,9 +1,6 @@
 package dev.tonholo.ssrcompose.consumer
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composer
-import androidx.compose.runtime.CompositionTracer
-import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
@@ -16,6 +13,7 @@ import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
+import dev.tonholo.ssrcompose.consumer.testing.withTraceCount
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -41,7 +39,6 @@ private const val CONSUMER_TRACE = "dev.tonholo.ssrcompose.consumer."
 private const val DOCUMENT_TRACE = "dev.tonholo.ssrcompose.consumer.internal.document."
 private const val SHOWN_SCREEN_TRACE = "dev.tonholo.ssrcompose.consumer.ShownScreen "
 
-@OptIn(InternalComposeTracingApi::class)
 class ShownRecompositionCountTest {
     @Test
     fun `given component rows, when one row changes, then recomposition count does not grow with row count`() =
@@ -139,39 +136,6 @@ private fun rowComponents() = AppComponents(
         }
     },
 )
-
-private class TraceCount {
-    var value = 0
-        private set
-
-    fun increment() {
-        value += 1
-    }
-
-    fun reset() {
-        value = 0
-    }
-}
-
-@OptIn(InternalComposeTracingApi::class)
-private fun <T> withTraceCount(matches: (String) -> Boolean, block: (TraceCount) -> T): T {
-    val count = TraceCount()
-    val tracer = object : CompositionTracer {
-        override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
-            if (matches(info)) count.increment()
-        }
-
-        override fun traceEventEnd() = Unit
-
-        override fun isTraceInProgress(): Boolean = true
-    }
-    Composer.setTracer(tracer = tracer)
-    try {
-        return block(count)
-    } finally {
-        Composer.setTracer(tracer = null)
-    }
-}
 
 private fun componentRows(rows: Int, updatedRow: Int? = null) = documentOf(
     *Array<DocumentNode>(rows) { row ->
