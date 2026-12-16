@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastMap
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.SlotContent
 
@@ -58,13 +60,13 @@ internal fun slotContentBoxPolicy(
 ): MeasurePolicy = object : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         onMeasured(constraints)
-        val placeables = measurables.map { measurable -> measurable.measure(constraints = constraints) }
+        val placeables = measurables.fastMap { measurable -> measurable.measure(constraints = constraints) }
         val width = content?.let { constraints.constrainWidth(width = it.width.dp.roundToPx()) }
             ?: constraints.minWidth
         val height = content?.let { constraints.constrainHeight(height = it.height.dp.roundToPx()) }
             ?: constraints.minHeight
         return layout(width = width, height = height) {
-            placeables.forEach { placeable -> placeable.place(x = 0, y = 0) }
+            placeables.fastForEach { placeable -> placeable.place(x = 0, y = 0) }
         }
     }
 

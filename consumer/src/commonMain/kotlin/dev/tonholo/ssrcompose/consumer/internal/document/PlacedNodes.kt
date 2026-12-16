@@ -12,6 +12,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.fastMap
+import androidx.compose.ui.util.fastMapIndexed
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
 /**
@@ -29,7 +33,7 @@ internal fun PlacedNodes(
     content: @Composable (node: DocumentNode) -> Unit,
 ) {
     Layout(
-        content = { nodes.forEach { node -> key(node.id) { content(node) } } },
+        content = { nodes.fastForEach { node -> key(node.id) { content(node) } } },
         modifier = modifier,
     ) { measurables, constraints ->
         measurePlacedNodes(
@@ -50,12 +54,14 @@ internal fun MeasureScope.measurePlacedNodes(
     width: Float,
     height: Float,
 ): MeasureResult {
-    val placeables = measurables.zip(other = nodes) { measurable, node ->
+    val placeables = measurables.fastMapIndexed { index, measurable ->
+        val node = nodes[index]
         measurable.measure(constraints = fixedConstraints(width = node.width, height = node.height))
     }
     val size = constraints.constrain(size = IntSize(width = width.dp.roundToPx(), height = height.dp.roundToPx()))
     return layout(width = size.width, height = size.height) {
-        placeables.zip(other = nodes) { placeable, node ->
+        placeables.fastForEachIndexed { index, placeable ->
+            val node = nodes[index]
             placeable.place(x = node.x.dp.roundToPx(), y = node.y.dp.roundToPx())
         }
     }
@@ -68,9 +74,9 @@ internal fun MeasureScope.measurePlacedNodes(
 @Composable
 internal fun NodeBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier) { measurables, constraints ->
-        val placeables = measurables.map { measurable -> measurable.measure(constraints = constraints) }
+        val placeables = measurables.fastMap { measurable -> measurable.measure(constraints = constraints) }
         layout(width = constraints.minWidth, height = constraints.minHeight) {
-            placeables.forEach { placeable -> placeable.place(x = 0, y = 0) }
+            placeables.fastForEach { placeable -> placeable.place(x = 0, y = 0) }
         }
     }
 }
