@@ -14,6 +14,9 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastMap
+import androidx.compose.ui.util.fastMaxOfOrNull
 import dev.tonholo.ssrcompose.consumer.internal.document.componentConstraintsOrNull
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
@@ -49,37 +52,39 @@ internal fun measuredComponentPolicy(node: DocumentNode.Component, sizes: Measur
     object : MeasurePolicy {
         override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
             val componentConstraints = componentConstraintsOrNull(node = node) ?: Constraints()
-            val placeables = measurables.map { measurable -> measurable.measure(constraints = componentConstraints) }
+            val placeables = measurables.fastMap { measurable ->
+                measurable.measure(constraints = componentConstraints)
+            }
             val measuredSize = componentConstraints.constrain(
                 size = IntSize(
-                    width = placeables.maxOfOrNull { placeable -> placeable.width } ?: 0,
-                    height = placeables.maxOfOrNull { placeable -> placeable.height } ?: 0,
+                    width = placeables.fastMaxOfOrNull { placeable -> placeable.width } ?: 0,
+                    height = placeables.fastMaxOfOrNull { placeable -> placeable.height } ?: 0,
                 ),
             )
             sizes?.componentMeasured(node = node, size = measuredSize, density = density)
             val layoutSize = constraints.constrain(size = measuredSize)
             return layout(width = layoutSize.width, height = layoutSize.height) {
-                placeables.forEach { placeable -> placeable.place(x = 0, y = 0) }
+                placeables.fastForEach { placeable -> placeable.place(x = 0, y = 0) }
             }
         }
 
         override fun IntrinsicMeasureScope.minIntrinsicWidth(
             measurables: List<IntrinsicMeasurable>,
             height: Int,
-        ): Int = measurables.maxOfOrNull { measurable -> measurable.minIntrinsicWidth(height = height) } ?: 0
+        ): Int = measurables.fastMaxOfOrNull { measurable -> measurable.minIntrinsicWidth(height = height) } ?: 0
 
         override fun IntrinsicMeasureScope.maxIntrinsicWidth(
             measurables: List<IntrinsicMeasurable>,
             height: Int,
-        ): Int = measurables.maxOfOrNull { measurable -> measurable.maxIntrinsicWidth(height = height) } ?: 0
+        ): Int = measurables.fastMaxOfOrNull { measurable -> measurable.maxIntrinsicWidth(height = height) } ?: 0
 
         override fun IntrinsicMeasureScope.minIntrinsicHeight(
             measurables: List<IntrinsicMeasurable>,
             width: Int,
-        ): Int = measurables.maxOfOrNull { measurable -> measurable.minIntrinsicHeight(width = width) } ?: 0
+        ): Int = measurables.fastMaxOfOrNull { measurable -> measurable.minIntrinsicHeight(width = width) } ?: 0
 
         override fun IntrinsicMeasureScope.maxIntrinsicHeight(
             measurables: List<IntrinsicMeasurable>,
             width: Int,
-        ): Int = measurables.maxOfOrNull { measurable -> measurable.maxIntrinsicHeight(width = width) } ?: 0
+        ): Int = measurables.fastMaxOfOrNull { measurable -> measurable.maxIntrinsicHeight(width = width) } ?: 0
     }
