@@ -28,6 +28,7 @@ private const val ROWS_COMPONENTS = 1_001
 private const val ROWS_NODES = 2_003
 private const val NODES_COMPONENTS = 100
 private const val NODES_NODES = 5_052
+private const val ROWS_PANEL_TEXTS = 146
 private const val TICK_VALUE = 1_234L
 private val SETTLE_TIMEOUT = 60.seconds
 private val TEST_TICK_PERIOD = 100.milliseconds
@@ -60,6 +61,23 @@ class ProbeScreensTest {
         assertEquals(expected = NODES_COMPONENTS, actual = settled.componentCount())
         assertEquals(expected = NODES_NODES, actual = settled.nodeCount())
     }
+
+    @Test
+    fun `given the rows panel screen, when it settles, then it holds the field, popup and placement components`() =
+        runTest {
+            // Arrange
+            val screen = ProbeScreen(shape = ProbeShape.RowsPanel, period = null)
+
+            // Act
+            val settled = settle(screen = screen)
+
+            // Assert
+            assertEquals(
+                expected = listOf("FocusField", "PopupButton", "FocusField", "PlacementProbe"),
+                actual = settled.components().map { it.name },
+            )
+            assertEquals(expected = ROWS_PANEL_TEXTS, actual = settled.textCount())
+        }
 
     @Test
     fun `given a screen with no ticks, when it settles, then it never waits for a tick`() = runTest {
@@ -147,6 +165,8 @@ private suspend fun ReceiveTurbine<ByteArray>.openAndMeasure(
 
 private fun ProducerMessage.Screen.firstTicker() =
     assertIs<DataValue.WholeNumber>(value = components().first { it.name == "Ticker" }.values["count"]).value
+
+private fun ProducerMessage.Screen.textCount() = descendants().count { it is DocumentNode.Text }
 
 private fun ProducerMessage.Screen.componentCount() = components().size
 

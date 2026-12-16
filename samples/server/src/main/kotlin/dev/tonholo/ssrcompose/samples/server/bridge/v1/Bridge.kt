@@ -32,3 +32,36 @@ internal fun Ticker(count: Long) {
         values = mapOf("count" to DataValue.WholeNumber(value = count)),
     )
 }
+
+/** Places the app's text field, which takes focus. */
+@OptIn(InternalSsrComposeApi::class)
+@Composable
+internal fun FocusField(label: String) {
+    ConsumerComponent(
+        catalogVersion = catalog,
+        name = "FocusField",
+        values = mapOf("label" to DataValue.Text(value = label)),
+    )
+}
+
+/** Places the app's button that opens a popup of choices. */
+@OptIn(InternalSsrComposeApi::class)
+@Composable
+internal fun PopupButton(label: String) {
+    ConsumerComponent(
+        catalogVersion = catalog,
+        name = "PopupButton",
+        values = mapOf("label" to DataValue.Text(value = label)),
+    )
+}
+
+/** Places the app's probe that logs each time it is placed. */
+@OptIn(InternalSsrComposeApi::class)
+@Composable
+internal fun PlacementProbe(label: String) {
+    ConsumerComponent(
+        catalogVersion = catalog,
+        name = "PlacementProbe",
+        values = mapOf("label" to DataValue.Text(value = label)),
+    )
+}
