@@ -241,5 +241,12 @@ private fun DocumentNode.Component.withSlotWidth(width: Int) = copy(
 )
 
 private fun FakeScreen.show(document: ScreenDocument, revision: Long) {
-    documents.replace(next = shownFrame(revision = revision, document = document))
+    documents.replace(
+        next = shownFrame(
+            revision = revision,
+            document = document,
+            held = documents.held,
+            density = density.value.density,
+        ),
+    )
 }

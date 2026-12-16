@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.selects.select
 
 /** The shown sizes and, during a pending revision, the off-screen sizes and their ownership. */
@@ -19,9 +20,12 @@ internal class MeasureSources(
     /** The pixel size and the tree that holds its slot spaces. */
     class MeasuredNode(val size: IntSize, val source: MeasuredSizes, val slotReference: DocumentNode.Component)
 
-    fun replayIds(): Set<Int> = shown.measuredIds + pending?.sizes?.measuredIds.orEmpty()
+    fun shownMeasuredIds(): Set<Int> = shown.measuredIds
 
-    suspend fun awaitChange() = select<Unit> {
+    fun pendingReplayIds(): Set<Int> = shown.measuredIds + pending?.sizes?.measuredIds.orEmpty()
+
+    suspend fun awaitChange(shownChanges: ReceiveChannel<Unit>) = select<Unit> {
+        shownChanges.onReceive {}
         shown.changes.onReceive {}
         pending?.let { it.sizes.changes.onReceive {} }
     }

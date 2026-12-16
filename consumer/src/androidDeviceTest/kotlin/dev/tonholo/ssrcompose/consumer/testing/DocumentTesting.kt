@@ -16,27 +16,17 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
-import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentCollector
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlin.math.roundToInt
 import kotlin.test.assertNotNull
 
-private const val DRAWN_REVISION = 0L
-
 /** Draws [document] with the bundled fonts, and draws its app components with [bindings] as `SsrScreen` does. */
 @Composable
 fun DrawnTestDocument(document: ScreenDocument, bindings: ComponentBindings = ComponentBindings {}) {
     val fonts = rememberBundledFonts()
     val sizes = remember { MeasuredSizes() }
-    rememberDocumentCollector(
-        revision = DRAWN_REVISION,
-        document = document,
-        sizes = sizes,
-        enabled = false,
-        onReport = { _, _ -> },
-    )
     val problems = remember { PlacedProblems() }
     val components = remember(bindings, fonts) { AppComponents(bindings = bindings, fonts = fonts) }
     val tree = rememberMeasuredTree(components = components, problems = problems, sizes = sizes)

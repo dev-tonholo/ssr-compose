@@ -25,6 +25,7 @@ import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.composeOnce
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import kotlin.test.Test
@@ -40,6 +41,9 @@ private const val PENDING_REVISION = 4L
 private const val SHOWN_REVISION = 3L
 private const val DENSITY = 3f
 private const val COLLECTOR_DENSITY = 2f
+private const val UPDATED_DENSITY = 4f
+private const val UPDATED_WIDTH_DP = 40f
+private const val UPDATED_HEIGHT_DP = 20f
 private const val TOO_LONG_DP = 100_000f
 private const val SLOT_SIDE_DP = 100f
 private const val TOP_ID = 2
@@ -188,17 +192,21 @@ class MeasuringDocumentTest {
             val recomposing = launch(context = clock) { recomposer.runRecomposeAndApplyChanges() }
             val composition = Composition(applier = NoopApplier(), parent = recomposer)
             val node = componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false)
-            val document = documentOf(node)
+            val shown = shownFrame(
+                revision = PENDING_REVISION,
+                document = documentOf(node),
+                density = COLLECTOR_DENSITY,
+            )
             val reports = mutableListOf<Pair<Long, List<Measurement>>>()
             val sizes = MeasuredSizes()
+            val sources = MeasureSources(shown = sizes)
             try {
                 composition.setContent {
                     InHeadlessUi {
                         CompositionLocalProvider(LocalDensity provides Density(density = COLLECTOR_DENSITY)) {
-                            rememberDocumentCollector(
-                                revision = PENDING_REVISION,
-                                document = document,
-                                sizes = sizes,
+                            rememberShownCollector(
+                                shown = shown,
+                                sources = sources,
                                 enabled = true,
                                 onReport = { revision, components -> reports += revision to components },
                             )
@@ -238,19 +246,23 @@ class MeasuringDocumentTest {
             val recomposing = launch(context = clock) { recomposer.runRecomposeAndApplyChanges() }
             val composition = Composition(applier = NoopApplier(), parent = recomposer)
             val node = componentNode(id = TOP_ID, name = TOP_COMPONENT).copy(measured = false)
-            val document = documentOf(node)
+            val shown = shownFrame(
+                revision = SHOWN_REVISION,
+                document = documentOf(node),
+                density = COLLECTOR_DENSITY,
+            )
             val reports = mutableListOf<Pair<Long, List<Measurement>>>()
             val sizes = MeasuredSizes()
+            val sources = MeasureSources(shown = sizes)
             var enabled by mutableStateOf(true)
             var collector: MeasureCollector? = null
             try {
                 composition.setContent {
                     InHeadlessUi {
                         CompositionLocalProvider(LocalDensity provides Density(density = COLLECTOR_DENSITY)) {
-                            collector = rememberDocumentCollector(
-                                revision = SHOWN_REVISION,
-                                document = document,
-                                sizes = sizes,
+                            collector = rememberShownCollector(
+                                shown = shown,
+                                sources = sources,
                                 enabled = enabled,
                                 onReport = { revision, components -> reports += revision to components },
                             )
@@ -285,4 +297,71 @@ class MeasuringDocumentTest {
                 recomposing.cancel()
             }
         }
+
+    @Test
+    fun `given an unchanged shown document, when LocalDensity changes, then sizes are sent again`() = runTest {
+        // Arrange
+        val clock = BroadcastFrameClock()
+        val recomposer = Recomposer(effectCoroutineContext = coroutineContext + clock)
+        val recomposing = launch(context = clock) { recomposer.runRecomposeAndApplyChanges() }
+        val composition = Composition(applier = NoopApplier(), parent = recomposer)
+        val node = componentNode(id = TOP_ID, name = TOP_COMPONENT)
+            .copy(width = MEASURED_WIDTH_DP, height = MEASURED_HEIGHT_DP, measured = true)
+        val previous = shownFrame(
+            revision = SHOWN_REVISION - 1,
+            document = documentOf(node),
+            density = COLLECTOR_DENSITY,
+        )
+        val shown = shownFrame(
+            revision = SHOWN_REVISION,
+            document = previous.document,
+            held = previous.applied,
+            density = COLLECTOR_DENSITY,
+        )
+        val reports = mutableListOf<Pair<Long, List<Measurement>>>()
+        val sizes = MeasuredSizes()
+        val sources = MeasureSources(shown = sizes)
+        var density by mutableStateOf(COLLECTOR_DENSITY)
+        try {
+            composition.setContent {
+                InHeadlessUi {
+                    CompositionLocalProvider(LocalDensity provides Density(density = density)) {
+                        rememberShownCollector(
+                            shown = shown,
+                            sources = sources,
+                            enabled = true,
+                            onReport = { revision, batch -> reports += revision to batch },
+                        )
+                    }
+                }
+            }
+            runCurrent()
+            val measuredSize = IntSize(width = MEASURED_WIDTH_PX, height = MEASURED_HEIGHT_PX)
+            sizes.componentMeasured(node = node, size = measuredSize, density = COLLECTOR_DENSITY)
+            runCurrent()
+            clock.sendFrame(timeNanos = 0L)
+            runCurrent()
+
+            // Act
+            density = UPDATED_DENSITY
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            sizes.componentMeasured(node = node, size = measuredSize, density = UPDATED_DENSITY)
+            sizes.takeChangedIds()
+            clock.sendFrame(timeNanos = 1L)
+            runCurrent()
+            clock.sendFrame(timeNanos = 2L)
+            runCurrent()
+
+            // Assert
+            val expected = SHOWN_REVISION to listOf(
+                Measurement(id = TOP_ID, width = UPDATED_WIDTH_DP, height = UPDATED_HEIGHT_DP),
+            )
+            assertEquals(expected = listOf(expected), actual = reports)
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+            recomposing.cancel()
+        }
+    }
 }

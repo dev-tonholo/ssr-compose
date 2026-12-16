@@ -1,10 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
-import dev.tonholo.ssrcompose.consumer.internal.document.allChildren
-import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
-import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
 /** Recognizes shown components whose measurements drift from their acknowledged report. */
 internal class StateLedComponents(private val onChanged: (id: Int, stateLed: Boolean) -> Unit) {
@@ -32,13 +29,17 @@ internal class StateLedComponents(private val onChanged: (id: Int, stateLed: Boo
         }
     }
 
-    fun retain(document: ScreenDocument?) {
-        if (lastSent.isEmpty() && led.isEmpty()) return
-        val present = document?.root?.depthFirst { it.allChildren }?.filterIsInstance<DocumentNode.Component>()
-            ?.mapTo(mutableSetOf()) { it.id }.orEmpty()
-        lastSent.keys.retainAll(elements = present)
-        val removed = led - present
-        led.removeAll(elements = removed)
+    fun forget(leftIds: Set<Int>) {
+        for (id in leftIds) {
+            lastSent.remove(key = id)
+            if (led.remove(element = id)) onChanged(id, false)
+        }
+    }
+
+    fun clear() {
+        lastSent.clear()
+        val removed = led.toList()
+        led.clear()
         removed.forEach { id -> onChanged(id, false) }
     }
 
