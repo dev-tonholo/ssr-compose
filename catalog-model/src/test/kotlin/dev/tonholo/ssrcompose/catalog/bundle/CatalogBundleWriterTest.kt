@@ -23,7 +23,7 @@ class CatalogBundleWriterTest {
     @Test
     fun `given a part one byte over the default cap, when the bundle is written, then it is refused naming the part`() {
         // Arrange
-        val (_, overCap) = partAtCapPair(name = "app")
+        val [_, overCap] = partAtCapPair(name = "app")
         val catalog = Catalog(version = CatalogVersion(value = "1"), parts = listOf(overCap))
 
         // Act

@@ -20,10 +20,10 @@ internal fun bundleOfParts(vararg parts: CatalogPart): CatalogBundleFiles {
         val bytes = CatalogPartWriter.write(part = part)
         PartEntry(name = part.name, fingerprint = Fingerprint.of(bytes = bytes)) to bytes
     }
-    val manifest = CatalogManifest(version = CatalogVersion(value = "1"), parts = written.map { (entry, _) -> entry })
+    val manifest = CatalogManifest(version = CatalogVersion(value = "1"), parts = written.map { [entry, _] -> entry })
     return CatalogBundleFiles(
         manifest = CatalogManifestWriter.write(manifest = manifest),
-        parts = written.associate { (entry, bytes) -> entry.file to bytes },
+        parts = written.associate { [entry, bytes] -> entry.file to bytes },
     )
 }
 

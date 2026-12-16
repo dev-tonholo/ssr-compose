@@ -199,8 +199,8 @@ class CatalogIndexTest {
         val failures = cuts.map { cut -> runCatching { readEverything(bytes = cut) }.exceptionOrNull() }
 
         // Assert
-        val notRefused = failures.withIndex().filterNot { (_, failure) -> failure is CatalogFileException }
-        assertEquals(expected = emptyList(), actual = notRefused.map { (size, failure) -> size to failure })
+        val notRefused = failures.withIndex().filterNot { (val failure = value) -> failure is CatalogFileException }
+        assertEquals(expected = emptyList(), actual = notRefused.map { (val size = index, val failure = value) -> size to failure })
     }
 
     @Test

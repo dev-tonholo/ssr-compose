@@ -16,14 +16,14 @@ class ContractExampleTest {
 
         // Assert
         val expected = mapOf(MANIFEST_FILE_NAME to written.manifest.decodeToString()) +
-            written.parts.mapValues { (_, bytes) -> bytes.decodeToString() }
+            written.parts.mapValues { [_, bytes] -> bytes.decodeToString() }
         assertEquals(expected = expected, actual = filesInDocument())
     }
 
     @Test
     fun `given the files of the contract example, when the bundle is read, then it is the example catalog`() {
         // Arrange
-        val files = filesInDocument().mapValues { (_, text) -> text.encodeToByteArray() }
+        val files = filesInDocument().mapValues { [_, text] -> text.encodeToByteArray() }
 
         // Act
         val actual = CatalogBundleReader.read(

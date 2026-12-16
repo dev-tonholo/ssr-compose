@@ -33,7 +33,8 @@ private class IndexBytes(private val catalog: Catalog) {
     private val components: List<ComponentDescriptor> = catalog.parts.flatMap { it.components }.sortedBy { it.name }
     private val choices: List<ChoiceList> = catalog.parts.flatMap { it.choices }.distinct().sortedBy { it.name }
     private val strings: List<String> = collectStrings()
-    private val stringIds: Map<String, Int> = strings.withIndex().associate { (index, text) -> text to index }
+    private val stringIds: Map<String, Int> =
+        strings.withIndex().associate { (val index, val text = value) -> text to index }
     private val bodyWriter = ComponentBodyWriter(idOf = stringIds::getValue)
 
     fun write(): ByteArray = bytesOf { output ->
