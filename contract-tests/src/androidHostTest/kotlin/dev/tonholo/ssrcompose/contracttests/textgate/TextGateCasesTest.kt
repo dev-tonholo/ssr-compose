@@ -13,7 +13,7 @@ class TextGateCasesTest {
         val casesPerPair = TextGateCases.all.groupBy { it.font to it.sample }
 
         // Assert
-        casesPerPair.forEach { (pair, cases) ->
+        casesPerPair.forEach { [pair, cases] ->
             assertEquals(expected = expectedPairCount, actual = cases.size, message = "cases of $pair")
             assertEquals(
                 expected = SIZES_IN_SP.flatMap { size -> FONT_SCALES.map { scale -> size to scale } }.toSet(),

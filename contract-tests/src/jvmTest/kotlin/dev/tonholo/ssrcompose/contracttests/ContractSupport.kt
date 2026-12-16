@@ -53,7 +53,7 @@ internal suspend fun withSession(
     serverSide: (Connection) -> Connection = { connection -> connection },
     verify: suspend (ConsumerSession) -> Unit,
 ) = coroutineScope {
-    val (server, client) = InMemoryConnection.pair()
+    [val server, val client] = InMemoryConnection.pair()
     val session = ConsumerSession(
         screen = HOME,
         catalogVersion = CatalogVersion(value = CATALOG),
@@ -87,8 +87,8 @@ internal suspend fun ConsumerSession.awaitShownAfter(revision: Long): SessionSta
 
 internal suspend fun ConsumerSession.awaitPending(): PendingDocument =
     state.combine(flow = pendingDocument) { current, pending -> current to pending }
-        .first { (current, pending) -> current != SessionState.Connecting || pending != null }
-        .let { (current, pending) ->
+        .first { [current, pending] -> current != SessionState.Connecting || pending != null }
+        .let { [current, pending] ->
             assertEquals(expected = SessionState.Connecting, actual = current)
             assertNotNull(actual = pending)
         }
