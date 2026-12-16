@@ -1,14 +1,17 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -331,6 +334,204 @@ class SceneThreadTest {
             }
         }
 
+    @Test
+    fun `given first composition before state read, when state changes before release, then it shows the new value`() =
+        withGuard {
+            // Arrange
+            val composing = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val state = mutableStateOf(FIRST_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            val notified = CompletableDeferred<Unit>()
+            var applyHandle: ObserverHandle? = null
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
+                    scaledTextScene = liveScaledTextScene(),
+                    content = {
+                        composing.complete(Unit)
+                        release.await()
+                        ShownText(text = state.value)
+                    },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                composing.await()
+                applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                    if (state in changed) notified.complete(Unit)
+                }
+
+                // Act
+                state.value = SECOND_TEXT
+                notified.await()
+                release.countDown()
+                val actual = shown.first { it == listOf(SECOND_TEXT) }
+
+                // Assert
+                assertEquals(expected = listOf(SECOND_TEXT), actual = actual)
+            } finally {
+                applyHandle?.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
+            }
+        }
+
+    @Test
+    fun `given recomposition before first state read, when state changes before release, then it shows the new value`() =
+        withGuard {
+            // Arrange
+            val recomposing = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val showDetail = mutableStateOf(false)
+            val detail = mutableStateOf(FIRST_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            val notified = CompletableDeferred<Unit>()
+            var applyHandle: ObserverHandle? = null
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
+                    scaledTextScene = liveScaledTextScene(),
+                    content = {
+                        if (showDetail.value) {
+                            recomposing.complete(Unit)
+                            release.await()
+                            ShownText(text = detail.value)
+                        } else {
+                            ShownText(text = INITIAL_TEXT)
+                        }
+                    },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                shown.first { it == listOf(INITIAL_TEXT) }
+                showDetail.value = true
+                recomposing.await()
+                applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                    if (detail in changed) notified.complete(Unit)
+                }
+
+                // Act
+                detail.value = SECOND_TEXT
+                notified.await()
+                release.countDown()
+                val actual = shown.first { it == listOf(SECOND_TEXT) }
+
+                // Assert
+                assertEquals(expected = listOf(SECOND_TEXT), actual = actual)
+            } finally {
+                applyHandle?.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
+            }
+        }
+
+    @Test
+    fun `given subcomposition in BoxWithConstraints before state read, when state changes before release, then it shows the new value`() =
+        withGuard {
+            // Arrange
+            val composingSub = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val showSub = mutableStateOf(false)
+            val subState = mutableStateOf(FIRST_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            val notified = CompletableDeferred<Unit>()
+            var applyHandle: ObserverHandle? = null
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
+                    scaledTextScene = liveScaledTextScene(),
+                    content = {
+                        if (showSub.value) {
+                            BoxWithConstraints {
+                                composingSub.complete(Unit)
+                                release.await()
+                                ShownText(text = subState.value)
+                            }
+                        } else {
+                            ShownText(text = INITIAL_TEXT)
+                        }
+                    },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                shown.first { it == listOf(INITIAL_TEXT) }
+                showSub.value = true
+                composingSub.await()
+                applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                    if (subState in changed) notified.complete(Unit)
+                }
+
+                // Act
+                subState.value = SECOND_TEXT
+                notified.await()
+                release.countDown()
+                val actual = shown.first { it == listOf(SECOND_TEXT) }
+
+                // Assert
+                assertEquals(expected = listOf(SECOND_TEXT), actual = actual)
+            } finally {
+                applyHandle?.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
+            }
+        }
+
+    @Test
+    fun `given derivedStateOf computed outside composition before read, when dependency changes before release, then it shows the new value`() =
+        withGuard {
+            // Arrange
+            val composing = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val dependency = mutableStateOf(FIRST_TEXT)
+            val derived = derivedStateOf { dependency.value }
+            check(derived.value == FIRST_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            val notified = CompletableDeferred<Unit>()
+            var applyHandle: ObserverHandle? = null
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
+                    scaledTextScene = liveScaledTextScene(),
+                    content = {
+                        composing.complete(Unit)
+                        release.await()
+                        ShownText(text = derived.value)
+                    },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                composing.await()
+                applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                    if (dependency in changed) notified.complete(Unit)
+                }
+
+                // Act
+                dependency.value = SECOND_TEXT
+                notified.await()
+                release.countDown()
+                val actual = shown.first { it == listOf(SECOND_TEXT) }
+
+                // Assert
+                assertEquals(expected = listOf(SECOND_TEXT), actual = actual)
+            } finally {
+                applyHandle?.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
+            }
+        }
+
     @Composable
     private fun RecordingScreen(
         text: String,
@@ -428,6 +629,7 @@ class SceneThreadTest {
     private fun changedText(index: Int) = "$SECOND_TEXT $index"
 
     private companion object {
+        const val INITIAL_TEXT = "Initial"
         const val FIRST_TEXT = "Welcome"
         const val SECOND_TEXT = "Updated"
         const val THIRD_TEXT = "Updated again"
