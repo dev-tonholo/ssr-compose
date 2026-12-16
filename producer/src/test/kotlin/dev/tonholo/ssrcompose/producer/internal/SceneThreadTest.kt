@@ -250,6 +250,7 @@ class SceneThreadTest {
                 LiveScreen(
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
                     scaledTextScene = liveScaledTextScene(),
                     content = {
                         ShownText(text = state.value)
@@ -305,6 +306,7 @@ class SceneThreadTest {
                 LiveScreen(
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
                     scaledTextScene = liveScaledTextScene(),
                     frameTime = frameTime,
                     content = { ShownText(text = state.value) },
