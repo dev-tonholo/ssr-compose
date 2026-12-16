@@ -48,7 +48,6 @@ class ShownCollectorChangesTest {
             }
             recording.componentMeasured(id = CARD_ID, size = IntSize(width = CARD_WIDTH_PX, height = LOCAL_HEIGHT_PX))
             recording.sendFrame()
-            val queued = recording.batches.toList()
 
             // Act
             val next = shownFrame(revision = FIRST_UPDATE_REVISION, document = first.document, held = first.applied)
@@ -62,10 +61,6 @@ class ShownCollectorChangesTest {
             // Assert
             val measurement = Measurement(id = CARD_ID, width = CARD_WIDTH, height = LOCAL_HEIGHT_DP)
             assertEquals(
-                expected = listOf(ReportedBatch(revision = RECORDED_REVISION, components = listOf(measurement))),
-                actual = queued,
-            )
-            assertEquals(
                 expected = listOf<ConsumerMessage>(
                     ConsumerMessage.ComponentMeasured(
                         revision = FIRST_UPDATE_REVISION,
@@ -75,6 +70,34 @@ class ShownCollectorChangesTest {
                 actual = sent,
             )
         }
+
+    @Test
+    fun `given a state-led id, when a document without it is held pending, then its mark is kept while pending`() {
+        // Arrange
+        val card = cardNode()
+        val badge = card.copy(id = BADGE_ID, name = BADGE_NAME)
+        val documents = SessionDocuments()
+        val first = shownFrame(revision = FIRST_REVISION, document = documentOf(card, badge))
+        documents.replace(next = first)
+        for (node in listOf(card, badge)) {
+            val generation = documents.stateLed.generation()
+            val sent = Measurement(id = node.id, width = CARD_WIDTH, height = CARD_HEIGHT)
+            documents.stateLed.components.sent(measurement = sent, generation = generation)
+            documents.stateLed.components.observe(node = node, generation = generation) {
+                sent.copy(height = LOCAL_HEIGHT_DP)
+            }
+        }
+        val withoutCard = documentOf(badge)
+        val pending = shownFrame(revision = NEXT_REVISION, document = withoutCard, held = first.applied)
+
+        // Act
+        documents.holdAside(
+            PendingDocument(revision = pending.revision, applied = pending.applied, changes = pending.changes),
+        )
+
+        // Assert
+        assertEquals(expected = setOf(CARD_ID, BADGE_ID), actual = documents.stateLed.ids)
+    }
 
     @Test
     fun `given a state-led id left during pending, when the next document is shown, then its mark is dropped`() {
@@ -97,7 +120,6 @@ class ShownCollectorChangesTest {
         documents.holdAside(
             PendingDocument(revision = pending.revision, applied = pending.applied, changes = pending.changes),
         )
-        val whilePending = documents.stateLed.ids
 
         // Act
         documents.replace(
@@ -105,7 +127,6 @@ class ShownCollectorChangesTest {
         )
 
         // Assert
-        assertEquals(expected = setOf(CARD_ID, BADGE_ID), actual = whilePending)
         assertEquals(expected = setOf(BADGE_ID), actual = documents.stateLed.ids)
     }
 

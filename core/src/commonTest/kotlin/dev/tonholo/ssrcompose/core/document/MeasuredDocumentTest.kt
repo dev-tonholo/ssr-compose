@@ -158,7 +158,7 @@ class MeasuredDocumentTest {
     }
 
     @Test
-    fun `given 1000 rows and a 129-node chain, when measured, then every component is measured`() {
+    fun `given 1000 rows, when measured, then every component is measured`() {
         // Arrange
         val rows = (1..ROW_COUNT).map { index ->
             boxNode(
@@ -167,6 +167,44 @@ class MeasuredDocumentTest {
             )
         }
         val wideDocument = ScreenDocument(root = boxNode(id = ROOT_ID, children = rows))
+
+        // Act
+        val actualWide = wideDocument.withEveryComponentMeasured()
+
+        // Assert
+        assertEquals(expected = ROW_COUNT, actual = actualWide.root.children.size)
+        actualWide.root.children.forEach { child ->
+            val actualRow = child as DocumentNode.Box
+            val actualComp = actualRow.children[0] as DocumentNode.Component
+            assertTrue(actual = actualComp.measured)
+        }
+    }
+
+    @Test
+    fun `given 1000 rows with already measured rows, when measured, then already measured rows are reused`() {
+        // Arrange
+        val rows = (1..ROW_COUNT).map { index ->
+            boxNode(
+                id = index * 2,
+                children = listOf(componentNode(id = index * 2 + 1, measured = index % 2 == 0)),
+            )
+        }
+        val wideDocument = ScreenDocument(root = boxNode(id = ROOT_ID, children = rows))
+
+        // Act
+        val actualWide = wideDocument.withEveryComponentMeasured()
+
+        // Assert
+        val expectedReusedIndexes = rows.indices.filter { index -> (index + 1) % 2 == 0 }
+        val actualReusedIndexes = actualWide.root.children.indices.filter { index ->
+            actualWide.root.children[index] === rows[index]
+        }
+        assertEquals(expected = expectedReusedIndexes, actual = actualReusedIndexes)
+    }
+
+    @Test
+    fun `given a chain at the nesting limit, when measured, then it is fully measured`() {
+        // Arrange
         var deepChild: DocumentNode = componentNode(id = DEEP_CHAIN_DEPTH + 1, measured = false)
         for (depth in DEEP_CHAIN_DEPTH downTo 2) {
             deepChild = boxNode(id = depth, children = listOf(deepChild))
@@ -174,20 +212,9 @@ class MeasuredDocumentTest {
         val deepDocument = ScreenDocument(root = boxNode(id = ROOT_ID, children = listOf(deepChild)))
 
         // Act
-        val actualWide = wideDocument.withEveryComponentMeasured()
         val actualDeep = deepDocument.withEveryComponentMeasured()
 
         // Assert
-        assertEquals(expected = ROW_COUNT, actual = actualWide.root.children.size)
-        actualWide.root.children.forEachIndexed { index, child ->
-            val actualRow = child as DocumentNode.Box
-            val actualComp = actualRow.children[0] as DocumentNode.Component
-            assertTrue(actual = actualComp.measured)
-            if ((index + 1) % 2 == 0) {
-                assertSame(expected = rows[index], actual = actualRow)
-                assertSame(expected = rows[index].children[0], actual = actualComp)
-            }
-        }
         var cursor: DocumentNode = actualDeep.root
         while (cursor is DocumentNode.Box) {
             cursor = cursor.children.single()
