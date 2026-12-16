@@ -6,14 +6,14 @@ repositories:
   - mavenLocal
 
 dependencies:
-  - dev.tonholo.ssrcompose:core:unspecified
+  - dev.tonholo.ssrcompose:core:0.1.0-SNAPSHOT
 
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
     compilerPlugins:
       - id: dev.tonholo.ssrcompose
-        dependency: dev.tonholo.ssrcompose:compiler-plugin:unspecified
+        dependency: dev.tonholo.ssrcompose:compiler-plugin:0.1.0-SNAPSHOT
         options:
           mode: consumer
     freeCompilerArgs:
