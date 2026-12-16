@@ -90,7 +90,7 @@ class FontScaleCurveDpToSpTest {
         val actual = sizes.map { sp -> curve.dpToSp(dp = curve.spToDp(sp = sp)) }
 
         // Assert
-        sizes.zip(actual).forEach { (expected, got) ->
+        sizes.zip(actual).forEach { [expected, got] ->
             assertEquals(expected = expected, actual = got, absoluteTolerance = TOLERANCE)
         }
         assertEquals(expected = 8f * EMULATOR_FONT_SCALE, actual = curve.spToDp(sp = 8f), absoluteTolerance = TOLERANCE)

@@ -10,7 +10,7 @@ internal class ScreenRegistry(
     screens: Map<CatalogVersion, Map<String, @Composable () -> Unit>>,
 ) {
     private val screensByVersion: Map<CatalogVersion, Map<String, @Composable () -> Unit>> =
-        screens.mapValues { (_, versionScreens) -> versionScreens.toMap() }.toMap()
+        screens.mapValues { [_, versionScreens] -> versionScreens.toMap() }.toMap()
 
     /**
      * Returns true when [catalogVersion] has at least one registered screen.

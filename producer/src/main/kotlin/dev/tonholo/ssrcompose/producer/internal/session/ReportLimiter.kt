@@ -108,7 +108,7 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
     private fun releaseMeasured(): List<LimitedReport> {
         val released = held.values
             .groupBy(keySelector = { it.revision }, valueTransform = { it.measurement })
-            .map { (revision, components) -> LimitedReport.Measured(revision = revision, components = components) }
+            .map { [revision, components] -> LimitedReport.Measured(revision = revision, components = components) }
         held.clear()
         return released
     }

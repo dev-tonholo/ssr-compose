@@ -237,7 +237,7 @@ class ScreenReaderHoleTest {
         val spec = exampleSceneSpec()
 
         // Act
-        val (before, after) = withRenderedScene(
+        [val before, val after] = withRenderedScene(
             spec = spec,
             content = {
                 HoleLayout(
@@ -272,7 +272,7 @@ class ScreenReaderHoleTest {
         val spec = exampleSceneSpec()
 
         // Act
-        val (before, after) = withRenderedScene(
+        [val before, val after] = withRenderedScene(
             spec = spec,
             content = {
                 HoleLayout(
@@ -305,7 +305,7 @@ class ScreenReaderHoleTest {
         val spec = exampleSceneSpec()
 
         // Act
-        val (before, after) = withRenderedScene(
+        [val before, val after] = withRenderedScene(
             spec = spec,
             content = {
                 HoleLayout(

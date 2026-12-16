@@ -47,7 +47,7 @@ class LiveScreenMemoryScaleTest {
         // Assert
         assertEquals(
             expected = MemoryScenario.entries.associateWith { screens },
-            actual = results.mapValues { (_, result) -> result.openedScreens },
+            actual = results.mapValues { [_, result] -> result.openedScreens },
         )
         val read = results.getValue(MemoryScenario.ReadHosts).totalKbPerScreen
         assertTrue(actual = read < rasterKb, message = "a screen costs $read KB, its raster alone is $rasterKb KB")

@@ -97,7 +97,7 @@ internal suspend fun TestScope.withClient(
     exercise: suspend (ScreenClient) -> Unit,
 ) {
     turbineScope {
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val replies = client.incoming.testIn(scope = backgroundScope)
         val job = launch { producer.serve(connection = wrapServer(server)) }
         val session = ScreenClient(connection = client, replies = replies, job = job, codec = codec)

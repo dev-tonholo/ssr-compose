@@ -180,7 +180,7 @@ class HoleLayoutTest {
         }
 
         // Act
-        val (slotBounds, childBounds) = withRenderedScene(
+        [val slotBounds, val childBounds] = withRenderedScene(
             spec = SceneSpec(),
             content = {
                 HoleLayout(
@@ -232,7 +232,7 @@ class HoleLayoutTest {
         }
 
         // Act
-        val (slotBounds, childBounds) = withRenderedScene(
+        [val slotBounds, val childBounds] = withRenderedScene(
             spec = SceneSpec(),
             content = {
                 HoleLayout(

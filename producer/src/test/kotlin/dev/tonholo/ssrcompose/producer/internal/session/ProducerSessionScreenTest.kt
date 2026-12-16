@@ -95,7 +95,7 @@ class ProducerSessionScreenTest {
             assertFalse(actual = screen.pending)
             val root = screen.content.root
             assertEquals(expected = VIEWPORT, actual = Viewport(width = root.width, height = root.height))
-            val (card, footer) = root.children
+            [val card, val footer] = root.children
             val cardBox = assertIs<DocumentNode.Box>(value = card)
             assertEquals(expected = EXAMPLE_PADDING_DP.toFloat(), actual = cardBox.x)
             assertEquals(expected = EXAMPLE_CARD_HEIGHT_DP.toFloat(), actual = cardBox.height)
@@ -598,7 +598,7 @@ class ProducerSessionScreenTest {
         val received = CompletableDeferred<Unit>()
         val producer = screenProducer(HOME to { DisposeInto(disposed = disposed) })
         val closingMessage = ConsumerMessage.DeviceChanged(device = screenIntroduction().device)
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val connection = FakeConnection(delegate = server, sending = sending, received = received)
         turbineScope {
             val replies = client.incoming.testIn(scope = backgroundScope)

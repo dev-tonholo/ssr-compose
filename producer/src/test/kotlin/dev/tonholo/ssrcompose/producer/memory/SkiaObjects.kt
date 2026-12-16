@@ -13,11 +13,11 @@ internal class SkiaObjects private constructor(private val held: Map<String, Int
     fun addedPerScreen(screens: Int): String {
         if (!Stats.enabled) return "not counted"
         val added = current().held
-            .mapValues { (name, count) -> (count - (held[name] ?: 0)).toDouble() / screens }
+            .mapValues { [name, count] -> (count - (held[name] ?: 0)).toDouble() / screens }
             .filterValues { perScreen -> perScreen >= SMALLEST_SHOWN_PER_SCREEN }
             .entries
             .sortedByDescending { it.value }
-        return added.joinToString { (name, perScreen) -> "$name %.1f".format(perScreen) }.ifEmpty { "none" }
+        return added.joinToString { [name, perScreen] -> "$name %.1f".format(perScreen) }.ifEmpty { "none" }
     }
 
     companion object {

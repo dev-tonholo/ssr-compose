@@ -137,7 +137,7 @@ internal class MeasuringRounds(
         held.clear()
         if (toApply.isNotEmpty()) {
             Snapshot.withMutableSnapshot {
-                toApply.forEach { (id, entry) ->
+                toApply.forEach { [id, entry] ->
                     records[id]?.report(
                         revision = entry.revision,
                         measuringContext = measuringContext,

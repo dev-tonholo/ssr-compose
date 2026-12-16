@@ -132,7 +132,7 @@ class ProducerRegistrationTest {
         runTest(timeout = PRODUCER_TEST_TIMEOUT) {
             // Arrange
             val codec = MessageCodec.json()
-            val (server, client) = InMemoryConnection.pair()
+            [val server, val client] = InMemoryConnection.pair()
             val testEnvironment = ProducerEnvironment(
                 textLayout = fakeServerTextLayout(),
                 sessionContext = StandardTestDispatcher(scheduler = testScheduler),

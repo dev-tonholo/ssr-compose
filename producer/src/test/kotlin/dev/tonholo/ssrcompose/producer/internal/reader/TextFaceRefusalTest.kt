@@ -30,7 +30,7 @@ class TextFaceRefusalTest {
         val faces = BUNDLED_FACES
 
         // Act
-        val actual = faces.map { (weight, style) ->
+        val actual = faces.map { [weight, style] ->
             readSceneOf {
                 ScaledBasicText(
                     text = TEXT,

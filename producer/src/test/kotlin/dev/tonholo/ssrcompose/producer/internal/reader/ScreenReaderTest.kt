@@ -89,7 +89,7 @@ class ScreenReaderTest {
         val content: @Composable () -> Unit = { Box(Modifier.size(SMALL_BOX_DP.dp).background(Color.Red)) }
 
         // Act
-        val (expected, actual) = withRenderedScene(content = content) { scene ->
+        [val expected, val actual] = withRenderedScene(content = content) { scene ->
             scene.read { roots ->
                 val read = readScreen(
                     roots = roots,

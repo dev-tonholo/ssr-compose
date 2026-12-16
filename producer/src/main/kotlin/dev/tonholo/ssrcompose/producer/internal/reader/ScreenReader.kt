@@ -214,7 +214,7 @@ private class NodeReader(
         maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth / density.density else null,
         minHeight = constraints.minHeight / density.density,
         maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight / density.density else null,
-        slots = slotContents.mapValues { (_, slot) -> SlotSize(width = slot.width, height = slot.height) },
+        slots = slotContents.mapValues { [_, slot] -> SlotSize(width = slot.width, height = slot.height) },
         measuringContext = measuringContext,
     )
 

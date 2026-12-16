@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  */
 internal fun Measurement.toHoleMeasurementOrNull(density: Density): HoleMeasurement? {
     val size = IntSize(width = width.toPixels(density = density), height = height.toPixels(density = density))
-    val spaces = slots.mapValues { (_, space) -> space.toConstraintsOrNull(density = density) ?: return null }
+    val spaces = slots.mapValues { [_, space] -> space.toConstraintsOrNull(density = density) ?: return null }
     val fixedSize = constraintsOrNull(
         minWidth = size.width,
         maxWidth = size.width,

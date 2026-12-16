@@ -98,7 +98,7 @@ internal class ServerTextMeasurePolicy(
         ) ?: return zeroMeasureResult(constraints = constraints)
 
         val effectiveConstraints = effectiveConstraints(constraints = constraints, request = baseRequest)
-        val (measured, usedMaxLines) = measureWithCache(
+        [val measured, val usedMaxLines] = measureWithCache(
             baseRequest = baseRequest,
             maxHeight = effectiveConstraints.maxHeight,
         )
