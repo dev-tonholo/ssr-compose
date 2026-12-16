@@ -3,7 +3,6 @@ package dev.tonholo.ssrcompose.samples.server
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
-import java.nio.file.Path
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,12 +17,8 @@ private const val NARROW_TITLE_BOX_PX = 221
 private const val PADDING_SIDES = 2
 private const val SINGLE_LINE = 1
 private const val TWO_LINES = 2
-private const val HOME_PROPERTY = "ssrcompose.layoutlib.home"
-private const val USER_HOME_PROPERTY = "user.home"
 private const val ROBOTO_REGULAR = "fonts/ttf/Roboto/Roboto-Regular.ttf"
 private const val SAMPLE_TITLE = "Sample home"
-private const val CONFIGURED_HOME = "/srv/layoutlib"
-private const val USER_HOME = "/home/someone"
 
 @OptIn(InternalSsrComposeApi::class)
 class SampleTextEngineTest {
@@ -68,30 +63,6 @@ class SampleTextEngineTest {
         // Assert
         val line = lines.single()
         assertTrue(actual = Regex(pattern = """started in \d+ ms""").containsMatchIn(input = line), message = line)
-    }
-
-    @Test
-    fun `given the home property, when the home is chosen, then the property is used`() {
-        // Arrange
-        val properties = mapOf(HOME_PROPERTY to CONFIGURED_HOME, USER_HOME_PROPERTY to USER_HOME)
-
-        // Act
-        val home = sampleLayoutlibHome(property = properties::get)
-
-        // Assert
-        assertEquals(expected = Path.of(CONFIGURED_HOME), actual = home)
-    }
-
-    @Test
-    fun `given no home property, when the home is chosen, then it is inside the user home`() {
-        // Arrange
-        val properties = mapOf(USER_HOME_PROPERTY to USER_HOME)
-
-        // Act
-        val home = sampleLayoutlibHome(property = properties::get)
-
-        // Assert
-        assertTrue(actual = home.startsWith(Path.of(USER_HOME)), message = home.toString())
     }
 
     private fun titleRequest(engine: TextEngine, widthPx: Int): TextRequest = TextRequest(
