@@ -74,6 +74,7 @@ public fun ScaledBasicText(
             modifier = modifier,
             scaled = autoSize == null,
             color = color,
+            hasTextLayoutCallback = onTextLayout != null,
         ) { scaledModifier, scaledStyle ->
             BasicText(
                 text = text,
@@ -137,6 +138,7 @@ public fun ScaledBasicText(
             modifier = modifier,
             scaled = autoSize == null,
             color = color,
+            hasTextLayoutCallback = onTextLayout != null,
         ) { scaledModifier, scaledStyle ->
             BasicText(
                 text = text,

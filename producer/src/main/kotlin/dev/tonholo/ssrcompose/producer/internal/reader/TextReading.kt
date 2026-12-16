@@ -30,6 +30,7 @@ import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextColor
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextMark
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextMaxLines
+import dev.tonholo.ssrcompose.producer.internal.text.textLayoutCallbackMark
 import kotlin.math.abs
 
 private const val TEXT_SEPARATOR = ""
@@ -53,6 +54,7 @@ internal fun SemanticsNode.readText(
     density: Density,
 ): DocumentNode.Text {
     val texts = config[SemanticsProperties.Text]
+    if (textLayoutCallbackMark in config) refuse(reason = NotSendableReason.TextLayoutCallback)
     val mark = config.getOrNull(scaledTextMark) ?: refuse(reason = NotSendableReason.UnscaledText)
     when {
         mark.hasSeveralStyles -> refuse(reason = NotSendableReason.SeveralStyles)

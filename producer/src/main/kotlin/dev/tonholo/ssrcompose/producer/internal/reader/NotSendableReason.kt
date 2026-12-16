@@ -29,6 +29,7 @@ internal enum class NotSendableReason(val description: String) {
             "built without the plugin, so it cannot follow the device's font scale",
     ),
     TextField(description = "a text field"),
+    TextLayoutCallback(description = "a text with an onTextLayout callback"),
     SeveralWindows(description = "a popup or a dialog, which opens a second window"),
     TooManyComponents(
         description = "more than $MAX_MEASUREMENTS app components, or more than $MAX_SLOT_SPACES slots given to them",
