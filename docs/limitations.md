@@ -78,6 +78,14 @@ You cannot use `LazyColumn` or `LazyRow`, attach more than one scroll modifier t
 
 Workaround: use `Column` or `Row` with `verticalScroll` or `horizontalScroll`, and wrap the scroll container in a `Box` for a background or border. See [ScrollReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScrollReading.kt).
 
+On the consumer, every child of a scroll container is composed and measured, so app components far from the visible part keep their state and are still measured and reported. A child is placed only while its own box is within one viewport before or after what is visible ([ADR 0041](adr/0041-a-scroll-places-only-the-children-near-its-viewport.md)). A child outside that band has never been placed, so:
+
+- Code that scrolls to it by its position does nothing. `performScrollTo` in a Compose UI test is one case. Scroll with the container's own scroll actions instead, which is what TalkBack does.
+- Keyboard focus search and bring-into-view requests may not reach it from more than one viewport away.
+- Its `onPlaced` and `onGloballyPositioned` callbacks do not run while it is outside the band.
+- Content it draws more than one viewport outside its own box is not shown while the child is outside the band. That takes content that leaves its box on purpose, such as `wrapContentHeight(unbounded = true)`, a `requiredSize` larger than the parent allows, or an `offset` or `graphicsLayer` move of more than a viewport. Shadows and glyphs that stick out a few pixels are always inside the band.
+- A scroll inside the slot of an app component is not windowed. It places every child, as before, which costs speed only.
+
 ### Dialogs and popups
 
 You cannot open a `Dialog` or `Popup` from server code because it creates a second window, which the producer refuses.

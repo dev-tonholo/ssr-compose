@@ -1,6 +1,6 @@
 # 0041. A scroll places only the children near its viewport
 
-- Status: Proposed
+- Status: Accepted on 2026-12-16 by the owner (merged in #430)
 - Date: 2026-12-16
 - Modules: consumer
 
