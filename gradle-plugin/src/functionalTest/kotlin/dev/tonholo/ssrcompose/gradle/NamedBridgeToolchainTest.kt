@@ -41,6 +41,7 @@ class NamedBridgeToolchainTest {
         // Arrange
         val project = FixtureProject(directory = projectDir)
             .addFile(relativePath = "settings.gradle.kts", text = FixtureSettings.script() + KSP_INCLUDES)
+            .addFile(relativePath = "build.gradle.kts", text = ROOT_KSP_BUILD_SCRIPT)
             .addFile(relativePath = "processor/build.gradle.kts", text = PROCESSOR_BUILD_SCRIPT)
             .addFile(relativePath = PROCESSOR_SOURCE, text = PROCESSOR_TEXT)
             .addFile(relativePath = PROCESSOR_SERVICE, text = PROCESSOR_PROVIDER)
@@ -235,6 +236,13 @@ class NamedBridgeToolchainTest {
 
             ssrCompose {
                 ${FixtureSources.producerBlock()}
+            }
+        """.trimIndent()
+
+        // language=kotlin
+        val ROOT_KSP_BUILD_SCRIPT = """
+            plugins {
+                alias(libs.plugins.kotlin.jvm) apply false
             }
         """.trimIndent()
 
