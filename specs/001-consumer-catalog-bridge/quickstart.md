@@ -6,7 +6,8 @@ The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `produ
 
 ## Before you start
 
-- JDK 17 or newer (JDK 21 or later for the sample server and the layoutlib tests), and the Android SDK.
+- JDK 21 or later to run the producer and its tests. The consumer, core and plugins target Java 17.
+- The Android SDK to build and test the app.
 - An emulator or a phone. Find its serial with `adb devices` and pass it to every device command. Ask the owner before using a physical phone.
 - The `android` CLI for screenshots and taps.
 - In the IDE registry, `kotlin.k2.only.bundled.compiler.plugins.enabled` turned off, to see what the compiler creates.
@@ -22,6 +23,11 @@ Expected: it passes, including the compiler plugin's compile tests, the unit tes
 ## 1a. Story 1: the server renders a screen
 
 The `emptyCatalog` app flavor introduces itself with catalog version `empty` and empty bindings. The producer registers `server-only` for that version. This fixture uses no catalog files.
+
+For your own producer server, add Google's Maven repository (`google()` in Gradle) and add
+`com.android.tools.layoutlib:layoutlib-runtime:17.0.4:linux` (Linux x86-64) or
+`com.android.tools.layoutlib:layoutlib-runtime:17.0.4:mac-arm` (macOS arm64) as a runtime dependency.
+Start the server on JDK 21 or later with `--enable-native-access=ALL-UNNAMED`.
 
 Publish the layoutlib text engine locally and start the server in one terminal. The server needs JDK 21 or later.
 
@@ -59,7 +65,7 @@ android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes u
 android screen capture --device=<serial> -o story-1.png
 ```
 
-The `publish` line writes `producer-text-layoutlib` to `build/layoutlib-publication/`, which `samples/server` reads as a Maven repository. The module is not published anywhere else yet, and the init script sets up its publication without a change to its build file. Run it again after the module changes. The server needs JDK 21 or later, because layoutlib's classes are compiled for it.
+The `publish` line writes `producer-text-layoutlib` to `build/layoutlib-publication/`, which `samples/server` can read as a Maven repository. Run it again after the module changes. The server needs JDK 21 or later because layoutlib's classes are compiled for it.
 
 Expected:
 

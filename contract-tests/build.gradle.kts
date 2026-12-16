@@ -66,6 +66,11 @@ kotlin {
     }
 }
 
+configurations.named("androidHostTestImplementation") {
+    exclude(group = "com.android.tools.layoutlib", module = "layoutlib")
+    exclude(group = "com.android.tools.layoutlib", module = "layoutlib-resources")
+}
+
 val consumerFriend = configurations.create("consumerFriend") {
     isCanBeConsumed = false
     isTransitive = false
@@ -81,10 +86,14 @@ tasks.named<KotlinCompile>("compileTestKotlinJvm") {
 
 tasks.named<Test>("jvmTest") {
     systemProperty("java.awt.headless", true)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    systemProperty("ssrcompose.layoutlib.home", layout.buildDirectory.dir("test-layoutlib-cache").get().asFile)
 }
 
 dependencies {
     consumerFriend(projects.consumer)
+    "jvmTestRuntimeOnly"(variantOf(libs.layoutlib.runtime) { classifier("mac-arm") })
+    "jvmTestRuntimeOnly"(variantOf(libs.layoutlib.runtime) { classifier("linux") })
     "androidDeviceTestImplementation"(libs.roboto.fonts) { isTransitive = false }
     "androidDeviceTestImplementation"(libs.open.sans.fonts) { isTransitive = false }
 }

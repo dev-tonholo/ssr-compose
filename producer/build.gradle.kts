@@ -15,6 +15,11 @@ tasks.named<Test>("scaleTest") {
     providers.gradleProperty("memoryScreens").orNull?.let { systemProperty("ssrcompose.memory.screens", it) }
 }
 
+tasks.withType<Test>().configureEach {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    systemProperty("ssrcompose.layoutlib.home", layout.buildDirectory.dir("test-layoutlib-cache").get().asFile)
+}
+
 val aloneInItsJvmTestClasses = mapOf(
     "robotoFacesLoadedTest" to "*RobotoFacesLoadedFirstScreenTest",
     "skikoRegisteredTest" to "*SkikoRegisteredFirstScreenTest",
@@ -47,9 +52,12 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.roboto.fonts) { isTransitive = false }
+    implementation(projects.producerTextLayoutlib)
 
     testImplementation(projects.coreTesting)
     testImplementation(libs.kotlin.metadata.jvm)
     testRuntimeOnly(libs.skiko.runtime.macos.arm64)
     testRuntimeOnly(libs.skiko.runtime.linux.x64)
+    testRuntimeOnly(variantOf(libs.layoutlib.runtime) { classifier("mac-arm") })
+    testRuntimeOnly(variantOf(libs.layoutlib.runtime) { classifier("linux") })
 }

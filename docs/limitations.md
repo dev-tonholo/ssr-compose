@@ -174,9 +174,9 @@ The consumer library targets Android (`minSdk` 23, built with `compileSdk` 37.1)
 
 ### Producer hosts
 
-The producer runs on JVM (`jvmTarget` 17). On `main`, the producer still lays out text with Skiko (tested with macOS arm64 and Linux x64 runtimes).
+`Producer { }` starts the layoutlib text engine and requires Java 21 or later at runtime. See [ADR 0037](adr/0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) for supported hosts and server setup.
 
-The Android layoutlib text engine (`producer-text-layoutlib`, [ADR 0026](adr/0026-producer-measures-text-with-layoutlib.md), ADR 0037) is in the repository, and the sample server starts it at startup to check it runs on its host, but it is not yet wired into `producer` on `main`. Its supported hosts are `Mac OS X/aarch64` and `Linux/amd64`, listed in [layoutlib-hosts.properties](../producer-text-layoutlib/src/main/resources/dev/tonholo/ssrcompose/producer/text/layoutlib/layoutlib-hosts.properties) (Linux CI for layoutlib is tracked in [issue #338](https://github.com/dev-tonholo/ssr-compose/issues/338)).
+The producer still measures text with Skia until [slice E](../specs/001-consumer-catalog-bridge/research.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194).
 
 ## Versions and compatibility
 
