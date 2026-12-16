@@ -12,6 +12,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledText
+import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
+
+private const val INLINE_CONTENT_TAG = "androidx.compose.foundation.text.inlineContent"
 
 /**
  * A copy of foundation's `BasicText` for a [String] that lays the text out at the size the device draws it, from the
@@ -34,7 +37,13 @@ public fun ScaledBasicText(
     color: ColorProducer? = null,
     autoSize: TextAutoSize? = null,
 ) {
-    ScaledText(style = style, modifier = modifier, scaled = autoSize == null) { scaledModifier, scaledStyle ->
+    val mark = ScaledTextMark(style = style, maxLines = maxLines, overflow = overflow, softWrap = softWrap)
+    ScaledText(
+        mark = mark,
+        modifier = modifier,
+        scaled = autoSize == null,
+        color = color,
+    ) { scaledModifier, scaledStyle ->
         BasicText(
             text = text,
             modifier = scaledModifier,
@@ -70,7 +79,19 @@ public fun ScaledBasicText(
     color: ColorProducer? = null,
     autoSize: TextAutoSize? = null,
 ) {
-    ScaledText(style = style, modifier = modifier, scaled = autoSize == null) { scaledModifier, scaledStyle ->
+    val mark = ScaledTextMark(
+        style = style,
+        maxLines = maxLines,
+        overflow = overflow,
+        softWrap = softWrap,
+        hasSeveralStyles = text.hasSeveralStyles(inlineContent = inlineContent),
+    )
+    ScaledText(
+        mark = mark,
+        modifier = modifier,
+        scaled = autoSize == null,
+        color = color,
+    ) { scaledModifier, scaledStyle ->
         BasicText(
             text = text,
             modifier = scaledModifier,
@@ -86,3 +107,8 @@ public fun ScaledBasicText(
         )
     }
 }
+
+private fun AnnotatedString.hasSeveralStyles(inlineContent: Map<String, InlineTextContent>): Boolean =
+    spanStyles.isNotEmpty() || paragraphStyles.isNotEmpty() ||
+        (inlineContent.isNotEmpty() && getStringAnnotations(tag = INLINE_CONTENT_TAG, start = 0, end = length)
+            .any { it.item in inlineContent })

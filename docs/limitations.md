@@ -38,7 +38,7 @@ Workaround: use `sp` units. See [TextReading.kt](../producer/src/main/kotlin/dev
 
 You cannot send Material `Text`, text from a module built without the `ssr-compose` compiler plugin, `BasicText` with `autoSize`, or text input fields (`TextField` and `BasicTextField`).
 
-Custom text semantics without a `GetTextLayoutResult` action, or where invoking the action fails or returns anything other than a single layout result, are refused. A local `LocalDensity` override is refused when the scaled font size (`density * fontScale * fontSize`) differs from the scene's expected scaled font size beyond `0.01 dp` (box dimensions are not checked, so a density override can change box size without failing this check).
+Custom text semantics are refused as unscaled because they lack the mark from the producer's `BasicText` rewrite. A local `LocalDensity` override is refused when the scaled font size (`density * fontScale * fontSize`) differs from the scene's expected scaled font size beyond `0.01 dp` (box dimensions are not checked, so a density override can change box size without failing this check).
 
 Workaround: use `BasicText` in a module with the compiler plugin applied, avoid `autoSize` and `LocalDensity` overrides on server text, and use an app component for text input. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
 

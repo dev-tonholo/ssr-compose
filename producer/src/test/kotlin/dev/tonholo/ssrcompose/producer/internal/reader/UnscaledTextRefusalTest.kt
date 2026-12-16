@@ -93,14 +93,15 @@ class UnscaledTextRefusalTest {
     @Test
     fun `given a marked text laid out off the curve, when read, then it is not sendable as unscaled`() {
         // Arrange
-        val mark = ScaledTextMark(sizeSp = LARGE_SIZE_SP.toFloat(), lineHeightSp = null)
+        val style = robotoStyle(sizeSp = LARGE_SIZE_SP)
+        val mark = ScaledTextMark(style = style)
 
         // Act
         val actual = readSceneOf(spec = fontScaleOnePointThree) {
             BasicText(
                 text = SAMPLE_TEXT,
                 modifier = Modifier.semantics { this[scaledTextMark] = mark },
-                style = robotoStyle(sizeSp = LARGE_SIZE_SP),
+                style = style,
             )
         }
 

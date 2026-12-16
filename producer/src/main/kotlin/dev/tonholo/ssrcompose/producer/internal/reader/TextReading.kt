@@ -3,13 +3,9 @@ package dev.tonholo.ssrcompose.producer.internal.reader
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutInput
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -26,8 +22,8 @@ import dev.tonholo.ssrcompose.core.document.TextStyleSpec
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
-import dev.tonholo.ssrcompose.producer.internal.text.DEFAULT_FONT_SIZE_SP
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
+import dev.tonholo.ssrcompose.producer.internal.text.scaledTextColor
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextMark
 import kotlin.math.abs
 
@@ -42,7 +38,7 @@ private val SENT_OVERFLOWS = mapOf(
  * Reads a text node at [placement]. The text must carry the mark of `ScaledBasicText` and be laid out at the size
  * [fontScaleCurve] gives for it at the scene's [density].
  *
- * @throws NotSendableException for several styles, inline content, an unscaled text, no text layout, no font
+ * @throws NotSendableException for several styles, inline content, an unscaled text, no font
  * family, `FontFamily.Default`, a family that is not the bundled Roboto, a weight or italic it has no file for, a
  * font size that is not in sp, a style or a value the document cannot hold.
  */
@@ -52,17 +48,22 @@ internal fun SemanticsNode.readText(
     density: Density,
 ): DocumentNode.Text {
     val texts = config[SemanticsProperties.Text]
-    val input = textLayout().layoutInput
-    if (texts.any { it.hasSeveralStyles() } || input.placeholders.isNotEmpty()) {
-        refuse(reason = NotSendableReason.SeveralStyles)
+    val mark = config.getOrNull(scaledTextMark) ?: refuse(reason = NotSendableReason.UnscaledText)
+    when {
+        mark.hasSeveralStyles -> refuse(reason = NotSendableReason.SeveralStyles)
+        mark.style.fontSize.isEm -> refuse(reason = NotSendableReason.RelativeFontSize)
+        mark.style.lineHeight.isEm -> refuse(reason = NotSendableReason.RelativeLineHeight)
+        !isOnCurve(mark = mark, curve = fontScaleCurve, sceneDensity = density) ->
+            refuse(reason = NotSendableReason.UnscaledText)
+        !mark.softWrap || mark.style.hasUnsentDrawing() -> refuse(reason = NotSendableReason.UnsupportedTextStyle)
     }
-    val mark = markedText(input = input, curve = fontScaleCurve, sceneDensity = density)
-    if (!input.softWrap || input.style.hasUnsentDrawing()) refuse(reason = NotSendableReason.UnsupportedTextStyle)
-    val style = input.style.toSpec(
-        alignment = input.style.textAlign.toAlign(direction = input.layoutDirection),
+    val color = config.getOrNull(scaledTextColor)
+    val style = mark.style.toSpec(
+        alignment = mark.style.textAlign.toAlign(direction = layoutInfo.layoutDirection),
         mark = mark,
+        overrideColor = color?.invoke() ?: Color.Unspecified,
     )
-    val overflow = input.overflow.toOverflow()
+    val overflow = mark.overflow.toOverflow()
     val semantics = readSemantics()
     return documentValue {
         DocumentNode.Text(
@@ -73,44 +74,33 @@ internal fun SemanticsNode.readText(
             height = placement.height,
             text = texts.joinToString(separator = TEXT_SEPARATOR) { it.text },
             style = style,
-            maxLines = input.maxLines.takeUnless { it == Int.MAX_VALUE },
+            maxLines = mark.maxLines.takeUnless { it == Int.MAX_VALUE },
             overflow = overflow,
             semantics = semantics,
         )
     }
 }
 
-private fun AnnotatedString.hasSeveralStyles(): Boolean = spanStyles.isNotEmpty() || paragraphStyles.isNotEmpty()
-
-private fun SemanticsNode.textLayout(): TextLayoutResult {
-    val results = mutableListOf<TextLayoutResult>()
-    val action = config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
-    if (action?.invoke(results) != true) refuse(reason = NotSendableReason.NoTextLayout)
-    return results.singleOrNull() ?: refuse(reason = NotSendableReason.NoTextLayout)
-}
-
-private fun SemanticsNode.markedText(
-    input: TextLayoutInput,
+private fun SemanticsNode.isOnCurve(
+    mark: ScaledTextMark,
     curve: FontScaleCurve,
     sceneDensity: Density,
-): ScaledTextMark {
-    if (input.style.fontSize.isEm) refuse(reason = NotSendableReason.RelativeFontSize)
-    if (input.style.lineHeight.isEm) refuse(reason = NotSendableReason.RelativeLineHeight)
-    val mark = config.getOrNull(scaledTextMark) ?: refuse(reason = NotSendableReason.UnscaledText)
-    val laidOutPx = input.density.density * input.density.fontScale * input.style.sizeSp()
+): Boolean {
+    if (!(mark.sizeSp > 0f)) return false
+    val nodeDensity = layoutInfo.density
+    val laidOutPx = nodeDensity.density * nodeDensity.fontScale * mark.sizeSp
     val expectedPx = sceneDensity.density * curve.spToDp(sp = mark.sizeSp)
-    if (abs(laidOutPx - expectedPx) > SIZE_TOLERANCE_DP * sceneDensity.density) {
-        refuse(reason = NotSendableReason.UnscaledText)
-    }
-    return mark
+    return abs(laidOutPx - expectedPx) <= SIZE_TOLERANCE_DP * sceneDensity.density
 }
 
-private fun TextStyle.sizeSp(): Float = if (fontSize.isSp) fontSize.value else DEFAULT_FONT_SIZE_SP
-
-private fun TextStyle.toSpec(alignment: TextStyleSpec.Align, mark: ScaledTextMark): TextStyleSpec {
+private fun TextStyle.toSpec(
+    alignment: TextStyleSpec.Align,
+    mark: ScaledTextMark,
+    overrideColor: Color,
+): TextStyleSpec {
     val family = fontFamily.toFamilyName()
     refuseUnavailableFace()
-    val textColor = color.takeOrElse { Color.Black }.toDocumentColor()
+    val textColor = overrideColor.takeOrElse { color }.takeOrElse { Color.Black }.toDocumentColor()
     return documentValue {
         TextStyleSpec(
             family = family,
