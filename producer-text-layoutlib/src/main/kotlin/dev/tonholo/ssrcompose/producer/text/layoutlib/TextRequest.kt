@@ -20,7 +20,7 @@ public data class TextRequest(
     public val lineHeight: TextLineHeight? = null,
     public val maxLines: Int = Int.MAX_VALUE,
     public val overflow: TextOverflow = TextOverflow.Clip,
-    public val layoutDirection: TextLayoutDirection = TextLayoutDirection.Ltr,
+    public val layoutDirection: TextLayoutDirection,
 ) {
     init {
         require(sizePx.isFinite() && sizePx >= 0f) { "sizePx must be 0 or more, not $sizePx" }

@@ -64,6 +64,7 @@ internal data class DeviceRow(
         lineHeight = lineHeight(),
         maxLines = maxLines ?: Int.MAX_VALUE,
         overflow = if (maxLines == null) TextOverflow.Clip else TextOverflow.Ellipsis,
+        layoutDirection = TextLayoutDirection.Ltr,
     )
 
     private fun lineHeight(): TextLineHeight? = lineHeightInSp?.let { sp ->
