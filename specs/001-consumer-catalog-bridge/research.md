@@ -2541,6 +2541,25 @@ Why now. On the tablet (SM-P615, density 1.5) the sample server's title "Sample 
   - S4 and S4b: retrying `register` up to 3 times removed scene-thread throws (0 in 69,107,881 swaps vs 24 in 63,284,522 without retry), while 56% to 70% of foreign `ImageComposeScene` creations failed while swaps ran without pause.
   - S5: paced swaps (100/s and 1,000/s) on an oversubscribed machine (36 busy threads on 12 CPUs) for 10 minutes each had 1,123 of 23,885,045 foreign builds fail at 100/s (0.0047%, 1 in 21,000; 470 ns exposure) and 1,739 of 23,434,390 fail at 1,000/s (0.0074%, 1 in 13,500; 74 ns exposure), with 0 wrong numbers.
 
+- P64 ran on rtonholo-server (Linux x86-64, layoutlib 17.0.4) with bundled Roboto Regular at 36 px and locale `en-US`. The throwaway test was deleted after the run. The bundled font's character map lacks both scripts, and layoutlib's fallback supplies both words. The box width, line count and visible line ends were the same for all three heuristics in each row below. Line rights are in px.
+
+| Text | Box width | Line count | Line ends | `FIRSTSTRONG_LTR` rights | `LTR` rights | `RTL` rights |
+|---|---:|---:|---|---|---|---|
+| سلام | 64 | 1 | 4 | 64 | 64 | 64 |
+| Hello سلام world | 255 | 1 | 16 | 255 | 255 | 255 |
+| سلام Hello world | 255 | 1 | 16 | 255 | 255 | 255 |
+| שלום | 81 | 1 | 4 | 81 | 80.640625 | 81 |
+| Hello שלום world | 272 | 1 | 16 | 271.64062 | 271.64062 | 272 |
+| שלום Hello world | 272 | 1 | 16 | 272 | 271.64062 | 272 |
+| سلام | 160 | 1 | 4 | 160 | 64 | 160 |
+| Hello سلام world | 160 | 2 | 10, 16 | 157, 89 | 157, 89 | 160, 160 |
+| سلام Hello world | 160 | 2 | 10, 16 | 160, 160 | 157, 89 | 160, 160 |
+| שלום | 160 | 1 | 4 | 160 | 80.640625 | 160 |
+| Hello שלום world | 160 | 3 | 5, 10, 16 | 84, 80.640625, 89 | 84, 80.640625, 89 | 160, 160, 160 |
+| שלום Hello world | 160 | 3 | 4, 10, 16 | 160, 160, 160 | 80.640625, 84, 89 | 160, 160, 160 |
+
+The first six rows used the rounded-up desired width. The next six used a fixed 160 px box. All six texts were ineligible for `BoringLayout` under all three heuristics.
+
 #### 1. Boundaries
 
 | Module | Owns | Must not know |
@@ -2736,7 +2755,7 @@ After the amendment:
 
 - C, medium, about 700 lines. Publish and start. `producer-text-layoutlib` applies `ssrcompose.conventions.publishing`; the root `NOTICE` names each copied file in it (`LayoutlibBridge.kt` from Paparazzi; the Compose rules in `ComposeLineHeight.kt`, `ComposeLineEnd.kt`, `ComposeLines.kt`, `LineHeightStyleSpan.kt` and slices B and B2's two files); `layoutlib-resources` is dropped if the module's tests pass without it, else kept. `producer` gets `implementation(projects.producerTextLayoutlib)`; `Producer { }` starts the engine; `ProducerEnvironment.textLayout`; the build changes below. Tests first: invariants 1, 2 and 5. No text is measured differently yet.
 - D, implemented. The reader reads text inputs from `ScaledTextMark` and size from the node. It refuses unmarked text as `UnscaledText` and removes `NoTextLayout`. `BasicText` still measures and handles `minLines` and `onTextLayout`. Tests cover unmarked text, a one-line text with a three-line box, and the producer source boundary for `GetTextLayoutResult`. A separate commit in D adds the four paragraph style refusals from finding 2.
-- Before slice E (about 60 lines with tests, after probing Arabic and Hebrew words at 36 px): `TextRequest` carries the layout direction and the engine uses `TextDirectionHeuristics.LTR` or `RTL` in both `StaticLayout` and `BoringLayout.isBoring` (finding 4).
+- Before slice E, implemented. `TextRequest` carries the layout direction and the engine uses fixed LTR or RTL in `StaticLayout` and `BoringLayout.isBoring` (finding 4, P64).
 - E, complex, about 1,000 lines with the test changes. The measure policy: `EngineFonts`, `ServerTextLayout`, `FontScaleCurve.dpToSp`, the width rule, `ScaledTextScene.locale`, `ScaledBasicText`'s `Layout` with its intrinsics, `minLines`, `finalMaxLines` for the engine request, and Android's ellipsis rule for a box too low for all lines (about 60 lines with tests: re-measure with `maxLines = max(count, 1)` when `Ellipsis` overflows `maxHeight` and `finalMaxLines > 1`). Tests first: the regression test, invariants 3 and 9, a text in `IntrinsicSize.Min` taking the engine's min intrinsic width, a curve change measuring again, the ellipsis re-measure cases with `FakeTextEngine`, and the Skia-pinned tests moved to Android's values as "Risks" says, with engine-case probes in `testing/TextProbes.kt` reading the measured node without `onTextLayout` (since slice G keeps `onTextLayout` on `BasicText` and Skia) and plain `BasicText` cases (such as text outside a producer screen) keeping Skia expectations. For `minLines`, with `FakeTextEngine` answering 20 px for one line and 50 px for two: given `minLines` 3 and a one-line text, then the node is 80 px high; given `minLines` 3 under a max height of 60 px, then 60 px; given a min height of 200 px from the parent and `minLines` 2, then the node measures 50 px high, as Compose drops the incoming min height; given `minLines` 2 in `IntrinsicSize.Min` height, then the intrinsic height is 50 px; given a new text in the same style, then the engine is not asked for the two lines again; given `minLines` 3 and `maxLines` 2, then `IllegalArgumentException` with `BasicText`'s message. If the first run finds more changed tests than fit, the worker stops and asks the engineering-manager before splitting, since the policy and the tests it breaks must land together.
 - G, small, about 120 lines with tests, `producer`, part of slice E or right after it (replaces old slices F1 and F2, [ADR 0038](../../docs/adr/0038-server-text-refuses-ontextlayout-for-now.md)). A text with `onTextLayout` and no `autoSize` stays on `BasicText` and adds `textLayoutCallbackMark` (without `scaledTextMark`); the reader refuses it with internal `NotSendableReason.TextLayoutCallback` before the `UnscaledText` check; a text with both `autoSize` and `onTextLayout` keeps `UnscaledText`. Tests first with the real engine:
   - Given "Sample home" in Roboto at 24 sp, density 1.5, with `onTextLayout`, in a 221 px and in a 222 px screen, when each screen is read, then it is not sendable with reason `TextLayoutCallback`, the callback fired once per layout, and its result equals a Skia reference taken in the same run.
