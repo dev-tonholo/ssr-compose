@@ -20,7 +20,7 @@ class CatalogPartReaderTest {
     @Test
     fun `given a part of exactly 16 MiB, when it is read with the default cap, then it is accepted`() {
         // Arrange
-        val (atCap, _) = partAtCapPair(name = "app")
+        val [atCap, _] = partAtCapPair(name = "app")
         val bytes = CatalogPartWriter.write(part = atCap)
 
         // Act

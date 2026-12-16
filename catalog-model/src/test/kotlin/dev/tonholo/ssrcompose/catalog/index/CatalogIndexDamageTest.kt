@@ -238,7 +238,7 @@ class CatalogIndexDamageTest {
         mapOf(
             "callback" to callback(nameId = TITLE_ID, kinds = emptyList(), flags = REQUIRED_AND_NULLABLE),
             "slot" to slot(nameId = TITLE_ID, flags = REQUIRED_AND_NULLABLE),
-        ).map { (shape, parameter) ->
+        ).map { [shape, parameter] ->
             dynamicTest(shape) {
                 // Arrange
                 val index = indexOfOneComponent(body = bodyOf(parameter))
@@ -271,7 +271,7 @@ class CatalogIndexDamageTest {
             "list element" to value(nameId = TITLE_ID, kind = listKind(choiceKind(listNameId = MISSING_LIST_ID))),
             "callback" to callback(nameId = TITLE_ID, kinds = listOf(choiceKind(listNameId = MISSING_LIST_ID))),
             "slot" to slot(nameId = TITLE_ID, kinds = listOf(choiceKind(listNameId = MISSING_LIST_ID))),
-        ).map { (shape, parameter) ->
+        ).map { [shape, parameter] ->
             dynamicTest(shape) {
                 // Arrange
                 val index = indexOfOneComponent(body = bodyOf(parameter))

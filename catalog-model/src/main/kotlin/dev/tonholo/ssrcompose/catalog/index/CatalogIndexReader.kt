@@ -66,8 +66,8 @@ public object CatalogIndexReader {
     private fun bodySpansOf(offsets: Map<String, Int>, bodiesLength: Int): Map<String, BodySpan> {
         val boundaries = offsets.values.toList() + bodiesLength
         require(boundaries.first() == 0) { DAMAGED_INDEX }
-        require(boundaries.zipWithNext().all { (start, end) -> start < end }) { DAMAGED_INDEX }
-        return offsets.keys.withIndex().associate { (position, name) ->
+        require(boundaries.zipWithNext().all { [start, end] -> start < end }) { DAMAGED_INDEX }
+        return offsets.keys.withIndex().associate { (val position = index, val name = value) ->
             name to BodySpan(start = boundaries[position], end = boundaries[position + 1])
         }
     }

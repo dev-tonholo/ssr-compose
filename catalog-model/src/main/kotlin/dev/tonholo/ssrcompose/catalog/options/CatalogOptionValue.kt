@@ -30,7 +30,7 @@ public data class CatalogOptionValue(
                 malformed(text = text, reason = "it needs ${FIELD_NAMES.size} fields ($needed), found ${fields.size}")
             }
             require(fields.none { it.isEmpty() }) { malformed(text = text, reason = "no field may be empty") }
-            val (version, indexPath, bridgePackage) = fields
+            [val version, val indexPath, val bridgePackage] = fields
             return CatalogOptionValue(version = version, indexPath = indexPath, bridgePackage = bridgePackage)
         }
 

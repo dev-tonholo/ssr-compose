@@ -125,7 +125,7 @@ class CatalogBundleReaderTest {
     @Test
     fun `given parts of 16 MiB and one byte more, when the bundle is read, then only the first is accepted`() {
         // Arrange
-        val (atCapPart, _) = partAtCapPair(name = "app")
+        val [atCapPart, _] = partAtCapPair(name = "app")
         val atCap = CatalogPartWriter.write(part = atCapPart)
         val overCap = atCap + byteArrayOf(TRAILING_SPACE)
 
