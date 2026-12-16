@@ -49,7 +49,7 @@ class HomeScreenV1Test {
                 }
             }
         }
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         backgroundScope.launch { server.use { producer.serve(connection = it) } }
 
         client.use {

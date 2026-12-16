@@ -34,7 +34,7 @@ class SampleConnectionLogTest {
     fun `given serve returns, when the session ends, then the server reports completion`() = runTest {
         // Arrange
         val producer = FakeProducer { }
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val messages = mutableListOf<String>()
 
         // Act
@@ -50,7 +50,7 @@ class SampleConnectionLogTest {
         val detail = "private handshake detail"
         val failure = IllegalStateException(detail)
         val producer = FakeProducer { throw failure }
-        val (server, client) = InMemoryConnection.pair()
+        [val server, val client] = InMemoryConnection.pair()
         val messages = mutableListOf<String>()
 
         // Act
