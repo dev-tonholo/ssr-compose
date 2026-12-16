@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -106,6 +107,33 @@ class ScreenReaderTest {
 
         // Assert
         assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given measured children with only one placed, when read, then unplaced children are omitted`() {
+        // Arrange
+        val content: @Composable () -> Unit = {
+            Layout(
+                content = {
+                    Box(Modifier.size(SMALL_BOX_DP.dp).background(Color.Red))
+                    Box {
+                        Box(Modifier.size(SMALL_BOX_DP.dp).background(Color.Blue))
+                    }
+                },
+            ) { measurables, constraints ->
+                val placeables = measurables.map { measurable -> measurable.measure(constraints = constraints) }
+                layout(width = placeables.first().width, height = placeables.first().height) {
+                    placeables.first().place(x = 0, y = 0)
+                }
+            }
+        }
+
+        // Act
+        val actual = documentOf(content = content).root.children
+
+        // Assert
+        assertEquals(expected = 1, actual = actual.size)
+        assertEquals(expected = RED, actual = (actual.single() as DocumentNode.Box).decoration?.background)
     }
 
     @Test

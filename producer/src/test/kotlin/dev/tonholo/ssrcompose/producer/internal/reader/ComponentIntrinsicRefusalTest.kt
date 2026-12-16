@@ -1,11 +1,14 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.semantics
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
@@ -72,6 +75,31 @@ class ComponentIntrinsicRefusalTest {
                     },
                 ),
             )
+        }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given an unplaced semantics Box holding a component asked for its intrinsic width, when read, then it is not sendable`() {
+        // Arrange
+        val expected = ScreenRead.NotSendable(reason = NotSendableReason.ComponentIntrinsicSize)
+
+        // Act
+        val actual = readSceneOf {
+            Layout(
+                content = {
+                    Box(modifier = Modifier.semantics {}) {
+                        HoleLayout(catalogVersion = SESSION_CATALOG, name = COMPONENT_NAME)
+                    }
+                },
+            ) { measurables, constraints ->
+                val wrapper = measurables.single()
+                wrapper.maxIntrinsicWidth(height = constraints.maxHeight)
+                wrapper.measure(constraints = constraints)
+                layout(width = 0, height = 0) {}
+            }
         }
 
         // Assert
