@@ -27,8 +27,8 @@ internal val viewport = Viewport(width = 400f, height = 800f)
 
 internal suspend fun ReceiveTurbine<ByteArray>.message() = codec.decodeProducerMessage(frame = awaitItem())
 
-internal suspend fun Connection.acknowledge(screen: ProducerMessage.Screen) =
-    send(frame = codec.encode(message = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)))
+internal suspend fun Connection.acknowledge(screen: ProducerMessage.Screen, shown: Boolean = true) =
+    send(frame = codec.encode(message = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = shown)))
 
 internal fun ProducerMessage.Screen.components() = descendants().filterIsInstance<DocumentNode.Component>().toList()
 

@@ -14,6 +14,9 @@ internal enum class MeasurementOutcome {
     /** Its component is laid out with it. */
     Applied,
 
+    /** It equals the geometry of its component in the frame the device measured. */
+    Confirmed,
+
     /** Held until the quiet period after the round limit ends. */
     Held,
 }

@@ -45,7 +45,12 @@ internal class MeasuringRounds(
 
     /** Resets the round count when a frame is sent not pending outside a hold. */
     fun onFrameSent(pending: Boolean) {
-        if (!pending && !isHolding) rounds = 0
+        if (!pending) onFrameShown()
+    }
+
+    /** Resets the round count outside a hold. */
+    fun onFrameShown() {
+        if (!isHolding) rounds = 0
     }
 
     /** Drops held reports for components that left [records] and slot spaces for slots no longer given. */

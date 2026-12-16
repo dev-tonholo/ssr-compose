@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
@@ -41,14 +42,22 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 private const val EXAMPLE_CHILD_COUNT = 2
 private const val GREETING = "Greeting"
+private const val SECTION = "Section"
+private const val CONTENT = "content"
+private const val SLOT_TEXT = "Rendered by the server, inside the app's Section"
+private const val SECTION_WIDTH = 379.4f
+private const val SECTION_HEIGHT = 160f
+private const val SLOT_WIDTH = 347.4f
 private const val MEASURED_WIDTH_DP = 120f
 private const val MEASURED_HEIGHT_DP = 40f
 private const val PADDING_DP = 16
@@ -63,6 +72,57 @@ private val CARD_COLOR = Color(color = 0xFF6200EE)
 private val FOOTER_COLOR = Color(color = 0xDE000000)
 
 class FirstScreenContractTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `given R20 example three, when the consumer measures it, then it shows measured slot content`() = runTest {
+        // Arrange
+        val producer = producer { ExampleThree() }
+        withSession(producer = producer, clock = testScheduler.timeSource) { session ->
+            val first = session.awaitPending()
+            val section = assertIs<DocumentNode.Component>(value = first.document.root.children.single())
+            val space = SlotSpace(maxWidth = SLOT_WIDTH, maxHeight = null)
+            val sectionReport = Measurement(
+                id = section.id,
+                width = SECTION_WIDTH,
+                height = SECTION_HEIGHT,
+                slots = mapOf(CONTENT to space),
+            )
+
+            // Act
+            session.reportMeasurements(revision = first.revision, components = listOf(sectionReport))
+            session.reportHandled(revision = first.revision, shown = false)
+            val second = session.pendingDocument.filterNotNull().first { it.revision > first.revision }
+            val slot = assertIs<DocumentNode.Component>(value = second.document.root.children.single())
+                .slots.getValue(key = CONTENT)
+            val nested = slot.nodes.filterIsInstance<DocumentNode.Component>().single()
+            session.reportMeasurements(
+                revision = second.revision,
+                components = listOf(
+                    sectionReport,
+                    Measurement(id = nested.id, width = MEASURED_WIDTH_DP, height = MEASURED_HEIGHT_DP),
+                ),
+            )
+            session.reportHandled(revision = second.revision, shown = false)
+            val finalPending = session.pendingDocument.filterNotNull().first { it.revision > second.revision }
+            session.reportMeasurements(revision = finalPending.revision, components = listOf(sectionReport))
+            session.reportHandled(revision = finalPending.revision, shown = false)
+            val shown = session.awaitShown()
+
+            // Assert
+            val placed = assertIs<DocumentNode.Component>(value = shown.document.root.children.single())
+            val content = placed.slots.getValue(key = CONTENT)
+            assertEquals(expected = SECTION_WIDTH, actual = placed.width)
+            assertEquals(expected = SECTION_HEIGHT, actual = placed.height)
+            assertEquals(expected = space, actual = content.space)
+            val text = content.nodes.filterIsInstance<DocumentNode.Text>().single()
+            assertEquals(expected = SLOT_TEXT, actual = text.text)
+            val child = content.nodes.filterIsInstance<DocumentNode.Component>().single()
+            assertTrue(actual = child.measured)
+            assertEquals(expected = MEASURED_WIDTH_DP, actual = child.width)
+            assertEquals(expected = MEASURED_HEIGHT_DP, actual = child.height)
+        }
+    }
+
     @Test
     fun `given R20 example one, when the consumer opens it, then the screen is shown`() = runTest {
         // Arrange
@@ -112,6 +172,30 @@ class FirstScreenContractTest {
                 assertEquals(expected = MEASURED_HEIGHT_DP, actual = placed.height)
             }
         }
+}
+
+@Composable
+private fun ExampleThree() {
+    Box(modifier = Modifier.padding(all = PADDING_DP.dp)) {
+        ConsumerComponent(
+            catalogVersion = CatalogVersion(value = CATALOG),
+            name = SECTION,
+            slots = mapOf(
+                CONTENT to {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        ScaledBasicText(
+                            text = SLOT_TEXT,
+                            style = TextStyle(
+                                fontFamily = LocalConsumer.current.fonts.default,
+                                fontSize = FOOTER_TEXT_SP.sp,
+                            ),
+                        )
+                        ConsumerComponent(catalogVersion = CatalogVersion(value = CATALOG), name = GREETING)
+                    }
+                },
+            ),
+        )
+    }
 }
 
 private fun DocumentNode.Box.greeting(): DocumentNode.Component {

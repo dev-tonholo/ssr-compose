@@ -1,5 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 import dev.tonholo.ssrcompose.producer.internal.Revisions
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
@@ -14,6 +16,19 @@ internal class FrameNumbering(
     private val rounds: MeasuringRounds? = null,
 ) {
     private var lastFrame: ScreenFrame? = null
+    private var confirmedDocument: ScreenDocument? = null
+    private var correctionFor: Long? = null
+
+    fun deviceShowed(revision: Long) {
+        val last = (lastFrame as? ScreenFrame.Sent)?.takeIf { it.pending && it.revision == revision } ?: return
+        val confirmed = confirmedDocument ?: return
+        lastFrame = last.copy(document = confirmed, pending = false)
+        confirmedDocument = null
+    }
+
+    fun deviceNeedsCorrection(revision: Long) {
+        correctionFor = revision
+    }
 
     /**
      * The frame to send for [read], or null when there is nothing new to say. A read is new when its document or its
@@ -28,7 +43,11 @@ internal class FrameNumbering(
                 .OtherCatalog(component = read.component, bridge = read.bridge)
                 .takeIf { it != lastFrame }
         }
-        if (frame != null) lastFrame = frame
+        if (frame != null) {
+            lastFrame = frame
+            confirmedDocument = (frame as? ScreenFrame.Sent)?.takeIf { it.pending }
+                ?.document?.withEveryComponentMeasured()
+        }
         return frame
     }
 
@@ -38,7 +57,9 @@ internal class FrameNumbering(
         val pending = records.pending(holding = rounds?.isHolding == true)
         val last = lastFrame as? ScreenFrame.Sent
         val repeatsLast = last != null && last.document == document && last.pending == pending
-        if (repeatsLast && !records.hasUnnumberedInput) return null
+        val needsCorrection = correctionFor != null && correctionFor == last?.revision
+        correctionFor = null
+        if (repeatsLast && !needsCorrection && !records.hasUnnumberedInput) return null
         val revision = revisions.next()
         records.numbered(revision = revision)
         rounds?.onFrameSent(pending = pending)

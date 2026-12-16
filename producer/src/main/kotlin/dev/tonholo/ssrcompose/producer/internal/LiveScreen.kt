@@ -171,15 +171,25 @@ internal class LiveScreen(
         val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds, window = window)
         var markedHoles = emptyList<ComponentHole>()
         while (true) {
+            applier.cacheConfirmedMeasurements()
             markedHoles.requestMeasure()
             scene.render()
-            val reading = reads.readWatched(scene = scene, records = records)
-            numbering.frameToSend(read = reading.outcome)?.let { frame -> send(frame = frame) }
+            val context = measuringContext.get()
+            val reading = reads.readWatched(scene = scene, records = records, context = context)
+            numbering.frameToSend(read = reading.outcome)?.let { frame ->
+                if (frame is ScreenFrame.Sent) applier.sent(frame = frame, measuringContext = context)
+                send(element = frame)
+            }
             markedHoles = reading.markedHoles
             awaitWork(
                 changes = changes,
                 applyEvents = { arrived ->
-                    applier.apply(events = arrived, density = scene.density, measuringContext = measuringContext.get())
+                    val result = applier.apply(
+                        events = arrived, density = scene.density, measuringContext = measuringContext.get(),
+                    )
+                    result.shownRevision?.let { revision -> numbering.deviceShowed(revision = revision) }
+                    result.correctionRevision?.let { revision -> numbering.deviceNeedsCorrection(revision = revision) }
+                    result.needsARead
                 },
                 untilHoldRelease = rounds::untilRelease,
                 hasOtherWork = { reads.haveChanged || scene.hasInvalidations() },
@@ -187,19 +197,18 @@ internal class LiveScreen(
         }
     }
 
-    private suspend fun ProducerScope<ScreenFrame>.send(frame: ScreenFrame) {
-        if (frame is ScreenFrame.Sent) window.sent(revision = frame.revision)
-        send(element = frame)
-    }
-
-    private fun WatchedReads.readWatched(scene: ScreenScene, records: ComponentRecords): ScreenReading = read {
+    private fun WatchedReads.readWatched(
+        scene: ScreenScene,
+        records: ComponentRecords,
+        context: Long,
+    ): ScreenReading = read {
         scene.read { roots ->
             readScreen(
                 roots = roots,
                 density = scene.density,
                 fontScaleCurve = scene.fontScaleCurve,
                 catalogVersion = catalogVersion,
-                measuringContext = measuringContext.get(),
+                measuringContext = context,
                 isMeasured = records::isMeasured,
             )
         }

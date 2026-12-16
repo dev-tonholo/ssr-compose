@@ -117,6 +117,7 @@ class LiveScreenContextTest {
                             latest.reportOf(name = CARD, width = OLD_WIDTH_DP, height = OLD_HEIGHT_DP),
                         ),
                     )
+                    screen.applied(revision = latest.sent().revision, shown = false)
                     awaitItem()
 
                     // Act

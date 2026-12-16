@@ -24,7 +24,7 @@ class ReportApplierWindowTest {
         window.sent(revision = REVISION)
 
         // Act
-        val needsARead = applier.apply(
+        val result = applier.apply(
             events = listOf(MeasuringEvent.Applied(revision = REVISION, shown = true)),
             density = Density(density = DENSITY_ONE),
             measuringContext = INITIAL_CONTEXT,
@@ -32,6 +32,6 @@ class ReportApplierWindowTest {
 
         // Assert
         assertTrue(actual = window.hasRoom)
-        assertFalse(actual = needsARead)
+        assertFalse(actual = result.needsARead)
     }
 }
