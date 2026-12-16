@@ -1,8 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
-import dev.tonholo.ssrcompose.consumer.internal.document.toComponentCall
-import dev.tonholo.ssrcompose.consumer.internal.read.ComponentCall
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
 /** Ownership and placement for the components in one latest document. */
@@ -60,7 +58,7 @@ internal class ComponentOwners(
         return when {
             id !in latest.drawOrder || shownNode == null || latestNode == null -> Tree.OffScreen
             id in shown.stateLedIds || latestNode === shownNode -> Tree.Shown
-            shownNode.input(toPixels = toPixels) == latestNode.input(toPixels = toPixels) &&
+            shownNode.hasSameInputAs(other = latestNode, toPixels = toPixels) &&
                 !latestNode.requestsFreshSlotSpace(shown = shownNode) -> Tree.Shown
             else -> Tree.OffScreen
         }
@@ -110,23 +108,31 @@ internal class ShownComponents(
 private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?): Boolean =
     !measured && shown?.slots?.any { (name, slot) -> slot.space != null && slots[name]?.space == null } == true
 
-private fun DocumentNode.Component.input(toPixels: (Float) -> Int): ComponentInput = ComponentInput(
-    call = toComponentCall(),
-    constraints = PixelBounds(
-        minWidth = toPixels(minWidth),
-        minHeight = toPixels(minHeight),
-        maxWidth = maxWidth?.let(toPixels),
-        maxHeight = maxHeight?.let(toPixels),
-    ),
-    slots = slots.mapValues { (_, slot) -> PixelSize(width = toPixels(slot.width), height = toPixels(slot.height)) },
-)
+private fun DocumentNode.Component.hasSameInputAs(
+    other: DocumentNode.Component,
+    toPixels: (Float) -> Int,
+): Boolean = name == other.name &&
+    slots.size == other.slots.size &&
+    toPixels(minWidth) == toPixels(other.minWidth) &&
+    toPixels(minHeight) == toPixels(other.minHeight) &&
+    maxWidth?.let(toPixels) == other.maxWidth?.let(toPixels) &&
+    maxHeight?.let(toPixels) == other.maxHeight?.let(toPixels) &&
+    values == other.values &&
+    callbacks == other.callbacks &&
+    hasSameSlotSizesAs(other = other, toPixels = toPixels)
 
-private data class ComponentInput(
-    val call: ComponentCall,
-    val constraints: PixelBounds,
-    val slots: Map<String, PixelSize>,
-)
-
-private data class PixelBounds(val minWidth: Int, val minHeight: Int, val maxWidth: Int?, val maxHeight: Int?)
-
-private data class PixelSize(val width: Int, val height: Int)
+private fun DocumentNode.Component.hasSameSlotSizesAs(
+    other: DocumentNode.Component,
+    toPixels: (Float) -> Int,
+): Boolean {
+    for ((slotName, slot) in slots) {
+        val otherSlot = other.slots[slotName]
+        if (otherSlot == null ||
+            toPixels(slot.width) != toPixels(otherSlot.width) ||
+            toPixels(slot.height) != toPixels(otherSlot.height)
+        ) {
+            return false
+        }
+    }
+    return true
+}
