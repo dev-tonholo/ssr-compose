@@ -27,7 +27,7 @@ The root is a Gradle build with the modules `:core`, `:core-testing`, `:consumer
 - The app shows "Failed to connect": the server is not running, or the port forward is gone. Run steps 3 and 5 again.
 - The app shows "The server closed the connection": the server stopped. Start it and tap Retry.
 - detekt fails on a long test name: shorten the name.
-- A Kotlin version error from kotlinx.rpc: the PoC needs Kotlin between 2.2.0 and 2.4.20.
+- A Kotlin version error from kotlinx.rpc: check that the kotlinx.rpc version in `poc/gradle/libs.versions.toml` supports the PoC's Kotlin version (0.10.4 supports Kotlin 2.5.0).
 
 ## Verify
 

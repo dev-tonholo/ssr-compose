@@ -75,7 +75,7 @@ The app opens the `counter` screen as a live session. It sends a `Flow` of actio
 - A dead server is only noticed through a 2 second WebSocket ping on the app side. Without it the stream hangs.
 - The server-side composable that emits a reference is written by hand. It is not generated from the app's composable.
 - Fragment sizes are raw pixels. There is no density scaling.
-- kRPC caps the Kotlin version at 2.4.20 for now.
+- kotlinx.rpc (kRPC) ties its compiler plugin to specific Kotlin releases, so Kotlin bumps in the PoC wait on a matching kRPC release (0.10.4 supports Kotlin 2.5.0).
 - The client is Android only.
 
 ## Not answered yet
