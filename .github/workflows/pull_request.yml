@@ -291,3 +291,70 @@ jobs:
           path: |
             poc/**/build/reports/
             poc/**/build/test-results/
+
+  # Single required check for branch protection. Every job must match the outcome its path group requires.
+  gate:
+    name: CI gate
+    needs: [changes, quick-checks, detekt, build, functional-tests, samples, poc]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check all job results
+        env:
+          EVERYTHING: ${{ needs.changes.outputs.everything }}
+          LIBRARY: ${{ needs.changes.outputs.library }}
+          SAMPLES: ${{ needs.changes.outputs.samples }}
+          POC: ${{ needs.changes.outputs.poc }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          QUICK_CHECKS_RESULT: ${{ needs.quick-checks.result }}
+          DETEKT_RESULT: ${{ needs.detekt.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          FUNCTIONAL_TESTS_RESULT: ${{ needs.functional-tests.result }}
+          SAMPLES_RESULT: ${{ needs.samples.result }}
+          POC_RESULT: ${{ needs.poc.result }}
+        run: |
+          failed=0
+
+          check_job() {
+            local name="$1"
+            local actual="$2"
+            local expected="$3"
+            if [ "$actual" = "$expected" ]; then
+              echo "$name: ok ($actual)"
+            else
+              echo "$name: fail (got $actual, expected $expected)"
+              failed=1
+            fi
+          }
+
+          check_job "changes" "$CHANGES_RESULT" "success"
+          check_job "quick-checks" "$QUICK_CHECKS_RESULT" "success"
+
+          prereqs_ok=false
+          if [ "$CHANGES_RESULT" = "success" ] && [ "$QUICK_CHECKS_RESULT" = "success" ]; then
+            prereqs_ok=true
+          fi
+
+          expect_library="skipped"
+          if [ "$prereqs_ok" = "true" ] && { [ "$EVERYTHING" = "true" ] || [ "$LIBRARY" = "true" ]; }; then
+            expect_library="success"
+          fi
+
+          expect_samples="skipped"
+          if [ "$prereqs_ok" = "true" ] && { [ "$EVERYTHING" = "true" ] || [ "$LIBRARY" = "true" ] || [ "$SAMPLES" = "true" ]; }; then
+            expect_samples="success"
+          fi
+
+          expect_poc="skipped"
+          if [ "$prereqs_ok" = "true" ] && { [ "$EVERYTHING" = "true" ] || [ "$POC" = "true" ]; }; then
+            expect_poc="success"
+          fi
+
+          check_job "detekt" "$DETEKT_RESULT" "$expect_library"
+          check_job "build" "$BUILD_RESULT" "$expect_library"
+          check_job "functional-tests" "$FUNCTIONAL_TESTS_RESULT" "$expect_library"
+          check_job "samples" "$SAMPLES_RESULT" "$expect_samples"
+          check_job "poc" "$POC_RESULT" "$expect_poc"
+
+          exit "$failed"
