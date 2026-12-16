@@ -47,9 +47,11 @@ import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.TEST_DENSITY
 import dev.tonholo.ssrcompose.producer.testing.TWO_LINES_TEXT
 import dev.tonholo.ssrcompose.producer.testing.firstText
-import dev.tonholo.ssrcompose.producer.testing.heightOfBasicText
+import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
+import dev.tonholo.ssrcompose.producer.testing.heightOf
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
+import dev.tonholo.ssrcompose.producer.testing.testServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.runUntilIdle
@@ -475,8 +477,20 @@ class LiveScreenTest {
         }
         val emulatorSize = EMULATOR_CURVE.spToDp(sp = SMALL_SIZE_SP.toFloat())
         val proportionalLineHeight = LINE_HEIGHT_SP * emulatorSize / SMALL_SIZE_SP
-        val expectedBefore = heightOfBasicText(curve = EMULATOR_CURVE, lineHeightSp = proportionalLineHeight)
-        val expectedAfter = heightOfBasicText(curve = BAND_CURVE)
+        val unitScaleSpec = SceneSpec(density = Density(density = TEST_DENSITY, fontScale = 1f))
+        val expectedBefore = heightOf(
+            spec = unitScaleSpec,
+            text = TWO_LINES_TEXT,
+            style = style.copy(fontSize = emulatorSize.sp, lineHeight = proportionalLineHeight.sp),
+        )
+        val expectedAfter = heightOf(
+            spec = unitScaleSpec,
+            text = TWO_LINES_TEXT,
+            style = style.copy(
+                fontSize = BAND_CURVE.spToDp(sp = SMALL_SIZE_SP.toFloat()).sp,
+                lineHeight = BAND_CURVE.spToDp(sp = LINE_HEIGHT_SP.toFloat()).sp,
+            ),
+        )
 
         screen.frames().test {
             // Act
@@ -534,7 +548,7 @@ class LiveScreenTest {
     ) = LiveScreen(
         window = unboundedWindow(),
         catalogVersion = SESSION_CATALOG,
-        textLayout = fakeServerTextLayout(),
+        textLayout = testServerTextLayout(),
         scaledTextScene = scaledTextScene,
         content = content,
         setup = setup,
