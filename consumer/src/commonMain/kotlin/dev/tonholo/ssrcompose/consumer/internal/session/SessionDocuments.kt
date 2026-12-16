@@ -45,7 +45,10 @@ internal class SessionDocuments(
         val shown = (next as? SessionState.Showing)?.let { showing ->
             pendingChanges?.let { changes -> showing.copy(changes = changes + showing.changes) } ?: showing
         }
-        stateLed.components.retain(document = shown?.document)
+        when (shown) {
+            null -> stateLed.components.clear()
+            else -> stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
+        }
         pendingChanges = null
         pending.update { null }
         state.update { shown ?: next }

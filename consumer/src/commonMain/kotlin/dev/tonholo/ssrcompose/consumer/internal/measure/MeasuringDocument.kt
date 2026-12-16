@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -19,27 +20,6 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlinx.coroutines.flow.filterNotNull
 
-/**
- * Remembers one [MeasureCollector] for the given document and sizes, and runs it only while [enabled].
- */
-@Composable
-internal fun rememberDocumentCollector(
-    revision: Long,
-    document: ScreenDocument,
-    sizes: MeasuredSizes,
-    enabled: Boolean,
-    onReport: (revision: Long, components: List<Measurement>) -> Unit,
-): MeasureCollector {
-    val sources = remember(sizes) { MeasureSources(shown = sizes) }
-    return rememberShownCollector(
-        revision = revision,
-        document = document,
-        sources = sources,
-        enabled = enabled,
-        onReport = onReport,
-    )
-}
-
 /** Runs the shown collector while there is no pending revision. */
 @Composable
 internal fun rememberShownCollector(
@@ -47,32 +27,18 @@ internal fun rememberShownCollector(
     sources: MeasureSources,
     enabled: Boolean,
     onReport: (revision: Long, components: List<Measurement>) -> Unit,
-): MeasureCollector = rememberShownCollector(
-    revision = shown.revision,
-    document = shown.document,
-    sources = sources,
-    enabled = enabled,
-    onReport = onReport,
-)
-
-@Composable
-private fun rememberShownCollector(
-    revision: Long,
-    document: ScreenDocument,
-    sources: MeasureSources,
-    enabled: Boolean,
-    onReport: (revision: Long, components: List<Measurement>) -> Unit,
 ): MeasureCollector {
     val density = LocalDensity.current
     val latestOnReport by rememberUpdatedState(newValue = onReport)
-    val collector = remember(revision, document, sources, density) {
+    val latestRevision by rememberUpdatedState(newValue = shown.revision)
+    val collector = remember(sources, density) {
         MeasureCollector(
-            document = document,
             density = density,
             sources = sources,
-            send = { batch -> latestOnReport(revision, batch) },
+            send = { batch -> latestOnReport(latestRevision, batch) },
         )
     }
+    SideEffect { collector.show(revision = shown.revision, applied = shown.applied, changes = shown.changes) }
     LaunchedEffect(collector, enabled) { if (enabled) collector.collect() }
     return collector
 }

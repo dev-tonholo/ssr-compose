@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
 import dev.tonholo.ssrcompose.consumer.internal.document.allChildren
 import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -12,41 +14,85 @@ import dev.tonholo.ssrcompose.core.document.MAX_MEASUREMENT_DP
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotSpace
+import kotlinx.coroutines.channels.Channel
 
 /**
  * Sends the sizes and slot spaces that differ from the document, once per frame.
  */
 internal class MeasureCollector(
-    document: ScreenDocument,
     private val density: Density,
     private val sources: MeasureSources,
     private val send: (List<Measurement>) -> Unit,
 ) {
-    private val componentsById: Map<Int, DocumentNode.Component> = indexComponents(document = document)
+    private var componentsById: Map<Int, DocumentNode.Component> = emptyMap()
+    private var shownRevision: Long? = null
+    private var replayOnStart = false
     private val lastSent = HashMap<Int, Measurement>()
+    private val unsettled = HashSet<Int>()
+    private val queued = LinkedHashSet<Int>()
+    private val shownChanges = Channel<Unit>(capacity = Channel.CONFLATED)
+
+    /** Collects a single pending revision until its tree is detached. */
+    constructor(
+        document: ScreenDocument,
+        density: Density,
+        sources: MeasureSources,
+        send: (List<Measurement>) -> Unit,
+    ) : this(density = density, sources = sources, send = send) {
+        componentsById = indexComponents(document = document)
+        replayOnStart = true
+    }
+
+    fun show(revision: Long, applied: AppliedDocument, changes: DocumentChanges) {
+        if (shownRevision == revision) return
+        val firstShow = shownRevision == null
+        shownRevision = revision
+        componentsById = applied.componentsById
+        for (id in changes.leftComponentIds) {
+            lastSent.remove(key = id)
+            unsettled.remove(element = id)
+            queued.remove(element = id)
+        }
+        if (firstShow) queue(ids = sources.shownMeasuredIds())
+        queue(ids = changes.changedComponentIds)
+        queue(ids = applied.askedIds)
+        queue(ids = unsettled)
+        if (queued.isNotEmpty()) shownChanges.trySend(element = Unit)
+    }
+
+    private fun queue(ids: Collection<Int>) {
+        for (id in ids) {
+            lastSent.remove(key = id)
+            queued.add(element = id)
+        }
+    }
 
     /**
      * Flushes at the start of the next frame, then calls [onFirstFlush] whatever it flushed.
      * After that it waits for measurements and flushes the differing components at the start of the frame after each.
      */
     suspend fun collect(onFirstFlush: () -> Unit = {}): Nothing {
-        flushOnNextFrame(replayIds = replayableIds())
+        if (replayOnStart) queued.addAll(elements = replayableIds())
+        flushOnNextFrame()
         onFirstFlush()
         while (true) {
-            sources.awaitChange()
-            flushOnNextFrame(replayIds = emptyList())
+            sources.awaitChange(shownChanges = shownChanges)
+            flushOnNextFrame()
         }
     }
 
-    private fun replayableIds(): List<Int> = sources.replayIds().filter { id ->
+    private fun replayableIds(): List<Int> = sources.pendingReplayIds().filter { id ->
         val node = componentsById[id]
         node != null && sources.measurementOf(node = node, density = density.density) != null
     }
 
-    private suspend fun flushOnNextFrame(replayIds: List<Int>) {
+    private suspend fun flushOnNextFrame() {
         withFrameNanos { }
+        shownChanges.tryReceive()
         val changedIds = sources.takeChangedIds()
-        flush(ids = if (replayIds.isEmpty()) changedIds else replayIds.union(other = changedIds))
+        val ids = if (queued.isEmpty()) changedIds else queued.union(other = changedIds)
+        queued.clear()
+        flush(ids = ids)
     }
 
     private fun flush(ids: Collection<Int>) {
@@ -69,11 +115,13 @@ internal class MeasureCollector(
         slots: Map<String, Constraints>,
     ): Measurement? {
         val measurement = cappedMeasurement(node = node, size = measured.size, slots = slots, density = density)
+        val differs = differsFromNode(node = node, size = measured.size, slots = slots)
+        if (differs) unsettled.add(element = node.id) else unsettled.remove(element = node.id)
         val previous = lastSent[node.id]
         val changed = if (previous != null) {
             differsFromSent(previous = previous, current = measurement)
         } else {
-            differsFromNode(node = node, size = measured.size, slots = slots)
+            differs
         }
         if (!changed) {
             sources.refreshShownBaseline(source = measured.source, measurement = measurement)
