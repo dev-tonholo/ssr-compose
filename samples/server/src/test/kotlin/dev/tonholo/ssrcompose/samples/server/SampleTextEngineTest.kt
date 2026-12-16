@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.samples.server
 
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextLayoutDirection
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
 import java.util.Locale
 import kotlin.test.Test
@@ -71,6 +72,7 @@ class SampleTextEngineTest {
         sizePx = TITLE_SIZE_SP * TABLET_DENSITY,
         widthPx = widthPx,
         locale = Locale.US,
+        layoutDirection = TextLayoutDirection.Ltr,
     )
 
     private fun robotoRegular(): ByteArray {

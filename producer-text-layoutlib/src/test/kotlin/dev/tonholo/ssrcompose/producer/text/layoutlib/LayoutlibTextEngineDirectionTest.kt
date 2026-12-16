@@ -31,6 +31,7 @@ class LayoutlibTextEngineDirectionTest {
             sizePx = TEXT_SIZE_PX,
             widthPx = WRAP_WIDTH_PX,
             locale = Locale.US,
+            layoutDirection = TextLayoutDirection.Ltr,
         )
 
         // Act

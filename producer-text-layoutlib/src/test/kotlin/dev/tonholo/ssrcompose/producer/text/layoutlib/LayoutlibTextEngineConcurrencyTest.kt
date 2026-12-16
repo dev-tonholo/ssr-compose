@@ -42,6 +42,7 @@ private data class Case(
         locale = Locale.US,
         maxLines = lineLimit.maxLines,
         overflow = lineLimit.overflow,
+        layoutDirection = TextLayoutDirection.Ltr,
     )
 }
 
