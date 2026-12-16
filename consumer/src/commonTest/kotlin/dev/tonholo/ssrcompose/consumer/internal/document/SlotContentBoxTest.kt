@@ -241,4 +241,55 @@ class SlotContentBoxTest {
             actual = children.map { child -> child.placeables.single().placedAt },
         )
     }
+
+    @Test
+    fun `given a slot with multiple children, when measured, then each child gets constraints`() {
+        // Arrange
+        val content = SlotContent(width = SLOT_CONTENT_WIDTH_DP, height = SLOT_CONTENT_HEIGHT_DP, nodes = emptyList())
+        val policy = slotContentBoxPolicy(content = content, onMeasured = {})
+        val first = FakeMeasurable { IntSize(width = SLOT_NARROW_PX, height = SLOT_SHORT_PX) }
+        val second = FakeMeasurable { IntSize(width = SLOT_CONTENT_WIDTH_PX, height = SLOT_CONTENT_HEIGHT_PX) }
+        val incomingConstraints = Constraints(
+            minWidth = SLOT_MIN_WIDTH_PX,
+            maxWidth = SLOT_MAX_WIDTH_PX,
+            minHeight = SLOT_MIN_HEIGHT_PX,
+            maxHeight = Constraints.Infinity,
+        )
+        val scope = FakeMeasureScope(density = DENSITY)
+
+        // Act
+        with(policy) {
+            scope.measure(measurables = listOf(first, second), constraints = incomingConstraints)
+        }
+
+        // Assert
+        assertEquals(expected = listOf(incomingConstraints), actual = first.receivedConstraints)
+        assertEquals(expected = listOf(incomingConstraints), actual = second.receivedConstraints)
+    }
+
+    @Test
+    fun `given a slot with multiple children, when placed, then each child is placed at origin`() {
+        // Arrange
+        val content = SlotContent(width = SLOT_CONTENT_WIDTH_DP, height = SLOT_CONTENT_HEIGHT_DP, nodes = emptyList())
+        val policy = slotContentBoxPolicy(content = content, onMeasured = {})
+        val first = FakeMeasurable { IntSize(width = SLOT_NARROW_PX, height = SLOT_SHORT_PX) }
+        val second = FakeMeasurable { IntSize(width = SLOT_CONTENT_WIDTH_PX, height = SLOT_CONTENT_HEIGHT_PX) }
+        val incomingConstraints = Constraints(
+            minWidth = SLOT_MIN_WIDTH_PX,
+            maxWidth = SLOT_MAX_WIDTH_PX,
+            minHeight = SLOT_MIN_HEIGHT_PX,
+            maxHeight = Constraints.Infinity,
+        )
+        val scope = FakeMeasureScope(density = DENSITY)
+
+        // Act
+        val result = with(policy) {
+            scope.measure(measurables = listOf(first, second), constraints = incomingConstraints)
+        }
+        result.placeChildren()
+
+        // Assert
+        assertEquals(expected = IntOffset.Zero, actual = first.placeables.single().placedAt)
+        assertEquals(expected = IntOffset.Zero, actual = second.placeables.single().placedAt)
+    }
 }
