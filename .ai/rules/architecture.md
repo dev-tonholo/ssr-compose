@@ -17,7 +17,7 @@ Deliverables, module boundaries and shared contracts. The source is principles I
 11. A public API change is its own piece of work. Never mix it into a cleanup.
 12. Library code never depends on `poc/`. Carry a lesson over through a spec, not by copying code.
 13. A library or architecture choice gets an ADR. See [the ADR blueprint](../blueprints/adr.md).
-14. The core is server-side rendering, never server-driven rendering (principle I). The producer measures and arranges every screen and sends a positioned document. The consumer places each node where the producer put it and never arranges content on its own, in its public API or inside. No wire type, slot or screen holds only consumer catalog components.
+14. The core is server-side rendering, never server-driven rendering (principle I). The producer measures and arranges every screen and sends a positioned document. The consumer places each node where the producer put it, a child of a scroll only while its own box is within one viewport of what is visible (a scroll inside the slot of an app component places every child), and never arranges content on its own, in its public API or inside. No wire type, slot or screen holds only consumer catalog components.
 15. The zero-catalog path and two-way referencing stay open in every feature. An app with no `@ConsumerComposable` (an empty catalog and an empty renderer index) still connects and renders server screens, meaning server-rendered documents. Consumer slots that accept `any` or `@ProducerComposable` content stay able to receive server-rendered content. `producer` handles every node kind, so it never filters for catalog components only.
 
 ## Known violations (do not copy them)
