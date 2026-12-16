@@ -50,3 +50,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0038](0038-server-text-refuses-ontextlayout-for-now.md) | Server text refuses onTextLayout for now | Accepted |
 | [0039](0039-one-frame-in-flight-and-the-device-confirms.md) | One frame in flight per screen, and the device confirms a pending document | Accepted |
 | [0040](0040-the-consumer-session-is-main-thread-only.md) | The consumer session is main-thread-only | Accepted |
+| [0041](0041-a-scroll-places-only-the-children-near-its-viewport.md) | A scroll places only the children near its viewport | Proposed |
