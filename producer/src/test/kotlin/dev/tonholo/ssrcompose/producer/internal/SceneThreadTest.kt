@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
@@ -273,6 +274,58 @@ class SceneThreadTest {
             }
         }
 
+    @Test
+    fun `given setContent returned before first frame, when state changes before release, then it shows the new value`() =
+        withGuard {
+            // Arrange
+            val beforeFirstFrame = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val state = mutableStateOf(FIRST_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            val notified = CompletableDeferred<Unit>()
+            val applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                if (state in changed) notified.complete(Unit)
+            }
+            val frameTime = object : FrameTimeSource {
+                private var reads = 0
+
+                override fun nanoTime(): Long {
+                    if (reads == 0) {
+                        beforeFirstFrame.complete(Unit)
+                        release.await()
+                    }
+                    reads++
+                    return reads * FRAME_STEP_NANOS
+                }
+            }
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    scaledTextScene = liveScaledTextScene(),
+                    frameTime = frameTime,
+                    content = { ShownText(text = state.value) },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                beforeFirstFrame.await()
+
+                // Act
+                state.value = SECOND_TEXT
+                notified.await()
+                release.countDown()
+                val actual = shown.first { it == listOf(SECOND_TEXT) }
+
+                // Assert
+                assertEquals(expected = listOf(SECOND_TEXT), actual = actual)
+            } finally {
+                applyHandle.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
+            }
+        }
+
     @Composable
     private fun RecordingScreen(
         text: String,
@@ -383,6 +436,7 @@ class SceneThreadTest {
         val RECORDED_STEPS = listOf(COMPOSED, RECOMPOSED, MEASURED, READ, EFFECT, CLOSED)
         const val EXPECTED_SCENE_THREAD_NAME = "ssr-compose-scene"
         const val GUARDED_THREAD_NAME = "scene-thread-test"
+        const val FRAME_STEP_NANOS = 1_000_000L
         val GUARD_TIMEOUT = 60.seconds
     }
 }
