@@ -44,9 +44,7 @@ Workaround: use `BasicText` in a module with the compiler plugin applied, avoid 
 
 ### onTextLayout
 
-On `main`, `BasicText` with `onTextLayout` is sent when all other text checks pass, and the callback receives Skia's `TextLayoutResult` rather than Android's.
-
-Refusing `onTextLayout` is decided ([ADR 0038](adr/0038-server-text-refuses-ontextlayout-for-now.md)) but not yet built. Compose has no public API to report the layoutlib text engine's layout back through `TextLayoutResult` without racing other threads in the process.
+Server text with `onTextLayout` is refused for now ([ADR 0038](adr/0038-server-text-refuses-ontextlayout-for-now.md)). Compose has no public API to report the layoutlib text engine's layout back through `TextLayoutResult` without racing other threads in the process.
 
 Workaround: compute line or size-dependent layouts using `BoxWithConstraints` or app components instead of `onTextLayout`. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt).
 
