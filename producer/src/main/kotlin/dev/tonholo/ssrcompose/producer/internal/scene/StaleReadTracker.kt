@@ -104,17 +104,10 @@ internal class StaleReadTracker(
 
     private fun activeWriteSet(): MutableSet<StateObject>? {
         val current = activeWritten.get()
-        return when {
-            current == null -> null
-            current !is OpenMarker -> current
-            else -> {
-                val created = ConcurrentHashMap.newKeySet<StateObject>()
-                if (activeWritten.compareAndSet(current, created)) {
-                    created
-                } else {
-                    activeWritten.get()?.takeIf { it !is OpenMarker }
-                }
-            }
+        return when (current) {
+            null -> null
+            is OpenMarker -> activeWritten.claimWriteSet(marker = current)
+            else -> current
         }
     }
 
@@ -153,19 +146,27 @@ internal class StaleReadTracker(
         }
     }
 
-    private class OpenMarker : AbstractMutableSet<StateObject>() {
-        override val size: Int = 0
-        override fun add(element: StateObject): Boolean = false
-        override fun iterator(): MutableIterator<StateObject> = EmptyMutableIterator
-    }
-
-    private object EmptyMutableIterator : MutableIterator<StateObject> {
-        override fun hasNext(): Boolean = false
-        override fun next(): StateObject = throw NoSuchElementException()
-        override fun remove() = Unit
-    }
-
     companion object {
         val shared: StaleReadTracker = StaleReadTracker()
     }
+}
+
+private fun AtomicReference<MutableSet<StateObject>?>.claimWriteSet(
+    marker: MutableSet<StateObject>,
+): MutableSet<StateObject>? {
+    val created = ConcurrentHashMap.newKeySet<StateObject>()
+    if (compareAndSet(marker, created)) return created
+    return get()?.takeIf { it !is OpenMarker }
+}
+
+private class OpenMarker : AbstractMutableSet<StateObject>() {
+    override val size: Int = 0
+    override fun add(element: StateObject): Boolean = false
+    override fun iterator(): MutableIterator<StateObject> = EmptyMutableIterator
+}
+
+private object EmptyMutableIterator : MutableIterator<StateObject> {
+    override fun hasNext(): Boolean = false
+    override fun next(): StateObject = throw NoSuchElementException()
+    override fun remove() = Unit
 }
