@@ -135,7 +135,7 @@ class FirstScreenContractTest {
             // Assert
             val children = shown.document.root.children
             assertEquals(expected = EXAMPLE_CHILD_COUNT, actual = children.size)
-            val (cardNode, footerNode) = children
+            [val cardNode, val footerNode] = children
             val card = assertIs<DocumentNode.Box>(value = cardNode)
             val cardText = assertIs<DocumentNode.Text>(value = card.children.single())
             val footer = assertIs<DocumentNode.Text>(value = footerNode)
