@@ -6,6 +6,8 @@ import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -167,4 +169,100 @@ class MeasuredComponentTest {
         assertTrue(actual = composedWhileShown)
         assertFalse(actual = composedAfterRemoval)
     }
+
+    @Test
+    fun `given multiple children, when measured, then size uses largest child bounds`() {
+        // Arrange
+        val node = componentNode(id = NODE_ID, name = COMPONENT_NAME)
+        val policy = measuredComponentPolicy(node = node, sizes = null)
+        val wideChild = FakeMeasurable { IntSize(width = CHILD_WIDTH_PX, height = EXPECTED_MIN_HEIGHT_PX) }
+        val tallChild = FakeMeasurable { IntSize(width = EXPECTED_MIN_WIDTH_PX, height = CHILD_HEIGHT_PX) }
+        val scope = FakeMeasureScope(density = DENSITY)
+
+        // Act
+        val result = with(policy) {
+            scope.measure(measurables = listOf(wideChild, tallChild), constraints = Constraints())
+        }
+
+        // Assert
+        assertEquals(expected = CHILD_WIDTH_PX, actual = result.width)
+        assertEquals(expected = CHILD_HEIGHT_PX, actual = result.height)
+    }
+
+    @Test
+    fun `given multiple children, when placed, then children are placed at origin`() {
+        // Arrange
+        val node = componentNode(id = NODE_ID, name = COMPONENT_NAME)
+        val policy = measuredComponentPolicy(node = node, sizes = null)
+        val wideChild = FakeMeasurable { IntSize(width = CHILD_WIDTH_PX, height = EXPECTED_MIN_HEIGHT_PX) }
+        val tallChild = FakeMeasurable { IntSize(width = EXPECTED_MIN_WIDTH_PX, height = CHILD_HEIGHT_PX) }
+        val scope = FakeMeasureScope(density = DENSITY)
+
+        // Act
+        val result = with(policy) {
+            scope.measure(measurables = listOf(wideChild, tallChild), constraints = Constraints())
+        }
+        result.placeChildren()
+
+        // Assert
+        assertEquals(expected = IntOffset.Zero, actual = wideChild.placeables.single().placedAt)
+        assertEquals(expected = IntOffset.Zero, actual = tallChild.placeables.single().placedAt)
+    }
+
+    @Test
+    fun `given multiple children, when intrinsics are queried, then each returns the max`() {
+        // Arrange
+        val node = componentNode(id = NODE_ID, name = COMPONENT_NAME)
+        val policy = measuredComponentPolicy(node = node, sizes = null)
+        val first = FakeIntrinsicMeasurable(
+            minW = EXPECTED_MIN_WIDTH_PX,
+            maxW = CHILD_WIDTH_PX,
+            minH = CHILD_HEIGHT_PX,
+            maxH = EXPECTED_MIN_HEIGHT_PX,
+        )
+        val second = FakeIntrinsicMeasurable(
+            minW = CHILD_WIDTH_PX,
+            maxW = EXPECTED_MIN_WIDTH_PX,
+            minH = EXPECTED_MIN_HEIGHT_PX,
+            maxH = CHILD_HEIGHT_PX,
+        )
+        val children = listOf(first, second)
+        val scope = FakeMeasureScope(density = DENSITY)
+
+        // Act
+        val answers = with(policy) {
+            listOf(
+                scope.minIntrinsicWidth(measurables = children, height = INTRINSIC_HINT_PX),
+                scope.maxIntrinsicWidth(measurables = children, height = INTRINSIC_HINT_PX),
+                scope.minIntrinsicHeight(measurables = children, width = INTRINSIC_HINT_PX),
+                scope.maxIntrinsicHeight(measurables = children, width = INTRINSIC_HINT_PX),
+            )
+        }
+
+        // Assert
+        assertEquals(
+            expected = listOf(CHILD_WIDTH_PX, CHILD_WIDTH_PX, CHILD_HEIGHT_PX, CHILD_HEIGHT_PX),
+            actual = answers,
+        )
+    }
+}
+
+private class FakeIntrinsicMeasurable(
+    private val minW: Int,
+    private val maxW: Int,
+    private val minH: Int,
+    private val maxH: Int,
+) : Measurable {
+    override val parentData: Any? = null
+
+    override fun measure(constraints: Constraints): Placeable =
+        FakePlaceable(width = minW, height = minH)
+
+    override fun minIntrinsicWidth(height: Int): Int = minW
+
+    override fun maxIntrinsicWidth(height: Int): Int = maxW
+
+    override fun minIntrinsicHeight(width: Int): Int = minH
+
+    override fun maxIntrinsicHeight(width: Int): Int = maxH
 }
