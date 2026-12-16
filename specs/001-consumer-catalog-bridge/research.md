@@ -3701,6 +3701,8 @@ Run the Moto G6 harness in [samples/scripts/run-update-matrix.sh](../../samples/
 
 The lines for slices not yet merged are reported, not gated.
 
+Result after T138 (2026-12-16, Moto G6, Android 9, main df9b212b against the T136 to T138 stack at c4ec2e6a, same harness): no line passes, and the stack is no slower than main. `rows` with 1 s ticks, still: 106 of 182 frames over 16.7 ms (main 134 of 178), worst frame 845 ms (main 878 ms). Scrolling: 69% janky frames (main 80%). 100 ms ticks: 0.37 and 0.15 updates shown per second on `rows` and `nodes` (main 0.36 and 0.16); `nodes` heap peak 45 MB above the 1 s case. `home`: 77 ms change to drawn, 3.93 frames per update. Server CPU 154 ms per shown update (main 156 ms). A trace of one `rows` update frame: 787 ms on the main thread, of which 677 ms is Compose frame callbacks and recomposition and 110 ms drawing, so collecting measurements is not the cost. Garbage collection took about 11 s of each 60 s run on both. A Compose performance audit of recomposition and of the placement code follows (#372).
+
 ### Probes
 
 Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `core/src/jvmTest` (`./gradlew :core:jvmTest --tests dev.tonholo.ssrcompose.core.probe.ProbeTest --configuration-cache`, exit 0), and a producer probe (`./gradlew :producer:test --tests dev.tonholo.ssrcompose.producer.probe.ProbeTest --configuration-cache`, exit 0). P4 to P9 and P11 in a throwaway Gradle project outside the repository: Kotlin 2.4.21, Compose Multiplatform 1.12.2 desktop (`ui-desktop`, `foundation-desktop`), `skiko-awt-runtime-macos-arm64` 0.150.2, JVM 17 with `-Djava.awt.headless=true`, on macOS arm64, run by `./gradlew -p <probe> test` (exit 0). Both were removed afterwards.
