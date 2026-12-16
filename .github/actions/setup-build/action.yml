@@ -18,18 +18,7 @@ runs:
         mkdir -p ~/.gradle
         cp "${{ github.workspace }}/.github/ci-gradle.properties" ~/.gradle/gradle.properties
 
-    - name: Cache Android platforms 37.0 and 37.1
-      id: cache-android
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: |
-          ${{ env.ANDROID_HOME }}/platforms/android-37.0
-          ${{ env.ANDROID_HOME }}/platforms/android-37.1
-          ${{ env.ANDROID_HOME }}/licenses
-        key: android-sdk-${{ runner.os }}-android-37.0-android-37.1
-
     - name: Install Android platforms 37.0 and 37.1
-      if: steps.cache-android.outputs.cache-hit != 'true'
       shell: bash
       run: |
         sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
