@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.ssrcompose.conventions.kotlin.jvm)
     alias(libs.plugins.ssrcompose.conventions.serialization)
+    alias(libs.plugins.ssrcompose.conventions.publishing)
 }
 
 kotlin {
@@ -30,7 +31,6 @@ dependencies {
     api(projects.core)
     implementation(libs.layoutlib)
     implementation(libs.layoutlib.api)
-    runtimeOnly(libs.layoutlib.resources)
 
     testRuntimeOnly(variantOf(libs.layoutlib.runtime) { classifier(hostLayoutlibRuntimeClassifier.get()) })
     testImplementation(libs.kotlinx.serialization.json)

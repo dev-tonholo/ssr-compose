@@ -9,6 +9,22 @@ is adapted from ImageComposeScene.skiko.kt of Compose Multiplatform 1.13.0
 (https://github.com/JetBrains/compose-multiplatform-core),
 Copyright 2022 The Android Open Source Project, licensed under the Apache License, Version 2.0.
 
+The following files in producer-text-layoutlib/src/main/kotlin/dev/tonholo/ssrcompose/producer/text/layoutlib/
+are adapted from Paparazzi 2.0.0-alpha05 (https://github.com/cashapp/paparazzi):
+LayoutlibBridge.kt (Renderer.kt, copyright 2016 The Android Open Source Project)
+BuildProperties.kt (DeviceConfig.kt, copyright 2014 The Android Open Source Project)
+
+The following files in the same directory are adapted from Compose
+(https://github.com/JetBrains/compose-multiplatform-core):
+ComposeLineHeight.kt (copyright 2020 The Android Open Source Project)
+ComposeLineEnd.kt (copyright 2020 The Android Open Source Project)
+ComposeLines.kt (copyright 2018 The Android Open Source Project)
+LineHeightStyleSpan.kt (copyright 2019 The Android Open Source Project)
+ComposeIntrinsics.kt (copyright 2019 The Android Open Source Project)
+ComposeMinLines.kt (copyright 2023 The Android Open Source Project)
+
+These files are licensed under the Apache License, Version 2.0.
+
 The consumer library bundles four Roboto font files (Roboto-Regular, Roboto-Medium,
 Roboto-Bold and Roboto-Italic), licensed under the Apache License, Version 2.0.
 They come from the ph-fonts-roboto package, whose notice reads:

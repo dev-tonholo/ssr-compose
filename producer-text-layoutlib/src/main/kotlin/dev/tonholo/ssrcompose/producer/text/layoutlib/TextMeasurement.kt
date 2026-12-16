@@ -8,16 +8,16 @@ import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
  * each line's right edge and [lineBottomsPx] its bottom.
  */
 @InternalSsrComposeApi
-data class TextMeasurement(
-    val heightPx: Int,
-    val widthPx: Int,
-    val lineEnds: List<Int>,
-    val lineRightsPx: List<Float>,
-    val lineBottomsPx: List<Int>,
-    val isLastLineEllipsized: Boolean,
-    val firstBaselinePx: Int,
-    val lastBaselinePx: Int,
+public data class TextMeasurement(
+    public val heightPx: Int,
+    public val widthPx: Int,
+    public val lineEnds: List<Int>,
+    public val lineRightsPx: List<Float>,
+    public val lineBottomsPx: List<Int>,
+    public val isLastLineEllipsized: Boolean,
+    public val firstBaselinePx: Int,
+    public val lastBaselinePx: Int,
 ) {
-    val lineCount: Int
+    public val lineCount: Int
         get() = lineEnds.size
 }

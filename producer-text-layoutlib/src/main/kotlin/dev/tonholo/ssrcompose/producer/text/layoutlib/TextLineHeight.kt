@@ -18,11 +18,11 @@ import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
  * is not above 0.
  */
 @InternalSsrComposeApi
-data class TextLineHeight(
-    val sp: Float,
-    val px: Float,
-    val sizePxAsSp: Float,
-    val fontScale: Float,
+public data class TextLineHeight(
+    public val sp: Float,
+    public val px: Float,
+    public val sizePxAsSp: Float,
+    public val fontScale: Float,
 ) {
     init {
         require(sp.isFinite() && sp >= 0f) { "sp must be 0 or more, not $sp" }

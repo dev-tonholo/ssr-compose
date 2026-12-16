@@ -10,15 +10,15 @@ import java.util.Locale
  * @throws IllegalArgumentException when [sizePx] is negative or not finite, or [maxLines] is less than 1.
  */
 @InternalSsrComposeApi
-data class TextRequest(
-    val text: String,
-    val font: TextFont,
-    val sizePx: Float,
-    val widthPx: Int,
-    val locale: Locale,
-    val lineHeight: TextLineHeight? = null,
-    val maxLines: Int = Int.MAX_VALUE,
-    val overflow: TextOverflow = TextOverflow.Clip,
+public data class TextRequest(
+    public val text: String,
+    public val font: TextFont,
+    public val sizePx: Float,
+    public val widthPx: Int,
+    public val locale: Locale,
+    public val lineHeight: TextLineHeight? = null,
+    public val maxLines: Int = Int.MAX_VALUE,
+    public val overflow: TextOverflow = TextOverflow.Clip,
 ) {
     init {
         require(sizePx.isFinite() && sizePx >= 0f) { "sizePx must be 0 or more, not $sizePx" }
