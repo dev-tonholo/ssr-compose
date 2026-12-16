@@ -25,9 +25,9 @@ This is the first feature, so it also creates the root build, all four deliverab
 
 ## Technical Context
 
-**Language/Version**: Kotlin 2.4.21 with the K2 compiler. JVM bytecode target 17.
+**Language/Version**: Kotlin 2.5.0 with the K2 compiler. JVM bytecode target 17.
 
-**Primary Dependencies**: Compose Multiplatform 1.12.2 (runtime, UI and foundation for desktop on the producer, with Skiko 0.150.2 and the Skiko runtime of each server OS, [ADR 0015](../../docs/adr/0015-producer-renders-with-compose-ui-foundation.md), and the Roboto font files on both sides, [ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md); runtime, foundation and UI on the consumer), kotlinx.serialization 1.13.0, kotlinx.coroutines 1.11.0, the Kotlin compiler's plugin API (`kotlin-compiler-embeddable` 2.4.21), Android Gradle Plugin 9.5.1. The samples also use Ktor for a WebSocket. No transport and no logging library in `core`, `consumer` or `producer`.
+**Primary Dependencies**: Compose Multiplatform 1.13.0 (runtime, UI and foundation for desktop on the producer, with Skiko 0.150.2 and the Skiko runtime of each server OS, [ADR 0015](../../docs/adr/0015-producer-renders-with-compose-ui-foundation.md), and the Roboto font files on both sides, [ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md); runtime, foundation and UI on the consumer), kotlinx.serialization 1.13.0, kotlinx.coroutines 1.11.0, the Kotlin compiler's plugin API (`kotlin-compiler-embeddable` 2.5.0), Android Gradle Plugin 9.5.3. The samples also use Ktor for a WebSocket. No transport and no logging library in `core`, `consumer` or `producer`.
 
 **Storage**: none at run time. Catalogs (a manifest and its parts per version) and a lock file are kept in the repositories that use them. The catalog index is a build output and is never committed or shared.
 
