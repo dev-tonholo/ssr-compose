@@ -18,6 +18,7 @@ private const val DENSITY = 2f
 private const val COMPONENT_ID = 2
 private const val COMPONENT_NAME = "Card"
 private const val SLOT_NAME = "content"
+private const val SECOND_SLOT_NAME = "footer"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
 private const val WIDTH_PX = 200
@@ -44,6 +45,7 @@ private const val NEWER_ORDER = 1L
 
 private val OLDER_COPY = SlotCopy(componentId = COMPONENT_ID, slot = SLOT_NAME, compositionOrder = OLDER_ORDER)
 private val NEWER_COPY = SlotCopy(componentId = COMPONENT_ID, slot = SLOT_NAME, compositionOrder = NEWER_ORDER)
+private val SECOND_COPY = SlotCopy(componentId = COMPONENT_ID, slot = SECOND_SLOT_NAME, compositionOrder = OLDER_ORDER)
 
 private val SPACE = SlotSpace(
     minWidth = MIN_WIDTH_DP,
@@ -324,4 +326,49 @@ class MeasureCollectorSlotTest {
         // Assert
         assertEquals(expected = listOf(SPACE), actual = recording.sentSpaces())
     }
+
+    @Test
+    fun `given two slots where only one differs from the node, when flushed, then both slots are reported`() =
+        runTest {
+            // Arrange
+            val node = componentNode(id = COMPONENT_ID, name = COMPONENT_NAME).copy(
+                width = WIDTH_DP,
+                height = HEIGHT_DP,
+                measured = true,
+                slots = mapOf(
+                    SLOT_NAME to SlotContent(width = 0f, height = 0f, space = SPACE, nodes = emptyList()),
+                    SECOND_SLOT_NAME to SlotContent(width = 0f, height = 0f, space = SPACE, nodes = emptyList()),
+                ),
+            )
+            val recording = RecordingCollector(scope = this, nodes = listOf(node), density = DENSITY)
+            recording.componentMeasured(id = COMPONENT_ID, size = IntSize(width = WIDTH_PX, height = HEIGHT_PX))
+            recording.sizes.slotMeasured(copy = OLDER_COPY, constraints = slotConstraints())
+
+            // Act
+            recording.measureCopy(copy = SECOND_COPY, constraints = slotConstraints(maxWidth = OTHER_MAX_WIDTH_PX))
+
+            // Assert
+            assertEquals(
+                expected = listOf(
+                    mapOf(
+                        SLOT_NAME to SPACE,
+                        SECOND_SLOT_NAME to SPACE.copy(maxWidth = OTHER_MAX_WIDTH_DP),
+                    ),
+                ),
+                actual = recording.batches.map { batch -> batch.components.single().slots },
+            )
+        }
+
+    @Test
+    fun `given a measured node with a null slot space, when that slot is measured, then it is reported`() =
+        runTest {
+            // Arrange
+            val recording = measuredCollector(space = null)
+
+            // Act
+            recording.measureCopy(copy = OLDER_COPY, constraints = slotConstraints())
+
+            // Assert
+            assertEquals(expected = listOf(SPACE), actual = recording.sentSpaces())
+        }
 }

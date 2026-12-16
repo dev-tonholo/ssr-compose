@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.MAX_MEASUREMENT_DP
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import kotlinx.coroutines.channels.Channel
 
@@ -29,6 +30,7 @@ internal class MeasureCollector(
     private var flushPendingOnStart = false
     private val lastSent = HashMap<Int, Measurement>()
     private val queued = LinkedHashSet<Int>()
+    private val flushIds = LinkedHashSet<Int>()
     private val shownChanges = Channel<Unit>(capacity = Channel.CONFLATED)
 
     /** Collects a single pending revision until its tree is detached. */
@@ -95,16 +97,27 @@ internal class MeasureCollector(
         withFrameNanos { }
         shownChanges.tryReceive()
         val changedIds = sources.takeChangedIds()
-        val ids = if (queued.isEmpty()) changedIds else queued.union(other = changedIds)
-        queued.clear()
-        flush(ids = ids)
+        if (queued.isEmpty()) {
+            flush(ids = changedIds)
+        } else {
+            flushIds.addAll(elements = queued)
+            queued.clear()
+            flushIds.addAll(elements = changedIds)
+            flush(ids = flushIds)
+            flushIds.clear()
+        }
     }
 
     private fun flush(ids: Collection<Int>) {
         if (ids.isEmpty()) return
         sources.observeShown(ids = ids, latest = componentsById, density = density)
-        val batch = ids.mapNotNull(transform = ::changedMeasurement)
-        if (batch.isNotEmpty()) send(batch)
+        var batch: MutableList<Measurement>? = null
+        for (id in ids) {
+            val measurement = changedMeasurement(id = id) ?: continue
+            if (batch == null) batch = ArrayList()
+            batch.add(element = measurement)
+        }
+        if (batch != null) send(batch)
     }
 
     private fun changedMeasurement(id: Int): Measurement? {
@@ -153,13 +166,10 @@ internal class MeasureCollector(
     ): Boolean {
         val nodeWidthPx = with(density) { node.width.dp.roundToPx() }
         val nodeHeightPx = with(density) { node.height.dp.roundToPx() }
-        val nodeSpaces = node.slots
-            .mapNotNull { (name, content) -> content.space?.let { space -> name to space } }
-            .toMap()
         return !node.measured ||
             size.width != nodeWidthPx ||
             size.height != nodeHeightPx ||
-            differsInSlotSpaces(expected = nodeSpaces, actual = slots, density = density)
+            differsInSlotSpaces(nodeSlots = node.slots, actual = slots, density = density)
     }
 }
 
@@ -178,7 +188,11 @@ internal fun cappedMeasurement(
     id = node.id,
     width = size.width.pxToBoundedDp(density = density),
     height = size.height.pxToBoundedDp(density = density),
-    slots = slots.mapValues { (_, constraints) -> constraints.toSlotSpace(density = density) },
+    slots = if (slots.isEmpty()) {
+        emptyMap()
+    } else {
+        slots.mapValues { (_, constraints) -> constraints.toSlotSpace(density = density) }
+    },
 )
 
 private fun differsInSentSlots(
@@ -204,15 +218,18 @@ private fun Float.dpToPx(density: Density): Int = with(density) { dp.roundToPx()
 private fun Float?.dpToPxOrNull(density: Density): Int? = this?.dpToPx(density = density)
 
 private fun differsInSlotSpaces(
-    expected: Map<String, SlotSpace>,
+    nodeSlots: Map<String, SlotContent>,
     actual: Map<String, Constraints>,
     density: Density,
 ): Boolean {
-    if (actual.keys != expected.keys) return true
-    return actual.any { (name, constraints) ->
-        val space = expected[name] ?: return@any true
-        !constraints.matchesInPx(space = space, density = density)
+    var expectedCount = 0
+    for ((name, content) in nodeSlots) {
+        val space = content.space ?: continue
+        expectedCount++
+        val constraints = actual[name]
+        if (constraints == null || !constraints.matchesInPx(space = space, density = density)) return true
     }
+    return expectedCount != actual.size
 }
 
 internal fun Constraints.matchesInPx(space: SlotSpace, density: Density): Boolean {
