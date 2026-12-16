@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
+import dev.tonholo.ssrcompose.consumer.internal.document.SlotParent
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.MAX_MEASUREMENT_DP
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -27,6 +28,8 @@ internal class MeasureCollector(
     private var shownRevision: Long? = null
     private var pendingAskedIds: List<Int> = emptyList()
     private var pendingChangedComponentIds: Set<Int> = emptySet()
+    private var pendingDrawOrder: Map<Int, Int> = emptyMap()
+    private var pendingSlotParents: Map<Int, SlotParent> = emptyMap()
     private var flushPendingOnStart = false
     private val lastSent = HashMap<Int, Measurement>()
     private val queued = LinkedHashSet<Int>()
@@ -45,6 +48,8 @@ internal class MeasureCollector(
         componentsById = applied.componentsById
         pendingAskedIds = applied.askedIds
         pendingChangedComponentIds = changes.changedComponentIds
+        pendingDrawOrder = applied.drawOrder
+        pendingSlotParents = applied.slotParents
         flushPendingOnStart = true
     }
 
@@ -73,16 +78,49 @@ internal class MeasureCollector(
     }
 
     /**
-     * Flushes at the start of the next frame, then calls [onFirstFlush] whatever it flushed.
+     * Flushes at the start of the next frame, then calls [onFirstFlush] with whether the pending document is confirmed.
      * After that it waits for measurements and flushes the differing components at the start of the frame after each.
      */
-    suspend fun collect(onFirstFlush: () -> Unit = {}): Nothing {
+    suspend fun collect(onFirstFlush: suspend (Boolean) -> Unit = {}): Nothing {
         if (flushPendingOnStart) queuePendingFirstFlush()
         flushOnNextFrame()
-        onFirstFlush()
+        onFirstFlush(isConfirmed())
         while (true) {
             sources.awaitChange(shownChanges = shownChanges)
             flushOnNextFrame()
+        }
+    }
+
+    private fun isConfirmed(): Boolean {
+        if (!flushPendingOnStart) return false
+        val toPixels = { dp: Float -> with(density) { dp.dp.roundToPx() } }
+        val shownSlotsByComponent = HashMap<Int, Set<String>>()
+        return pendingDrawOrder.keys.all { id ->
+            isComponentConfirmed(
+                id = id,
+                shownSlotsByComponent = shownSlotsByComponent,
+                toPixels = toPixels,
+            )
+        }
+    }
+
+    private fun isComponentConfirmed(
+        id: Int,
+        shownSlotsByComponent: MutableMap<Int, Set<String>>,
+        toPixels: (Float) -> Int,
+    ): Boolean {
+        val parent = pendingSlotParents[id]
+        if (parent != null && parent.slotName !in shownSlotsByComponent[parent.componentId].orEmpty()) {
+            return true
+        }
+        val node = componentsById[id]
+        val measured = node?.let {
+            sources.confirmedMeasurementOf(node = it, density = density, toPixels = toPixels)
+        }
+        return measured != null && run {
+            val slots = measured.source.spacesMatching(node = node, density = density)
+            if (slots.isNotEmpty()) shownSlotsByComponent[id] = slots.keys
+            matchesNode(node = node, size = measured.size, slots = slots, density = density)
         }
     }
 
@@ -137,7 +175,7 @@ internal class MeasureCollector(
         if (differs) unsettled.add(id = node.id) else unsettled.remove(id = node.id)
         val previous = lastSent[node.id]
         val changed = if (previous != null) {
-            differsFromSent(previous = previous, current = measurement)
+            differsFromSent(previous = previous, current = measurement, density = density)
         } else {
             differs
         }
@@ -149,28 +187,24 @@ internal class MeasureCollector(
         return measurement
     }
 
-    private fun differsFromSent(previous: Measurement, current: Measurement): Boolean {
-        val sentWidthPx = with(density) { previous.width.dp.roundToPx() }
-        val sentHeightPx = with(density) { previous.height.dp.roundToPx() }
-        val currentWidthPx = with(density) { current.width.dp.roundToPx() }
-        val currentHeightPx = with(density) { current.height.dp.roundToPx() }
-        return currentWidthPx != sentWidthPx ||
-            currentHeightPx != sentHeightPx ||
-            differsInSentSlots(previous = previous.slots, current = current.slots, density = density)
-    }
-
     private fun differsFromNode(
         node: DocumentNode.Component,
         size: IntSize,
         slots: Map<String, Constraints>,
-    ): Boolean {
-        val nodeWidthPx = with(density) { node.width.dp.roundToPx() }
-        val nodeHeightPx = with(density) { node.height.dp.roundToPx() }
-        return !node.measured ||
-            size.width != nodeWidthPx ||
-            size.height != nodeHeightPx ||
-            differsInSlotSpaces(nodeSlots = node.slots, actual = slots, density = density)
-    }
+    ): Boolean = !node.measured || !matchesNode(node = node, size = size, slots = slots, density = density)
+}
+
+private fun matchesNode(
+    node: DocumentNode.Component,
+    size: IntSize,
+    slots: Map<String, Constraints>,
+    density: Density,
+): Boolean {
+    val nodeWidthPx = with(density) { node.width.dp.roundToPx() }
+    val nodeHeightPx = with(density) { node.height.dp.roundToPx() }
+    return size.width == nodeWidthPx &&
+        size.height == nodeHeightPx &&
+        !differsInSlotSpaces(nodeSlots = node.slots, actual = slots, density = density)
 }
 
 internal fun MeasuredSizes.spacesMatching(node: DocumentNode.Component, density: Density) =
@@ -195,6 +229,16 @@ internal fun cappedMeasurement(
     },
 )
 
+private fun differsFromSent(previous: Measurement, current: Measurement, density: Density): Boolean {
+    val sentWidthPx = with(density) { previous.width.dp.roundToPx() }
+    val sentHeightPx = with(density) { previous.height.dp.roundToPx() }
+    val currentWidthPx = with(density) { current.width.dp.roundToPx() }
+    val currentHeightPx = with(density) { current.height.dp.roundToPx() }
+    return currentWidthPx != sentWidthPx ||
+        currentHeightPx != sentHeightPx ||
+        differsInSentSlots(previous = previous.slots, current = current.slots, density = density)
+}
+
 private fun differsInSentSlots(
     previous: Map<String, SlotSpace>,
     current: Map<String, SlotSpace>,
@@ -210,12 +254,10 @@ private fun differsInSentSlots(
 private fun SlotSpace.matchesInPx(other: SlotSpace, density: Density): Boolean =
     minWidth.dpToPx(density = density) == other.minWidth.dpToPx(density = density) &&
         minHeight.dpToPx(density = density) == other.minHeight.dpToPx(density = density) &&
-        maxWidth.dpToPxOrNull(density = density) == other.maxWidth.dpToPxOrNull(density = density) &&
-        maxHeight.dpToPxOrNull(density = density) == other.maxHeight.dpToPxOrNull(density = density)
+        maxWidth?.dpToPx(density = density) == other.maxWidth?.dpToPx(density = density) &&
+        maxHeight?.dpToPx(density = density) == other.maxHeight?.dpToPx(density = density)
 
 private fun Float.dpToPx(density: Density): Int = with(density) { dp.roundToPx() }
-
-private fun Float?.dpToPxOrNull(density: Density): Int? = this?.dpToPx(density = density)
 
 private fun differsInSlotSpaces(
     nodeSlots: Map<String, SlotContent>,
