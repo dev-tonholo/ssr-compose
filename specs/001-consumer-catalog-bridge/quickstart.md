@@ -21,7 +21,25 @@ Expected: it passes, including the compiler plugin's compile tests, the unit tes
 
 ## 1a. Story 1: the server renders a screen
 
-Use the empty-catalog fixture from T148. Start the producer and open its server-only screen on the device. Capture the initial layout, scroll to the remaining content and wait for the server-driven text update. Use the device accessibility service to check that the text can be read. Record the revision, device and results in `research.md`.
+The `emptyCatalog` app flavor introduces itself with catalog version `empty` and empty bindings. The producer registers `server-only` for that version. This fixture uses no catalog files.
+
+Publish the layoutlib text engine locally and start the server in one terminal. The server needs JDK 21 or later.
+
+```sh
+./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
+./gradlew -p samples/server -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" run
+```
+
+In a second terminal, replace `<serial>` with the device serial, then build, install and launch the app.
+
+```sh
+./gradlew -p samples/app -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" assembleEmptyCatalogDebug
+adb -s '<serial>' reverse tcp:8788 tcp:8788
+android run --device='<serial>' --apks=samples/app/build/outputs/apk/emptyCatalog/debug/sample-app-emptyCatalog-debug.apk --activity=dev.tonholo.ssrcompose.samples.app.MainActivity
+android screen capture --device='<serial>' -o story-1.png
+```
+
+Watch the `Server update` count change, then scroll through the numbered boxes. Use the device accessibility service to check that it can read the text. Record the revision, device and results in `research.md`.
 
 Expected: the screen opens with no marked app composables. The app shows the layout and text from the producer, scrolling reveals the remaining content in the expected order, and the server’s text update appears without reopening the screen.
 

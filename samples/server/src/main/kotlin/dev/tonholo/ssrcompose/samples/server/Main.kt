@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.samples.server.bridge.v1.CATALOG_VERSION
+import dev.tonholo.ssrcompose.samples.server.screen.emptyCatalog
 import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
@@ -12,8 +13,10 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
+import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 
 private const val HOME = "home"
@@ -23,13 +26,7 @@ fun main() {
     startSampleTextEngine()
     val address = sampleServerAddress(System::getenv)
     val limits = ProducerLimits()
-    val producer = Producer {
-        this.limits = limits
-        catalog(version = CATALOG_VERSION) {
-            screen(name = HOME) { HomeScreenV1() }
-            probeScreens()
-        }
-    }
+    val producer = sampleProducer(limits = limits)
     val server = embeddedServer(factory = Netty, host = address.host, port = address.port) {
         install(WebSockets) { maxFrameSize = limits.documentBytes.toLong() }
         printProducerEvents(producer = producer)
@@ -44,6 +41,18 @@ fun main() {
         println("Sample server listening on ${address.host}:${address.port}")
     }
     server.start(wait = true)
+}
+
+internal fun sampleProducer(
+    limits: ProducerLimits = ProducerLimits(),
+    waitForTick: suspend (Duration) -> Unit = { delay(it) },
+) = Producer {
+    this.limits = limits
+    catalog(version = CATALOG_VERSION) {
+        screen(name = HOME) { HomeScreenV1() }
+        probeScreens()
+    }
+    emptyCatalog(waitForTick = waitForTick)
 }
 
 internal suspend fun Producer.serveSampleConnection(connection: Connection, log: (String) -> Unit = ::println) =

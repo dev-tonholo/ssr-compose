@@ -47,11 +47,11 @@ internal fun ProducerMessage.Screen.measurement() = ConsumerMessage.ComponentMea
     },
 )
 
-internal fun introductionFrame() = codec.encodeFirstFrame(
+internal fun introductionFrame(catalogVersion: CatalogVersion = CatalogVersion(value = "1")) = codec.encodeFirstFrame(
     introduce = ConsumerMessage.Introduce(
         introduction = Introduction(
             contractVersion = contract,
-            catalogVersion = CatalogVersion(value = "1"),
+            catalogVersion = catalogVersion,
             app = AppIdentity(version = "1.0.0", variant = "test"),
             device = testDevice(),
         ),
