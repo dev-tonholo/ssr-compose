@@ -9,7 +9,7 @@ private const val MAX_DP_PER_SP = 10f
 internal fun requireCurvePoints(points: List<FontScalePoint>) {
     require(points.size in POINT_COUNT) { "A font scale curve has $POINT_COUNT points, was ${points.size}" }
     points.forEach { point -> requirePoint(point = point) }
-    points.zipWithNext().forEach { (previous, next) ->
+    points.zipWithNext().forEach { [previous, next] ->
         require(next.sp > previous.sp) { "The sp sizes of a font scale curve must strictly increase" }
         require(next.dp >= previous.dp) { "The dp sizes of a font scale curve must never decrease" }
     }

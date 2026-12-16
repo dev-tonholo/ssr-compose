@@ -39,7 +39,7 @@ internal fun requireFamiliesDistinctIgnoringCase(fonts: List<FontEntry>) {
 }
 
 internal fun requireSortedAndDistinct(fonts: List<FontEntry>) {
-    fonts.zipWithNext().forEach { (previous, next) ->
+    fonts.zipWithNext().forEach { [previous, next] ->
         require(FONT_ORDER.compare(previous, next) < 0) {
             "Fonts must be sorted by family, weight and style, each listed once, near ${next.family} ${next.weight}"
         }

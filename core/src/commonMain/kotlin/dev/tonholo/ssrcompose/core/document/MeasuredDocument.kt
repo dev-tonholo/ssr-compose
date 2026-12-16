@@ -89,7 +89,7 @@ private fun reconcileSlots(
 ): Map<String, SlotContent> {
     var changed = false
     val result = LinkedHashMap<String, SlotContent>(slots.size)
-    for ((name, slot) in slots) {
+    for ([name, slot] in slots) {
         val nextNodes = reconcileNodeList(nodes = slot.nodes, updated = updated)
         val nextSlot = if (nextNodes === slot.nodes) {
             slot
