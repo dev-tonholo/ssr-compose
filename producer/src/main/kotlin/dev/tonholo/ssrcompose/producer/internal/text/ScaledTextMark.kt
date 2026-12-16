@@ -25,3 +25,6 @@ internal val scaledTextColor: SemanticsPropertyKey<ColorProducer> =
 
 internal val scaledTextMaxLines: SemanticsPropertyKey<() -> Int> =
     SemanticsPropertyKey(name = "ScaledTextMaxLines")
+
+internal val textLayoutCallbackMark: SemanticsPropertyKey<Unit> =
+    SemanticsPropertyKey(name = "TextLayoutCallbackMark")

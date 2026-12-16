@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -186,11 +187,12 @@ class ScreenReaderTest {
         val actual = documentOf {
             ScaledBasicText(
                 text = TEXT,
-                modifier = Modifier.padding(OUTER_PADDING_DP.dp),
+                modifier = Modifier
+                    .padding(OUTER_PADDING_DP.dp)
+                    .onGloballyPositioned { laidOut = it.size },
                 style = style,
                 maxLines = TEXT_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
-                onTextLayout = { laidOut = it.size },
             )
         }.root.children.map { it.withoutIds() }
 

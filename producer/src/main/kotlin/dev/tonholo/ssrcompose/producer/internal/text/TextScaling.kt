@@ -29,6 +29,7 @@ internal inline fun ScaledText(
     modifier: Modifier,
     scaled: Boolean,
     color: ColorProducer?,
+    hasTextLayoutCallback: Boolean = false,
     crossinline content: @Composable (modifier: Modifier, style: TextStyle) -> Unit,
 ) {
     val scene = LocalScaledTextScene.current.takeIf { scaled }
@@ -36,10 +37,16 @@ internal inline fun ScaledText(
     val scaling = remember(scene, mark, ambient) {
         scene?.let { mark.style.scaledOn(scene = it, ambient = ambient, mark = mark) }
     }
-    val markedModifier = if (scene == null) {
-        modifier
-    } else {
-        modifier.then(
+    val markedModifier = when {
+        scene == null -> modifier
+        hasTextLayoutCallback -> modifier.then(
+            remember {
+                Modifier.semantics {
+                    this[textLayoutCallbackMark] = Unit
+                }
+            },
+        )
+        else -> modifier.then(
             remember(mark, color) {
                 Modifier.semantics {
                     this[scaledTextMark] = mark
