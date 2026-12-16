@@ -22,7 +22,7 @@ internal class PlacedProblems {
         if (failed.isEmpty()) return null
         var bestOrder = Int.MAX_VALUE
         var bestName: String? = null
-        for ((id, call) in failed) {
+        for ([id, call] in failed) {
             val order = applied.drawOrder[id]
             val node = applied.componentsById[id]
             if (order == null || node == null) continue

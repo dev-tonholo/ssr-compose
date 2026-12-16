@@ -85,7 +85,7 @@ class DesktopSsrScreenTest {
         // Arrange
         val connection = FakeConnection()
         connection.deliver(message = ACCEPTED)
-        listOf(FIRST_REVISION to exampleOne, SECOND_REVISION to UPDATED_DOCUMENT).forEach { (revision, document) ->
+        listOf(FIRST_REVISION to exampleOne, SECOND_REVISION to UPDATED_DOCUMENT).forEach { [revision, document] ->
             connection.deliver(
                 message = ProducerMessage.Screen(
                     screen = SCREEN,

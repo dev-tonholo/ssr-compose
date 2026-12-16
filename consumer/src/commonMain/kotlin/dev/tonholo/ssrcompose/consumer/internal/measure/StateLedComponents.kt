@@ -51,7 +51,7 @@ private fun Measurement.matches(node: DocumentNode.Component): Boolean =
 
 private fun Measurement.hasMatchingSlotSpaces(node: DocumentNode.Component): Boolean {
     var expectedCount = 0
-    for ((name, slot) in node.slots) {
+    for ([name, slot] in node.slots) {
         val space = slot.space ?: continue
         expectedCount++
         if (slots[name] != space) return false

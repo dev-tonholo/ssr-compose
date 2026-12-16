@@ -201,7 +201,7 @@ class ComponentBindingsTest {
 
     @Test
     fun `given a choice entry of an enum, when it is read as that enum, then the entry is returned`() {
-        listOf("Body" to Style.Body, "Title" to Style.Title).forEach { (entry, expected) ->
+        listOf("Body" to Style.Body, "Title" to Style.Title).forEach { [entry, expected] ->
             // Arrange
             val placed = greetingWith(value = DataValue.Choice(entry = entry))
 

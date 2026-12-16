@@ -14,11 +14,11 @@ internal fun shownFrame(
     held: AppliedDocument? = null,
     density: Float = UNIT_DENSITY,
 ): SessionState.Showing {
-    val (applied, changes) = DocumentReconciler.reconcile(held = held, received = document, density = density)
+    (val applied, val changes) = DocumentReconciler.reconcile(held = held, received = document, density = density)
     return SessionState.Showing(revision = revision, applied = applied, changes = changes)
 }
 
 internal fun pendingFrame(revision: Long, document: ScreenDocument): PendingDocument {
-    val (applied, changes) = DocumentReconciler.reconcile(held = null, received = document, density = UNIT_DENSITY)
+    (val applied, val changes) = DocumentReconciler.reconcile(held = null, received = document, density = UNIT_DENSITY)
     return PendingDocument(revision = revision, applied = applied, changes = changes)
 }

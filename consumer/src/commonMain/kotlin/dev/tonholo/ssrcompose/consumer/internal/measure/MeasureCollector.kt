@@ -191,7 +191,7 @@ internal fun cappedMeasurement(
     slots = if (slots.isEmpty()) {
         emptyMap()
     } else {
-        slots.mapValues { (_, constraints) -> constraints.toSlotSpace(density = density) }
+        slots.mapValues { [_, constraints] -> constraints.toSlotSpace(density = density) }
     },
 )
 
@@ -201,7 +201,7 @@ private fun differsInSentSlots(
     density: Density,
 ): Boolean {
     if (previous.keys != current.keys) return true
-    return current.any { (name, currentSpace) ->
+    return current.any { [name, currentSpace] ->
         val previousSpace = previous[name] ?: return@any true
         !currentSpace.matchesInPx(other = previousSpace, density = density)
     }
@@ -223,7 +223,7 @@ private fun differsInSlotSpaces(
     density: Density,
 ): Boolean {
     var expectedCount = 0
-    for ((name, content) in nodeSlots) {
+    for ([name, content] in nodeSlots) {
         val space = content.space ?: continue
         expectedCount++
         val constraints = actual[name]

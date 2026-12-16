@@ -66,7 +66,7 @@ private fun TestScope.startCollector(
     density: Float = DENSITY,
     widthDp: Float = NODE_WIDTH_DP,
 ): RecordingCollector {
-    val nodes = components.map { (id, measured) ->
+    val nodes = components.map { [id, measured] ->
         componentNode(id = id, name = if (id == FIRST_ID) FIRST_COMPONENT else SECOND_COMPONENT).copy(
             width = if (id == FIRST_ID) widthDp else SECOND_WIDTH_DP,
             height = if (id == FIRST_ID) NODE_HEIGHT_DP else SECOND_HEIGHT_DP,
@@ -92,7 +92,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -117,7 +117,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to true)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -139,7 +139,7 @@ class MeasureCollectorTest {
                 density = FRACTIONAL_DENSITY,
                 widthDp = FRACTIONAL_WIDTH_DP,
             )
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -157,7 +157,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to true)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -179,7 +179,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             val size = IntSize(width = MATCHING_WIDTH_PX, height = DIFFERENT_HEIGHT_PX)
             recording.componentMeasured(id = FIRST_ID, size = size)
             recording.sendFrame()
@@ -197,7 +197,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to true)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = DIFFERENT_HEIGHT_PX),
@@ -232,7 +232,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -253,7 +253,7 @@ class MeasureCollectorTest {
     fun `given an oversized component already reported, when recorded again, then it is skipped`() = runTest {
         // Arrange
         val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
         val oversized = IntSize(width = OVERSIZED_WIDTH_PX, height = MATCHING_HEIGHT_PX)
         recording.componentMeasured(id = FIRST_ID, size = oversized)
         recording.sendFrame()
@@ -271,7 +271,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false, SECOND_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -301,7 +301,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             val tooWide = Constraints(
                 minWidth = OVERSIZED_SLOT_SIDE_PX,
                 maxWidth = OVERSIZED_SLOT_SIDE_PX,
@@ -320,8 +320,8 @@ class MeasureCollectorTest {
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(copy = CONTENT_COPY, constraints = tooWide)
-            collector.slotMeasured(copy = FOOTER_COPY, constraints = tooTall)
+            sizes.slotMeasured(copy = CONTENT_COPY, constraints = tooWide)
+            sizes.slotMeasured(copy = FOOTER_COPY, constraints = tooTall)
             recording.sendFrame()
 
             // Assert
@@ -347,19 +347,19 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(
+            sizes.slotMeasured(
                 copy = CONTENT_COPY,
                 constraints = Constraints(maxWidth = OVERSIZED_SLOT_SIDE_PX),
             )
             recording.sendFrame()
 
             // Act
-            collector.slotMeasured(
+            sizes.slotMeasured(
                 copy = CONTENT_COPY,
                 constraints = Constraints(maxWidth = LARGER_OVERSIZED_SLOT_SIDE_PX),
             )
@@ -374,19 +374,19 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             recording.componentMeasured(
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(
+            sizes.slotMeasured(
                 copy = CONTENT_COPY,
                 constraints = Constraints(maxWidth = SLOT_MAX_WIDTH_PX),
             )
             recording.sendFrame()
 
             // Act
-            collector.slotMeasured(
+            sizes.slotMeasured(
                 copy = CONTENT_COPY,
                 constraints = Constraints(maxWidth = SLOT_CHANGED_MAX_WIDTH_PX),
             )
@@ -404,7 +404,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             val constraints = Constraints(
                 minWidth = SLOT_MIN_WIDTH_PX,
                 maxWidth = SLOT_MAX_WIDTH_PX,
@@ -417,7 +417,7 @@ class MeasureCollectorTest {
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(copy = CONTENT_COPY, constraints = constraints)
+            sizes.slotMeasured(copy = CONTENT_COPY, constraints = constraints)
             recording.sendFrame()
 
             // Assert
@@ -452,7 +452,7 @@ class MeasureCollectorTest {
                 maxHeight = null,
             )
             val recording = startCollectorShowing(space = space)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             val constraints = Constraints(
                 minWidth = SLOT_MIN_WIDTH_PX,
                 maxWidth = SLOT_MAX_WIDTH_PX,
@@ -465,7 +465,7 @@ class MeasureCollectorTest {
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(copy = CONTENT_COPY, constraints = constraints)
+            sizes.slotMeasured(copy = CONTENT_COPY, constraints = constraints)
             recording.sendFrame()
 
             // Assert
@@ -483,7 +483,7 @@ class MeasureCollectorTest {
                 maxHeight = null,
             )
             val recording = startCollectorShowing(space = space)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             val changedConstraints = Constraints(
                 minWidth = SLOT_MIN_WIDTH_PX,
                 maxWidth = SLOT_CHANGED_MAX_WIDTH_PX,
@@ -496,7 +496,7 @@ class MeasureCollectorTest {
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(copy = CONTENT_COPY, constraints = changedConstraints)
+            sizes.slotMeasured(copy = CONTENT_COPY, constraints = changedConstraints)
             recording.sendFrame()
 
             // Assert
@@ -531,7 +531,7 @@ class MeasureCollectorTest {
                 maxHeight = null,
             )
             val recording = startCollectorShowing(space = space)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
 
             // Act
             recording.componentMeasured(
@@ -553,7 +553,7 @@ class MeasureCollectorTest {
         runTest {
             // Arrange
             val recording = startCollector(FIRST_ID to false)
-            val (collector, batches) = recording
+            (val sizes, val batches) = recording
             val constraints = Constraints(
                 minWidth = SLOT_MIN_WIDTH_PX,
                 maxWidth = SLOT_MAX_WIDTH_PX,
@@ -564,11 +564,11 @@ class MeasureCollectorTest {
                 id = FIRST_ID,
                 size = IntSize(width = MATCHING_WIDTH_PX, height = MATCHING_HEIGHT_PX),
             )
-            collector.slotMeasured(copy = CONTENT_COPY, constraints = constraints)
+            sizes.slotMeasured(copy = CONTENT_COPY, constraints = constraints)
             recording.sendFrame()
 
             // Act
-            collector.slotGone(copy = CONTENT_COPY)
+            sizes.slotGone(copy = CONTENT_COPY)
             recording.sendFrame()
 
             // Assert

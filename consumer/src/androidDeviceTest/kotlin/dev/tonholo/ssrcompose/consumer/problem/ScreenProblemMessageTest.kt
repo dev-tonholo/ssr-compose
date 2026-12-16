@@ -108,13 +108,13 @@ class ScreenProblemMessageTest {
         }
 
         // Act
-        val shown = keyOfEachProblem.associate { (next, key) ->
+        val shown = keyOfEachProblem.associate { [next, key] ->
             composeRule.runOnIdle { problem = next }
             key to (isShown(key = key) && isShown(key = SsrComposeStringResource.ScreenProblemRetry))
         }
 
         // Assert
-        assertEquals(expected = keyOfEachProblem.associate { (_, key) -> key to true }, actual = shown)
+        assertEquals(expected = keyOfEachProblem.associate { [_, key] -> key to true }, actual = shown)
     }
 
     @Test

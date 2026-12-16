@@ -70,10 +70,10 @@ class StateLedOwnershipTest {
     fun `given a slot opened by live state, when a row arrives with changed slot content, then both answer`() {
         // Arrange
         val open = panelNode(width = EXPANDED)
-        val closed = open.copy(slots = open.slots.mapValues { (_, slot) -> slot.copy(space = null) })
+        val closed = open.copy(slots = open.slots.mapValues { [_, slot] -> slot.copy(space = null) })
         val screen = stateLedScreen(panel = closed, mode = PanelMode.Visibility)
         val next = open.copy(
-            slots = open.slots.mapValues { (_, slot) ->
+            slots = open.slots.mapValues { [_, slot] ->
                 slot.copy(width = COLLAPSED.toFloat(), nodes = listOf(changedRow()))
             },
             measured = false,
@@ -233,7 +233,7 @@ private fun FakeScreen.answerUntilSettled(panel: DocumentNode.Component, frame: 
 private fun Measurement.slotWidth() = checkNotNull(slots.getValue(key = SLOT).maxWidth).toInt()
 
 private fun DocumentNode.Component.withSlotWidth(width: Int) = copy(
-    slots = slots.mapValues { (_, slot) ->
+    slots = slots.mapValues { [_, slot] ->
         val space = checkNotNull(slot.space)
         val content = DocumentNode.Box(id = SLOT_BOX, x = 0f, y = 0f, width = width.toFloat(), height = slot.height)
         slot.copy(width = content.width, space = space.copy(maxWidth = content.width), nodes = listOf(content))

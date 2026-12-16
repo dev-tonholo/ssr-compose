@@ -87,7 +87,7 @@ class HandledEffectTest {
         // Act
         composeWithFrames(
             content = {
-                val (revision, drawn) = current.value
+                [val revision, val drawn] = current.value
                 HandledEffect(revision = revision, drawn = drawn, onHandled = handled.recorder())
             },
         ) { frames ->

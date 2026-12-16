@@ -77,7 +77,7 @@ private fun deviceDensity(fontScale: Float): Density {
 }
 
 private fun Density.assertConvertsTheSame(converted: Map<Float, Float>) {
-    converted.forEach { (size, dp) ->
+    converted.forEach { [size, dp] ->
         assertEquals(
             expected = size.sp.toDp().value,
             actual = dp,

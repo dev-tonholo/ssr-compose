@@ -77,8 +77,4 @@ internal class RecordingCollector(
         val node = shown.applied.componentsById.getValue(key = id)
         sizes.componentMeasured(node = node, size = size, density = density)
     }
-
-    operator fun component1(): MeasuredSizes = sizes
-
-    operator fun component2(): List<ReportedBatch> = batches
 }

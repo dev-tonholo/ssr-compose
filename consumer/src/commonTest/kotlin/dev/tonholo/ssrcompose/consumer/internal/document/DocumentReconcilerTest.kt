@@ -497,7 +497,7 @@ class DocumentReconcilerTest {
         }
 
         // Assert
-        for ((received, reconciled) in results) {
+        for ([received, reconciled] in results) {
             assertEquals(expected = received, actual = reconciled)
         }
     }

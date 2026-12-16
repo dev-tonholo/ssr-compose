@@ -86,7 +86,7 @@ class PendingOwnershipTest {
         // Arrange
         val panel = panelNode(width = COLLAPSED)
         val probe = FakeScreen(shown = documentOf(panel), mode = PanelMode.Copies)
-        val asked = panel.copy(measured = false, slots = panel.slots.mapValues { (_, slot) -> slot.copy(space = null) })
+        val asked = panel.copy(measured = false, slots = panel.slots.mapValues { [_, slot] -> slot.copy(space = null) })
 
         probe.compose { frame ->
             frame.measure()
