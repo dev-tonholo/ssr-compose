@@ -2604,7 +2604,7 @@ Every parameter and query of `ScaledBasicText` under L2b-3:
 | `minLines` below 1, or above `maxLines` | `IllegalArgumentException`, as `BasicText` throws |
 | `onTextLayout` not null | Stays on `BasicText` with `textLayoutCallbackMark`; the reader refuses the screen as `TextLayoutCallback` before `UnscaledText` ([ADR 0038](../../docs/adr/0038-server-text-refuses-ontextlayout-for-now.md)). The callback still fires with Skia's result. With `autoSize` too, keeps `UnscaledText` |
 | `autoSize` | `BasicText`, refused as `UnscaledText`, as today |
-| `color` (`ColorProducer`) | Not read, as today |
+| `color` (`ColorProducer`) | The reader reads it through a separate semantics property under its snapshot observer for #242's invariant 2 |
 | Letter spacing, decoration, brush, shadow, baseline shift, indent, background, transform, outline | Refused, as today; measured without them |
 | `textDirection`, `lineHeightStyle`, `lineBreak`, `hyphens` | Refused as `UnsupportedTextStyle` when set away from Compose's default (finding 2) |
 | `TextStyle.localeList` | Not used: measured in the device's language, which the device also draws with; whether to refuse it belongs to #224 |

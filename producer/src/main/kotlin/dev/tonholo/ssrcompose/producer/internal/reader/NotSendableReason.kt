@@ -18,7 +18,6 @@ internal enum class NotSendableReason(val description: String) {
     ScrollWithDecoration(description = "a scroll container with its own background or border"),
     OutOfBounds(description = "a size, position or number the document cannot hold, such as a negative border width"),
     UnavailableFontFace(description = "a text in a weight or italic that the bundled Roboto has no file for"),
-    NoTextLayout(description = "a text whose semantics give no text layout, such as a custom text semantics"),
     SeveralScrolls(description = "a node with more than one scroll modifier"),
     TextWithScroll(description = "a text that scrolls on its own"),
     DecorationsApart(description = "a background and a border with different boxes or shapes, or two of either"),

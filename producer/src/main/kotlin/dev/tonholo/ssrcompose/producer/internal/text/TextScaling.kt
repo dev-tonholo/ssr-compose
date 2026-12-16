@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -24,20 +25,34 @@ internal class TextScaling(val density: Density, val style: TextStyle, val mark:
  */
 @Composable
 internal inline fun ScaledText(
-    style: TextStyle,
+    mark: ScaledTextMark,
     modifier: Modifier,
     scaled: Boolean,
+    color: ColorProducer?,
     crossinline content: @Composable (modifier: Modifier, style: TextStyle) -> Unit,
 ) {
     val scene = LocalScaledTextScene.current.takeIf { scaled }
     val ambient = LocalDensity.current
-    val scaling = remember(scene, style, ambient) { scene?.let { style.scaledOn(scene = it, ambient = ambient) } }
-    if (scaling == null) {
-        content(modifier, style)
+    val scaling = remember(scene, mark, ambient) {
+        scene?.let { mark.style.scaledOn(scene = it, ambient = ambient, mark = mark) }
+    }
+    val markedModifier = if (scene == null) {
+        modifier
     } else {
-        val mark = remember(scaling.mark) { Modifier.semantics { this[scaledTextMark] = scaling.mark } }
+        modifier.then(
+            remember(mark, color) {
+                Modifier.semantics {
+                    this[scaledTextMark] = mark
+                    color?.let { this[scaledTextColor] = it }
+                }
+            },
+        )
+    }
+    if (scaling == null) {
+        content(markedModifier, mark.style)
+    } else {
         CompositionLocalProvider(LocalDensity provides scaling.density) {
-            content(modifier.then(mark), scaling.style)
+            content(markedModifier, scaling.style)
         }
     }
 }
@@ -52,20 +67,21 @@ internal inline fun ScaledText(
  * @return the [TextScaling] for this style, or `null` when `fontSize` is neither positive sp nor unspecified, which
  * the reader refuses.
  */
-internal fun TextStyle.scaledOn(scene: ScaledTextScene, ambient: Density): TextScaling? {
-    val size = when {
-        fontSize.isSp && fontSize.value > 0f -> fontSize.value
-        fontSize.isUnspecified -> DEFAULT_FONT_SIZE_SP
-        else -> return null
-    }
-    val lineHeightSp = lineHeight.takeIf { it.isSp }?.value
+internal fun TextStyle.scaledOn(
+    scene: ScaledTextScene,
+    ambient: Density,
+    mark: ScaledTextMark = ScaledTextMark(style = this),
+): TextScaling? {
+    val size = mark.sizeSp
+    val scalable = fontSize.isUnspecified || fontSize.isSp && size > 0f
+    if (!scalable) return null
     val factor = scene.curve.spToDp(sp = size) / size
     return TextScaling(
         density = Density(density = ambient.density, fontScale = factor),
-        style = lineHeightSp?.let { height ->
+        style = mark.lineHeightSp?.let { height ->
             copy(lineHeight = layoutLineHeight(height = height, scene = scene, factor = factor).sp)
         } ?: this,
-        mark = ScaledTextMark(sizeSp = size, lineHeightSp = lineHeightSp),
+        mark = mark,
     )
 }
 
