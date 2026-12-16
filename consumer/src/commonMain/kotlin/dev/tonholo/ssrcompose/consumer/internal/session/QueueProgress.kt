@@ -16,6 +16,7 @@ internal class QueueProgress {
         private set
 
     private val settled = MutableStateFlow(value = 0L)
+    private var lastNotSent = 0L
 
     val settledThrough: Long get() = settled.value
 
@@ -27,17 +28,35 @@ internal class QueueProgress {
         settled.update { current -> maxOf(current, number) }
     }
 
-    /** Waits until everything queued so far is settled. What is queued afterwards is not waited for. */
-    suspend fun awaitSettled() {
-        val queuedBefore = queued
-        settled.first { current -> current >= queuedBefore }
+    /** Drops everything up to [number] without sending it, and settles it. */
+    fun drop(number: Long) {
+        if (number > settledThrough) markNotSent(number = number)
+        settle(number = number)
     }
 
-    /** Runs [send], and settles everything up to [number] once it ends, however it ends. */
+    @PublishedApi
+    internal fun markNotSent(number: Long) {
+        lastNotSent = maxOf(lastNotSent, number)
+    }
+
+    /**
+     * Waits until everything queued so far is settled, and returns whether every waited item after [since] was sent.
+     * What is queued afterwards is not waited for.
+     */
+    suspend fun awaitSettled(since: Long = settledThrough): Boolean {
+        val queuedBefore = queued
+        settled.first { current -> current >= queuedBefore }
+        return lastNotSent <= since
+    }
+
+    /** Runs [send], and settles everything up to [number] once it ends, recording failure if it did not complete. */
     suspend inline fun settlingAfter(number: Long, send: () -> Unit) {
+        var succeeded = false
         try {
             send()
+            succeeded = true
         } finally {
+            if (!succeeded) markNotSent(number = number)
             settle(number = number)
         }
     }

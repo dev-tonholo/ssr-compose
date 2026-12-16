@@ -112,6 +112,12 @@ internal class ConsumerSession(
         documents.handled(revision = revision, shown = shown)
     }
 
+    /** Promotes [revision] from pending to shown once its queued reports have left. */
+    @MainThread
+    suspend fun confirmPending(revision: Long) {
+        documents.confirm(revision = revision)
+    }
+
     /** Ends the conversation as unreadable when [revision] is shown or pending. */
     @MainThread
     fun reportUnreadable(revision: Long) {
@@ -168,13 +174,6 @@ internal class ConsumerSession(
             if (stillHeld) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
         }
     }
-
-    /** Rethrows only the cancellation of the session itself. Any other failure means the connection ended. */
-    private suspend inline fun connectionEndedOnFailure(block: () -> ScreenProblem): ScreenProblem =
-        runCatching(block).getOrElse {
-            currentCoroutineContext().ensureActive()
-            ScreenProblem.ConnectionEnded
-        }
 
     private inner class Conversation(
         private val connection: Connection,
@@ -306,6 +305,13 @@ private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): Producer
 } catch (_: MessageDecodingException) {
     null
 }
+
+/** Rethrows only the cancellation of the session itself. Any other failure means the connection ended. */
+private suspend inline fun connectionEndedOnFailure(block: () -> ScreenProblem): ScreenProblem =
+    runCatching(block).getOrElse {
+        currentCoroutineContext().ensureActive()
+        ScreenProblem.ConnectionEnded
+    }
 
 private fun DeviceValues.devicesWithWindow() = snapshotFlow { current }
     .filter { device -> device.screenWidthPx >= MIN_WINDOW_PX && device.screenHeightPx >= MIN_WINDOW_PX }

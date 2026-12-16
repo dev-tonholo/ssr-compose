@@ -8,7 +8,10 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ScreenApplied
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -300,6 +303,84 @@ class ReportQueueTest {
 
             // Assert
             assertEquals(expected = true, actual = awaited)
+        }
+
+    @Test
+    fun `given a dropped report, when awaitSent finishes, then it returns false`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        queue.add(revision = PENDING, components = listOf(FIRST))
+        var result: Boolean? = null
+        val waiting = launch { result = queue.awaitSent() }
+        runCurrent()
+
+        // Act
+        queue.clear()
+        runCurrent()
+        waiting.join()
+
+        // Assert
+        assertFalse(actual = assertIs<Boolean>(value = result))
+    }
+
+    @Test
+    fun `given a failed report send, when awaitSent finishes, then it returns false`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val gate = CompletableDeferred<Unit>()
+        val sender = backgroundScope.launch {
+            try {
+                queue.sendPaced(
+                    isPending = { true },
+                    isCurrent = { true },
+                    send = {
+                        gate.await()
+                        throw IllegalStateException("send failed")
+                    },
+                )
+            } catch (_: IllegalStateException) {
+            }
+        }
+        queue.add(revision = PENDING, components = listOf(FIRST))
+        var result: Boolean? = null
+        val waiting = launch { result = queue.awaitSent() }
+        runCurrent()
+
+        // Act
+        gate.complete(value = Unit)
+        runCurrent()
+        waiting.join()
+        sender.join()
+
+        // Assert
+        assertFalse(actual = assertIs<Boolean>(value = result))
+    }
+
+    @Test
+    fun `given a report that failed before awaitSent starts, when checked since mark, then it returns false`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val mark = queue.position
+            val sender = backgroundScope.launch {
+                try {
+                    queue.sendPaced(
+                        isPending = { true },
+                        isCurrent = { true },
+                        send = { throw IllegalStateException("send failed") },
+                    )
+                } catch (_: IllegalStateException) {
+                }
+            }
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            runCurrent()
+            sender.join()
+
+            // Act
+            val result = queue.awaitSent(since = mark)
+
+            // Assert
+            assertFalse(actual = result)
         }
 }
 

@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 
 /**
  * A reconciled document with prebuilt indexes for O(1) lookup by id. Compared by object identity.
@@ -15,5 +16,25 @@ internal class AppliedDocument(
     val askedIds: List<Int>,
     val drawOrder: Map<Int, Int>,
     val measurable: MeasurableCheck,
-    val confirmed: ScreenDocument,
-)
+) {
+    /** Returns this document with every component marked measured and [askedIds] cleared. */
+    fun asConfirmed(): AppliedDocument {
+        if (askedIds.isEmpty()) return this
+        val confirmed = document.withEveryComponentMeasured()
+        val nextNodesById = LinkedHashMap<Int, DocumentNode>(nodesById.size)
+        val nextComponentsById = LinkedHashMap<Int, DocumentNode.Component>(componentsById.size)
+        confirmed.root.depthFirst(childrenOf = DocumentNode::allChildren).forEach { node ->
+            nextNodesById[node.id] = node
+            if (node is DocumentNode.Component) nextComponentsById[node.id] = node
+        }
+        return AppliedDocument(
+            document = confirmed,
+            nodesById = nextNodesById,
+            componentsById = nextComponentsById,
+            slotParents = slotParents,
+            askedIds = emptyList(),
+            drawOrder = drawOrder,
+            measurable = measurable,
+        )
+    }
+}

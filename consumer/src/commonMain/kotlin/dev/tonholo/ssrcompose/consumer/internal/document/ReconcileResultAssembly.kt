@@ -3,7 +3,6 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 import androidx.compose.ui.unit.Density
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
-import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 
 internal data class PendingEntry(
     val node: DocumentNode,
@@ -38,7 +37,6 @@ internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResul
         changedNodes = state.changedNodes,
         nodesById = indexed.nodesById,
     )
-    val confirmed = if (indexed.askedIds.isEmpty()) document else document.withEveryComponentMeasured()
     val leftComponentIds = departedComponents(held = state.held, componentsById = indexed.componentsById)
     return ReconcileResult(
         applied = AppliedDocument(
@@ -49,7 +47,6 @@ internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResul
             askedIds = indexed.askedIds,
             drawOrder = indexed.drawOrder,
             measurable = measurable,
-            confirmed = confirmed,
         ),
         changes = DocumentChanges(
             changedNodes = state.changedNodes,
