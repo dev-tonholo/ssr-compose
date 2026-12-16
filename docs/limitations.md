@@ -22,7 +22,7 @@ You cannot pass an `AnnotatedString` with any `spanStyles` or `paragraphStyles` 
 
 In `TextStyle`, non-default values for `letterSpacing`, `textDecoration`, `brush`, `shadow`, `baselineShift`, `textIndent`, `background`, `textGeometricTransform`, `drawStyle`, `softWrap = false`, or any `overflow` other than `Clip` or `Ellipsis` are refused. Explicit no-op defaults (such as `TextDecoration.None`, `Shadow.None`, `BaselineShift.None`, `TextIndent.None`, `TextGeometricTransform()`, `Fill`, `Color.Unspecified`, and `TextUnit.Unspecified`) are allowed.
 
-Six `TextStyle` fields are silently dropped from the document today: `lineBreak`, `hyphens`, `localeList`, `fontFeatureSettings`, `textDirection`, and `lineHeightStyle` ([issue #224](https://github.com/dev-tonholo/ssr-compose/issues/224)). Refusing four of them is decided in the [server text design](../specs/001-consumer-catalog-bridge/research.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194), but not yet built.
+The producer also refuses non-default values for `textDirection`, `lineHeightStyle`, `lineBreak` and `hyphens`. Their Compose defaults are `TextDirection.Unspecified`, `LineHeightStyle.Default`, `LineBreak.Simple` and `Hyphens.None`. The document still drops `localeList` and `fontFeatureSettings` ([issue #224](https://github.com/dev-tonholo/ssr-compose/issues/224)).
 
 A `background`, `border`, or scroll modifier directly on a text node is also refused ([issue #213](https://github.com/dev-tonholo/ssr-compose/issues/213)).
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -205,14 +204,10 @@ class LiveScreenNestingTest {
 
     @Composable
     private fun OneLineText() {
-        val lineHeightStyle = LineHeightStyle(
-            alignment = LineHeightStyle.Alignment.Center,
-            trim = LineHeightStyle.Trim.None,
-        )
         ScaledBasicText(
             text = SLOT_TEXT,
-            style = robotoStyle(sizeSp = TEXT_SIZE_SP)
-                .copy(lineHeight = TEXT_LINE_HEIGHT_SP.sp, lineHeightStyle = lineHeightStyle),
+            modifier = Modifier.height(height = TEXT_HEIGHT_DP.dp),
+            style = robotoStyle(sizeSp = TEXT_SIZE_SP).copy(lineHeight = TEXT_LINE_HEIGHT_SP.sp),
         )
     }
 
