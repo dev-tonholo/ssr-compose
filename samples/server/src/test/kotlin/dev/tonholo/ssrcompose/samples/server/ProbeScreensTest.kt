@@ -116,7 +116,7 @@ private suspend fun TestScope.settle(
             screen(name = screen.name) { screen.Content(waitForTick = waitForTick, tickValue = tickValue) }
         }
     }
-    val (server, client) = InMemoryConnection.pair()
+    [val server, val client] = InMemoryConnection.pair()
     backgroundScope.launch { server.use { producer.serve(connection = it) } }
     var last: ProducerMessage.Screen? = null
     client.use {

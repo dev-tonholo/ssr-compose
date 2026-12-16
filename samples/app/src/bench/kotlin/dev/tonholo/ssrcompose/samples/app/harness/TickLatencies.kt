@@ -21,7 +21,7 @@ internal class TickLatencies(private val nanoTime: () -> Long = System::nanoTime
     }
 
     fun latenciesMillis(offset: ClockOffset): List<Double> =
-        firstDrawNanos.entries.sortedBy { it.key }.map { (tick, nanos) -> offset.serverMillisAt(nanos = nanos) - tick }
+        firstDrawNanos.entries.sortedBy { it.key }.map { [tick, nanos] -> offset.serverMillisAt(nanos = nanos) - tick }
 
     fun reset() {
         firstDrawNanos.clear()

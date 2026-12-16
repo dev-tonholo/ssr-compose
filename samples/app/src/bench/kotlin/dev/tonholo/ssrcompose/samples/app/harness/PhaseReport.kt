@@ -7,7 +7,7 @@ private const val KEY_VALUE_SEPARATOR = "="
 /** The numbers of one phase of a run, written as one line of `key=value` pairs for the script to read. */
 internal data class PhaseReport(val phase: String, val numbers: Map<String, String>) {
     fun toLine(): String =
-        (listOf(PHASE_KEY to phase) + numbers.toList()).joinToString(separator = PAIR_SEPARATOR) { (key, value) ->
+        (listOf(PHASE_KEY to phase) + numbers.toList()).joinToString(separator = PAIR_SEPARATOR) { [key, value] ->
             "$key$KEY_VALUE_SEPARATOR$value"
         }
 

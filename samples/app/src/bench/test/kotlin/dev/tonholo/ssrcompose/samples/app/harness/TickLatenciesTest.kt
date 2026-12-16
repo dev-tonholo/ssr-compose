@@ -93,7 +93,7 @@ class TickLatenciesTest {
 
 private fun assertLatencies(expected: List<Double>, actual: List<Double>) {
     assertEquals(expected = expected.size, actual = actual.size)
-    expected.zip(actual).forEach { (want, got) -> assertEquals(expected = want, actual = got, absoluteTolerance = TOLERANCE_MILLIS) }
+    expected.zip(actual).forEach { [want, got] -> assertEquals(expected = want, actual = got, absoluteTolerance = TOLERANCE_MILLIS) }
 }
 
 private class FakeNanoClock {
