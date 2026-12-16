@@ -2514,8 +2514,9 @@ Why now. On the tablet (SM-P615, density 1.5) the sample server's title "Sample 
 | L2b-2, Compose's text rules and the 360-row replay | Merged | #248, PRs #252 and #253 (0705de5d) |
 | layoutlib 17.0.4 | Merged, replay passes | PR #305 ran all 37 tests of `producer-text-layoutlib` with no expected value changed; on 2026-12-08 `./gradlew :producer-text-layoutlib:test --offline` passed again with 37 tests and 0 failures, its result taken from Gradle's build cache for these inputs |
 | C0 and C1, the layout-only scene | Merged | #227 closed; `SkikoSceneHost` never draws |
-| L2b-4, the engine started on Linux from jars in a plain JVM server | Not done | No issue, pull request or commit: `gh issue list --search "L2b-4"`, `gh pr list --state all --search "layoutlib"` and `git log --all -i --grep=l2b` find none. `samples/server` is now a plain JVM server built without the Android Gradle plugin, and CI's `samples` job builds it on Ubuntu, so the vehicle exists |
-| Principle III amendment | Not applied | `.specify/memory/constitution.md` 1.3.0 still says "A document MUST be producible on a plain JVM with no Android classes, stubs or emulators." |
+| L2b-4, the engine started on Linux from jars in a plain JVM server | Done | #338 closed, PR #360 |
+| Principle III amendment | Applied | `.specify/memory/constitution.md` 1.4.0, amended 2026-12-15 |
+| Slices C to E | Unblocked | Slice C in progress on #373 |
 
 #### Probes
 
@@ -2749,7 +2750,7 @@ Build changes for the worker (no build edit was made in this design):
 
 - `producer-text-layoutlib/build.gradle.kts`: the publishing convention (slice C); `api(projects.core)` (slice A); the generated `layoutlib.properties` from `libs.versions.layoutlib` (slice A); `testRuntimeOnly(variantOf(libs.layoutlib.runtime) { classifier(<host>) })` (slice A).
 - `producer/build.gradle.kts`: `implementation(projects.producerTextLayoutlib)`; `testRuntimeOnly` of the runtime for `mac-arm` and `linux`, as for Skiko; `jvmArgs("--enable-native-access=ALL-UNNAMED")` and `systemProperty("ssrcompose.layoutlib.home", <build folder>)` on every `Test` task, including the two that run alone and `scaleTest`.
-- `contract-tests/build.gradle.kts`: `jvmTest` carries `producer`, so it gets the same runtime jars, flag and property. `androidHostTest` also carries `producer`, for `PublicSignatureMarkerTest`, which loads every class under `dev.tonholo.ssrcompose.producer` without initializing it, so it now also loads `producer-text-layoutlib`'s classes. That source set excludes `com.android.tools.layoutlib` from its dependencies, so the only `android.*` classes there are the Android host test's own; the seam names no marked `core` type, so the scan reports nothing new. Both points are read, not run: slice C runs `:contract-tests:testAndroidHostTest` and reports. `androidDeviceTest` does not carry `producer` and does not change.
+- `contract-tests/build.gradle.kts`: `jvmTest` carries `producer`, so it gets the same runtime jars, flag and property. `androidHostTest` also carries `producer`, for `PublicSignatureMarkerTest`, which loads every class under `dev.tonholo.ssrcompose.producer` without initializing it, so it now also loads `producer-text-layoutlib`'s classes. That source set excludes `layoutlib` and `layoutlib-resources`, so its Android classes come from the host test. It keeps `layoutlib-api` because the scanner needs `ILayoutLog` to load the adapter classes and the API jar contains no `android.*` classes. The seam names no marked `core` type. `androidDeviceTest` does not carry `producer` and does not change.
 - `samples/server/build.gradle.kts`: `runtimeOnly` of the `linux` and `mac-arm` runtime jars, `applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")`, and the flag on its tests. Its `settings.gradle.kts` already lists `google()`.
 - `.github/workflows/pull_request.yml`: nothing new; the `build` and `samples` jobs already run on Ubuntu, and the first run unpacks the runtime into the build folder.
 - Root `NOTICE`: the lines named in slice C. `verifyMavenPublications` compares it byte for byte with each archive, so it changes in the same commit as the publishing.
@@ -2772,15 +2773,15 @@ Build changes for the worker (no build edit was made in this design):
 
 #### Merge gates
 
-| Gate | State on 2026-12-08 |
+| Gate | State on 2026-12-15 |
 |---|---|
 | L2b-1 merged | Done |
 | L2b-2 merged, replay passing on the pinned layoutlib | Done, and passing on 17.0.4 |
-| L2b-4 passes | Not started; tracked in [#338](https://github.com/dev-tonholo/ssr-compose/issues/338) |
-| Principle III amendment applied with the owner's go | Approved by the owner on 2026-12-08 in the exact wording below, applied only once L2b-4 ([#338](https://github.com/dev-tonholo/ssr-compose/issues/338)) passes |
+| L2b-4 passes | Done, #338 closed in PR #360 |
+| Principle III amendment applied with the owner's go | Applied in constitution 1.4.0 on 2026-12-15 |
 | Slices A, B and B2, before the amendment | Approved by the owner on 2026-12-08 |
 | ADR 0037 accepted | Accepted by the owner on 2026-12-08 |
-| Slices C to E | Wait for L2b-4 and the amendment |
+| Slices C to E | Unblocked. Slice C is in progress on #373 |
 | `onTextLayout` option 1 and S1 to S5 probes | Done: P61, S1 to S5 recorded |
 | ADR 0038 accepted | Done: accepted on 2026-12-08 |
 | Slice G | Part of E or right after E |

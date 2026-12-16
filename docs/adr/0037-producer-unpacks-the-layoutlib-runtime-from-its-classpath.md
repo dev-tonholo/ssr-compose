@@ -33,6 +33,8 @@ Why: it keeps the public API as it is, works the same from every build tool and 
 
 ## Consequences
 
+- The producer requires JDK 21 or later at runtime because layoutlib 17.0.4 is compiled for Java 21. The consumer, core and plugins stay on Java 17.
+
 - Good: a server adds one runtime coordinate, as for Skiko, and nothing else changes in its code or build.
 - Good: the producer's own tests, the contract tests and the sample server go through the same start path a production server uses.
 - Bad: the first start on a machine writes about 148 MB, and each layoutlib version or build leaves its own folder in `home` until someone deletes it.

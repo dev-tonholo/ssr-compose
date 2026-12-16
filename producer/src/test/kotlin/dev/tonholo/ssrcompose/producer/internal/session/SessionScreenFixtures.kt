@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.testing.FakeTextEngine
 import dev.tonholo.ssrcompose.producer.testing.LIVE_FONT_SCALE
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.assertEquals
@@ -80,6 +81,7 @@ internal fun TestScope.createProducer(
 internal fun TestScope.screenEnvironment(codec: MessageCodec = CODEC, virtualScene: Boolean = false): ProducerEnvironment {
     val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
     return ProducerEnvironment(
+        textLayout = FakeTextEngine,
         codecs = mapOf(CONTRACT to codec),
         sessionContext = dispatcher,
         sceneContext = dispatcher.takeIf { virtualScene },

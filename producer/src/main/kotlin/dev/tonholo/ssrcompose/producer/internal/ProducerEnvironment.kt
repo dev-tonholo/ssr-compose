@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.internal.admission.ProducerCodecs
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
  * Runtime dependencies for [Producer] sessions, replaceable in tests.
  */
 internal class ProducerEnvironment(
+    val textLayout: TextEngine,
     val codecs: Map<ContractVersion, MessageCodec> = ProducerCodecs.byContractVersion,
     val sessionContext: CoroutineContext = Dispatchers.Default,
     val sceneContext: CoroutineDispatcher? = null,

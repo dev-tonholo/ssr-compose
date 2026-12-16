@@ -26,6 +26,7 @@ import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.ProducerCodecs
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.testing.FakeTextEngine
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import java.nio.ByteBuffer
 import kotlin.coroutines.CoroutineContext
@@ -604,6 +605,7 @@ class ProducerSessionTest {
         ),
         limits = limits,
         environment = ProducerEnvironment(
+            textLayout = FakeTextEngine,
             codecs = codecs,
             sessionContext = sessionContext,
             sceneContext = StandardTestDispatcher(scheduler = testScheduler),
