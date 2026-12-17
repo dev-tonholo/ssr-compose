@@ -3797,13 +3797,13 @@ The checks are steps 0 to 7 of probe 5 in the round 3 design (`.crew/reviews/upd
 | Step | What it checks | State |
 |---|---|---|
 | 0 | The same check on main first | Ran for step 2, in P65 (mode "all placed") |
-| 1 | TalkBack walk by hand, both ways, and continuous reading to the end | Not run. Needs TalkBack on, which the owner turns on or allows |
+| 1 | TalkBack walk by hand, both ways, and continuous reading to the end | Ran on the Moto G6, GO. Not to the end of 1,000 rows (see "Device checks, before merge") |
 | 2 | The nodes an accessibility service gets, and the scroll container's actions | Ran, P65. Passes |
-| 3 | Focus and the keyboard in a component four viewports away | Not run |
-| 4 | An open popup in a component four viewports away | Not run |
-| 5 | What `onPlaced` and `onGloballyPositioned` receive in a far component | Not run |
+| 3 | Focus and the keyboard in a component four viewports away | Ran on the Pixel Tablet emulator. Far fields are not reached; accepted as a limit (#442) |
+| 4 | An open popup in a component four viewports away | Ran on the Pixel Tablet emulator. Same as main |
+| 5 | What `onPlaced` and `onGloballyPositioned` receive in a far component | Ran on the Pixel Tablet emulator. They stop while the component is far |
 | 6 | Remembered state of a component far away and back | Passed in probe C (2026-12-09); kept as invariant 16 below |
-| 7 | The scroll line, with `dumpsys gfxinfo framestats` split into UI and render thread | Not run on a release build. P66 gives counts only |
+| 7 | The scroll line, with `dumpsys gfxinfo framestats` split into UI and render thread | Ran on the Moto G6 and traced. Accepted at merge, with recomposition left to #444 |
 
 Steps 1, 3, 4, 5 and 7, and a second device if the owner allows one, are merge gates for T141, not design gates. The design below is built so that they can be run on the worker's branch.
 
@@ -3882,7 +3882,8 @@ Results of steps 3, 4 and 5, 2026-12-16. They ran on the Pixel Tablet emulator (
 - Step 5, placement callbacks of row 90 (log tag `RowsPanelPlacement`). On `main` they run from the start and never stop, down to 3,000 px above the screen. On this branch there are none at the start. They start when row 90 comes within one viewport below the screen, stop at about one viewport above the screen, and start again on the way back at about the same place.
 - No crash or ANR on either build.
 - `BringIntoViewRequester` and scroll by position were not checked.
-- The TalkBack walk (step 1) and the update line (step 7) are recorded separately. They are still running.
+- Step 1, TalkBack walk, on the Moto G6 (Android 9), the stack's code at 6aeab2e6 against `main` 63fbd2f9, on the static 1,000-row screen `rows-0`, GO ([#436 comment](https://github.com/dev-tonholo/ssr-compose/pull/436#issuecomment-7789503940)). On this branch focus went through the rows in order up to row 85 (154 steps), each row as two stops, with no row repeated or out of order, and TalkBack scrolled on its own past the last visible row. `main` did the same up to row 113 (160 steps). Both builds skip the same four rows after each page scroll (rows 26 to 29 and 57 to 60), so this branch does not cause it (#440). Not covered: the walk to the end of 1,000 rows and the spoken words (the phone was muted; focus was read from screenshots).
+- Step 7, update time, on the Moto G6 with the same release-like build, against `main`. The first run showed scroll frames over 16 ms up 40% and some updates not shown while scrolling, so it was traced. The trace showed that this branch saves about 75 ms of layout and draw per update and that the frames are faster. More frames fit in the same scroll, so the count over 16 ms went up while their share stayed the same or got better. The median change time was 8% lower, within noise. The missing updates did not happen again. On both builds the main cost is recomposition, about 450 to 510 ms per update, which this branch does not change. The owner accepted the result and merged the stack (#435 to #438); the recomposition cost is tracked in #444.
 
 T145's acceptance runs follow these.
 
