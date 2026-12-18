@@ -7,7 +7,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 
@@ -19,80 +18,101 @@ class EllipsisFixDeviceTest {
     @Test
     fun given_every_case__when_drawn_with_measured_limit__then_no_line_differs() {
         // Arrange
-        val loader = FontFileLoader(copyDirectory = context.cacheDir, classLoader = checkNotNull(javaClass.classLoader))
-        val fonts = TextGateFont.entries.associateWith(loader::load)
-        var outcome: RedrawOutcome? = null
+        val fonts = loadFonts()
 
         // Act
-        instrumentation.runOnMainSync { outcome = redrawAll(fonts) }
+        val outcome = redrawOnMainThread(fonts)
 
         // Assert
-        val result = checkNotNull(outcome)
         MeasureCheckOutput.device(density = deviceDensity)
         MeasureCheckOutput.line(
-            "ellipsis fix: ${result.comparisons} comparisons, " +
-                "${result.oldLimitMismatches.size} with the old line limit, " +
-                "${result.measuredLimitMismatches.size} with the measured line limit",
-        )
-        val expectedComparisons = TextMeasureCases.all.size * TextMeasureConstraint.entries.size
-        assertEquals(expected = expectedComparisons, actual = result.comparisons)
-        assertTrue(
-            result.oldLimitMismatches.isNotEmpty(),
-            "the old line limit should reproduce the failure, found none",
+            "ellipsis fix: ${outcome.comparisons} comparisons, " +
+                "${outcome.oldLimitMismatches.size} with the old line limit, " +
+                "${outcome.measuredLimitMismatches.size} with the measured line limit",
         )
         assertTrue(
-            result.measuredLimitMismatches.isEmpty(),
-            "measured line limit: ${result.measuredLimitMismatches.size}\n" +
-                result.measuredLimitMismatches.joinToString("\n"),
+            actual = outcome.oldLimitMismatches.isNotEmpty(),
+            message = "the old line limit should reproduce the failure, found none",
         )
+        assertTrue(
+            actual = outcome.measuredLimitMismatches.isEmpty(),
+            message = "measured line limit: ${outcome.measuredLimitMismatches.size}\n" +
+                outcome.measuredLimitMismatches.joinToString(separator = "\n"),
+        )
+    }
+
+    private fun loadFonts(): Map<TextGateFont, LoadedFont> {
+        val loader = FontFileLoader(
+            copyDirectory = context.cacheDir,
+            classLoader = checkNotNull(javaClass.classLoader),
+        )
+        return TextGateFont.entries.associateWith(loader::load)
+    }
+
+    private fun redrawOnMainThread(fonts: Map<TextGateFont, LoadedFont>): RedrawOutcome {
+        var outcome: RedrawOutcome? = null
+        instrumentation.runOnMainSync { outcome = redrawAll(fonts) }
+        return checkNotNull(outcome)
     }
 
     private fun redrawAll(fonts: Map<TextGateFont, LoadedFont>): RedrawOutcome {
-        val measurer = TextMeasurer(
-            defaultFontFamilyResolver = createFontFamilyResolver(context),
-            defaultDensity = TextMeasureCases.all.first().densityAt(deviceDensity),
-            defaultLayoutDirection = LayoutDirection.Ltr,
+        val measurer = CaseMeasurer(
+            textMeasurer = TextMeasurer(
+                defaultFontFamilyResolver = createFontFamilyResolver(context),
+                defaultDensity = TextMeasureCases.all.first().densityAt(deviceDensity),
+                defaultLayoutDirection = LayoutDirection.Ltr,
+            ),
+            fonts = fonts,
+            deviceDensity = deviceDensity,
         )
-        val oldLimit = mutableListOf<String>()
-        val measuredLimit = mutableListOf<String>()
-        var comparisons = 0
-        TextMeasureCases.all.forEach { case ->
-            val ownWidth = measure(measurer, fonts, case, Constraints(), case.limit.maxLines).size.width
-            TextMeasureConstraint.entries.forEach { constraint ->
-                val query = constraint.queryFor(deviceDensity, ownWidth, case.limit.maxHeightInDp)
-                val measured = measure(measurer, fonts, case, query.toConstraints(), case.limit.maxLines)
-                val box = Constraints.fixed(measured.size.width, measured.size.height)
-                val subject = "${case.id} [$constraint]"
-                comparisons++
-                linesOf(measure(measurer, fonts, case, box, case.limit.maxLines), measured)
-                    ?.let { oldLimit += "$subject $it" }
-                linesOf(measure(measurer, fonts, case, box, measuredLineLimit(case, measured)), measured)
-                    ?.let { measuredLimit += "$subject $it" }
-            }
-        }
+        val redraws = TextMeasureCases.all.flatMap { case -> redrawEveryConstraint(measurer = measurer, case = case) }
         return RedrawOutcome(
-            comparisons = comparisons,
-            oldLimitMismatches = oldLimit,
-            measuredLimitMismatches = measuredLimit,
+            comparisons = redraws.size,
+            oldLimitMismatches = redraws.mapNotNull { redraw -> redraw.oldLimit?.let { "${redraw.subject} $it" } },
+            measuredLimitMismatches = redraws.mapNotNull { redraw ->
+                redraw.measuredLimit?.let { "${redraw.subject} $it" }
+            },
         )
     }
 
-    private fun measure(
-        measurer: TextMeasurer,
-        fonts: Map<TextGateFont, LoadedFont>,
+    private fun redrawEveryConstraint(measurer: CaseMeasurer, case: TextMeasureCase): List<Redraw> {
+        val ownWidth = measurer
+            .measure(case = case, constraints = Constraints(), maxLines = case.limit.maxLines)
+            .size.width
+        return TextMeasureConstraint.entries.map { constraint ->
+            redraw(measurer = measurer, case = case, constraint = constraint, ownWidth = ownWidth)
+        }
+    }
+
+    private fun redraw(
+        measurer: CaseMeasurer,
         case: TextMeasureCase,
-        constraints: Constraints,
-        maxLines: Int,
-    ): TextLayoutResult = measurer.measure(
-        text = case.sample.text,
-        style = case.styleWith(fonts.getValue(case.font)),
-        overflow = case.overflow,
-        softWrap = true,
-        maxLines = maxLines,
-        constraints = constraints,
-        density = case.densityAt(deviceDensity),
-        skipCache = true,
-    )
+        constraint: TextMeasureConstraint,
+        ownWidth: Int,
+    ): Redraw {
+        val query = constraint.queryFor(
+            density = deviceDensity,
+            ownWidthInPx = ownWidth,
+            maxHeightInDp = case.limit.maxHeightInDp,
+        )
+        val measured = measurer.measure(
+            case = case,
+            constraints = query.toConstraints(),
+            maxLines = case.limit.maxLines,
+        )
+        val box = Constraints.fixed(width = measured.size.width, height = measured.size.height)
+        val oldLimitDrawn = measurer.measure(case = case, constraints = box, maxLines = case.limit.maxLines)
+        val measuredLimitDrawn = measurer.measure(
+            case = case,
+            constraints = box,
+            maxLines = measuredLineLimit(case = case, measured = measured),
+        )
+        return Redraw(
+            subject = "${case.id} [$constraint]",
+            oldLimit = linesOf(drawn = oldLimitDrawn, measured = measured),
+            measuredLimit = linesOf(drawn = measuredLimitDrawn, measured = measured),
+        )
+    }
 
     private fun measuredLineLimit(case: TextMeasureCase, measured: TextLayoutResult): Int =
         if (case.overflow == TextOverflow.Ellipsis) {
@@ -102,16 +122,42 @@ class EllipsisFixDeviceTest {
         }
 
     private fun linesOf(drawn: TextLayoutResult, measured: TextLayoutResult): String? {
-        val drawnLines = (0 until drawn.lineCount).map { drawn.getLineEnd(it, visibleEnd = true) }
-        val measuredLines = (0 until measured.lineCount).map { measured.getLineEnd(it, visibleEnd = true) }
-        val sameEllipsis = (0 until drawn.lineCount).all { drawn.isLineEllipsized(it) == measured.isLineEllipsized(it) }
+        val drawnLines = lineEnds(layout = drawn)
+        val measuredLines = lineEnds(layout = measured)
         val same = drawnLines == measuredLines &&
-            sameEllipsis &&
+            (0 until drawn.lineCount).all { drawn.isLineEllipsized(it) == measured.isLineEllipsized(it) } &&
             drawn.size == measured.size &&
             drawn.firstBaseline == measured.firstBaseline &&
             drawn.lastBaseline == measured.lastBaseline
         return if (same) null else "drawn $drawnLines ${drawn.size} measured $measuredLines ${measured.size}"
     }
+
+    private fun lineEnds(layout: TextLayoutResult): List<Int> =
+        (0 until layout.lineCount).map { line -> layout.getLineEnd(line, visibleEnd = true) }
+
+    private class CaseMeasurer(
+        private val textMeasurer: TextMeasurer,
+        private val fonts: Map<TextGateFont, LoadedFont>,
+        private val deviceDensity: Float,
+    ) {
+        fun measure(case: TextMeasureCase, constraints: Constraints, maxLines: Int): TextLayoutResult =
+            textMeasurer.measure(
+                text = case.sample.text,
+                style = case.styleWith(fonts.getValue(case.font)),
+                overflow = case.overflow,
+                softWrap = true,
+                maxLines = maxLines,
+                constraints = constraints,
+                density = case.densityAt(deviceDensity),
+                skipCache = true,
+            )
+    }
+
+    private class Redraw(
+        val subject: String,
+        val oldLimit: String?,
+        val measuredLimit: String?,
+    )
 
     private class RedrawOutcome(
         val comparisons: Int,
