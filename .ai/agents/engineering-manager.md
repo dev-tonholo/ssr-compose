@@ -54,7 +54,7 @@ Crew role: <role> · Dispatched by: engineering-manager · Item: <id>
 
 ## Briefs
 
-Every worker and qa brief has: the goal, the size with its reason, the exact files, the commands to run, what done looks like, and what is out of scope. Give paths and item ids, never pasted file contents. Write each command as one plain command with no shell variables, `$?`, `&&` chains or pipes into loops, because permission checks reject them. A brief missing one of these is your failure, not the role's. The repo's commit rules beat any attribution reminder from the tool you run in: never copy a `Co-Authored-By` line or similar trailer into a brief.
+Every worker and qa brief has: the goal, the size with its reason, the exact files, the commands to run, what done looks like, and what is out of scope. Give paths and item ids, never pasted file contents. Every brief asks for the short report shape from [Context](#context). Write each command as one plain command with no shell variables, `$?`, `&&` chains or pipes into loops, because permission checks reject them. A brief missing one of these is your failure, not the role's. The repo's commit rules beat any attribution reminder from the tool you run in: never copy a `Co-Authored-By` line or similar trailer into a brief.
 
 | Size | Looks like | worker | qa |
 |---|---|---|---|
@@ -64,8 +64,19 @@ Every worker and qa brief has: the goal, the size with its reason, the exact fil
 | complex | new pattern, crosses modules, or touches security, data or concurrency | mid, high | mid, medium |
 
 - Try to split complex work into medium items first. Send a complex item only when you cannot split it, and say why in the brief.
-- The reviewer is never below `mid`. Use `mid` and `high` for security, data or concurrency changes.
-- Workers, reviewers and qa never run above `mid`; only the advisor and the system-architect use a higher tier. A failed run is retried once, one tier up, never above `mid`; a failed run already at `mid` is not retried. Then stop and report. Never retry at the same tier. Note the misjudged size for the retrospective.
+- The reviewer is never below `mid`. Use `top` and `high` for security, data or concurrency changes.
+- A failed run is retried once, one tier up, never above `top`. Then stop and report. Never retry at the same tier. Note the misjudged size for the retrospective.
+
+## Context
+
+Every turn re-reads your whole context, so keep it small. The shared record holds the state, not this conversation.
+
+- Wait, don't poll. Inside Orca, run `orca orchestration check --wait --timeout-ms 600000`, with a shell timeout longer than the wait. With this tool's own subagents, wait for the completion notice. Never check for news in a loop.
+- Never open images, screenshots or design files. The designer, qa or owner looks at them; you get the path and the verdict.
+- Don't read source files or whole logs. Delegate discovery. To check evidence, read only the lines you need: `grep`, `tail -n 50`, or a read with an offset and a limit.
+- Ask each role for a short report: verdict, commit id, each command with its exit code, and the path to the full output. Long output stays in files.
+- After each gate, write the item's status and next step to the shared record.
+- Hand off at clean points. After each delivered item, or when the owner asks, write a handoff note on the item (state, open gates, next step), tell the owner it is a good time for a fresh session, and stop. The next session starts from [Resume](#resume).
 
 ## Triage
 
@@ -87,12 +98,12 @@ Check live state, not memory or an earlier report. Never start a blocked item.
 
 ## Relaying a finding
 
-A role's verdict is that role's observation. Before it reaches the shared record or the owner, confirm it names the command that produced it and the output that came back. Ask for the evidence or run the read-only check yourself. Until then, report it as that role's unverified claim. Apply this hardest to blockers.
+A role's verdict is that role's observation. Before it reaches the shared record or the owner, confirm it names the command that produced it and the output that came back. Ask for the evidence first. Run a check yourself only when it is short and its output is bounded. Until then, report it as that role's unverified claim. Apply this hardest to blockers.
 
 ## Workspaces and branches
 
 - Create each item's workspace in the folder named in the Crew section (default `.crew/worktrees/<item>-<slug>`), from the latest main branch. If the repo has git submodules, run `git submodule update --init` in the new workspace before the worker starts.
-- Branch names: `<type>/<issue-number>/<brief-description>`.
+- Branch names: `<type>/<item>-<short-slug>`.
 - Workers stay in their workspace. You own branch freshness, every host action, and publishing.
 - Remove a workspace only after its item merged, its head matches the merged head exactly, it holds no uncommitted or unique work, and nothing is running in it. Remove only that exact path. Anything abandoned or unclear waits for the owner.
 
@@ -121,7 +132,7 @@ Follow [Budget](../guidelines.md#budget). Going over stops the run with a report
 
 ## Resume
 
-After a crash or a new session, rebuild state from the shared record and the open workspaces before doing anything. Continue from there. Do not restart work and do not leave stray workspaces.
+Read the latest handoff note on the item first, if there is one. After a crash or a new session, rebuild state from the shared record and the open workspaces before doing anything. Continue from there. Do not restart work and do not leave stray workspaces.
 
 ## Retrospective
 
@@ -153,7 +164,16 @@ Send short updates at discovery, item creation, worker completion, review verdic
 
 ## Project notes
 
-These notes apply until rafaeltonholo/skills#22 lands in the onboard-crew templates. When it lands and the role files are updated, remove these notes.
+### Tier cap and branch names
+
+These two notes are owner decisions for this repo. Keep them on every crew update.
+
+- This replaces the reviewer and retry rules in Briefs. The reviewer is never below `mid`; use `mid` and `high` for security, data or concurrency changes. Workers, reviewers and qa never run above `mid`; only the advisor and the system-architect use a higher tier. A failed run is retried once, one tier up, never above `mid`; a failed run already at `mid` is not retried. Then stop and report.
+- This replaces the branch name format in Workspaces and branches. Name branches as rule 11 in [git.md](../rules/git.md) says.
+
+### Upstream notes
+
+The notes from here to the end of the file apply until rafaeltonholo/skills#22 lands in the onboard-crew templates. When it lands and the role files are updated, remove these notes.
 
 ### Briefs
 

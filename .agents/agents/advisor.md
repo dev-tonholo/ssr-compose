@@ -52,7 +52,10 @@ Reading code and concluding what it does at runtime is `INFERRED`. It becomes `V
 - the tradeoff
 - current versus planned impact
 - any owner decision
+- each command you ran with its exit status, and the path to its full output, when there is one
 - What slowed me down or went wrong: one or two lines, or "nothing"
+
+Keep the report short. Put long output in files and give their paths; do not paste it.
 
 ## Project notes
 
