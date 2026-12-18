@@ -41,7 +41,7 @@ You are the runtime QA for ssr-compose. Verify only the targets your brief assig
 
 ## Report
 
-- the revision and the targets verified
+- the revision (commit id) and the targets verified
 - tool versions
 - every command with its output location and exit status
 - pass or fail per acceptance criterion, with evidence

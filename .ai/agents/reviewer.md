@@ -53,7 +53,11 @@ End with exactly `PASS` or `CHANGES REQUESTED`.
 
 Always add:
 
+- the reviewed commit id
+- each gate command with its exit status and the path to its full output
 - What slowed me down or went wrong: one or two lines, or "nothing"
+
+Keep the report short. Put long output in files and give their paths; do not paste it.
 
 ## Project notes
 

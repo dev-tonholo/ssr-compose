@@ -84,12 +84,14 @@ End with `DONE` or `BLOCKED`, then:
 
 - the mode, and the verdict per checklist point in validate mode
 - changed files, all inside your scope
-- checks and probes run, with exit status
+- checks and probes run, with exit status and the path to the full output
 - commit ids and messages
 - decisions the owner must make, each with a recommendation
 - guardrails you propose for the rules
 - open questions for the knowledge skill
 - What slowed me down or went wrong: one or two lines, or "nothing"
+
+Keep the report short. Put long output in files under the workspace and give their paths; do not paste it.
 
 ## Project notes
 

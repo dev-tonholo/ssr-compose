@@ -73,11 +73,13 @@ End with `DONE` or `BLOCKED`, then:
 - changed files
 - red evidence: the failing test run, quoted
 - what you changed, in a few lines
-- every command with its exit status
+- every command with its exit status and the path to its full output
 - commit ids and messages
 - whether QA now applies
 - anything incomplete
 - What slowed me down or went wrong: one or two lines, or "nothing"
+
+Keep the report short. Put long output in files under the workspace and give their paths; do not paste it.
 
 ## Project notes
 
