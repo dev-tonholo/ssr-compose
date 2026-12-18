@@ -9,6 +9,7 @@ plugins {
 
 private val FONT_JAR_METADATA = listOf(
     "META-INF/buildinfo.xml",
+    "META-INF/sbom/bom.xml",
     "META-INF/services/com.helger.font.api.IFontResourceProviderSPI",
     "LICENSE",
     "NOTICE",
@@ -58,6 +59,8 @@ kotlin {
         kotlin.srcDir(textGateSources)
         dependencies {
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui)
             implementation(libs.androidx.compose.ui.test.junit4)
             implementation(libs.androidx.compose.ui.test.manifest)
             implementation(libs.androidx.test.runner)
