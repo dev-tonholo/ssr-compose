@@ -2425,7 +2425,7 @@ Each is tests first, one mechanism, compile and detekt on every commit, the test
 - L1-3, complex. The scene on the driver: `ScreenScene` and `LiveScreen` on `LayoutlibSceneHost` through `SceneHost`, the reader's tests moved and passing, desktop Compose, Skiko and the desktop implementation of `SceneHost` removed. The raster surface of `ImageComposeScene` goes with them; L1 needs no slice C1.
 - L1-4, medium. Remove the rewrite and its order check from `compiler-plugin`, `ScaledBasicText`, the mark and `UnscaledText`; text from modules without the plugin is allowed; Material `Text` waits for #224.
 - L1-4b, small. Remove `DeviceContext.fontScaleCurve` from `core` and `consumer`, a public API change on its own.
-- L1-5, small. The ellipsis line limit in the reader, and the device test of P27 committed.
+- L1-5, small. The ellipsis line limit in the reader, and the device test of P27 (`EllipsisFixDeviceTest`, [PR #446](https://github.com/dev-tonholo/ssr-compose/pull/446)).
 - L1-6, small. Fonts loaded with Android `Font(file)` (T128 part B on L1).
 - L1-7, small. The supported Android versions note in the docs, the KDoc of `SsrScreen` and the README.
 - T129 on the Linux server, with the probe package as its start.
@@ -3075,7 +3075,7 @@ Today `PlacedProblems` keys a problem by the component's position in `ScreenCont
 
 #### Order
 
-- T123, the text gate, is dropped (section 8 and "Text measured on the device (#194)", "What replaces the text gate"). Under L2b what replaces it is the replay of the recorded device layouts through the layoutlib text engine, merged in 0705de5d (L2b-2, in `producer-text-layoutlib`), and L2b-5's device test of the ellipsis line limit (PR #446, not merged). Part B does not wait for it.
+- T123, the text gate, is dropped (section 8 and "Text measured on the device (#194)", "What replaces the text gate"). Under L2b what replaces it is the replay of the recorded device layouts through the layoutlib text engine, merged in 0705de5d (L2b-2, in `producer-text-layoutlib`), and L2b-5's device test of the ellipsis line limit (`EllipsisFixDeviceTest`, [PR #446](https://github.com/dev-tonholo/ssr-compose/pull/446)). Part B does not wait for it.
 - Part B does not wait for L2b-3 either. `producer` does not depend on `producer-text-layoutlib` yet (`producer/build.gradle.kts`), and L2b-3 changes only the producer's measuring, not the document or the consumer.
 - Part B builds on part A. Its branch is cut from `feat/194/consumer-drawing`, or from main once part A is merged.
 - After part B: T051 hosts each open screen in a `LiveScreen` and sends its frames, which needs the new `ProducerMessage.Screen`; T125, which needs the consumer to draw documents and deletes the old applier and `PlacedComponent`; then T126, T127 and T128 in any order the engineering-manager picks; T129's contract test needs T051, T124 and T125.
