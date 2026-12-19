@@ -3918,14 +3918,71 @@ One slice, about 450 lines with tests, consumer only, no wire and no public API:
 
 ##### Owner decisions
 
-Decisions 1, 2, 3, 5 and 6 were decided by the owner on 2026-12-16. Decision 4 is open.
+Decisions 1, 2, 3, 5 and 6 were decided by the owner on 2026-12-16. Decision 4 was decided on 2026-12-19 as option (d), see the drawing interface section below.
 
 1. Build T141 now. P65 shows that services get the same nodes and the same scroll actions as main, so the semantics risk that held it is gone. Options: (a) build it now, tests first, and gate the merge on steps 1, 3, 4, 5 and 7; (b) keep it held until those steps pass on a throwaway. Recommended: (a). Owner, 2026-12-16: (a), build it test first, with the merge gated on hand checks 1, 3, 4, 5 and 7.
 2. The limits of a far child that has never been placed: code that scrolls to it by position does nothing (P67), keyboard focus search does not reach it more than about one viewport away (step 3), and bring-into-view requests were not checked, and its placement callbacks stop while it is far. Options: (a) accept them as documented limits; (b) a wider band, which moves the limit and costs drawing; (c) do not build T141. Recommended: (a). Owner, 2026-12-16: (a). T141's pull request writes them into [docs/limitations.md](../../docs/limitations.md), next to "Scroll containers and lazy lists", and into [contracts/consumer-api.md](contracts/consumer-api.md), with what steps 3 to 5 find.
 3. Band size. Options: one viewport each side (recommended, the round 2 direction and what P65 to P67 ran); half a viewport (less drawing, rows placed later); two viewports. Owner, 2026-12-16: one viewport each side.
-4. Open. If the `rows` update line is still missed after T141, #420 and #421: (a) accept and record what is left; (b) research groups anchored on node ids, which keep components across moves; (c) stop composing far children that hold no app component, which reopens the disposal question for nested scroll state. Recommended: decide from the trace of the device run, (a) or (b).
+4. If the `rows` update line is still missed after T141, #420 and #421: (a) accept and record what is left; (b) research groups anchored on node ids, which keep components across moves; (c) stop composing far children that hold no app component, which reopens the disposal question for nested scroll state; (d) remove the tracked child lambda from document and slot rendering, with an internal drawing interface (#444). Recommended at the time: decide from the trace of the device run, (a) or (b). Owner, 2026-12-19: (d). The owner approved it on #444, with the Moto G6 as the performance gate.
 5. ADR 0041 (draft, proposed): it changes the wording of architecture rule 14 and invariant 1 so that "placed where the producer put it" also says "only while near". Owner, 2026-12-16: review ADR 0041 and this section before any code (pull request #430).
 6. Content drawn outside a scroll child's box (item 10). Options: (a) test the band against the child's box joined with its descendants' boxes; (b) test the child's own box only; (c) keep a child placed while any drawn pixel meets the band, which needs draw bounds the consumer can only get by drawing. Owner, 2026-12-16: (b), own box only. The scroll container clips to its bounds, so overflow matters only when a far child draws into the visible part, and with a one-viewport margin that needs drawing that reaches more than a full viewport past the child's box. That happens only when a developer lets content escape its box on purpose (unbounded `wrapContentHeight` or `wrapContentWidth`, a `required` size larger than the parent allows, an `offset` or `graphicsLayer` move) by more than one viewport. Shadows and glyphs that stick out a few pixels are always inside the band. The limit goes into docs/limitations.md and contracts/consumer-api.md in T141's pull request, with those of decision 2.
+
+#### Drawing interface for the child lambda (#444)
+
+[#444](https://github.com/dev-tonholo/ssr-compose/issues/444) found that the composable lambda which draws each child is tracked by Compose's `ComposableLambda`. On every update, Compose searches the list of tracked callers once per row, and the list is emptied on each update, so one update costs a search that grows with the square of the row count. The owner chose option (d) of decision 4 on 2026-12-19. The approved fix replaces that lambda with an internal drawing interface in both render paths. Only `consumer` internals change: no public API, wire format, producer change or ADR.
+
+##### The approved interface
+
+- A new internal interface `NodeDrawing` with one composable function, `Draw(node)`. A class instance is not wrapped in the tracked lambda, so there is no list to search.
+- Document path: `PlacedNodes` and `ScrolledNodes` take a `NodeDrawing` instead of a composable lambda. `DrawnNode` remembers one `DrawnChildren` holder (fonts, component and the scroll indexes), so an unchanged row does not run again.
+- Slot path: `SlotContentBox` takes a `NodeDrawing`, and `slotComposable` remembers one `SlotChildren` holder for the host.
+- Both callers change in the same commit, because they share the parameter.
+- The `ScrollIndexes` holder that `ShownScreen` remembers, from T141, stays as it is.
+
+##### What must stay true
+
+| Behaviour | Check | State |
+|---|---|---|
+| Keys and slot state: nodes are keyed by `node.id`, and slot content keeps its state when rows move | New slot state test. It fails when `key(node.id)` is removed | Passes on the prototype; to be run on the production branch |
+| Layout: placement comes from the document, with the same scroll window | `PlacedNodesTest`, `ScrollWindowTest`, `ScrollWindowDensityTest` | Passes on the prototype |
+| Every child, far ones too, is composed and measured | `FarComponentMeasuredTest` | Passes on the prototype |
+| Scroll offset is kept across an update (`rememberScrollState` is not touched) | Device check: the offset does not move across 5 updates | Not checked on a device |
+| Accessibility tree and scroll actions do not change | `ScrollAccessibilityTest` on an emulator | Compiles; not run |
+
+##### Prototype benchmark on the Moto G6 (done)
+
+This is the three-arm experiment from the #444 design. It used one APK built from commit `399508eb` plus a throwaway patch, which was reverted afterwards. The arms were `main`, `tracked` (new lambda each composition, tracking on) and `untracked` (the same, tracking off). The workload was `rows-1000` with still content, on a Moto G6 (Android 9).
+
+| Arm | Untraced GC-free frame median (ms) | Frames |
+|---|---|---|
+| `main` | 356.0 | 6 |
+| `tracked` | 366.3 | 6 |
+| `untracked` | 19.4 | 6 |
+
+- Caller scopes were about 2,000, 2,000 and 0. Row bodies per traced update were about 2,000 in each arm.
+- The traced last bucket over the second was 3.73 for `main`, 3.52 for `tracked` and 1.00 for `untracked`. The per-row cost went from rising to flat.
+- The app's own recorder, whole run: `changeP50` was 746.5 and 758.0 ms on `main` and 403.6 and 410.6 ms on `untracked`. `frameP95` fell from about 538 ms to about 135 ms. GC time did not change.
+- This proves the cause on this screen and device. It does not test the production code.
+
+Limits of the prototype:
+
+- The Mac was under load during the untraced runs (1-minute load up to 20), and during the traced captures (up to 188). The two untraced arms of each pair agree.
+- One round, one device.
+- The production candidate was not run on the device.
+- The slot path, first composition and the `component` lambda in `ShownScreen` were not measured on the device.
+
+##### Required as-shipped benchmark (T145, pending)
+
+The as-shipped code must run these checks before the fix can count as measured. T145 ([#372](https://github.com/dev-tonholo/ssr-compose/issues/372)) stays pending until they pass.
+
+- Moto G6, `rows-1000`, untraced: the GC-free median is no higher than the `untracked` arm plus 10%.
+- Moto G6, traced: row bodies per update do not grow with the number of rows.
+- `samples/scripts/run-update-matrix.sh`, 3 runs, `home-1000`, `rows-1000` and `nodes-1000`, against main: no case is more than 10% worse in `frameP95` or `changeP50`.
+- Scroll halfway, wait for 5 updates: the scroll offset does not move, and the ticker still changes.
+- `ScrollAccessibilityTest`, `DrawnDocumentPlacementTest`, `DocumentScrollTest` and `SlotLocalsProbeTest` pass on an emulator. Read the result XML, not only the build status.
+- Screenshots of `rows-1000` and `rows-panel`, light and dark, match main.
+
+The Moto G6 stays the performance target, and its numbers are the gate. The Moto G5 was added as an extra low-end target only. Its results add to the G6 results and do not replace them, and no G5 run has been done yet.
 
 ### Probes
 
