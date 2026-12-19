@@ -22,7 +22,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
  * The one layout that places document nodes. Each of [nodes] is measured at its own width and height and placed at
  * its own x and y, in dp from the top-left corner of this layout, which is [width] by [height] dp.
  *
- * [content] must draw each node as exactly one layout, such as [NodeBox] or another [PlacedNodes].
+ * [drawing] must draw each node as exactly one layout, such as [NodeBox] or another [PlacedNodes].
  * With a [window], only the nodes near what it shows are placed; every node is still composed and measured.
  */
 @Composable
@@ -30,12 +30,12 @@ internal fun PlacedNodes(
     nodes: List<DocumentNode>,
     width: Float,
     height: Float,
+    drawing: NodeDrawing,
     modifier: Modifier = Modifier,
     window: ScrollWindow? = null,
-    content: @Composable (node: DocumentNode) -> Unit,
 ) {
     Layout(
-        content = { nodes.fastForEach { node -> key(node.id) { content(node) } } },
+        content = { nodes.fastForEach { node -> key(node.id) { drawing.Draw(node = node) } } },
         modifier = modifier,
     ) { measurables, constraints ->
         measurePlacedNodes(

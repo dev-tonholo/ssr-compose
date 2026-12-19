@@ -30,7 +30,7 @@ import dev.tonholo.ssrcompose.core.document.SlotContent
 internal fun SlotContentBox(
     content: SlotContent?,
     onMeasured: (Constraints) -> Unit,
-    drawNode: @Composable (DocumentNode) -> Unit,
+    drawing: NodeDrawing,
     modifier: Modifier = Modifier,
 ) {
     Layout(
@@ -40,7 +40,7 @@ internal fun SlotContentBox(
                     nodes = content.nodes,
                     width = content.width,
                     height = content.height,
-                    content = drawNode,
+                    drawing = drawing,
                 )
             }
         },
@@ -97,6 +97,13 @@ internal fun slotComposable(name: String, slots: ComponentSlots): @Composable ()
     SlotContentBox(
         content = slots.contentOf(name = name),
         onMeasured = { constraints -> host.slotMeasured(copy = copy, constraints = constraints) },
-        drawNode = { child -> host.SlotNode(node = child) },
+        drawing = remember(host) { SlotChildren(host = host) },
     )
+}
+
+private class SlotChildren(private val host: SlotHost) : NodeDrawing {
+    @Composable
+    override fun Draw(node: DocumentNode) {
+        host.SlotNode(node = node)
+    }
 }

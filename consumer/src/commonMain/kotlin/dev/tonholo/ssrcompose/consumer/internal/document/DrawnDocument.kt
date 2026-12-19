@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
@@ -40,8 +41,8 @@ internal fun DrawnNode(
     modifier: Modifier = Modifier,
     scrollIndexes: ScrollIndexes? = null,
 ) {
-    val drawChild: @Composable (DocumentNode) -> Unit = { child ->
-        DrawnNode(node = child, fonts = fonts, component = component, scrollIndexes = scrollIndexes)
+    val children = remember(fonts, component, scrollIndexes) {
+        DrawnChildren(fonts = fonts, component = component, scrollIndexes = scrollIndexes)
     }
     when (node) {
         is DocumentNode.Box -> PlacedNodes(
@@ -51,7 +52,7 @@ internal fun DrawnNode(
             modifier = modifier
                 .decorated(decoration = node.decoration)
                 .nodeSemantics(semantics = node.semantics),
-            content = drawChild,
+            drawing = children,
         )
         is DocumentNode.Text -> NodeBox(modifier = modifier) {
             DocumentText(
@@ -64,16 +65,27 @@ internal fun DrawnNode(
             node = node,
             scrollIndexes = scrollIndexes,
             modifier = modifier,
-            content = drawChild,
+            drawing = children,
         )
         is DocumentNode.Switcher -> PlacedNodes(
             nodes = node.variants[node.selected],
             width = node.width,
             height = node.height,
             modifier = modifier,
-            content = drawChild,
+            drawing = children,
         )
         is DocumentNode.Component -> NodeBox(modifier = modifier) { component(node) }
+    }
+}
+
+private class DrawnChildren(
+    private val fonts: DocumentFonts,
+    private val component: @Composable (node: DocumentNode.Component) -> Unit,
+    private val scrollIndexes: ScrollIndexes?,
+) : NodeDrawing {
+    @Composable
+    override fun Draw(node: DocumentNode) {
+        DrawnNode(node = node, fonts = fonts, component = component, scrollIndexes = scrollIndexes)
     }
 }
 
@@ -82,8 +94,8 @@ internal fun DrawnNode(
 private fun ScrolledNodes(
     node: DocumentNode.Scroll,
     scrollIndexes: ScrollIndexes?,
+    drawing: NodeDrawing,
     modifier: Modifier,
-    content: @Composable (node: DocumentNode) -> Unit,
 ) {
     val index = scrollIndexes?.get(id = node.id)
     val state = rememberScrollState()
@@ -93,7 +105,7 @@ private fun ScrolledNodes(
         height = node.contentHeight,
         modifier = modifier.scrolling(orientation = node.orientation, state = state),
         window = index?.let { ScrollWindow(state = state, orientation = node.orientation, index = it) },
-        content = content,
+        drawing = drawing,
     )
 }
 
