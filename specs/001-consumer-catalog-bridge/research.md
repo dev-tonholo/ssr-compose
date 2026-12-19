@@ -4046,9 +4046,9 @@ Devices:
 
 - An Android 16 emulator (medium_phone image). It covered the fixture, the text and boxes, the ordered scroll and the live update.
 - A Samsung SM-P615 tablet on Android 16 (API 36). UI Automator dumps of the sample window show server updates 3, 13, 15 and 19 while the app stayed open.
-- A Moto G6 on Android 9. TalkBack was on for part of the run.
+- A Moto G6. TalkBack was on for part of the run.
 
-The evidence files are in the T148 evidence folder, which is outside the repository. The file names below are from that folder.
+The evidence is in `.crew/qa-t148`, a local QA artifacts directory that is not part of the repository. The file names below are from that directory.
 
 Criteria, from T148 and [quickstart step 1a](quickstart.md#1a-story-1-the-server-renders-a-screen):
 
@@ -4056,7 +4056,7 @@ Criteria, from T148 and [quickstart step 1a](quickstart.md#1a-story-1-the-server
 |---|---|---|
 | The `emptyCatalog` fixture and the matching `server-only` screen | Met | #393 is merged. The flavor opens `server-only` with empty bindings. |
 | Server text and boxes show | Met on the emulator and the tablet | `story-1-after-wait.png` shows "Server update 9" and Sections 1 to 12 in bordered boxes. `p615-uia/dump-1.xml` has "Server update 3" and Sections 1 to 10. |
-| Scroll to the remaining content, in order | Met on the emulator | `story-1-scroll-1.png` shows Sections 9 to 20 in order. `story-1-scroll-end.png` is the same frame, so no frame past Section 20 was captured. The tablet and Moto G6 runs did not capture a scroll. |
+| Scroll to the remaining content, in order | Met on the emulator | `story-1-scroll-1.png` shows Sections 9 to 20 in order. Section 20 is the end of the list. `story-1-scroll-end.png` is the same frame as `story-1-scroll-1.png`, so no screenshot shows past Section 20. On the tablet, `dump-3-scrolled.xml` and `dump-4-scrolled.xml` are unchanged from the unscrolled dump. The Moto G6 run did not capture a scroll. |
 | The server's text update shows without reopening the screen | Met on the emulator and the tablet | The tablet dumps show updates 3, 13, 15 and 19 in one open activity. The emulator run notes record updates 2, 9, 36 and 39. The files confirm 9 (screenshot) and 36 (`layout-top-a.txt`). |
 | An accessibility service can read the text | Open | Quoted from [spec.md](spec.md), User Story 1, scenario 4: "When the user navigates it with an accessibility service, Then the service can read that text." See the next part. |
 
@@ -4073,9 +4073,9 @@ Commands and exit codes:
 
 - Emulator, from the run report: `./gradlew ... :producer-text-layoutlib:publish` exit 0, `./gradlew -p samples/app ... assembleEmptyCatalogDebug` exit 0, `adb reverse tcp:8788 tcp:8788` exit 0, `android run ... --activity=dev.tonholo.ssrcompose.samples.app.MainActivity` exit 0, `android screen capture` exit 0, `android input tap` exit 0, `android input scroll --dir=down` exit 0, `android layout --flat` exit 0, `adb logcat -d -s SsrSession:D` exit 0 with no lines, `settings get secure enabled_accessibility_services` exit 0 with `null`, and `pm query-services` exit 0 with no service found.
 - Tablet and Moto G6: the evidence folder has no exit codes for their `adb`, `android` and `settings` commands. They were not run again for this record.
-- The sample server was stopped at the end of each run. Gradle reports its `run` task as failed with exit 143 (killed), which is expected for a stopped server.
+- The tablet and Moto G6 server logs record Gradle's `run` task failing with exit 143 (killed) after the server was stopped. The emulator's server log records no exit code.
 
-Proposed disposition: keep T148 unchecked. The criterion needs a recorded navigation with an accessibility service that shows the server text being reached and read. Node evidence alone does not close it.
+Proposed disposition: keep T148 unchecked. The criterion needs evidence that an accessibility service navigated to the server text and read it, such as a focus sequence that lands on the text and the text the service reports for that node. Audio is not required. Tree dumps show that the text exists, but not that a service navigated to it.
 
 ### Guardrails proposed for the rules
 
