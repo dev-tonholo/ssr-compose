@@ -16,12 +16,12 @@ class EllipsisFixDeviceTest {
     private val deviceDensity = context.resources.displayMetrics.density
 
     @Test
-    fun given_every_case__when_drawn_with_measured_limit__then_no_line_differs() {
+    fun given_every_case__when_remeasured_with_measured_limit__then_no_line_differs() {
         // Arrange
         val fonts = loadFonts()
 
         // Act
-        val outcome = redrawOnMainThread(fonts)
+        val outcome = remeasureOnMainThread(fonts)
 
         // Assert
         MeasureCheckOutput.device(density = deviceDensity)
@@ -49,13 +49,13 @@ class EllipsisFixDeviceTest {
         return TextGateFont.entries.associateWith(loader::load)
     }
 
-    private fun redrawOnMainThread(fonts: Map<TextGateFont, LoadedFont>): RedrawOutcome {
-        var outcome: RedrawOutcome? = null
-        instrumentation.runOnMainSync { outcome = redrawAll(fonts) }
+    private fun remeasureOnMainThread(fonts: Map<TextGateFont, LoadedFont>): RemeasureOutcome {
+        var outcome: RemeasureOutcome? = null
+        instrumentation.runOnMainSync { outcome = remeasureAll(fonts) }
         return checkNotNull(outcome)
     }
 
-    private fun redrawAll(fonts: Map<TextGateFont, LoadedFont>): RedrawOutcome {
+    private fun remeasureAll(fonts: Map<TextGateFont, LoadedFont>): RemeasureOutcome {
         val measurer = CaseMeasurer(
             textMeasurer = TextMeasurer(
                 defaultFontFamilyResolver = createFontFamilyResolver(context),
@@ -65,31 +65,35 @@ class EllipsisFixDeviceTest {
             fonts = fonts,
             deviceDensity = deviceDensity,
         )
-        val redraws = TextMeasureCases.all.flatMap { case -> redrawEveryConstraint(measurer = measurer, case = case) }
-        return RedrawOutcome(
-            comparisons = redraws.size,
-            oldLimitMismatches = redraws.mapNotNull { redraw -> redraw.oldLimit?.let { "${redraw.subject} $it" } },
-            measuredLimitMismatches = redraws.mapNotNull { redraw ->
-                redraw.measuredLimit?.let { "${redraw.subject} $it" }
+        val remeasures = TextMeasureCases.all.flatMap { case ->
+            remeasureEveryConstraint(measurer = measurer, case = case)
+        }
+        return RemeasureOutcome(
+            comparisons = remeasures.size,
+            oldLimitMismatches = remeasures.mapNotNull { remeasure ->
+                remeasure.oldLimit?.let { "${remeasure.subject} $it" }
+            },
+            measuredLimitMismatches = remeasures.mapNotNull { remeasure ->
+                remeasure.measuredLimit?.let { "${remeasure.subject} $it" }
             },
         )
     }
 
-    private fun redrawEveryConstraint(measurer: CaseMeasurer, case: TextMeasureCase): List<Redraw> {
+    private fun remeasureEveryConstraint(measurer: CaseMeasurer, case: TextMeasureCase): List<Remeasure> {
         val ownWidth = measurer
             .measure(case = case, constraints = Constraints(), maxLines = case.limit.maxLines)
             .size.width
         return TextMeasureConstraint.entries.map { constraint ->
-            redraw(measurer = measurer, case = case, constraint = constraint, ownWidth = ownWidth)
+            remeasure(measurer = measurer, case = case, constraint = constraint, ownWidth = ownWidth)
         }
     }
 
-    private fun redraw(
+    private fun remeasure(
         measurer: CaseMeasurer,
         case: TextMeasureCase,
         constraint: TextMeasureConstraint,
         ownWidth: Int,
-    ): Redraw {
+    ): Remeasure {
         val query = constraint.queryFor(
             density = deviceDensity,
             ownWidthInPx = ownWidth,
@@ -100,17 +104,21 @@ class EllipsisFixDeviceTest {
             constraints = query.toConstraints(),
             maxLines = case.limit.maxLines,
         )
-        val box = Constraints.fixed(width = measured.size.width, height = measured.size.height)
-        val oldLimitDrawn = measurer.measure(case = case, constraints = box, maxLines = case.limit.maxLines)
-        val measuredLimitDrawn = measurer.measure(
+        val fixedBox = Constraints.fixed(width = measured.size.width, height = measured.size.height)
+        val oldLimitRemeasured = measurer.measure(
             case = case,
-            constraints = box,
+            constraints = fixedBox,
+            maxLines = case.limit.maxLines,
+        )
+        val measuredLimitRemeasured = measurer.measure(
+            case = case,
+            constraints = fixedBox,
             maxLines = measuredLineLimit(case = case, measured = measured),
         )
-        return Redraw(
+        return Remeasure(
             subject = "${case.id} [$constraint]",
-            oldLimit = linesOf(drawn = oldLimitDrawn, measured = measured),
-            measuredLimit = linesOf(drawn = measuredLimitDrawn, measured = measured),
+            oldLimit = mismatchOf(remeasured = oldLimitRemeasured, measured = measured),
+            measuredLimit = mismatchOf(remeasured = measuredLimitRemeasured, measured = measured),
         )
     }
 
@@ -121,15 +129,18 @@ class EllipsisFixDeviceTest {
             case.limit.maxLines
         }
 
-    private fun linesOf(drawn: TextLayoutResult, measured: TextLayoutResult): String? {
-        val drawnLines = lineEnds(layout = drawn)
+    private fun mismatchOf(remeasured: TextLayoutResult, measured: TextLayoutResult): String? {
+        val remeasuredLines = lineEnds(layout = remeasured)
         val measuredLines = lineEnds(layout = measured)
-        val same = drawnLines == measuredLines &&
-            (0 until drawn.lineCount).all { drawn.isLineEllipsized(it) == measured.isLineEllipsized(it) } &&
-            drawn.size == measured.size &&
-            drawn.firstBaseline == measured.firstBaseline &&
-            drawn.lastBaseline == measured.lastBaseline
-        return if (same) null else "drawn $drawnLines ${drawn.size} measured $measuredLines ${measured.size}"
+        val same = remeasuredLines == measuredLines &&
+            (0 until remeasured.lineCount).all {
+                remeasured.isLineEllipsized(it) == measured.isLineEllipsized(it)
+            } &&
+            remeasured.size == measured.size &&
+            remeasured.firstBaseline == measured.firstBaseline &&
+            remeasured.lastBaseline == measured.lastBaseline
+        if (same) return null
+        return "remeasured $remeasuredLines ${remeasured.size} measured $measuredLines ${measured.size}"
     }
 
     private fun lineEnds(layout: TextLayoutResult): List<Int> =
@@ -153,13 +164,13 @@ class EllipsisFixDeviceTest {
             )
     }
 
-    private class Redraw(
+    private class Remeasure(
         val subject: String,
         val oldLimit: String?,
         val measuredLimit: String?,
     )
 
-    private class RedrawOutcome(
+    private class RemeasureOutcome(
         val comparisons: Int,
         val oldLimitMismatches: List<String>,
         val measuredLimitMismatches: List<String>,
