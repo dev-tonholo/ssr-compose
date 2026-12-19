@@ -269,12 +269,12 @@ class ServerTextMeasurePolicyTest {
                 text = "Hi",
                 style = robotoStyle(sizeSp = 14),
                 overflow = TextOverflow.Ellipsis,
-                maxLines = MIN_LINES_TWO,
+                maxLines = DECLARED_MAX_LINES,
             )
         }.root.firstText()
 
         // Assert
-        assertEquals(expected = 1, actual = node.maxLines)
+        assertEquals(expected = PUBLISHED_MIN_LINES, actual = node.maxLines)
     }
 
     @Test
@@ -505,22 +505,26 @@ class ServerTextMeasurePolicyTest {
     }
 
     @Test
-    fun `given Ellipsis text of two lines under maxLines 4, when rendered twice, then both renders publish maxLines 2`() {
+    fun `given Ellipsis text of two lines under maxLines 4, when only the parent minHeight changes, then both measurements publish maxLines 2`() {
         // Arrange
         val fakeEngine = NaturalLinesFakeEngine(naturalLines = FITTING_LINES)
         val spec = SceneSpec(textLayout = ServerTextLayout(engine = fakeEngine, fonts = EngineFonts.bundledRoboto(engine = fakeEngine)))
+        var parentMinHeight by mutableStateOf(value = 0.dp)
 
         // Act
         [val first, val second] = openTestScene(spec = spec) {
-            ScaledBasicText(
-                text = "One Two",
-                style = robotoStyle(sizeSp = 14),
-                overflow = TextOverflow.Ellipsis,
-                maxLines = ELLIPSIS_MAX_LINES,
-            )
+            Box(modifier = Modifier.heightIn(min = parentMinHeight), propagateMinConstraints = true) {
+                ScaledBasicText(
+                    text = "One Two",
+                    style = robotoStyle(sizeSp = 14),
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = ELLIPSIS_MAX_LINES,
+                )
+            }
         }.use { scene ->
             scene.render()
             val firstLimit = scene.publishedText().maxLines
+            parentMinHeight = PARENT_MIN_HEIGHT_DP.dp
             scene.render()
             firstLimit to scene.publishedText().maxLines
         }
