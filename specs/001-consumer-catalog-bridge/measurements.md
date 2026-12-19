@@ -217,9 +217,16 @@ Raw files:
 
 Not run: an emulator, the full consumer device suite, and the Moto G5. The four classes above are the only instrumented tests run. This does not show a clean device suite.
 
-## Reproducible commands
+## Replay the recorded traces
 
-Analyzer, GC-free timing. Run from `.crew/qa-444-device`, as `evidence.sh` does. `bash .crew/qa-444-device/evidence.sh` reruns every analyzer command and writes each output, with its exit status, under `evidence/`:
+The local crew archive at
+`.crew/archives/spec-0001-2026-12-19/perf-444-child-drawing/trace-replay/`
+contains the original traces, the analyzer, capture scripts and logs. It is
+stored separately from the Git checkout. Keep the archived `qa-444-device/`
+and `qa-444-prep/` folders next to each other. Use Python 3 and Perfetto's
+`trace_processor_shell` at `~/.local/share/perfetto/prebuilts/`. Run the
+following Python commands from the archived `qa-444-device/` directory.
+The original shell recipe and its outputs are in `evidence.sh` and `evidence/`.
 
 ```sh
 python3 -I ../qa-444-prep/scripts/analyze_updates.py scored-r2/b1-base.atrace scored-r2/b4-base.atrace scored-r2/b5-base.atrace scored-r2/b8-base.atrace --min-updates 6 --control-ms 356.0
@@ -235,17 +242,29 @@ Body counts, traced (the held check used the same tool with body prefixes):
 python3 -I ../qa-444-prep/scripts/analyze_updates.py held/held.atrace --body-prefix consumer.internal.document. --body-prefix samples.app. --body-prefix consumer.internal.measure.MeasuredComponent
 ```
 
-Scored capture, one leg per call, in the ABBA order above (main, head, head, main, main, head, head, main):
+The scored traces in the archive came from `capture.sh`, run once per leg
+in the ABBA order above (main, head, head, main, main, head, head, main).
+The original script uses the QA worktree's paths. The archived `build-all.sh`
+and the capture logs identify the APKs and device setup.
 
 ```sh
 bash .crew/qa-444-device/capture.sh <label> <base|head> rows-1000 false .crew/qa-444-device/scored-r2
 ```
 
-Update matrix, one side at a time, as run. `<qa>` is `.crew/qa-444-device`, and `<side>` is `base` or `head`. Each side runs from its own export folder:
+## Run the update matrix again
+
+On the Moto G6, run this from each of the two pinned checkouts, one side at
+a time. Keep the output from each checkout.
 
 ```sh
-ANDROID_SERIAL=0048569855 OUT=<qa>/matrix-r1-<side> bash <qa>/<side>-plain/samples/scripts/run-update-matrix.sh
+ANDROID_SERIAL=0048569855 CASES="home-1000 rows-1000 nodes-1000" RUNS=3 bash samples/scripts/run-update-matrix.sh
 ```
+
+The recorded run used copies of this script with a 150-second wait after
+install and an install helper for the Play Protect prompt. The script
+diffs and matrix results are in the trace replay archive.
+
+## Other QA commands
 
 Server comparison, run from `.crew/qa-444-device/light-follow-up`. Output is in `compare_servers.txt`:
 
