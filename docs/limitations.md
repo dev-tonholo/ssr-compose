@@ -183,7 +183,7 @@ The consumer library targets Android (`minSdk` 23, built with `compileSdk` 37.1)
 
 `Producer { }` starts the layoutlib text engine and requires Java 21 or later at runtime. See [ADR 0037](adr/0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) for supported hosts and server setup.
 
-The producer still measures text with Skia until [slice E](../specs/001-consumer-catalog-bridge/research.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194).
+The producer measures supported server text with the pinned Layoutlib engine.
 
 ## Versions and compatibility
 

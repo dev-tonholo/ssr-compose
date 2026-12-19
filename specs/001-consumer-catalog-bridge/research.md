@@ -2593,7 +2593,7 @@ Why now. On the tablet (SM-P615, density 1.5) the sample server's title "Sample 
 | C0 and C1, the layout-only scene | Merged | #227 closed; `SkikoSceneHost` never draws |
 | L2b-4, the engine started on Linux from jars in a plain JVM server | Done | #338 closed, PR #360 |
 | Principle III amendment | Applied | `.specify/memory/constitution.md` 1.4.0, amended 2026-12-15 |
-| Slices C to E | Unblocked | Slice C in progress on #373 |
+| Slices C to E | Implemented on main | Slices C, D and E are on main; the ellipsis line limit fix is PR #449, merged 2026-12-19 |
 
 #### Probes
 
@@ -2869,7 +2869,7 @@ Build changes for the worker (no build edit was made in this design):
 
 #### Merge gates
 
-| Gate | State on 2026-12-15 |
+| Gate | State on 2026-12-19 |
 |---|---|
 | L2b-1 merged | Done |
 | L2b-2 merged, replay passing on the pinned layoutlib | Done, and passing on 17.0.4 |
@@ -2877,10 +2877,10 @@ Build changes for the worker (no build edit was made in this design):
 | Principle III amendment applied with the owner's go | Applied in constitution 1.4.0 on 2026-12-15 |
 | Slices A, B and B2, before the amendment | Approved by the owner on 2026-12-08 |
 | ADR 0037 accepted | Accepted by the owner on 2026-12-08 |
-| Slices C to E | Unblocked. Slice C is in progress on #373 |
+| Slices C to E | Implemented on main. The ellipsis line limit fix is PR #449, merged 2026-12-19 |
 | `onTextLayout` option 1 and S1 to S5 probes | Done: P61, S1 to S5 recorded |
 | ADR 0038 accepted | Done: accepted on 2026-12-08 |
-| Slice G | Part of E or right after E |
+| Slice G | Implemented on main (ADR 0038) |
 
 The amendment, word for word from this file's proposal ("Text laid out by layoutlib (#194)"), for the owner's go after L2b-4 passes. In principle III, replacing "A document MUST be producible on a plain JVM with no Android classes, stubs or emulators":
 
