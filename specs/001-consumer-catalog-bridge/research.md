@@ -3943,11 +3943,12 @@ Decisions 1, 2, 3, 5 and 6 were decided by the owner on 2026-12-16. Decision 4 w
 
 | Behaviour | Check | State |
 |---|---|---|
-| Keys and slot state: nodes are keyed by `node.id`, and slot content keeps its state when rows move | New slot state test. It fails when `key(node.id)` is removed | Passes on the prototype; to be run on the production branch |
-| Layout: placement comes from the document, with the same scroll window | `PlacedNodesTest`, `ScrollWindowTest`, `ScrollWindowDensityTest` | Passes on the prototype |
-| Every child, far ones too, is composed and measured | `FarComponentMeasuredTest` | Passes on the prototype |
-| Scroll offset is kept across an update (`rememberScrollState` is not touched) | Device check: the offset does not move across 5 updates | Not checked on a device |
-| Accessibility tree and scroll actions do not change | `ScrollAccessibilityTest` on an emulator | Compiles; not run |
+| Keys and slot state: nodes are keyed by `node.id`, and slot content keeps its state when rows move | New slot state test. It fails when `key(node.id)` is removed | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
+| Rows are drawn by the app's current bindings | Bindings change test. It fails when the holder is remembered without its keys | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
+| Layout: placement comes from the document, with the same scroll window | `PlacedNodesTest`, `ScrollWindowTest`, `ScrollWindowDensityTest` | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
+| Every child, far ones too, is composed and measured | `FarComponentMeasuredTest` | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
+| Scroll offset is kept across an update (`rememberScrollState` is not touched) | `ShownStateTest`, and a device check: the offset does not move across 5 updates | `ShownStateTest` passes on the host on `perf/444/child-drawing`; device check on the Moto G6 pending |
+| Accessibility tree and scroll actions do not change | `ScrollAccessibilityTest` on an emulator | Compiles on `perf/444/child-drawing`; Android run pending |
 
 ##### Prototype benchmark on the Moto G6 (done)
 

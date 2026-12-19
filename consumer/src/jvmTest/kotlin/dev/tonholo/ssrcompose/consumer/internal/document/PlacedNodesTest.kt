@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -56,12 +57,16 @@ class PlacedNodesTest {
                     nodes = nodes,
                     width = CONTAINER_WIDTH_DP,
                     height = CONTAINER_HEIGHT_DP,
-                ) { node ->
-                    composedOrder += node.id
-                    NodeBox {
-                        Box(modifier = Modifier.size(size = CHILD_SIZE_DP.dp))
-                    }
-                }
+                    drawing = object : NodeDrawing {
+                        @Composable
+                        override fun Draw(node: DocumentNode) {
+                            composedOrder += node.id
+                            NodeBox {
+                                Box(modifier = Modifier.size(size = CHILD_SIZE_DP.dp))
+                            }
+                        }
+                    },
+                )
             }
             scene.render().close()
         }
@@ -100,19 +105,23 @@ class PlacedNodesTest {
                     nodes = nodes,
                     width = CONTAINER_WIDTH_DP,
                     height = CONTAINER_HEIGHT_DP,
-                ) { node ->
-                    NodeBox(
-                        modifier = Modifier.onGloballyPositioned { coordinates ->
-                            val position = coordinates.positionInRoot()
-                            placedPositions[node.id] = IntOffset(
-                                x = position.x.roundToInt(),
-                                y = position.y.roundToInt(),
-                            )
-                        },
-                    ) {
-                        Box(modifier = Modifier.size(size = CHILD_SIZE_DP.dp))
-                    }
-                }
+                    drawing = object : NodeDrawing {
+                        @Composable
+                        override fun Draw(node: DocumentNode) {
+                            NodeBox(
+                                modifier = Modifier.onGloballyPositioned { coordinates ->
+                                    val position = coordinates.positionInRoot()
+                                    placedPositions[node.id] = IntOffset(
+                                        x = position.x.roundToInt(),
+                                        y = position.y.roundToInt(),
+                                    )
+                                },
+                            ) {
+                                Box(modifier = Modifier.size(size = CHILD_SIZE_DP.dp))
+                            }
+                        }
+                    },
+                )
             }
             scene.render().close()
         }

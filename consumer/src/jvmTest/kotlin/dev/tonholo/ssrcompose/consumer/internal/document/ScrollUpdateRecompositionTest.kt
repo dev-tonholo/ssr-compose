@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 import androidx.compose.runtime.mutableStateOf
 import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
+import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
@@ -25,12 +26,12 @@ private const val FIRST_SCROLL_PREFIX = "first"
 private const val SECOND_SCROLL_PREFIX = "second"
 private const val SIBLING_ROWS = 3
 private const val MANY_SIBLING_ROWS = 30
+private const val SWAPPED_ROWS = 3
 private const val ROW_ID_STRIDE = 100
-private const val CONSUMER_TRACE = "dev.tonholo.ssrcompose.consumer."
 
 class ScrollUpdateRecompositionTest {
     @Test
-    fun `given rows in a scroll, when one row changes, then the work grows by at most one step per added row`() {
+    fun `given rows in a scroll, when one row changes, then the work does not grow with the rows`() {
         // Arrange
         val small = RowsProbe()
         val large = RowsProbe()
@@ -52,7 +53,7 @@ class ScrollUpdateRecompositionTest {
         assertContains(iterable = largeWork.placed, element = UPDATED)
         assertTrue(actual = smallWork.bodies > 0)
         assertTrue(actual = largeWork.bodies > 0)
-        assertTrue(actual = largeWork.bodies - smallWork.bodies <= LARGE_ROWS - SMALL_ROWS)
+        assertEquals(expected = smallWork.bodies, actual = largeWork.bodies)
     }
 
     @Test
@@ -79,6 +80,32 @@ class ScrollUpdateRecompositionTest {
         assertTrue(actual = fewWork.bodies > 0)
         assertEquals(expected = fewWork.bodies, actual = manyWork.bodies)
         assertTrue(actual = (many.composed + many.measured).none { it.startsWith(prefix = FIRST_SCROLL_PREFIX) })
+    }
+
+    @Test
+    fun `given rows on a screen, when only the app bindings change, then the new bindings draw them`() {
+        // Arrange
+        val original = RowsProbe()
+        val replacement = RowsProbe()
+        val swapped = AppComponents(bindings = replacement.components.bindings, fonts = original.components.fonts)
+        val components = mutableStateOf(value = original.components)
+        val shown = shownFrame(revision = FIRST_REVISION, document = scrollOfRows(count = SWAPPED_ROWS))
+        val reports = ScreenReports()
+        val expected = List(size = SWAPPED_ROWS) { index -> rowLabel(index = index) }
+
+        withDesktopScene { scene ->
+            scene.setContent {
+                ScreenContent(shown = shown, pending = null, components = components.value, reports = reports)
+            }
+            scene.settle()
+
+            // Act
+            components.value = swapped
+            scene.settle()
+        }
+
+        // Assert
+        assertEquals(expected = expected, actual = replacement.composed.distinct())
     }
 }
 

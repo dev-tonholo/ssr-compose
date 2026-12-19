@@ -42,6 +42,7 @@ internal const val ROW_SIDE = 10f
 internal const val VIEWPORT_SIDE = 100f
 internal const val ROWS_SCROLL_ID = 2
 internal const val FIRST_ROW_NODE_ID = 10
+internal const val CONSUMER_TRACE = "dev.tonholo.ssrcompose.consumer."
 private const val FIRST_REVISION = 1L
 private const val SETTLE_FRAMES = 60
 private val FRAME_TIME = 16.milliseconds
