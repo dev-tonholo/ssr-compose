@@ -54,6 +54,7 @@ private const val CORNER_DP = 4
 private const val BORDER_DP = 1
 private const val TEXT_SIZE_SP = 16
 private const val TEXT_MAX_LINES = 2
+private const val TEXT_LAID_OUT_LINES = 1
 private const val ROW_COUNT = 10
 private const val SCROLL_SIZE_DP = 50
 private const val SMALL_BOX_DP = 10
@@ -206,7 +207,7 @@ class ScreenReaderTest {
                 height = laidOut.height / READ_DENSITY,
                 text = TEXT,
                 style = TextStyleSpec(size = TEXT_SIZE_SP.toFloat(), weight = FontWeight.Medium.weight, color = WHITE),
-                maxLines = TEXT_MAX_LINES,
+                maxLines = TEXT_LAID_OUT_LINES,
                 overflow = DocumentNode.Text.Overflow.Ellipsis,
             ),
         )

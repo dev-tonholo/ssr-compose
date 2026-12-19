@@ -21,6 +21,7 @@ import dev.tonholo.ssrcompose.producer.text.layoutlib.TextOverflow as EngineText
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 
 /** Validates `minLines` and `maxLines` with Compose `BasicText`'s exact checks and error messages. */
 internal fun validateMinMaxLines(minLines: Int, maxLines: Int) {
@@ -80,6 +81,7 @@ internal class ServerTextMeasurePolicy(
     private var lastMeasureRequest: TextRequest? = null
     private var lastMeasureMaxHeight: Int = Constraints.Infinity
     private var lastMeasurement: TextMeasurement? = null
+    private var lastMeasuredMaxLines: Int = mark.maxLines
     private var lastEffectiveMaxLines: Int = mark.maxLines
     private var lastIntrinsicsRequest: TextRequest? = null
     private var lastIntrinsics: TextIntrinsics? = null
@@ -162,7 +164,7 @@ internal class ServerTextMeasurePolicy(
             return cached to lastEffectiveMaxLines
         }
         var measured = layout.measure(request = baseRequest)
-        var usedMaxLines = baseRequest.maxLines
+        var measuredMaxLines = baseRequest.maxLines
         if (
             baseRequest.overflow == EngineTextOverflow.Ellipsis &&
             measured.heightPx > maxHeight &&
@@ -172,12 +174,18 @@ internal class ServerTextMeasurePolicy(
             val clampedMaxLines = max(fittingCount, 1)
             if (clampedMaxLines != baseRequest.maxLines) {
                 measured = layout.measure(request = baseRequest.copy(maxLines = clampedMaxLines))
-                usedMaxLines = clampedMaxLines
+                measuredMaxLines = clampedMaxLines
             }
+        }
+        val usedMaxLines = if (baseRequest.overflow == EngineTextOverflow.Ellipsis) {
+            max(min(baseRequest.maxLines, measured.lineCount), 1)
+        } else {
+            baseRequest.maxLines
         }
         lastMeasureRequest = baseRequest
         lastMeasureMaxHeight = maxHeight
         lastMeasurement = measured
+        lastMeasuredMaxLines = measuredMaxLines
         lastEffectiveMaxLines = usedMaxLines
         return measured to usedMaxLines
     }
@@ -215,7 +223,7 @@ internal class ServerTextMeasurePolicy(
         val textHeight = if (
             cached != null &&
             request == lastMeasureRequest &&
-            lastEffectiveMaxLines == request.maxLines
+            lastMeasuredMaxLines == request.maxLines
         ) {
             cached.heightPx
         } else {
