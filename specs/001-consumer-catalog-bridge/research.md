@@ -3947,8 +3947,8 @@ Decisions 1, 2, 3, 5 and 6 were decided by the owner on 2026-12-16. Decision 4 w
 | Rows are drawn by the app's current bindings | Bindings change test. It fails when the holder is remembered without its keys | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
 | Layout: placement comes from the document, with the same scroll window | `PlacedNodesTest`, `ScrollWindowTest`, `ScrollWindowDensityTest` | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
 | Every child, far ones too, is composed and measured | `FarComponentMeasuredTest` | Passes on the host, consumer JVM tests on `perf/444/child-drawing` |
-| Scroll offset is kept across an update (`rememberScrollState` is not touched) | `ShownStateTest`, and a device check: the offset does not move across 5 updates | `ShownStateTest` passes on the host on `perf/444/child-drawing`; device check on the Moto G6 pending |
-| Accessibility tree and scroll actions do not change | `ScrollAccessibilityTest` on an emulator | Compiles on `perf/444/child-drawing`; Android run pending |
+| Scroll offset is kept across an update (`rememberScrollState` is not touched) | `ShownStateTest`, and a device check: the offset does not move across 5 updates | `ShownStateTest` passes on the host on `perf/444/child-drawing`; Moto G6 held check passed on the head: row 500 kept its bounds across 60 updates |
+| Accessibility tree and scroll actions do not change | `ScrollAccessibilityTest` on an emulator | Compiles on `perf/444/child-drawing`; physical Pixel 7 Pro run: `ScrollAccessibilityTest` passed 4 of 5 on both the head and main, with the same fifth test failing (#451). No emulator run |
 
 ##### Prototype benchmark on the Moto G6 (done)
 
@@ -3972,18 +3972,23 @@ Limits of the prototype:
 - The production candidate was not run on the device.
 - The slot path, first composition and the `component` lambda in `ShownScreen` were not measured on the device.
 
-##### Required as-shipped benchmark (T145, pending)
+##### As-shipped benchmark (T145, open)
 
-The as-shipped code must run these checks before the fix can count as measured. T145 ([#372](https://github.com/dev-tonholo/ssr-compose/issues/372)) stays pending until they pass.
+The as-shipped code ran these checks on 2026-12-19. Candidate `447fcbae` against main `6a9c01d3`, with neither side containing #340. The Moto G6 (Android 9) is the gate. Numbers, commands, failed attempts and raw file paths are in [measurements.md](measurements.md).
 
-- Moto G6, `rows-1000`, untraced: the GC-free median is no higher than the `untracked` arm plus 10%.
-- Moto G6, traced: row bodies per update do not grow with the number of rows.
-- `samples/scripts/run-update-matrix.sh`, 3 runs, `home-1000`, `rows-1000` and `nodes-1000`, against main: no case is more than 10% worse in `frameP95` or `changeP50`.
-- Scroll halfway, wait for 5 updates: the scroll offset does not move, and the ticker still changes.
-- `ScrollAccessibilityTest`, `DrawnDocumentPlacementTest`, `DocumentScrollTest` and `SlotLocalsProbeTest` pass on an emulator. Read the result XML, not only the build status.
-- Screenshots of `rows-1000` and `rows-panel`, light and dark, match main.
+Outcome: the #444 gate is GO on its assigned scope. T145 and SC-017 (8 ms) stay open. No speed claim is made for a large slot or for first composition.
 
-The Moto G6 stays the performance target, and its numbers are the gate. The Moto G5 was added as an extra low-end target only. Its results add to the G6 results and do not replace them, and no G5 run has been done yet.
+- Moto G6, `rows-1000`, scored from a trace with the trace callback off: GC-free median 10.7 ms over 12 updates, against a limit of 21.3 ms. Main is 357.1 ms over 9 updates, inside its control band. Pass. About half the updates on each side had GC and were left out, and the matrix `changeP50` on `rows-1000` is still 403.9 ms on the head (773.0 ms on main). So 10.7 ms is not a speed claim for every update.
+- Moto G6, traced: child bodies per update are 2 on the head, on both rows and nodes. Main has 2002 on rows and 5051 on nodes. Pass.
+- Update matrix, 3 runs per case, 9 per side, all six still and scroll rows for `frameP95` and `changeP50`: the worst relative change is +2.2% (`changeP50`, `home-1000` scroll), under the 10% limit. Pass.
+- Scroll to row 500: its bounds stayed the same across 60 received updates, and the top ticker was newer after scrolling back. Head only. Pass.
+- Visual, night mode on, Moto G6: `rows-1000`, `rows-panel-0` and `home-1000` with the panel open match main, apart from the ticker and the clock. The sample app draws a light window, so this is not a dark theme check.
+- Visual, night mode off, Pixel 7 Pro: the same three views match main, apart from the clock and the ticker. A short gap at 5 seconds after a panel tap appeared once in three opens on each side. Main has it too, so it is a shared observation. No equal rate or duration is claimed.
+- Device test classes, physical Pixel 7 Pro, not an emulator: 9 of 10 pass on the head and on main. Both fail the same way: `ScrollAccessibilityTest` sees Row 994 at the end of the list. Tracked in #451. The functional report `.crew/qa-444-functional/REPORT.md` reads NO-GO because of this failure. Main shows the same failure, so the failure does not separate the two. This is not a clean device suite.
+
+Not verified: SC-017 (8 ms, and the 16 ms and 33 ms limits), SC-018 to SC-021 (update backlog, crashes, memory, the 100 ms home screen rate, the measuring round trip, server CPU), T145, a large slot, first composition, and the `component` lambda in `ShownScreen`. The runs used bench builds (`assembleCurrentBench`), and the spec asks for release builds on the reference device.
+
+The Moto G5 is an extra low-end target only. Its results would add to the G6 results and would not replace them. No G5 run has been done yet.
 
 ### Probes
 
