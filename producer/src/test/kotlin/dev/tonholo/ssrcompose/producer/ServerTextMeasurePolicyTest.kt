@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
+import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
+import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.text.EngineFonts
 import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.EMULATOR_CURVE
@@ -32,6 +34,7 @@ import dev.tonholo.ssrcompose.producer.testing.documentOf
 import dev.tonholo.ssrcompose.producer.testing.firstText
 import dev.tonholo.ssrcompose.producer.testing.linearCurve
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
+import dev.tonholo.ssrcompose.producer.testing.readWithNoReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
@@ -41,9 +44,11 @@ import dev.tonholo.ssrcompose.producer.text.layoutlib.TextLayoutDirection
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextMeasurement
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextOverflow as EngineTextOverflow
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
+import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private const val FAKE_WIDTH_PX = 123
@@ -68,6 +73,11 @@ private const val MIN_LINES_THREE = 3
 private const val REFERENCE_LINE = "HHHHHHHHHH"
 private const val OPEN_SANS_FONT_FILE = "fonts/ttf/OpenSans/OpenSans-Regular.ttf"
 private const val UNSUPPORTED_GLYPH_TEXT = "Hello \u01EA\u01EB\u01EC\u01ED"
+private const val DECLARED_MAX_LINES = 2
+private const val FITTING_LINES = 2
+private const val NATURAL_NO_LINES = 0
+private const val NATURAL_ONE_LINE = 1
+private const val PUBLISHED_MIN_LINES = 1
 
 class ServerTextMeasurePolicyTest {
     @Test
@@ -248,6 +258,26 @@ class ServerTextMeasurePolicyTest {
     }
 
     @Test
+    fun `given Ellipsis fitting one line with maxLines 2, when measured, then publishes maxLines 1`() {
+        // Arrange
+        val fakeEngine = FixedSizeFakeEngine(widthPx = FAKE_WIDTH_PX, heightPx = FAKE_HEIGHT_PX)
+        val spec = SceneSpec(textLayout = ServerTextLayout(engine = fakeEngine, fonts = EngineFonts.bundledRoboto(engine = fakeEngine)))
+
+        // Act
+        val node = documentOf(spec = spec) {
+            ScaledBasicText(
+                text = "Hi",
+                style = robotoStyle(sizeSp = 14),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = MIN_LINES_TWO,
+            )
+        }.root.firstText()
+
+        // Assert
+        assertEquals(expected = 1, actual = node.maxLines)
+    }
+
+    @Test
     fun `given an ellipsis text measured under a tight height cap, when minIntrinsicHeight is queried before and after, then both return the uncapped height`() {
         // Arrange
         val fakeEngine = EllipsisFakeEngine(
@@ -412,6 +442,118 @@ class ServerTextMeasurePolicyTest {
             expected = "minLines $MIN_LINES_THREE must be less than or equal to maxLines $MIN_LINES_TWO",
             actual = error.message,
         )
+    }
+
+    @Test
+    fun `given Clip text that fits one line with maxLines 2, when published, then maxLines stays 2`() {
+        // Arrange
+        val fakeEngine = NaturalLinesFakeEngine(naturalLines = NATURAL_ONE_LINE)
+        val spec = SceneSpec(textLayout = ServerTextLayout(engine = fakeEngine, fonts = EngineFonts.bundledRoboto(engine = fakeEngine)))
+
+        // Act
+        val node = documentOf(spec = spec) {
+            ScaledBasicText(
+                text = "Hi",
+                style = robotoStyle(sizeSp = 14),
+                overflow = TextOverflow.Clip,
+                maxLines = DECLARED_MAX_LINES,
+            )
+        }.root.firstText()
+
+        // Assert
+        assertEquals(expected = DECLARED_MAX_LINES, actual = node.maxLines)
+    }
+
+    @Test
+    fun `given Ellipsis text of two lines that fit under maxLines 4, when published, then maxLines is 2`() {
+        // Arrange
+        val fakeEngine = NaturalLinesFakeEngine(naturalLines = FITTING_LINES)
+        val spec = SceneSpec(textLayout = ServerTextLayout(engine = fakeEngine, fonts = EngineFonts.bundledRoboto(engine = fakeEngine)))
+
+        // Act
+        val node = documentOf(spec = spec) {
+            ScaledBasicText(
+                text = "One Two",
+                style = robotoStyle(sizeSp = 14),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = ELLIPSIS_MAX_LINES,
+            )
+        }.root.firstText()
+
+        // Assert
+        assertEquals(expected = FITTING_LINES, actual = node.maxLines)
+    }
+
+    @Test
+    fun `given Ellipsis empty text with no laid out lines, when published, then maxLines is 1`() {
+        // Arrange
+        val fakeEngine = NaturalLinesFakeEngine(naturalLines = NATURAL_NO_LINES)
+        val spec = SceneSpec(textLayout = ServerTextLayout(engine = fakeEngine, fonts = EngineFonts.bundledRoboto(engine = fakeEngine)))
+
+        // Act
+        val node = documentOf(spec = spec) {
+            ScaledBasicText(
+                text = "",
+                style = robotoStyle(sizeSp = 14),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = DECLARED_MAX_LINES,
+            )
+        }.root.firstText()
+
+        // Assert
+        assertEquals(expected = PUBLISHED_MIN_LINES, actual = node.maxLines)
+    }
+
+    @Test
+    fun `given Ellipsis text of two lines under maxLines 4, when rendered twice, then both renders publish maxLines 2`() {
+        // Arrange
+        val fakeEngine = NaturalLinesFakeEngine(naturalLines = FITTING_LINES)
+        val spec = SceneSpec(textLayout = ServerTextLayout(engine = fakeEngine, fonts = EngineFonts.bundledRoboto(engine = fakeEngine)))
+
+        // Act
+        [val first, val second] = openTestScene(spec = spec) {
+            ScaledBasicText(
+                text = "One Two",
+                style = robotoStyle(sizeSp = 14),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = ELLIPSIS_MAX_LINES,
+            )
+        }.use { scene ->
+            scene.render()
+            val firstLimit = scene.publishedText().maxLines
+            scene.render()
+            firstLimit to scene.publishedText().maxLines
+        }
+
+        // Assert
+        assertEquals(expected = FITTING_LINES, actual = first)
+        assertEquals(expected = FITTING_LINES, actual = second)
+    }
+
+    private fun ScreenScene.publishedText(): DocumentNode.Text =
+        assertIs<ScreenRead.Document>(value = readWithNoReports()).document.root.firstText()
+
+    /** Returns the lines the text would lay out to, capped by `maxLines` as the real engine caps them. */
+    private class NaturalLinesFakeEngine(private val naturalLines: Int) : TextEngine {
+        override fun loadFont(bytes: ByteArray): TextFont = object : TextFont {}
+
+        override fun measure(request: TextRequest): TextMeasurement {
+            val lines = min(naturalLines, request.maxLines)
+            val bottoms = (1..lines).map { line -> line * ONE_LINE_HEIGHT_PX }
+            return TextMeasurement(
+                heightPx = bottoms.lastOrNull() ?: 0,
+                widthPx = FAKE_WIDTH_PX,
+                lineEnds = (1..lines).toList(),
+                lineRightsPx = bottoms.map { FAKE_WIDTH_PX.toFloat() },
+                lineBottomsPx = bottoms,
+                isLastLineEllipsized = false,
+                firstBaselinePx = bottoms.firstOrNull() ?: 0,
+                lastBaselinePx = bottoms.lastOrNull() ?: 0,
+            )
+        }
+
+        override fun intrinsics(request: TextRequest): TextIntrinsics =
+            TextIntrinsics(minWidthPx = FAKE_WIDTH_PX, maxWidthPx = FAKE_WIDTH_PX)
     }
 
     private class FixedSizeFakeEngine(

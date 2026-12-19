@@ -47,6 +47,7 @@ private const val CARD_TEXT_SIZE_SP = 16
 private const val FOOTER_TEXT = "Served by the producer"
 private const val FOOTER_TEXT_SIZE_SP = 14
 private const val FOOTER_MAX_LINES = 2
+private const val FOOTER_LAID_OUT_LINES = 1
 private const val FOOTER_Y_DP = 128f
 private val CARD_COLOR = Color(color = 0xFF6200EE)
 private val FOOTER_COLOR = Color(color = 0xDE000000)
@@ -153,7 +154,7 @@ class ExampleOneReaderTest {
                 weight = FontWeight.Normal.weight,
                 color = DocumentColor(argb = 0xDE000000u),
             ),
-            maxLines = FOOTER_MAX_LINES,
+            maxLines = FOOTER_LAID_OUT_LINES,
             overflow = DocumentNode.Text.Overflow.Ellipsis,
         )
         return DocumentNode.Box(
