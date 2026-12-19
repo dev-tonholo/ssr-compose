@@ -3075,7 +3075,7 @@ Today `PlacedProblems` keys a problem by the component's position in `ScreenCont
 
 #### Order
 
-- T123, the text gate, is dropped (section 8 and "Text measured on the device (#194)", "What replaces the text gate"). Under L2b what replaces it is the replay of the recorded device layouts through the layoutlib text engine, merged in 0705de5d (L2b-2, in `producer-text-layoutlib`), and L2b-5's device test of the ellipsis line limit. Part B does not wait for it.
+- T123, the text gate, is dropped (section 8 and "Text measured on the device (#194)", "What replaces the text gate"). Under L2b what replaces it is the replay of the recorded device layouts through the layoutlib text engine, merged in 0705de5d (L2b-2, in `producer-text-layoutlib`), and L2b-5's device test of the ellipsis line limit (PR #446, not merged). Part B does not wait for it.
 - Part B does not wait for L2b-3 either. `producer` does not depend on `producer-text-layoutlib` yet (`producer/build.gradle.kts`), and L2b-3 changes only the producer's measuring, not the document or the consumer.
 - Part B builds on part A. Its branch is cut from `feat/194/consumer-drawing`, or from main once part A is merged.
 - After part B: T051 hosts each open screen in a `LiveScreen` and sends its frames, which needs the new `ProducerMessage.Screen`; T125, which needs the consumer to draw documents and deletes the old applier and `PlacedComponent`; then T126, T127 and T128 in any order the engineering-manager picks; T129's contract test needs T051, T124 and T125.
