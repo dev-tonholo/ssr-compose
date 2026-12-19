@@ -1,7 +1,7 @@
 package dev.tonholo.ssrcompose.contracttests.textgate
 
 /**
- * The cases of the check that measuring a text on a device gives what drawing it gives.
+ * The cases of the check that measuring a text again in a fixed box of its measured size gives the same lines.
  */
 object TextMeasureCases {
     private const val LINE_HEIGHT_PER_FONT_SIZE = 1.5f

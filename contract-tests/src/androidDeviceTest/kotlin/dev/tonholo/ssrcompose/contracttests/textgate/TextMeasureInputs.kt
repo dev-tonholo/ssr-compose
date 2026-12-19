@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * What a case hands to both sides, the drawn one and the measured one, as Compose types.
+ * What a case hands to both measurements, the query's and the fixed box's, as Compose types.
  */
 fun TextMeasureCase.styleWith(loadedFont: LoadedFont): TextStyle = TextStyle(
     fontFamily = loadedFont.family,

@@ -1,7 +1,8 @@
 package dev.tonholo.ssrcompose.contracttests.textgate
 
 /**
- * One text laid out both by drawing it and by measuring it. A null [lineHeightInSp] sets no line height.
+ * One text measured twice: under a query's constraints, then again in a fixed box of the size it measured. A null
+ * [lineHeightInSp] sets no line height.
  */
 data class TextMeasureCase(
     val font: TextGateFont,
