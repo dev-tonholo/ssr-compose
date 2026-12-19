@@ -59,10 +59,10 @@ Two device tests check how text is measured. Run each one with its class filter,
 ANDROID_SERIAL=emulator-5554 ./gradlew :contract-tests:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.class=dev.tonholo.ssrcompose.contracttests.textgate.TextGateDeviceTest
 ```
 
-`EllipsisFixDeviceTest` passes or fails. It runs on any available Android test device.
+`EllipsisFixDeviceTest` passes or fails. It runs on any available Android test device. Replace `<serial>` in the command with that device's serial, keeping the quotes, which stop the shell from reading the angle brackets as redirection.
 
 ```sh
-ANDROID_SERIAL=<serial> ./gradlew :contract-tests:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.class=dev.tonholo.ssrcompose.contracttests.textgate.EllipsisFixDeviceTest
+ANDROID_SERIAL='<serial>' ./gradlew :contract-tests:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.class=dev.tonholo.ssrcompose.contracttests.textgate.EllipsisFixDeviceTest
 ```
 
 If the old line limit does not reproduce the failure on that device, the test skips instead of passing, because the control is inconclusive. A Gradle exit code of 0 does not prove a pass. Check the result XML under `contract-tests/build/outputs/androidTest-results/connected/` for one test with zero failures, zero errors and zero skipped.
