@@ -68,6 +68,7 @@ private const val CARD_TEXT_SP = 16
 private const val FOOTER_TEXT = "Served by the producer"
 private const val FOOTER_TEXT_SP = 14
 private const val FOOTER_MAX_LINES = 2
+private const val FOOTER_LAID_OUT_LINES = 1
 private val CARD_COLOR = Color(color = 0xFF6200EE)
 private val FOOTER_COLOR = Color(color = 0xDE000000)
 
@@ -141,6 +142,7 @@ class FirstScreenContractTest {
             val footer = assertIs<DocumentNode.Text>(value = footerNode)
             assertEquals(expected = CARD_TEXT, actual = cardText.text)
             assertEquals(expected = FOOTER_TEXT, actual = footer.text)
+            assertEquals(expected = FOOTER_LAID_OUT_LINES, actual = footer.maxLines)
             assertEquals(expected = PADDING_DP.toFloat(), actual = card.x)
             assertEquals(expected = CARD_HEIGHT_DP.toFloat(), actual = card.height)
             assertEquals(expected = card.y + card.height + PADDING_DP, actual = footer.y)
