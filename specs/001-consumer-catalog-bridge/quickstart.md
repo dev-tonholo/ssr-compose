@@ -49,6 +49,24 @@ Watch the `Server update` count change, then scroll through the numbered boxes. 
 
 Expected: the screen opens with no marked app composables. The app shows the layout and text from the producer, scrolling reveals the remaining content in the expected order, and the server’s text update appears without reopening the screen.
 
+## 1b. Text layout checks
+
+Two device tests check how text is measured. Run each one with its class filter, and pass the serial of the device it runs on. Find serials with `adb devices`.
+
+`TextGateDeviceTest` measures text and writes the results to a file. It runs on the emulator only, never on a physical phone.
+
+```sh
+ANDROID_SERIAL=emulator-5554 ./gradlew :contract-tests:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.class=dev.tonholo.ssrcompose.contracttests.textgate.TextGateDeviceTest
+```
+
+`EllipsisFixDeviceTest` passes or fails. It runs on any available Android test device.
+
+```sh
+ANDROID_SERIAL=<serial> ./gradlew :contract-tests:connectedAndroidDeviceTest -Pandroid.testInstrumentationRunnerArguments.class=dev.tonholo.ssrcompose.contracttests.textgate.EllipsisFixDeviceTest
+```
+
+If the old line limit does not reproduce the failure on that device, the test skips instead of passing, because the control is inconclusive. A Gradle exit code of 0 does not prove a pass. Check the result XML under `contract-tests/build/outputs/androidTest-results/connected/` for one test with zero failures, zero errors and zero skipped.
+
 ## 2. Story 2: a server screen places an app composable
 
 The two samples are separate builds that share none of their own code: each uses only the root build, its version catalog and the shared folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
