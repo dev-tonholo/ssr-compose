@@ -4038,7 +4038,7 @@ Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `
 
 ### Device checkpoint for story 1 (T148, #374)
 
-Result: not accepted yet. The fixture and the server screen work on the emulator and the tablet, and the server's text update shows without reopening the screen on both. The accessibility criterion is still open. The tablet scroll and a spoken TalkBack check are not shown.
+Result: not accepted yet. The fixture and the server screen work on the emulator and the tablet, and the server's text update shows without reopening the screen on both. The accessibility criterion is still open, because no navigation with an accessibility service was recorded.
 
 Revision: `399508eb4efc13d2276c3ff93b7e58bd9044bffe` (origin/main). The fixture and the server screen came in with [#393](https://github.com/dev-tonholo/ssr-compose/pull/393), squash commit `aca2d35f` on main.
 
@@ -4046,7 +4046,7 @@ Devices:
 
 - An Android 16 emulator (medium_phone image). It covered the fixture, the text and boxes, the ordered scroll and the live update.
 - A Samsung SM-P615 tablet on Android 16 (API 36). UI Automator dumps of the sample window show server updates 3, 13, 15 and 19 while the app stayed open.
-- A Moto G6 on Android 9. TalkBack was on for this part of the run, and focus reached the server text.
+- A Moto G6 on Android 9. TalkBack was on for part of the run.
 
 The evidence files are in the T148 evidence folder, which is outside the repository. The file names below are from that folder.
 
@@ -4056,16 +4056,18 @@ Criteria, from T148 and [quickstart step 1a](quickstart.md#1a-story-1-the-server
 |---|---|---|
 | The `emptyCatalog` fixture and the matching `server-only` screen | Met | #393 is merged. The flavor opens `server-only` with empty bindings. |
 | Server text and boxes show | Met on the emulator and the tablet | `story-1-after-wait.png` shows "Server update 9" and Sections 1 to 12 in bordered boxes. `p615-uia/dump-1.xml` has "Server update 3" and Sections 1 to 10. |
-| Scroll to the remaining content, in order | Met on the emulator. Not shown on the tablet or the Moto G6. | `story-1-scroll-1.png` shows Sections 9 to 20 in order. `story-1-scroll-end.png` is the same frame, so no frame past Section 20 was captured. On the tablet, `dump-3-scrolled.xml` and `dump-4-scrolled.xml` list the same Sections 1 to 10 as the unscrolled dump. |
+| Scroll to the remaining content, in order | Met on the emulator | `story-1-scroll-1.png` shows Sections 9 to 20 in order. `story-1-scroll-end.png` is the same frame, so no frame past Section 20 was captured. The tablet and Moto G6 runs did not capture a scroll. |
 | The server's text update shows without reopening the screen | Met on the emulator and the tablet | The tablet dumps show updates 3, 13, 15 and 19 in one open activity. The emulator run notes record updates 2, 9, 36 and 39. The files confirm 9 (screenshot) and 36 (`layout-top-a.txt`). |
-| An accessibility service can read the text | Open | See the next part. |
+| An accessibility service can read the text | Open | Quoted from [spec.md](spec.md), User Story 1, scenario 4: "When the user navigates it with an accessibility service, Then the service can read that text." See the next part. |
 
-Accessibility evidence comes in two kinds, and only the first is in hand:
+Two kinds of accessibility evidence were captured. Navigation with a service was not recorded.
 
-- OS accessibility node evidence. This is what the accessibility tree gives a service. On the tablet, the UI Automator dumps list the server text as nodes. On the emulator, `layout-top-a.txt` lists "Server update 36", and `layout-flat.txt` lists Sections 8 to 20. This shows the text is in the tree. It does not show that anything read it aloud or moved focus onto it.
-- Spoken TalkBack check. Not done. On the Moto G6, TalkBack was on and the focus highlight sits on "Server update 14" in `moto/talkback-on.png`. The TalkBack log shows its speech engine synthesizing and playing audio at 19:34:05 and 19:34:10. The log does not record the words, and nobody listened, so what was spoken is not known. `talkback-focus-1.txt` lists the windows only, not the focused node. On the tablet, TalkBack was on in the accessibility dump, but the focus highlight in `talkback-focus.png` sits on empty space at the right edge, not on the server text. The owner had said the tablet's accessibility audio was muted. The stream read unmuted at its lowest step, so speech may have been heard, and no spoken result was recorded. On the emulator, no accessibility service was enabled or installed, so the emulator is not evidence for this criterion.
+- OS accessibility node evidence. This is what the accessibility tree gives a service. On the tablet, the UI Automator dumps list the server text as nodes. On the emulator, `layout-top-a.txt` lists "Server update 36", and `layout-flat.txt` lists Sections 8 to 20. This shows the text is in the tree. It does not show that a service moved onto it or read it.
+- TalkBack on the Moto G6. TalkBack was on, and the screenshot `moto/talkback-on.png` shows the focus highlight on the server-rendered text "Server update 14". No navigation sequence was captured, and `talkback-focus-1.txt` lists the windows only, not the focused node. The speech logs at 19:34:05 and 19:34:10 do not identify that screenshot or the words spoken.
+- TalkBack on the tablet. TalkBack was on in the accessibility dump. The focus highlight in `talkback-focus.png` is on the volume panel at the right edge, not on the server text. The audio logs do not establish whether any speech was audible.
+- The emulator. No accessibility service was enabled or installed, so the emulator is not evidence for this criterion.
 
-The secure settings read `accessibility_enabled` 0 before and after each run on the tablet and the Moto G6, so the runs left TalkBack off.
+The secure settings read `accessibility_enabled` 0 before and after each run on the tablet and the Moto G6.
 
 Commands and exit codes:
 
@@ -4073,12 +4075,7 @@ Commands and exit codes:
 - Tablet and Moto G6: the evidence folder has no exit codes for their `adb`, `android` and `settings` commands. They were not run again for this record.
 - The sample server was stopped at the end of each run. Gradle reports its `run` task as failed with exit 143 (killed), which is expected for a stopped server.
 
-Proposed disposition: keep T148 unchecked. To close it, the owner needs to decide one of these:
-
-- A run on the tablet or the Moto G6 that shows a spoken TalkBack check, or a focus dump that names the focused server text node. The tablet's accessibility audio must be muted first, and the owner must confirm the mute.
-- A written owner decision that accessibility node evidence is enough for this criterion.
-
-Either way, the tablet still needs a scroll that moves the list, with a capture past Section 10 and the end of the list.
+Proposed disposition: keep T148 unchecked. The criterion needs a recorded navigation with an accessibility service that shows the server text being reached and read. Node evidence alone does not close it.
 
 ### Guardrails proposed for the rules
 
