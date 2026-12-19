@@ -164,6 +164,31 @@ A short gap in the first Pixel `home-1000` capture:
 
 Files: `.crew/qa-444-device/light-follow-up/REPORT.md`, `base-*.png`, `head-*.png`, `panel/`, `bounds.txt`.
 
+### Paired dark-theme check
+
+On 2026-12-19, the Moto G6 (Android 9, API 28) ran `6a9c01d3` and
+`447fcbae` with the same QA-only dark patch and one sample server for both.
+The patched fixture drew a `#303030` background with `#EDEDED` text
+and text field border. The QA builds used the same palette, spacing and
+layout inputs. The patch stayed out of the shipping sample.
+
+| View | Result | Capture pair in `shots/` |
+|---|---|---|
+| `rows-1000`, scrolled | Same 55 texts and element sizes. The 4 px vertical offset fell within repeated swipe variation. | `{base,head}-rows-1000-scrolled.png` |
+| `rows-panel-0`, scrolled | Same 17 texts and element sizes. The 3 px vertical offset also fell within repeated swipe variation. | `{base,head}-rows-panel-0-scrolled.png` |
+| `home-1000`, open slot | Both opened the panel. The server text was legible and the settled element bounds matched. The ticker digits differed. | `{base,head}-home-open-30s.png` |
+
+Both sides showed a one-line gap at about 5 seconds after opening the
+panel and had settled by 15 seconds. There was one open per side, so the
+frequency of the gap remains unknown. The top-of-list screenshots matched
+except for the ticker. The base layout dump for that view captured only the
+system bars, so its element bounds were unavailable.
+
+Dark visual parity passed for the three tested views. Release performance
+remains open under T145. The raw report, exact patch, build logs and
+screenshot pairs are in the local crew archive at
+`.crew/archives/spec-0001-2026-12-19/perf-444-child-drawing/dark-follow-up/`.
+
 ## Device test classes, Pixel 7 Pro
 
 Command, head:
