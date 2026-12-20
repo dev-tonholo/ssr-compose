@@ -378,7 +378,7 @@ US1 provides the shared rendering path for US2 and US6. US3 and US4 build on US2
 
 1. Complete the shared protocol and the server and consumer paths needed to show a screen.
 2. Show the empty-catalog screen on a device in T148. Record layout, scrolling, the server-driven update and accessible text.
-3. Continue the update-pipeline work from T135 and record the device targets in T145. T147 follows the production Layoutlib gate.
+3. Record the device targets in T145, the open acceptance work after T141. T147 follows the production Layoutlib gate.
 
 ### Incremental Delivery
 
