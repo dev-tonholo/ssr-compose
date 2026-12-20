@@ -334,7 +334,7 @@ per-revision TSVs, traces, GC splits, and analysis scripts.
 Download the [SC-020 source-only replay fixture](fixtures/ssr-compose-sc020-replay-683103dd.zip)
 and follow its `README.md`. The ZIP contains the exact source patches,
 the plain activity overlay, and portable helpers. Its SHA-256 is
-`e4b94eefcc5dc2e602a7624a3a5c8a5a9a42fd04573fc8fcf54966e7fc6dc979`.
+`da5277db2170c71b51926aa1500ebb1213c4e426200bea925e81a90fd94a5083`.
 
 ### Checkpoint commands
 
@@ -367,9 +367,10 @@ with `adb install -r` on that serial and run
 Check the installed APK hash and speed-compiled, non-debuggable state.
 
 Run these commands from the unpacked fixture with `ANDROID_SERIAL` set.
-The runner clears `logcat` before each leg,
-launches `Sc020Activity` on `rows-1000` with the given flags, waits for
-`SC020_DONE`, and pulls the TSV and metadata. It requires `--record` and
+The runner clears `logcat` before each leg and stops if that fails. It
+launches `Sc020Activity` on `rows-1000` with the given flags and a device
+label unique to that launch, waits for `SC020_DONE` with that exact label,
+and pulls that launch's TSV and metadata. It requires `--record` and
 `--trace` on every invocation, including Arm A. The `--atrace` mode also
 starts and stops `atrace` with buffer 12288, the sample package, and the
 `view dalvik sched freq` categories.
