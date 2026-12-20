@@ -4018,9 +4018,14 @@ Results of steps 3, 4 and 5, 2026-12-16. They ran on the Pixel Tablet emulator (
 
 T145's acceptance runs follow these.
 
+##### Release checkpoints, SC-017 and SC-019
+
 The release checkpoints ran on the Moto G6 on 2026-12-20 UTC, from
-`683103dd`, at one change per second. SC-017 failed on the 1,000-row
-screen, so #343 stays open. SC-019 showed unchanged-size ticks from one
+`683103dd`, at one change per second. On the 1,000-row screen the changing
+value is the top ticker above 1,000 rows that do not change. That `rows-1000`
+ticker case is a diagnostic: its recorded frames go past the 33 ms limit for
+that workload. The one-row mutation SC-017 asks for is unmeasured, so SC-017
+has no result, and #343 stays open. SC-019 showed unchanged-size ticks from one
 document over real Wi-Fi, and missed its draw latency limit, so #346 stays
 open. No tick that changed a size was scored. The figures and limits are in
 [the SC-017 and SC-019 measurements](measurements.md#sc-017-and-sc-019-release-checkpoints-moto-g6).

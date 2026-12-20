@@ -1,6 +1,6 @@
 # Update pipeline measurements
 
-This file holds the experiment details for the as-shipped check of #444. The compact outcome, and what is still open, is in [research.md](research.md#as-shipped-benchmark-t145-open). The raw files are in the ignored `.crew/` folder and are listed at the end.
+This file holds the experiment details for the as-shipped check of #444 and for the SC-017 and SC-019 release checkpoints. The compact outcomes, and what is still open, are in [research.md](research.md#as-shipped-benchmark-t145-open) and [research.md](research.md#release-checkpoints-sc-017-and-sc-019). The raw files are in the ignored `.crew/` folder. The #444 raw file list is in its own section near the end.
 
 ## Revisions and set-up
 
@@ -281,34 +281,47 @@ API 28, 60 Hz) from main `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b`.
 The APKs were `currentRelease` builds with local timing code, signed with
 a temporary key, verified as non-debuggable and speed-compiled. All numbers
 in this section come from one server change per second, except the
-`rows-100` fixture.
+`rows-100` fixture. For `rows-1000`, that change is the top ticker, not one
+of the 1,000 rows.
 
 | Criterion | Scope of this run | Result |
 |---|---|---|
-| SC-017 | `rows-1000`, 1 s, loopback WSS | Fail |
+| SC-017 | `rows-1000` ticker diagnostic, 1 s, loopback WSS. The one-row mutation that SC-017 asks for was not measured. | Diagnostic only. The frame budget was missed for the ticker workload. SC-017 has no result. |
 | SC-019, one document | `home-1000`, 1 s, real Wi-Fi WSS, unchanged size | Pass, for unchanged-size ticks only |
 | SC-019, draw latency under 100 ms median | Same legs | Fail |
 
-This does not cover the 16 ms upper rate, SC-018 or SC-021, and T145 stays
-open.
+This does not cover the 16 ms upper rate, SC-018 or SC-021. The one-row
+mutation that SC-017 requires is unmeasured. T145 stays open.
 
-### SC-017 per-update main thread time
+### SC-017 main thread totals on the `rows-1000` ticker
 
 The screen has 2,003 nodes and a JSON frame of about 354 to 356 KB. Each
-tick changes 3 nodes and 1 app component. Each leg had 5 seconds of warmup
-and 60 seconds of measurement. Revisions up to 3, the initial document and
-revisions outside the measure window are left out. Percentiles are nearest
-rank.
+tick changes the top ticker above 1,000 rows that do not change. Their
+text and indexes are fixed, and the top ticker is the only changing value
+in `RowsScreen` (`ProbeScreens.kt`, lines 100 to 118 at `683103dd`). The
+reconcile log records 3 changed nodes and 1 changed app component per tick.
+Which nodes those are is not recorded here. Each leg had 5 seconds of
+warmup and 60 seconds of measurement. Revisions up to 3, the initial
+document and revisions outside the measure window are left out. Percentiles
+are nearest rank.
 
-Two figures describe one update, and neither is picked here as the meaning
-of "the app's main thread" in SC-017:
+Two figures are readings of "the app's main thread" in SC-017. Neither is
+picked here as the meaning of that phrase. Each value is a total over one
+observation window, or over the frames that overlap it:
 
-- Full-window CPU is the main thread's `Running` time from the start of one
-  `apply` to the start of the next. It includes every main thread task in
-  about 1 second, so it can count work the update did not cause.
-- Apply-and-frame wall time is the merged length of the `apply` spans and
-  every `Choreographer#doFrame` slice that overlaps that window. It misses
-  main thread work outside those slices, such as `confirm` and measurement.
+- Full-window CPU is the main thread's total `Running` time from the start of
+  one `apply` to the start of the next, about 1 second. It includes every
+  main thread task in that window, so it can count work the update did not
+  cause.
+- Apply-and-frame wall time is the total merged length of the `apply` spans
+  and every `Choreographer#doFrame` slice that overlaps that window. It misses
+  main thread work outside those slices, such as `confirm` and measurement,
+  and its frames can hold unrelated work.
+
+These totals cannot assign time or frames to the update. This limit comes
+from how the totals are measured. It is separate from the workload
+difference: the ticker changes a value above the rows, and the one-row
+mutation has not been run.
 
 | Leg and split | Updates | Full-window CPU median / p95 / max (ms) | Runnable median (ms) | Apply-and-frame wall median / p95 / max (ms) |
 |---|---:|---|---:|---|
@@ -337,15 +350,17 @@ but no consumer timing code and no atrace.
 | Traced leg 2 | 240 | 26.568 / 104.393 / 117.760 | 138 | 92 |
 | Traced leg 3 | 240 | 28.880 / 107.227 / 114.039 | 141 | 99 |
 
-SC-017 fails on this workload. Both per-update figures are far above 8 ms
-median and 16 ms p95, also in the GC-free updates, and 85 to 99 frames per
-traced leg are longer than 33 ms. The main thread spent little time waiting
-for a CPU (runnable median under 1 ms), so the wall times are not mostly
-scheduler wait. The plain control recorded 89 frames over 33 ms without the
-consumer timing patch or atrace, so long frames occur in the plain build. The
-separate runs leave unmeasured how much the consumer timing patch and atrace
-affected the traced frame counts and durations. The control has no CPU trace,
-so it supports only the frame length result.
+On this ticker diagnostic, both totals are far above 8 ms median and 16 ms
+p95, also in the GC-free updates. They are not the cost of one update, so
+they do not decide SC-017. The 85 to 99 traced frames per leg longer than
+33 ms miss the frame limit for this ticker workload. Those overlapping
+frames cannot be assigned to the update. The main thread spent little time
+waiting for a CPU (runnable median under 1 ms), so the wall times are not
+mostly scheduler wait. The plain control recorded 89 frames over 33 ms without
+the consumer timing patch or atrace, so long frames occur in the plain build.
+The separate runs leave unmeasured how much the consumer timing patch and
+atrace affected the traced frame counts and durations. The control has no CPU
+trace, so it supports only the frame length result.
 
 #### Coverage caveat
 
@@ -429,9 +444,9 @@ run give the drift.
 Every drift is smaller than either uncertainty.
 
 The raw figures cover 61, 60, 60 and 60 recorded ticks. The recorder starts
-with the measure window, and the first entry of each leg has a server time
-about 1.1 s before it. It reads 1.09 to 1.19 s, most likely a redraw of a
-value that was already on screen. Both medians, raw (141.918 to 160.069
+with the measure window. The first entry of each leg has a tick time from
+before that window, about 1.1 s earlier, so its latency reads 1.09 to 1.19 s.
+That is most likely a redraw of a value that was already on screen. Both medians, raw (141.918 to 160.069
 ms) and without that entry (140.580 to 160.069 ms), miss the limit of under
 100 ms. The one-document result passes and the latency result fails.
 
