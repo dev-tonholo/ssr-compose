@@ -1,4 +1,4 @@
-# Measurements: #444 drawing interface
+# Update pipeline measurements
 
 This file holds the experiment details for the as-shipped check of #444. The compact outcome, and what is still open, is in [research.md](research.md#as-shipped-benchmark-t145-open). The raw files are in the ignored `.crew/` folder and are listed at the end.
 
@@ -287,3 +287,43 @@ All these paths are in the ignored `.crew/` folder. Large binaries are not commi
 - Analyzer output per command: `.crew/qa-444-device/evidence/`
 - Pixel light and visual follow-up: `.crew/qa-444-device/light-follow-up/REPORT.md`
 - Pixel functional report: `.crew/qa-444-functional/REPORT.md`, with the XML files named above
+
+## SC-020 release checkpoint, Moto G6
+
+On December 20, 2026 UTC, the Moto G6 (Android 9, API 28, 60 Hz) ran
+`rows-1000` from main `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b`, with
+one row changing each second. QA built `currentRelease` with a local
+timing patch, verified the signed APKs were non-debuggable, speed-compiled
+them on the device, and connected over loopback TLS.
+
+The timing window starts at decoding the received frame and sums that
+work with all reconciliation attempts for the revision. It leaves out
+initial documents, transport, dispatcher hops, waiting for the previous
+revision, and display work. After 5 seconds of warmup, each leg measured
+60 seconds of steady-state updates. Full JSON frames were 354,341 to
+356,345 bytes. Every timed update ran off the main thread.
+
+| Capture | Updates | Min (ms) | Median (ms) | P95 (ms) | P99 (ms) | Max (ms) | Over 50 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Recorder only, two legs | 117 | 223.086 | 246.496 | 291.113 | 296.782 | 352.655 | 117 |
+| Recorder and atrace, three legs | 179 | 228.659 | 255.033 | 302.070 | 306.824 | 310.211 | 179 |
+| Traced legs, GC-free | 133 | 228.659 | 251.359 | 263.070 | 265.829 | 266.140 | 133 |
+| Traced legs, GC overlap | 46 | 245.350 | 293.063 | 305.042 | 310.211 | 310.211 | 46 |
+
+SC-020 failed its 50 ms limit. Recorder-only medians were 225.717 ms for
+decode and 20.571 ms for reconciliation. No scored update retried the
+reconciliation or recorded work on the main thread. The traced legs'
+pooled median was 8.537 ms higher. Host load rose during the second
+recorder-only leg. Its median was 246.496 ms, within 0.04 ms of the first.
+
+Android 9 did not emit application trace sections for this release build.
+The analysis used recorder timestamps and matched them against Perfetto
+scheduling and GC intervals. The clock cross-check supported zero offset.
+The measurement shows the cost of full-frame decoding on this workload.
+T145 remains open, and the spec's SC-017 and SC-019 conditions for
+ScreenPatch remain in force.
+
+The local archive at
+`.crew/archives/spec-0001-2026-12-20/sc020-release-checkpoint/`
+contains the build and run commands, APK and patch checksums, report,
+per-revision TSVs, traces, GC splits, and analysis scripts.
