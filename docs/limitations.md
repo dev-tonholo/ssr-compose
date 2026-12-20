@@ -99,6 +99,12 @@ You cannot query an app component's intrinsic size from server layouts (for exam
 
 Workaround: size app components using explicit constraints or let them measure normally without intrinsic queries. See [ComponentGuard.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ComponentGuard.kt).
 
+### App components that change their own size
+
+When an app component changes its size because of its own state, the server content below it may not move and can overlap it. The sample's `ExpandablePanel` shows this when you open it, and later server updates do not fix it.
+
+The sample app has a "State-led measurements" switch that makes the content move. It sets `LocalStateLedMeasurements`, which is an internal API and is off by default. The showcase sample always turns it on. See [LocalStateLedMeasurements.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/LocalStateLedMeasurements.kt) and [SampleScreen.kt](../samples/app/src/main/kotlin/dev/tonholo/ssrcompose/samples/app/SampleScreen.kt).
+
 ### Unplaced measured children
 
 A server child that is measured by a custom layout but never placed can still appear in the document ([issue #268](https://github.com/dev-tonholo/ssr-compose/issues/268)). See [ScreenReader.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScreenReader.kt).
@@ -188,7 +194,7 @@ The consumer library targets Android (`minSdk` 23, built with `compileSdk` 37.1)
 
 ### Producer hosts
 
-`Producer { }` starts the layoutlib text engine and requires Java 21 or later at runtime. See [ADR 0037](adr/0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) for supported hosts and server setup.
+`Producer { }` starts the layoutlib text engine and requires Java 21 or later at runtime. It starts only on Linux x86-64 and on Apple silicon macOS. Windows and Intel macOS cannot start it. See [ADR 0037](adr/0037-producer-unpacks-the-layoutlib-runtime-from-its-classpath.md) for server setup.
 
 The producer measures supported server text with the pinned Layoutlib engine.
 
