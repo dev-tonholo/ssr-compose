@@ -79,9 +79,78 @@ Checked by T025 on 2026-11-16:
 - In a real Gradle compile of the producer's test sources, `-Xcompiler-plugin-order=<bridge>><compose>` passes and `-Xcompiler-plugin-order=<compose>><bridge>` fails with the message above, so the flag is honored both ways. With no flag the same compile also passed, as in the spike. That is the order of the plugin classpath, so it is not proof.
 - The flag was added with `compilerOptions.freeCompilerArgs` in the producer's `build.gradle.kts`.
 
-Checked in the Kotlin toolchain probe with the IR step (T030 follow-up, run on 2026-12-19 on Linux with Kotlin toolchain 0.14.0, Kotlin 2.5.0, Compose Multiplatform 1.13.0 and artifacts at `0.1.0-SNAPSHOT` from a disposable Maven local repository). A disposable copy of `samples/toolchain-probe/` added `dev.tonholo.ssrcompose:producer:0.1.0-SNAPSHOT` and `org.jetbrains.compose.foundation:foundation:1.13.0` to `app/module.yaml`, and a `BasicText(text = "toolchain probe")` call inside `Greeting()` in `app/src/main.kt`. That activates `TextRewriteIrExtension`, which rewrites `BasicText` to `ScaledBasicText` when this plugin runs first and reports `PLUGIN_ORDER` when Compose runs first (`compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/text/TextCallRewriter.kt`). The probe wrapper pinned `kotlin_cli_version=0.14.0` (SHA-256 `69112cebc1fdb14c92a213244182d0834896e71b3d9411b8e8c18540da2884a6`, runtime JRE `25.38.109`, compile JDK `25.0.5.1+2`). The toolchain default Compose version (`1.12.1`) was overridden to `1.13.0` in `app` with a warning because `foundation:1.13.0` was added.
+Checked in the Kotlin toolchain probe with the IR step (T030 follow-up, run on 2026-12-19 on Linux from base commit `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b`). This rerun is separate from the 2026-11-16 probe above (which used Kotlin 2.4.21, Compose 1.12.1 and `unspecified` artifacts).
 
-Each run used the wrapper command below with `-Dmaven.repo.local=<disposable-m2>` in `KOTLIN_CLI_JAVA_OPTIONS`, so the global `~/.m2` was not modified. Logs were saved under `.crew/33-toolchain-order/logs/`.
+Pinned versions and checksums for the 2026-12-19 rerun:
+
+- Wrapper script `samples/toolchain-probe/kotlin`: SHA-256 `855436c4b4222f57c561e7bfe2f7f223bd72710d0f52a101883434ecbf05b089`
+- Toolchain distribution in wrapper: `kotlin_cli_version=0.14.0`, `kotlin_cli_sha256=69112cebc1fdb14c92a213244182d0834896e71b3d9411b8e8c18540da2884a6`
+- Bootstrapped runtime JRE: `25.38.109`; compile JDK downloaded by toolchain: `25.0.5.1+2`
+- Kotlin compiler: `2.5.0`
+- Compose compiler plugin artifact: `org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0`
+- Compose Multiplatform on `app`: `1.13.0` (toolchain default `1.12.1` was overridden with a warning because `foundation:1.13.0` was added)
+- Compose resources dependency observed in debug logs: `org.jetbrains.compose.components:components-resources-desktop:1.12.1` on `app`, and `components-resources-android:1.12.1` on `android-lib`
+- Compose runtime on `android-lib`: `1.12.1` (toolchain default)
+- Project artifacts: `0.1.0-SNAPSHOT`
+
+Reproducing the disposable Maven local repository and probe from `683103dd`:
+
+1. Create `<disposable-m2>` (for example `.crew/33-toolchain-order/m2`) and publish the required modules directly to it without modifying global `~/.m2`:
+
+```
+./gradlew -Dmaven.repo.local="<disposable-m2>" :core:publishToMavenLocal :catalog-model:publishToMavenLocal :compiler-plugin:publishToMavenLocal :producer:publishToMavenLocal :producer-text-layoutlib:publishToMavenLocal --configuration-cache
+```
+
+Observed Gradle result: `BUILD SUCCESSFUL in 2s` (`69 actionable tasks: 57 executed, 12 from cache`).
+
+2. Copy `samples/toolchain-probe/` to a disposable directory `<probe>`. Fresh publication into `<disposable-m2>` is the primary recipe. As a setup observation, when duplicating an existing disposable Maven repo in a separate reviewer workspace, `cp -a` worked while plain `cp -r` failed checksum resolution for one copy (no cause claimed).
+
+3. In `<probe>/app/src/main.kt`, call `BasicText(text = "toolchain probe")` inside `@ProducerComposable @Composable fun Greeting()` so `TextRewriteIrExtension` runs (`compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/text/TextCallRewriter.kt`):
+
+```kotlin
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import dev.tonholo.ssrcompose.core.annotation.ProducerComposable
+
+@ProducerComposable
+@Composable
+fun Greeting() {
+    BasicText(text = "toolchain probe")
+}
+
+fun main() {
+    println("toolchain probe")
+}
+```
+
+4. Start `<probe>/app/module.yaml` with `producer:0.1.0-SNAPSHOT` and `foundation:1.13.0` added, and the reversed order flag:
+
+```yaml
+product: jvm/app
+
+repositories:
+  - mavenLocal
+
+dependencies:
+  - dev.tonholo.ssrcompose:core:0.1.0-SNAPSHOT
+  - dev.tonholo.ssrcompose:producer:0.1.0-SNAPSHOT
+  - org.jetbrains.compose.foundation:foundation:1.13.0
+
+settings:
+  kotlin:
+    version: 2.5.0
+    freeCompilerArgs:
+      - -Xcompiler-plugin-order=androidx.compose.compiler.plugins.kotlin>dev.tonholo.ssrcompose
+    compilerPlugins:
+      - id: dev.tonholo.ssrcompose
+        dependency: dev.tonholo.ssrcompose:compiler-plugin:0.1.0-SNAPSHOT
+        options:
+          mode: producer
+  compose:
+    enabled: true
+```
+
+5. Run each case using the same `<disposable-m2>` override for the toolchain via `KOTLIN_CLI_JAVA_OPTIONS`. In Kotlin CLI `0.14.0`, `--project-dir="<probe>"` must follow `build`; placing it before `build` fails with `Error: no such option --project-dir.`.
 
 ```
 env KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="<probe>/build/kotlin-cli" \
@@ -90,16 +159,42 @@ env KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="<probe>/build/kotlin-cli" \
   build -m app --project-dir="<probe>"
 ```
 
-| Case | `freeCompilerArgs` | `settings` order in `module.yaml` | `-Xplugin=` order | Exit | Observed result |
-|---|---|---|---|---|---|
-| Reversed order (control) | `-Xcompiler-plugin-order=androidx.compose.compiler.plugins.kotlin>dev.tonholo.ssrcompose` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Failed in `:app:compileJvm` with `PLUGIN_ORDER`: `The SSR Compose compiler plugin 'dev.tonholo.ssrcompose' must run before the Compose compiler plugin. Pass -Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` |
-| Intended order | `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | `Compilation successful for 'app' [jvm]`. `javap -c -p MainKt.class` shows `invokestatic dev/tonholo/ssrcompose/producer/ScaledBasicTextKt."ScaledBasicText-RWo7tUw"` in `Greeting`. |
-| Default order (no flag) | none | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Failed in `:app:compileJvm` with the same `PLUGIN_ORDER` error. |
-| Default order (compose declared first) | none | `compose`, then `kotlin` | Compose first, `compiler-plugin` second | 1 | Failed in `:app:compileJvm` with the same `PLUGIN_ORDER` error. YAML declaration order does not change the default order. |
+Changes between cases in `<probe>/app/module.yaml`:
 
-So the Kotlin toolchain 0.14.0 honors `-Xcompiler-plugin-order` both ways, and without the flag its default order puts Compose before `dev.tonholo.ssrcompose` and fails the build. The `-Xplugin=` argument order itself does not change when the flag is passed; the compiler applies the constraint during extension registration. The `android-lib` probe (`mode: consumer`, no `TextRewriteIrExtension`) also passed with exit 0 on Kotlin 2.5.0 and `0.1.0-SNAPSHOT` with the order flag present (`-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin`).
+- Reversed order (control): keep `freeCompilerArgs: [-Xcompiler-plugin-order=androidx.compose.compiler.plugins.kotlin>dev.tonholo.ssrcompose]`.
+- Intended order: change `freeCompilerArgs` to `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin`.
+- Default order (`kotlin` before `compose`): delete the `freeCompilerArgs` block and clear `<probe>/build/artifacts/CompiledJvmArtifact/appjvm/kotlin-output` before running.
+- Default order (`compose` before `kotlin`): with `freeCompilerArgs` still removed, move the `compose:` block above `kotlin:` under `settings:` to check whether YAML key order changes the outcome.
 
-Not checked: adding the flag from a `KotlinCompilerPluginSupportPlugin` (T025 passed it from a plain `build.gradle.kts`), and that the Android Gradle Plugin keeps it. Also not checked: that the toolchain plugin of T101 can add the flag itself (see [Open risk for T101](#open-risk-for-t101) in R5), and whether the Kotlin toolchain source itself sorts Compose before user plugins beyond what the observed runs showed.
+Observed results and evidence source (worker debug logs saved under `.crew/33-toolchain-order/logs/`, independent reruns from reviewer `ctx_c916d6057ec6`):
+
+| Case | `freeCompilerArgs` | `settings` key order | `-Xplugin=` order | Exit | Verification source | Observed result |
+|---|---|---|---|---|---|---|
+| Reversed order (control) | `androidx.compose.compiler.plugins.kotlin>dev.tonholo.ssrcompose` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Worker run and independent reviewer rerun (`ctx_c916d6057ec6`) | Failed in `:app:compileJvm` with `PLUGIN_ORDER` |
+| Intended order | `dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | Worker run and independent reviewer rerun (`ctx_c916d6057ec6`) | Built cleanly; `javap -c -p MainKt.class` shows `ScaledBasicText-RWo7tUw` |
+| Default order (no flag) | none | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Worker debug log (`03-default/debug.log`) | Failed in `:app:compileJvm` with `PLUGIN_ORDER` |
+| Default order (compose key first) | none | `compose`, then `kotlin` | Compose first, `compiler-plugin` second | 1 | Worker debug log (`04-default-compose-first/debug.log`) | Failed in `:app:compileJvm` with `PLUGIN_ORDER`; YAML key order did not change the outcome |
+| `android-lib` (`mode: consumer`) | `dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | Worker debug log (`05-android-lib/debug.log`) | `Compilation successful for 'android-lib' [android]` (no `TextRewriteIrExtension` in consumer mode) |
+
+Concise receipts:
+
+- Reversed order, default order, and compose-first default order all emitted:
+
+```
+ERROR: The SSR Compose compiler plugin 'dev.tonholo.ssrcompose' must run before the Compose compiler plugin. Pass -Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin
+ERROR: Task ':app:compileJvm' failed: Kotlin compilation failed with 1 errors (see above)
+```
+
+- Intended order bytecode check (`javap -c -p <probe>/build/artifacts/CompiledJvmArtifact/appjvm/kotlin-output/MainKt.class`):
+
+```
+68: invokestatic  #55                 // Method dev/tonholo/ssrcompose/producer/ScaledBasicTextKt."ScaledBasicText-RWo7tUw":(Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/text/TextStyle;Lkotlin/jvm/functions/Function1;IZIILandroidx/compose/ui/graphics/ColorProducer;Landroidx/compose/foundation/text/TextAutoSize;Landroidx/compose/runtime/Composer;II)V
+```
+
+- In all five runs, the `-Xplugin=` compiler argument listed `kotlin-compose-compiler-plugin-embeddable-2.5.0.jar` before `compiler-plugin-0.1.0-SNAPSHOT.jar`. In both default-order runs, no `-Xcompiler-plugin-order=` flag appeared on the compiler command line (only inside the error message text).
+- So on Kotlin toolchain `0.14.0` with Kotlin `2.5.0`, omitting `-Xcompiler-plugin-order` fails with `PLUGIN_ORDER`, reversing the flag fails with `PLUGIN_ORDER`, and passing `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` passes and rewrites `BasicText` to `ScaledBasicText`.
+
+Not checked: adding the flag from a `KotlinCompilerPluginSupportPlugin` (T025 passed it from a plain `build.gradle.kts`), and that the Android Gradle Plugin keeps it. Also not checked: that the toolchain plugin of T101 can add the flag itself (see [Open risk for T101](#open-risk-for-t101) in R5), and the internal Kotlin toolchain source code that builds the `-Xplugin=` list.
 
 ## R3. A real enum for a choice list needs a workaround
 
@@ -215,7 +310,7 @@ env KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="$PWD/samples/toolchain-probe/build/kotlin-cl
 
 How the toolchain finds the artifacts after `./gradlew publishToMavenLocal`:
 
-- The command does not publish everything. It published `core`, `core-jvm`, `core-android`, `core-testing` and its two variants, `consumer` and `consumer-android`, and the Gradle plugin with its marker. It did not publish `compiler-plugin`, `catalog-model`, `producer` or `tooling`. Those modules apply `maven-publish` but declare no publication, so the task has nothing to write. Every artifact is published at the version `unspecified`. (Update on 2026-12-19: `PublishingConventionPlugin` now registers a `maven` publication for plain Kotlin JVM modules at `0.1.0-SNAPSHOT`, so `:core`, `:catalog-model`, `:compiler-plugin`, `:producer` and `:producer-text-layoutlib` publish directly with `./gradlew -Dmaven.repo.local=<disposable-m2> ...publishToMavenLocal` without the init script. The toolchain reads `<disposable-m2>` when `KOTLIN_CLI_JAVA_OPTIONS=-Dmaven.repo.local=<disposable-m2>` is passed with `repositories: [mavenLocal]`; `file://` URL repositories are rejected by the toolchain.)
+- The command does not publish everything. It published `core`, `core-jvm`, `core-android`, `core-testing` and its two variants, `consumer` and `consumer-android`, and the Gradle plugin with its marker. It did not publish `compiler-plugin`, `catalog-model`, `producer` or `tooling`. Those modules apply `maven-publish` but declare no publication, so the task has nothing to write. Every artifact is published at the version `unspecified`. (2026-12-19 rerun note: `PublishingConventionPlugin` now registers a `maven` publication for plain Kotlin JVM modules at `0.1.0-SNAPSHOT`, so `:core`, `:catalog-model`, `:compiler-plugin`, `:producer` and `:producer-text-layoutlib` publish directly to a disposable repo with `./gradlew -Dmaven.repo.local="<disposable-m2>" ...publishToMavenLocal` without the init script. The toolchain uses the same override via `KOTLIN_CLI_JAVA_OPTIONS="-Dmaven.repo.local=<disposable-m2>"` with `repositories: [mavenLocal]`; `file://` URL repositories are rejected by the toolchain.)
 - The probe works around this with an init script, `samples/toolchain-probe/publish-probe.init.gradle.kts`, that adds one `java` publication to `:compiler-plugin` and `:catalog-model`. No build file of the repository changed. A real fix needs a publication and a real version in those modules (T101 and T113 depend on it):
 
 ```
