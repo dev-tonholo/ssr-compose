@@ -4171,7 +4171,7 @@ A throwaway that fixed both took the Moto G6 median from 46.2 to 26.8 ms and the
 
 ##### Options
 
-1. Two geometry states read in their own phase (recommended). `PlacedNodes` keeps one remembered policy object. In composition it compares the new children with the geometry it holds, and writes a snapshot state only when geometry changed: the sizes state when a size, a count or an id changed, the places state when only a position or the window changed. The policy reads the sizes state while it measures and the places state while it places. Compose then measures again only after a size change, places again only after a move, and does neither when nothing moved.
+1. Two geometry states read in their own phase (recommended). `PlacedNodes` keeps one remembered policy object. In composition it compares the new children with the geometry it holds, and writes a snapshot state only when geometry changed: the sizes state, and the places state with it, when a size or the count changed, and the places state alone when only a position or the window changed. The policy reads the sizes state while it measures and the places state while it places. Compose then measures again only after a size change, places again only after a move, and does neither when nothing moved.
 2. A policy remembered under a geometry key. `remember(key) { MeasurePolicy { ... } }`, where the key's `equals` compares the same geometry. It is shorter and holds no state, but any change of the key gives a new policy, so a move measures all children again as a resize does. It loses on moves, for example a producer animating an offset, which would cost the full 2,000 calls per frame.
 3. Each child carries its own box as parent data. A `ParentDataModifierNode` on every drawn child holds its x, y, width and height, and one shared policy reads `measurable.parentData`. It is the Compose idiom for `Box` alignment, but a parent data change makes Compose measure the parent again, so a move measures every child as option 2 does. It also adds one modifier node per child (2,001 on `single-row-1000`) and has to pass a modifier through `NodeDrawing` and `DrawnNode`. It loses on cost, size and on moves.
 
@@ -4179,17 +4179,19 @@ Option 1 is recommended. It is the only one where a move places and measures not
 
 ##### The design: `PlacedNodes`
 
-`PlacedNodes` remembers one `PlacedLayout`, an internal class in `PlacedNodes.kt` that implements `MeasurePolicy`. It holds two snapshot states, `measured` and `placed`, each an immutable value of the children list, `width`, `height` and `window` of the last write. Each recomposition calls `update(nodes, width, height, window)` before `Layout`, the way `rememberUpdatedState` writes in composition. Neither state is read in composition, so the write cannot recompose anything.
+`PlacedNodes` remembers one `PlacedLayout`, an internal class in `PlacedNodes.kt` that implements `MeasurePolicy`. It holds two snapshot states, `measured` and `placed`, each an immutable value of the boxes of the children (their x, y, width and height as plain numbers, not the nodes), `width`, `height` and `window` of the last write. Each recomposition calls `update(nodes, width, height, window)` before `Layout`, the way `rememberUpdatedState` writes in composition. Neither state is read in composition, so the write cannot recompose anything.
 
 `update` writes:
 
-- both states when the held value is absent, or when `width`, `height`, the number of children, any child's `id`, or any child's `width` or `height` differ;
+- both states when the held value is absent, or when `width`, `height`, the number of children, or any child's `width` or `height` differ;
 - only `placed` when those are the same but any child's `x` or `y` differs, or the window changed: it appeared, went away, or has a different `ScrollState` or orientation;
-- nothing otherwise. A child that is the same object as the held one at that position is the same without reading its fields, so an update of one leaf compares references only (invariant 10).
+- nothing otherwise. When the root size and child count match, `update` first compares each child's `width` and `height` against the held boxes. If every size matches, it compares each child's `x` and `y`. Each comparison stops at its first mismatch. With unchanged geometry, both passes visit every child and read numeric fields, including for reused children.
 
 The window's `ScrollIndex` is not compared: it is built from the children's boxes in the scroll's orientation, so it differs only when a box does, and then the new one is written with them. A new `ScrollWindow` object per recomposition, as `ScrolledNodes` builds today, therefore costs nothing, and `DrawnDocument.kt` does not change.
 
-`measure` reads `measured` for the child constraints and the layout size. The placement block reads `placed` for each child's position and the window, and `placeNear` keeps reading the scroll offset and viewport there (ADR 0041, invariant 18). A read in the measure part makes a write measure again; a read in the placement block makes a write place again only. This is how Compose observes reads in layout, known from the code: the scroll offset already relies on it. The states use `neverEqualPolicy`, since `update` decides what changed. When nothing changed they keep the previous children list, whose geometry is the same, so the only cost is that the list of the last geometry change stays reachable until the next one or until the node leaves.
+`measure` reads `measured` for the child constraints and the layout size. The placement block reads `placed` for each child's position and the window, and `placeNear` keeps reading the scroll offset and viewport there (ADR 0041, invariant 18). A read in the measure part makes a write measure again; a read in the placement block makes a write place again only. This is how Compose observes reads in layout, known from the code: the scroll offset already relies on it. The states use `neverEqualPolicy`, since `update` decides what changed. The states hold no node, so the content and subtrees of an earlier document are not kept alive by a same-size update.
+
+Children that are reordered at the same geometry write nothing: the node is measured again because Compose does it itself, `LayoutNode.move` calls `invalidateMeasurements` (Compose UI 1.13.0). The policy relies on that and does not compare ids.
 
 Writing the states in composition, and not in a plain field as the throwaway did, keeps a discarded composition from leaving its values behind: the write belongs to the composition's snapshot and is applied with it.
 
@@ -4202,13 +4204,13 @@ Writing the states in composition, and not in a plain field as the throwaway did
 | Text changes, same size | nothing (the text measures itself, at fixed constraints) | nothing |
 | A node moves | places again, measures nothing | nothing |
 | A node changes size | measures and places again | nothing, unless the producer also changed their boxes |
-| A child is added, removed or reordered | measures and places again (count or ids differ; Compose also measures a node whose children move) | nothing, unless their boxes changed |
+| A child is added, removed or reordered | measures and places again (the count differs, or Compose measures a node whose children are added, removed or moved) | nothing, unless their boxes changed |
 | Scroll position changes | places again only, as today (ADR 0041) | nothing |
 | Near-viewport window changes with a new document | places again when a child moved, measures again when a child changed size; a new `ScrollIndex` with the same boxes does nothing | nothing |
 | An app component reports a new size | nothing: the report goes to the producer (rule 14, ADR 0031), and the new box arrives in a later document as a size change | nothing |
 | Pending off-screen tree | the same rules for the `PlacedNodes` inside slots it draws; `offScreenMeasuringPolicy` is already one constant; a new pending tree measures on its first composition as every new node does | nothing |
 | A slot's content changes | the `PlacedNodes` inside `SlotContentBox` follows the rules above; `SlotContentBox` keeps its own policy, which measures its one child again and reports constraints when its content object changes, as today | nothing |
-| A screen replaced in the same place | a root of another kind is a new group and a new `PlacedLayout`; the same kind with other ids measures again; the same ids and boxes measure nothing, which is right because nothing moved | nothing |
+| A screen replaced in the same place | a root of another kind is a new group and a new `PlacedLayout`; the same kind with other sizes measures again; the same boxes measure nothing, which is right because nothing moved | nothing |
 
 Constraint, density and layout direction changes make Compose measure again on its own, whatever the policy.
 
@@ -4251,15 +4253,15 @@ JVM behaviour tests in `consumer/src/jvmTest`, given, when, then, with the exist
 
 "Measured again" is observed from outside, with a counting `Modifier.layout` that the test puts on the modifier of the `PlacedNodes`, `DrawnDocument` or `SsrScreen` it checks. A layout modifier runs whenever its node is measured or placed, whatever the reason, which is how the diagnosis counted the root (E0, E2). That counts what Compose does to the node, not how the code is written: a change that keeps the behaviour keeps the counts.
 
-1. Given 1,000 rows in a scroll and a box above it, when one row's text changes at the same size, then the box and the scroll are measured 0 times and placed 0 times in that frame, and the text shows the new value. Break: build the policy per recomposition again (cause A).
+1. Given 1,000 rows in a scroll that sits in a box, when one visible row's text changes at the same size, then the box and the scroll are each measured 0 times and placed 0 times in that frame, and the changed row draws the new text while the next row's pixels stay. Break: build the policy per recomposition again (cause A), for the scroll or for the box alone.
 2. Given a box of three children, when the middle one moves by 10 dp, then it is at its new position, and the box is placed once and measured 0 times. Break: drop the `placed` write (the throwaway's bug, the child stays put), or read positions in the measure part (measured once).
 3. Given the same, when the middle one grows by 10 dp, then it has its new size and position. Break: compare positions only, or drop the `measured` write.
-4. Given the same, when a child is added in the middle, one is removed, and two of the same size swap places and ids, then each is at its document box, in document order. Break: leave ids out of the size comparison (the swap case keeps every slot's geometry).
-5. Given a 1,000-row scroll, when a new document shifts rows 1 to 999 down by one row height, then the rows near the viewport are placed at their new boxes, and the band follows the new `ScrollIndex`. When it then scrolls, the band still follows (invariants 17 and 18 hold). Break: keep the old window after a geometry change.
+4. Given the same, when a child is added in the middle, one is removed, and two of the same size swap places and ids, then each is at its document box. No break a test can catch: a swap keeps every slot's geometry, and Compose measures a node whose children are added, removed or moved on its own.
+5. Given a 1,000-row scroll, when a new document moves rows, with the content size changed (rows shifted down and back up) and with it fixed (rows rotated across the near band), then the rows near the viewport are placed at their new boxes, and the band follows the new `ScrollIndex`. When it then scrolls, the band still follows (invariants 17 and 18 hold). Break: keep the old window after a geometry change, or in the placement-only branch.
 6. Given a shown document with a component whose binding reports a problem, then the document is not placed in that frame; when the next revision drops that component, then the document is placed again in the frame that composes it, and the root was measured 0 times for it. Break: an element that does not place again when `applied` changes (stays hidden), or one that keeps the layout lambda per revision (measured once).
-7. Given a shown screen, when three revisions arrive one at a time, each changing only one text inside the scroll, then `onHandled` is called once per revision with `shown = true`, after its first draw, and never twice. Break: make `completingOnDraw` stable, as the throwaway's first version did (the second revision never reports).
+7. Given a shown screen, when three revisions arrive one at a time, each changing only one text inside the scroll, then `onHandled` is called once per revision with `shown = true` and never twice. The order after the first draw is `HandledEffectTest`'s. Break: make `completingOnDraw` stable, as the throwaway's first version did (the second revision never reports).
 8. Given a shown 1,000-row scroll at the top, when a revision changes only row 900's text, outside the near window, then it is reported handled once. Break: the same as test 7; this one fails even when the text's own draw would complete a signal.
-9. Given the 1,000 rows, when a revision changes only the `measured` flag of a component (a confirmed show), then nothing is measured and the revision is reported handled once. Break: compare whole nodes instead of geometry.
+9. Given the 1,000 rows, when a revision changes only the `measured` flag of a component (a confirmed show), then the root is measured 0 times (one test on `DrawnDocument`) and the revision is reported handled once (one test on `ScreenContent`). Break: compare whole nodes instead of geometry.
 
 Existing tests keep passing unchanged: `DrawnDocumentPlacementTest`, `DocumentScrollTest`, `ScrollUpdateRecompositionTest`, `PlacedOnlyWithoutProblemsTest`, `PlacedReadProblemsTest`, `HandledEffectTest`, `SsrScreenSizeTest`, the slot and pending tests, and the device tests of T141. Run `./gradlew --no-daemon :consumer:jvmTest` while building, and `./gradlew build` and `./gradlew check --configuration-cache` before the pull request.
 
@@ -4302,7 +4304,7 @@ No source file: T149 changes the reconciler, `ConsumerSession`, `PendingDocument
 
 ##### Assumed, not proven
 
-- That Compose measures a node again when its children are moved by `key`. The design does not depend on it, because it compares ids.
+- That Compose measures a node again when its children are moved by `key`. The policy relies on it and compares no ids: `LayoutNode.move` calls `invalidateMeasurements` in Compose UI 1.13.0, read from its source, not proven by a test.
 - That the root's one placement per revision costs nothing measurable.
 - That the phone result of option 1 matches the throwaway's, since both stop the same measure work. Only the phone check proves it.
 
