@@ -11,6 +11,69 @@ A server runs your composable logic: state, effects, lambdas, conditions and loo
 
 This is server-side rendering, not server-driven rendering. The server is not limited to arranging components the app already ships.
 
+## Demo
+
+<img src="docs/images/showcase-delivery.gif" width="320" alt="A food delivery screen. A courier moves along a map while the wait time counts down. The order card opens to show its items, and the offer below it moves down.">
+
+The server runs this screen and updates it as the order moves. The map, the progress bar and the order card are the app's own composables. The rest, including the order lines inside the card, comes from the server.
+
+```kotlin
+// On the server, shortened from the sample
+@Composable
+fun DeliveryScreen() {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(1500.milliseconds)
+            tick++
+        }
+    }
+
+    val state = deliveryAt(tick)
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        CourierMap(progress = state.progress) // app
+        StatusBlock(state = state) // server
+        DeliverySteps(labels = StageLabels, step = state.step) // app
+        CourierRow(name = "Marta", rating = "4.9") // server
+        OrderCard(title = "Your order", subtitle = "4 items - $26.00") { // app
+            OrderLines(order = SampleOrder) // server
+        }
+        OfferCard() // server
+    }
+}
+```
+
+`StageLabels` lists the stages of the order in the order they happen. The server sends them with the current step, so the app draws the labels from the same list that drives the status.
+
+The app opens and closes the order card by itself and keeps it open while the server updates the screen. Taps do not reach the server yet.
+
+This sample turns on an experimental internal setting that moves the content below the card when it opens. Without it, that content [can overlap the open card](docs/limitations.md#app-components-that-change-their-own-size).
+
+The full code is in [DeliveryScreen.kt](samples/server/src/main/kotlin/dev/tonholo/ssrcompose/samples/server/screen/DeliveryScreen.kt) on the server and in the [showcase](samples/app/src/main/kotlin/dev/tonholo/ssrcompose/samples/app/showcase) package in the app.
+
+## Run the sample
+
+You need JDK 21 or later, the Android SDK, the [`android` CLI](https://developer.android.com/tools/agents/android-cli), and an emulator or a phone.
+
+The sample server runs on Linux x86-64 and on Apple silicon macOS only. It does not start on Windows or on Intel macOS. See [Producer hosts](docs/limitations.md#producer-hosts).
+
+Start the server in one terminal:
+
+```sh
+./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
+./gradlew -p samples/server -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" run
+```
+
+Build and open the app in a second terminal. Find `<serial>` with `adb devices`:
+
+```sh
+./gradlew -p samples/app -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" assembleShowcaseDebug
+adb -s '<serial>' reverse tcp:8788 tcp:8788
+android run --device='<serial>' --apks=samples/app/build/outputs/apk/showcase/debug/sample-app-showcase-debug.apk --activity=dev.tonholo.ssrcompose.samples.app.MainActivity
+```
+
+Tap "Your order" to open the card while the order moves.
+
 ## Limitations
 
 See [docs/limitations.md](docs/limitations.md) for what is not supported yet, including server text constraints, component and document limits, and platform support.
@@ -18,6 +81,8 @@ See [docs/limitations.md](docs/limitations.md) for what is not supported yet, in
 ## Status
 
 The library is in early development. Nothing is released yet, and there is no API to depend on.
+
+The code is built by AI agents. The project owner writes the specs, directs the agents and reviews the work.
 
 The idea was proven first in a proof of concept, kept in [poc](poc) as a reference. Its [README](poc/README.md) explains what was proven, the limits found, and how to run it.
 
@@ -44,7 +109,7 @@ What does not exist yet: the catalog build tasks (so the samples use hand-writte
 2. The producer runs a composable for that app and keeps it alive for the session.
 3. For a component the app has, the producer sends a reference with its data, and the app renders its own composable.
 4. For anything else, the producer sends a document, and the app renders it.
-5. A click in the app goes back to the producer and runs the lambda there. The screen updates when state changes, whether a click or a server-side effect changed it.
+5. Planned: a click in the app goes back to the producer and runs the lambda there. The screen updates when state changes, whether a click or a server-side effect changed it.
 
 ## Principles
 

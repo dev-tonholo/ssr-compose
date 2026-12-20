@@ -7,9 +7,12 @@ Two builds read this one file:
 - The sample server test `DeliveryContractTest` plays the same session against the real sample producer and fails when what the app bindings read has changed. That is the screen, the component names, their value keys, types and values, the slot names, and the texts in and outside the slots. Positions and sizes are not compared.
 - The sample app test `ShowcaseContractTest` replays the frames through `SsrScreen` with the real `ShowcaseBindings`.
 
-A normal test run never writes this file. After a change to the delivery screen or its bridges that the server test rejects on purpose, write the recording again and review the diff:
+A normal test run never writes this file. After a change to the delivery screen or its bridges that the server test rejects on purpose, write the recording again and review the diff.
+
+The server build needs the text layout library published first. The steps are in [Run the sample](../../README.md#run-the-sample). Publish it once, then record:
 
 ```sh
+./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
 ./gradlew -p samples/server recordShowcaseDelivery
 ```
 
