@@ -391,8 +391,8 @@ GC-affected, so compare them with the `rows-1000` all or GC-affected rows.
 | Frame median (ms) | 26.283 to 28.880 | 46.784 to 47.904 |
 | Frames over 33 ms | 85 to 99 | 137 to 138 |
 
-The `rows-100` name means a 100 ms tick, not 100 rows. It is 1,000 rows
-changing every 100 ms. In both 60 second legs no update was shown: every
+The `rows-100` fixture changes the top ticker every 100 ms above 1,000
+unchanged rows. In both 60 second legs no update was shown: every
 pending decision was unconfirmed, every acknowledgement said
 `shown=false`, and nothing was drawn. Its short frames therefore say
 nothing about update cost. The cause was not isolated. The case with 100
