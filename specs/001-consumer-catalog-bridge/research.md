@@ -208,7 +208,7 @@ ERROR: Task ':app:compileJvm' failed: Kotlin compilation failed with 1 errors (s
 ```
 
 - In all five worker debug logs, the `-Xplugin=` compiler argument listed `kotlin-compose-compiler-plugin-embeddable-2.5.0.jar` before `compiler-plugin-0.1.0-SNAPSHOT.jar`. In both default-order logs, no `-Xcompiler-plugin-order=` flag appeared on the compiler command line (only inside the error message text). No Android IR-order subprocess trace was checked (consumer mode does not register `TextRewriteIrExtension`).
-- So on Kotlin toolchain `0.14.0` with Kotlin `2.5.0`, omitting `-Xcompiler-plugin-order` fails with the `PLUGIN_ORDER` diagnostic message, reversing the flag fails with that message, and passing `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` passes and rewrites `BasicText` to `ScaledBasicText`.
+- So on Kotlin toolchain `0.14.0` with Kotlin `2.5.0`, in the JVM app producer-mode probe only, omitting `-Xcompiler-plugin-order` fails with the `PLUGIN_ORDER` diagnostic message, reversing the flag fails with that message, and passing `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` passes and rewrites `BasicText` to `ScaledBasicText`. The checked-in Android consumer-mode fixture (`android-lib`) compiled successfully with the intended flag present, and it did not exercise producer IR ordering. The omitted and reversed cases were not run on it.
 
 Not checked: adding the flag from a `KotlinCompilerPluginSupportPlugin` (T025 passed it from a plain `build.gradle.kts`), and that the Android Gradle Plugin keeps it. Also not checked: that the toolchain plugin of T101 can add the flag itself (see [Open risk for T101](#open-risk-for-t101) in R5), an Android IR-order subprocess trace, and the internal Kotlin toolchain source code that builds the `-Xplugin=` list.
 
@@ -427,7 +427,7 @@ product:
 - The module also sets `settings.android.compileSdk: 37` and `minSdk: 23`.
 - `<probe> build` made `build/tasks/_android-lib_aarAndroidDebug/android-lib-jvm.aar`, which holds `AndroidManifest.xml` and `libs/android-lib-jvm.jar`. The jar holds `GreetingKt.class`. Only the debug variant was built.
 - The compile used the Android SDK that was already on the machine. The `-classpath` of the compile starts with `<android-sdk>/platforms/android-37.0/android.jar`. The toolchain finds the SDK from `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then `~/Library/Android/sdk`. No file in the top two levels of that SDK folder changed during the probe.
-- The plugin ran in the Android compile (the second line of the log above), and `-Xcompiler-plugin-order` reached it as in R2.
+- The plugin ran in the Android compile (the second line of the log above), and the intended `-Xcompiler-plugin-order` flag was present on its compile. That compile ran in consumer mode, so it did not exercise producer IR ordering (see R2).
 - Not checked: the release variant and `kotlin package`, the Gradle distribution that the toolchain installs for Android packaging (`installGradleDistribution`), publishing the AAR, and a Kotlin Multiplatform library with the Android target next to other targets.
 - The Complexity Tracking row of the plan that expects the consumer side to work from Gradle only depends on this answer. It stays, narrowed to the items above that are not checked.
 
