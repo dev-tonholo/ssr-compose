@@ -1786,7 +1786,7 @@ The app's fonts travel in a font bundle of their own, with its own version, sepa
 
 ### 3. Data flow
 
-1. The consumer waits for a positive window size, then sends `Introduce` with the font scale, the layout direction and its font version, and `OpenScreen` with the viewport. An app whose font version the producer does not hold is refused.
+1. The consumer waits for a positive window size and a usable space for the screen, then sends `Introduce` with the font scale, the layout direction and its font version, and `OpenScreen` with the viewport. An app whose font version the producer does not hold is refused.
 2. The producer creates an `ImageComposeScene` with the viewport in pixels, `Density(density, fontScale)`, the device's straight values (each text gets its curve size from the `ScaledBasicText` the compiler plugin puts in place of `BasicText`, [ADR 0023](../../docs/adr/0023-producer-converts-text-sizes-with-the-font-scale-curve.md)), and the scene thread's dispatcher as `coroutineContext`, and sets its content to `Box(Modifier.fillMaxSize()) { screen() }`. The direction is given through `LocalLayoutDirection` at the root of the content, wrapping the root `Box`, and a direction change during a session updates that provided value, not the scene. The reason: on Compose Multiplatform 1.12.2 the `ImageComposeScene` constructor and the `layoutDirection` setter that take a direction are `@ExperimentalComposeUiApi`, and a Row of two 10 dp boxes in an Rtl scene put the second box at x = 0 with the provider and no opt-in. The scene is created, driven, read and closed on the producer's one scene thread, whose dispatcher is also given as `coroutineContext` ([Scenes and threads](#scenes-and-threads), [ADR 0021](../../docs/adr/0021-producer-runs-every-scene-on-one-scene-thread.md)).
 3. After each change it renders the scene, reads the semantics tree into a document (section 4), runs the guard over every `Component`, assigns action IDs to remote clicks, and sends `Screen`. A document over `documentBytes` is not sent: `ScreenUnavailable` and `onScreenNotSendable`.
 4. The consumer checks the document while decoding it (section 5, invariant 3). A pending document is composed and measured but not placed; the consumer keeps showing the last document that was not pending, or the loading state before the first one. Each `Component` is measured within its max size, and each slot reports its space. The consumer sends one `ComponentMeasured` with every changed component for the revision it holds, at most 20 times per second, merging changes in between.
@@ -4289,6 +4289,12 @@ Commands and exit codes:
 
 Proposed disposition: keep T148 unchecked. Full content visibility is not passed, because Section 20 is cut off on the emulator. The owner needs to decide whether that cut-off is accepted under issue #340 or fixed first. The accessibility criterion needs evidence that an accessibility service navigated to the server text and read it, such as a focus sequence that lands on the text and the text the service reports for that node. Audio is not required. Tree dumps show that the text exists, but not that a service navigated to it.
 
+### #340 slice 1 first-open viewport repair (PR #453)
+
+The review of PR #453 found three cases that head `d2b22859` got wrong, and each was reproduced on that head in a test that reads only the wire and the host's size. A host sized by `IntrinsicSize.Min` or `IntrinsicSize.Max` made 0 connections. A lookahead pass that planned 400 dp opened the screen at 400 dp while the real height was 0. A new screen, catalog version or app that replaced one at 200 dp in the same place and collapsed opened at the old 200 dp. The repair follows the design in [plan.md](plan.md#viewport-on-first-open-and-on-resize-340), with the loading size the owner approved on 2026-12-19, and all three now wait for, or open with, the real space. Collapsed parents, the four "intrinsic query, then no room" cases, the retry that keeps the last usable space and a replacement with an unchanged space behave as before. The two cap tests now state 100,000 dp themselves.
+
+Six mutations, one at a time, each failed only the tests that guard it: dropping the real-measure guard (2 failed), sharing one space across sessions (3), removing the intrinsic floor (5), using the window for an actual 0 (13), a cap of 99,999 dp (2), and keeping the floor after something shows (2). The red and green runs, the mutations and the gates are in `.crew/453-viewport-repair/report.md` and its `logs/`. The device evidence above was taken before this repair, so a device rerun on the repaired head is still to be done.
+
 ### Guardrails proposed for the rules
 
 Applied on 2026-11-20: the owner approved this wording, and rule 14 of .ai/rules/architecture.md carries it word for word. Its Column and Row check leaves out the problem message, the app's own UI: `git grep -n -E 'foundation.layout.(Column|Row)' -- consumer/src/commonMain ':!consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/problem'`.
@@ -4486,7 +4492,7 @@ The session's `when` over `ConsumerMessage` and over the open screen's events is
 | `Introduce` in the first frame | T051 slice 1 (decision) and slice 2 (answer); T088 adds the frame limit and the field rules of R14; T089 adds codecs for more contract versions | |
 | `Introduce` in a later frame | `core` | `decodeConsumerMessage` rejects it, so it is an unreadable frame (below) |
 | `OpenScreen` | T051 slice 3; its rate limit is decided later | handled with no rate limit |
-| `ViewportChanged` | T051 slice 7 and T125 slice 11 part B, after T125 slice 6 | ignored |
+| `ViewportChanged` | #340 slice 2 (live resize, [plan.md](plan.md#viewport-on-first-open-and-on-resize-340)), ahead of T097 and T128 | ignored until then |
 | `ComponentMeasured` | T125 slice 11 part A | ignored |
 | `Trigger` | T067 | ignored; the session goes on |
 | `DeviceChanged` | T097 and T125 slice 11 part B | ignored; until part B the producer ignores rotation, theme and font scale changes mid session |
@@ -4498,7 +4504,7 @@ The session's `when` over `ConsumerMessage` and over the open screen's events is
 | `ScreenFrame.OtherCatalog` | T051 slice 3 (already on `main` from T125 slice 7) | |
 | The screen's flow fails, because its composition or an effect throws | T051 slice 3; T090 adds T084's tests | |
 
-Rows of the state table: a valid introduction, every refusal, open, not registered, the not sendable and too large paths, the screen's code failing and the connection ending are T051's (slices 1 to 3). Font version changes are T128's (with T125 slice 11 part B), device changes T097's (with T125 slice 11 part B), the viewport T051 slice 7's (with T125 slice 11 part B), the measuring rows T125 slice 11 part A's, `Switched` T127's and triggers T067's.
+Rows of the state table: a valid introduction, every refusal, open, not registered, the not sendable and too large paths, the screen's code failing and the connection ending are T051's (slices 1 to 3). Font version changes are T128's (with T125 slice 11 part B), device changes T097's (with T125 slice 11 part B), the viewport #340 slice 2's, the measuring rows T125 slice 11 part A's, `Switched` T127's and triggers T067's.
 
 ### R22: principle I gate
 
@@ -4679,7 +4685,7 @@ Each is tests first, one mechanism, compile and detekt on every commit, the affe
 4. Unreadable frames and the trigger budget, small. `TriggerBudget` and step 6, using option A of rule 5a (every frame is decoded and the budget bounds reports). Tests: `TriggerBudgetTest` with a `TestTimeSource`, 100 takes in a window pass, the 101st does not, and after one second they pass again (break: never reset); in `ProducerSessionTest`, a frame that is not JSON calls `onMessageRefused` with the open screen's name and a fixed reason, and a later `OpenScreen` works; 101 such frames in one second give 100 calls; a `ComponentMeasured` with 10,001 measurements is refused the same way.
 5. Reasons in the app's language, deferred. English only for now; builder-provided languages are left for later.
 6. The Skiko check at start, small. `SkikoRuntime` and the call in the factory. Tests: a check that throws `LibraryLoadException` makes `Producer { }` throw `IllegalStateException` naming `skiko-awt-runtime-` and keeping the cause (break: swallow it); the real check passes with the test runtime.
-7. The scene follows the viewport, deferred (moves with T125 slice 11 part B, T097 and T128). `SceneHost.resize(setup)` in the compat seam, `LiveScreen.resize(setup)` callable from any thread and applied on the scene thread before the next render, and the `ViewportChanged` route. First test, in `SceneHostConformanceTest`: a resized host lays a `fillMaxSize` box out at the new size and keeps a remembered counter. It is unproven: `CanvasLayersComposeScene` has `var size`, `var density` and `var layoutDirection` (read in the 1.12.2 sources), but `SkikoSceneHost` freezes its `WindowInfo` and `SceneSetup` today. If that test cannot pass, stop and report. Then in `ProducerSessionTest`, `ViewportChanged` sends a revision with the new root size and state kept.
+7. The scene follows the viewport, deferred (#340 slice 2, ahead of T097 and T128). `SceneHost.resize(setup)` in the compat seam, `LiveScreen.resize(setup)` callable from any thread and applied on the scene thread before the next render, and the `ViewportChanged` route. First test, in `SceneHostConformanceTest`: a resized host lays a `fillMaxSize` box out at the new size and keeps a remembered counter. It is unproven: `CanvasLayersComposeScene` has `var size`, `var density` and `var layoutDirection` (read in the 1.12.2 sources), but `SkikoSceneHost` freezes its `WindowInfo` and `SceneSetup` today. If that test cannot pass, stop and report. Then in `ProducerSessionTest`, `ViewportChanged` sends a revision with the new root size and state kept.
 8. The `OpenScreen` limit, deferred (decided later). Until then `OpenScreen` has no rate limit.
 
 Thin font handle (small, part of T128 before screen slices): `ConsumerFonts` with only the bundled Roboto as its default family, and `fonts` on `Consumer`. Tests: a text in `LocalConsumer.current.fonts`' default family is read with no `family`; `family(name)` fails clearly for any name while no bundle is held.
@@ -4713,13 +4719,7 @@ Order: 1, 2, thin font handle, 3 (and 4, 6), then T125 slice 11 part A. Slices 5
 T125 slice 11 is split into two parts:
 
 - Part A (now, after T051's screen slices): routes `ComponentMeasured` through `ReportLimiter` into `LiveScreen.measured`, calls `ReportLimiter.showing(components)` before each frame and `ReportLimiter.dropViewport()` on each `OpenScreen`, reads `measuringRounds` and `measurementsPerSecond` from `ProducerLimits`, and wires the session's `MeasuringObserver` over a channel of 64 to the conversation so `onLayoutNotSettled` and `onMessageRefused` run off the scene thread.
-- Part B (later, with T097, T128 and the viewport resize of slice 7): routes `DeviceChanged`, `FontVersionChanged` and `ViewportChanged` through `ReportLimiter` and `LiveScreen.contextChanged()` or `LiveScreen.resize(setup)`. Until part B, the producer ignores rotation, theme and font scale changes mid session.
-
-Where the two meet in code, and who fixes each break, by landing order:
-
-| Change | If T125 slice 11 part B lands first | If T051 slice 7 lands first |
-|---|---|---|
-| The viewport out of `ReportLimiter` | slice 11 part B sends it to `LiveScreen.resize` if slice 7 exists, else keeps it for slice 7 | slice 7 routes it through the limiter |
+- Part B (later, with T097 and T128): routes `DeviceChanged` and `FontVersionChanged` through `ReportLimiter` and `LiveScreen.contextChanged()`. The viewport is not in part B. #340 slice 2 routes `ViewportChanged` to `LiveScreen.resize(setup)` and ships ahead of T097 and T128, per [plan.md](plan.md#viewport-on-first-open-and-on-resize-340). Until part B, the producer ignores rotation, theme and font scale changes mid session.
 
 ### R22: security
 
@@ -4731,7 +4731,7 @@ All accepted on 2026-12-05:
 
 1. ADR 0032 (one coroutine owns each producer session): accepted.
 2. Thin font handle first: `fonts` (`ConsumerFonts`) on `Consumer` with only the bundled Roboto; bundle loading stays in T128, and T051's sentence about loading moves there.
-3. T125 slice 11 split: part A (reports, `ReportLimiter`, observer) now; part B with T097, T128 and the viewport resize. Until part B the producer ignores rotation, theme and font scale changes mid session.
+3. T125 slice 11 split: part A (reports, `ReportLimiter`, observer) now; part B with T097, T128 and the viewport resize. Until part B the producer ignores rotation, theme and font scale changes mid session. Superseded for the viewport on 2026-12-19 by the #340 split in [plan.md](plan.md#viewport-on-first-open-and-on-resize-340): live resize is #340 slice 2, not part B, and ships ahead of T097 and T128. Part B still holds `DeviceChanged` and `FontVersionChanged`.
 4. Immutable collections: this stack lands before R21's immutable collection slices, on `Map` and `List`.
 5. Samples: hand-written bridge in `dev.tonholo.ssrcompose.samples.server.bridge.v1` and hand-written bindings, with no catalog step yet.
 6. Open points:
@@ -4746,7 +4746,7 @@ All accepted on 2026-12-05:
 These change `tasks.md`, outside the system-architect's scope:
 
 - T051: point to this section and ADR 0032; list slices 1 to 4 and 6 (slices 5, 7 and 8 deferred); move the loading of font bundles to T128 (T051 keeps the unknown font version refusal against the held versions, which are none until T128, and the Skiko check); note English-only reasons for now and no `OpenScreen` rate limit yet; update paths to `internal/registry/ScreenRegistry.kt` and `internal/session/`. The same path update applies to T067, T088, T089, T090 and T097 (`internal/session/` or `internal/admission/`).
-- T125: split slice 11 into part A (now: `ComponentMeasured`, `ReportLimiter`, `MeasuringObserver`) and part B (with T097, T128 and viewport resize).
+- T125: split slice 11 into part A (now: `ComponentMeasured`, `ReportLimiter`, `MeasuringObserver`) and part B (with T097 and T128). The viewport resize is #340 slice 2, see owner decision 3.
 - T128: add the thin font handle (`Consumer.fonts` with only the bundled Roboto) before the rest of T128; keep bundle loading and `FontVersionChanged` in T128.
 - T056 and T057: note the scoped demo path using a hand-written bridge in `dev.tonholo.ssrcompose.samples.server.bridge.v1` and hand-written bindings, with no catalog step yet.
 - T130: mark as done on `main` (`TextCallRewriter.kt` is registered in `SsrCompilerPluginRegistrar.kt`).
