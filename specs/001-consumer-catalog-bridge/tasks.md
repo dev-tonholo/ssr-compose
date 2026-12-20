@@ -159,7 +159,7 @@ A server-only screen is the first device checkpoint. T125 adds app component pla
 
 ### First device checkpoint
 
-- [ ] T148 [US1] Add an empty-catalog app fixture in `samples/app/` and a matching server-only screen in `samples/server/`. Follow the US1 scenario in `quickstart.md` and record the revision, device, screenshots and result in `research.md`. Show server text and boxes, scroll to the remaining content, see a server-driven text update, and verify that an accessibility service can read the text. Use the basic registration and session paths already delivered in T051 and T054. The basic checkpoint can run before the performance targets in T145 are met (#374).
+- [x] T148 [US1] Add an empty-catalog app fixture in `samples/app/` and a matching server-only screen in `samples/server/`. Follow the US1 scenario in `quickstart.md` and record the revision, device, screenshots and result in `research.md`. Show server text and boxes, scroll to the remaining content, see a server-driven text update, and verify that an accessibility service can read the text. Use the basic registration and session paths already delivered in T051 and T054. The basic checkpoint can run before the performance targets in T145 are met (#374).
 
 ---
 

@@ -4383,6 +4383,30 @@ APK SHA-256 values:
 
 The local receipt is `.crew/340-repair-physical-qa/report.md`.
 
+#### T148 result on the landed revision
+
+Result: accepted. T148 is ticked in [tasks.md](tasks.md).
+
+Revision: `0b5e3750`, on `main`. Device class: a Pixel 7 Pro running Android. The raw screenshots are not kept in the repository. The local receipt is `.crew/374-talkback/QA-REPORT.md`, with these captures in `.crew/374-talkback/shots/`:
+
+- `fwd-01-server-update.png` and `fwd-02-section-1.png`: the first screen, server text and boxes.
+- `fwd-15-section-14-after-scroll.png`: the list after it scrolled.
+- `fwd-21-section-20-last.png`: Section 20, its whole box above the bottom inset.
+- `update-a-server-update-3.png` and `update-b-server-update-13.png`: the server-driven update on the same node.
+
+An earlier layout check on the #461 head `438a1ab6` is in `.crew/461-phone-final/QA-REPORT.md` (`t148-end.png`, `t148-end-layout.json`: the Section 20 box ends 48 px above the navigation bar).
+
+What passed:
+
+- Layout: the server text and boxes show as designed.
+- Scroll: the list scrolls to the remaining content, and TalkBack scrolls it down to Section 20.
+- Server update: the server-driven text update shows without reopening the screen.
+- Accessibility: a TalkBack walk read the server update and Sections 1 to 20 in visual order, with no skips and no repeats. The accessibility tree read matched the text on screen.
+
+One limit: TalkBack does not announce a text update by itself. The new value is read when focus returns to the node.
+
+The earlier notes in this section stay as they were recorded.
+
 ### Guardrails proposed for the rules
 
 Applied on 2026-11-20: the owner approved this wording, and rule 14 of .ai/rules/architecture.md carries it word for word. Its Column and Row check leaves out the problem message, the app's own UI: `git grep -n -E 'foundation.layout.(Column|Row)' -- consumer/src/commonMain ':!consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/problem'`.
