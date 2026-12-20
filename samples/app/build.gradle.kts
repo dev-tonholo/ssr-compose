@@ -41,10 +41,12 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("boolean", "EMPTY_CATALOG", "false")
+        buildConfigField("String", "SAMPLE_SCREEN", "\"HOME\"")
     }
 
     buildFeatures.buildConfig = true
+
+    sourceSets.getByName("androidTest").assets.directories.add("../showcase-recording")
 
     buildTypes {
         create("bench") {
@@ -64,7 +66,12 @@ android {
         create("emptyCatalog") {
             dimension = "catalog"
             applicationIdSuffix = ".emptycatalog"
-            buildConfigField("boolean", "EMPTY_CATALOG", "true")
+            buildConfigField("String", "SAMPLE_SCREEN", "\"EMPTY_CATALOG\"")
+        }
+        create("showcase") {
+            dimension = "catalog"
+            applicationIdSuffix = ".showcase"
+            buildConfigField("String", "SAMPLE_SCREEN", "\"SHOWCASE\"")
         }
     }
 }
@@ -101,6 +108,8 @@ dependencies {
     implementation("dev.tonholo.ssrcompose:consumer")
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.kotlinx.collections.immutable)
     add(sharedComposeUi.name, libs.compose.ui)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.websockets)
@@ -110,6 +119,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.compose.ui.tooling)
 }
 
 detekt {
