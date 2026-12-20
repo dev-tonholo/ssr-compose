@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -54,17 +57,18 @@ internal const val NEW_HEIGHT_DP = 300
 internal const val DOCUMENT_HEIGHT_DP = 250f
 
 /**
- * An [SsrScreen] in a desktop scene, with what it connected and sent. The same identity asked again, as a retry does,
- * gets the connection it had.
+ * An [SsrScreen] in a desktop scene, with what it connected and sent. Changing [screenName], [catalogVersion] or [app]
+ * replaces the session, and each different identity gets its own answered connection. The same identity asked again,
+ * as a retry does, gets the connection it had.
  */
 internal class ViewportScreenUnderTest(
     answered: Boolean = true,
     private val problem: @Composable () -> Unit = {},
 ) {
     val connection = FakeConnection()
-    val screenName = SCREEN
-    val catalogVersion = CATALOG_VERSION
-    val app = APP
+    var screenName by mutableStateOf(value = SCREEN)
+    var catalogVersion by mutableStateOf(value = CATALOG_VERSION)
+    var app by mutableStateOf(value = APP)
     var connectionsOpened = 0
         private set
     var retry: (() -> Unit)? = null
@@ -78,6 +82,9 @@ internal class ViewportScreenUnderTest(
     fun openedViewports(): List<Viewport> = connection.openedViewports()
 
     fun latestOpenedViewports(): List<Viewport> = latestConnection.openedViewports()
+
+    fun replacementOpenedViewports(): List<Viewport> =
+        connections.values.drop(n = 1).lastOrNull()?.openedViewports().orEmpty()
 
     fun deliverDocument(document: ScreenDocument, pending: Boolean = false) {
         latestConnection.deliver(
@@ -204,8 +211,10 @@ internal val ShortProblem: @Composable () -> Unit = {
 internal val LOADING_ROOM = Viewport(width = PARENT_WIDTH_DP.toFloat(), height = ROOT_SIDE_DP)
 
 @Composable
-internal fun MinHeightHost(screen: ViewportScreenUnderTest) {
-    Box(modifier = Modifier.width(PARENT_WIDTH_DP.dp)) { screen.Content(modifier = Modifier.height(IntrinsicSize.Min)) }
+internal fun MinHeightHost(screen: ViewportScreenUnderTest, pane: Modifier = Modifier) {
+    Box(modifier = pane.width(width = PARENT_WIDTH_DP.dp)) {
+        screen.Content(modifier = Modifier.height(intrinsicSize = IntrinsicSize.Min))
+    }
 }
 
 /** Draws frames and runs the queued work, so the session does all it can without a reply from the producer. */
