@@ -331,7 +331,7 @@ per-revision TSVs, traces, GC splits, and analysis scripts.
 Download the [SC-020 source-only replay fixture](fixtures/ssr-compose-sc020-replay-683103dd.zip)
 and follow its `README.md`. The ZIP contains the exact source patches,
 the plain activity overlay, and portable helpers. Its SHA-256 is
-`e4a42ae14593763fd58a20545fe5abb725be9ff6ab8890ed16f22165f41bd8cd`.
+`25ad0007e0849e9e2e6ea9d72280e3d799fd85c1d4e61527be7f1710489ecb6f`.
 
 ### Checkpoint commands
 
@@ -395,6 +395,20 @@ python3 scripts/analyze-sc020.py --leg logs/armB-recorder.tsv --leg logs/armB-re
 python3 scripts/analyze-sc020.py --leg logs/armC-leg1.tsv logs/armC-leg1.gc.csv 0 --leg logs/armC-leg2.tsv logs/armC-leg2.gc.csv 0 --leg logs/armC-leg3.tsv logs/armC-leg3.gc.csv 0
 ```
 
+The table above reports completed updates in the 60-second window. Across
+all five scored legs, there were `0` decode-without-reconcile rows, `0`
+reconcile-without-apply rows, `droppedCount=0`, and one warmup-boundary
+straddle (`armB-recorder-r2` `frameSeq=7`, revision `6`: `decode`
+`inMeasureWindow=false`, `reconcile` and `apply` `inMeasureWindow=true`,
+summed into revision `6` as `248.281 ms`). Because `Sc020Activity` clears
+the recorder at timer end without draining an in-flight worker update,
+recorded samples alone cannot certify a `PASS` when end-of-window coverage
+is unproved.
+
 GC-free and GC-affected splits appear only when every `--leg` provides an
-existing GC CSV and its verified clock offset in nanoseconds. The fixture
-README lists the tool versions and full single-leg commands.
+existing GC CSV and an explicit operator-verified clock offset in
+nanoseconds (including `0`). Plain no-CSV calls stay supported without GC
+splits. The analyzer rejects any scored leg with zero completed steady-state
+updates. The fixture README's Requirements section lists the measured tool
+versions (`adb`, `android`, `trace_processor_shell`, `python3`, host cores)
+and full setup and single-leg commands.
