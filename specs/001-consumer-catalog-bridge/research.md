@@ -4312,6 +4312,191 @@ No source file: T149 changes the reconciler, `ConsumerSession`, `PendingDocument
 - That the root's one placement per revision costs nothing measurable.
 - That the phone result of option 1 matches the throwaway's, since both stop the same measure work. Only the phone check proves it.
 
+#### A layer per scroll row (T151, #343)
+
+Recorded on 2026-12-20 by the system-architect on `perf/343/row-layers-and-loop`, from T150's design commit `9325deb4`, for SC-017 under [#343](https://github.com/dev-tonholo/ssr-compose/issues/343). This is a design for the owner to approve before a worker starts. It changes no wire format, public API, threshold or product behaviour, and needs no ADR. It builds on [T150](#stable-layout-when-nothing-moves-t150-343) and does not depend on [T152](#a-short-child-loop-t152-343).
+
+Skills used: `system-architecture`, `compose-recomposition-performance` (not installed; `recomposition-and-invalidation` and `deferring-state-reads` used in its place), `optimizing-lazy-layouts`, `slot-table-and-groups` and `rafaeltonholo-skills:design-behavior-tests`.
+
+##### Why
+
+Cause D of the #372 diagnosis (`.crew/372-single-row-diagnosis/REPORT.md`, outside the repo). A scroll draws into its own graphics layer, because `verticalScroll` and `horizontalScroll` clip. No child of the scroll has a layer of its own. So when one text inside the scroll asks to be drawn again, the scroll's layer records all its placed children again: 122 node boxes on `single-row-1000` (61 texts and 61 ticker components), with T141 capping it at the band. Experiment E4 put `graphicsLayer {}` on every `NodeBox` and took that to 1 node box and 1 text; putting it back restored 122.
+
+The Moto G6 arm of the same change, on top of the layout throwaway, took the median main-thread time per update from 26.8 to 21.4 ms (5.6 ms, larger than the spread between runs), with 0 of 236 frames over 33 ms. One unscored scroll run per build showed no harm: frames over 33 ms went from 62% to 47%. Memory for the layers was not measured. The arm was a throwaway, not a design.
+
+##### Options
+
+1. A layer on each child of a scroll (recommended). `ScrolledNodes` gives each child it places one shared, parameterless `Modifier.graphicsLayer()`. A change inside a row then records that row only; the scroll's layer keeps its list of child layers and records nothing. Rows of a box that is not a scroll get no layer.
+2. A layer on every `NodeBox`, that is every text and app component, as E4 did. It covers screens without a scroll too, but a row that is a decorated box with ten texts gets ten layers and its own background still lives in the scroll's layer, so a change of the row's decoration records every placed row again. Layer count grows with leaves, not with rows.
+3. A layer on every node a `PlacedNodes` places, boxes included. Covers everything, but nests layers inside layers for no gain: inside a row, the row's layer already bounds the record. Most layers of all options.
+4. No layer: keep the 5.6 ms. SC-017 cannot be met with it, since the median is already 5.1 ms over with all three throwaways (13.1 ms against 8 ms).
+
+Option 1 is recommended. On today's sample workloads (`single-row-1000`, `rows-1000`, `nodes-1000`) every scroll child is a leaf, because Compose leaves `Column` and `Row` out of the semantics tree, so options 1 and 2 give the same layers there and the phone arm measured both. Option 1 adds the fewest layers on documents with decorated rows, and it keeps a row's decoration change to one row.
+
+T141 turned down "placing far children with their own layer to make a redraw cheap" (2,001 render nodes, still one draw call per child). This is a different case: a far child is not placed, and Compose creates a layer modifier's layer only when its node is placed (`placeWithLayer`), so only the children in the band get a layer while they are placed. Whether Compose releases a layer when its node stops being placed was not read from the 1.13 sources (no sources jar on this machine), so the phone check below measures memory after a full scroll.
+
+##### The design
+
+- `NodeDrawing.Draw` changes from `Draw(node)` to `Draw(node: DocumentNode, modifier: Modifier)`, with no default for `modifier`. The implementation passes `modifier` to `DrawnNode` (document path, `DrawnChildren`) or to `SlotHost.SlotNode` and from there to `DrawnNode` (slot path, `SlotChildren` and `MeasuredTree`). `DrawnNode` already puts its `modifier` first in every branch, so the layer wraps the node's decoration, semantics and scroll modifiers.
+- `PlacedNodes` gets `childModifier: Modifier = Modifier` and passes it to every `Draw` call. `ScrolledNodes` passes one file-level constant, `ScrollRowLayer = Modifier.graphicsLayer()`. The element is the same object on every call, so no row recomposes or updates its modifier because of it.
+- The layer takes the defaults: no clip, alpha 1, no shadow, `CompositingStrategy.Auto`. So no offscreen buffer is made, content a row draws outside its box still shows (owner decision 6 of T141 holds), and a placement move does not record the row again, it moves the layer.
+- A scroll inside the slot of an app component also passes through `ScrolledNodes`, so its children get the layer too, although it places every child (ADR 0041). Its children are bounded by the slot.
+- The root and every box that is not a scroll do not change. T150's per-revision draw of the root records the root's direct children that have no layer of their own; the scroll already has one, so with or without row layers that draw does not record any row.
+
+Files: `NodeDrawing.kt`, `PlacedNodes.kt`, `DrawnDocument.kt`, `SlotContentBox.kt`, `SlotHost.kt` and `MeasuredTree.kt` in `consumer` internals, and the existing test drawings that implement `NodeDrawing`. No public API, `core`, producer or wire change.
+
+##### Invariants
+
+Numbers continue after T150's 32.
+
+33. A change inside one placed child of a scroll records that child only: no other placed child of the scroll is drawn again in that frame. Test: test 1.
+34. A row's layer changes no pixel: content a row draws outside its own box still shows while the row is placed, and every row is drawn at its document box after a move and after scrolling away and back. Tests: tests 2 and 3.
+35. Every shown revision completes its first draw once and is reported handled once, also when its only change is inside a row's layer. T150's invariant 31, now with layers. Tests: T150's tests 7 and 8, which keep passing unchanged.
+36. A far child that was never placed has no layer. Not tested on JVM (Compose gives no public count of layers); checked by the memory limit of the phone check.
+
+Invariants 1, 10, 16 to 21 and 28 to 32 and rules 3b, 3f, 13 and 14 do not change. The layer is a drawing detail; it moves and sizes nothing.
+
+##### Tests first, for the worker
+
+JVM behaviour tests in `consumer/src/jvmTest`, given, when, then, with the existing harnesses (`acceptedHarness`, `deliverScreen`, the scroll tests). Draws are counted from outside, with a test app component whose binding counts its `drawBehind` calls, as the sample ticker did in the diagnosis. Pixels are read from the scene's image.
+
+1. Given 1,000 rows in a scroll, each a text and a counting component, shown at the top, when one revision changes row 1's text at the same size, then the text shows the new value and no counting component is drawn in that frame. Break: drop `childModifier` from the `Draw` call in `PlacedNodes` (61 draws).
+2. Given a scroll whose first row is a component that draws a red bar 8 dp below its own box, then the pixel 4 dp below the box is red, before and after a revision that changes another row. Break: the layer with `clip = true`, or `Modifier.clipToBounds()` in its place.
+3. Given 1,000 text rows in a scroll, when it scrolls three viewports down and back, and a revision then moves row 2 down by 10 dp, then every row near the viewport is drawn at its document box (semantics bounds) and row 2's text pixels are at its new place. Break: a placement that keeps a layer's old offset, for example `placeWithLayer` called once per child and not on each placement.
+
+Existing tests keep passing unchanged: T150's tests 7 and 8, `DrawnDocumentPlacementTest`, `DocumentScrollTest`, `ScrollUpdateRecompositionTest`, `HandledEffectTest`, the slot and pending tests, the #444 slot state and bindings tests, and T141's device tests. `ScrollAccessibilityTest` must give the same result as main on the device it is run on (#451 is a known shared failure). Run `./gradlew --no-daemon :consumer:jvmTest` while building, and `./gradlew build` and `./gradlew check --configuration-cache` before the pull request.
+
+##### Phone check that accepts it
+
+On the Moto G6 with T150's procedure: signed `currentRelease`, speed-compiled, head and its base (main with T150, or T150's branch if not merged) built the same day with the same server build, ABBA order, every APK SHA-256 and the server revision recorded. Workloads: `single-row-1000` from `test/372/single-row-workload`, and `rows-1000` and `home-100` from `samples/scripts/run-update-matrix.sh`, plus one scripted scroll of `rows-1000` from top to bottom and back (the same `android input` swipes on both legs).
+
+Accept when all of these hold:
+
+- On `single-row-1000`, `AndroidOwner:draw` per update drops by at least 4 ms against the paired base, and the median main-thread time per update drops by at least 3 ms.
+- On the scroll run, frames over 33 ms are no worse than the base beyond the spread between its two A legs.
+- After the scroll run, total PSS from `dumpsys meminfo` is at most 4 MB above the base's after the same run.
+- On every workload each revision is reported handled once (`ScreenApplied(shown = true)` count equals the shown revisions), at most one frame waits, and the screens look the same, including a row's shadow or glyph overflow.
+- `rows-1000` and `home-100` medians and the first show of `rows-1000` are no worse beyond the run's A-leg spread.
+
+Reject on any of: `AndroidOwner:draw` on `single-row-1000` down by less than 2 ms; PSS more than 8 MB above the base after the scroll run (half of SC-018's 16 MB); a scroll run worse than the A-leg spread; a missing `shown = true` acknowledgement; a visual difference; a crash or ANR. Between the accept and reject limits the result goes to the owner with the numbers. This check says nothing about whether SC-017 passes; T145 keeps it.
+
+##### Owner decisions
+
+1. Option 1, a layer on each scroll child, over option 2's layer per text and component. Recommended: option 1, fewest layers, and a row's decoration change stays in that row.
+2. The memory limits: accept at most 4 MB of PSS over the base after a full scroll of `rows-1000`, reject above 8 MB. Recommended: these numbers, since SC-018 allows 16 MB for the whole ten-minute run and the layers should not take half of it.
+3. No ADR. Recommended: none. It is an internal drawing choice, no library or architecture choice, and it does not reopen T141's rejected option, which was about far children that are not placed.
+
+##### Assumed, not proven
+
+- That Compose releases a row's layer when the row leaves the band, or keeps few enough that memory stays inside the limit. Only the phone check's memory run shows it.
+- That the phone result of option 1 matches the E4 arm. On today's workloads the layers are the same; on documents with decorated rows it was not measured.
+- That a layer per row does not slow the first show of a full screen, about 122 layers recorded at once. The phone check compares it.
+
+#### A short child loop (T152, #343)
+
+Recorded on 2026-12-20 by the system-architect on `perf/343/row-layers-and-loop`, from T150's design commit `9325deb4`, for SC-017 under [#343](https://github.com/dev-tonholo/ssr-compose/issues/343). This is a design for the owner to approve before a worker starts. It changes no wire format, public API, threshold or product behaviour, and needs no ADR. It builds on T150's `PlacedLayout` and `update`, in the same file, so it starts after T150 merges. It does not depend on T151.
+
+Skills used: as T151.
+
+##### Why
+
+Cause E of the #372 diagnosis. Every `PlacedNodes` whose child list is a new list recomposes and runs `nodes.fastForEach { node -> key(node.id) { drawing.Draw(node = node) } }` over all its children. Each step opens a key group and skips `Draw`, since the node is the held object (invariant 10). On `single-row-1000` that is 2,001 steps to change one text, and it grows with the rows (8,001 at 4,000 rows) while the change stays at one row. This breaks rule 3 of [Reconciling and working by change](#reconciling-and-working-by-change-343), "every main-thread step that runs once per document touches only changed, left, asked and unsettled ids", for composition.
+
+Experiment E9 composed the children in chunks of 64 that skip as a whole and took the loop to 65 steps. The Moto G6 arm took the median from 21.4 to 13.1 ms (8.3 ms). The throwaway's chunks were keyed by position, so an insert or a removal in the middle shifts every later child into another chunk's group, and Compose cannot move a group to another parent: those rows would lose their remembered state. It is not a design.
+
+##### Options
+
+1. A state per child, and the loop only when the ids change (recommended). `PlacedNodes` keeps, next to T150's geometry, one `ChildSlot` per child holding a snapshot state of its node. When the ids are the same, `update` writes the new node into each slot whose node is not the same object, and the loop does not run: it lives in its own skippable composable whose inputs did not change. Each child's own scope reads its slot and recomposes alone. When an id is added, removed or moved, the loop runs as today, keyed by id. A one-row update composes one row per level and walks no groups for the others.
+2. Chunks anchored on node ids. Chunk groups keyed by the id of their first child, with membership kept as children come and go. A child that moves to another chunk still changes its parent group and loses its state, unless membership stays by id and composition order differs from document order, which then needs a separate order for measuring, `zIndex` for drawing and pointer input, and a check of accessibility order. Still about n/64 + 64 steps per update. More code, more risk, less gain than option 1.
+3. Chunks by position, as E9. Loses the state of rows after an insert or removal in the middle. Rejected on correctness.
+4. Compose only the children near the viewport, as a lazy layout does. Rejected by ADR 0041 (option 3): it disposes far app components and would make the library decide how apps keep state.
+5. Leave the loop and wait for `ScreenPatch` (T143, T144). A patch still gives the scroll a new child list, so the loop still runs; and those tasks are gated on SC-020.
+
+Option 1 is recommended. Children never leave their parent group, so state keeping is exactly today's, and the work per update is the changed rows only.
+
+##### The design
+
+`PlacedLayout` (T150) also holds the children's slots:
+
+- `slots`: a snapshot state of an immutable list of `ChildSlot`, one per child, in document order. `ChildSlot` is an internal class with the child's `id` and `node`, a snapshot state of `DocumentNode` with `referentialEqualityPolicy`.
+- T150 currently makes two numeric passes over the children in `update`: sizes first, then positions when sizes match (see [T150](#stable-layout-when-nothing-moves-t150-343)). T152 proposes that `update(nodes, width, height, window)` compare the new children with the held slots in the same walk that compares geometry, by reference first:
+  - Same count and the same id at every position: for each position whose node is not the same object as the slot's, write the slot's `node`. Write `slots` nothing.
+  - Otherwise: build a new slot list in document order, reusing the held slot of every id that stays (and writing its `node` when it changed), with a new slot for each new id, and write `slots`.
+- The children are drawn by a new internal composable `PlacedChildren(slots: List<ChildSlot>, drawing: NodeDrawing, childModifier: Modifier)`, called as the `Layout` content with `layout.slots` read there. It runs `slots.fastForEach { slot -> key(slot.id) { PlacedChild(slot, drawing, childModifier) } }`. It is skipped as a whole when the slot list, `drawing` and `childModifier` are the same objects, which is every update that changes no id.
+- `PlacedChild(slot, drawing, childModifier)` reads `slot.node` and calls `drawing.Draw(node, childModifier)`. Its scope is the only one that reads that slot, so a write recomposes this child only.
+
+The writes happen in composition, before `Layout` runs its content, like T150's geometry writes. Each written slot is read by a scope later in the same composition, so Compose recomposes it in the same pass: the runtime records an invalidation of a scope that lies after the composer's current position as an imminent one (`tryImminentInvalidation` in the composer of runtime 1.13.0), and a skipped group still recomposes the invalidated scopes inside it. Test 2 proves it: the changed row must show in the same frame, before the revision is reported handled. Writing in composition, not in a `SideEffect`, keeps a discarded composition from leaving its values behind, as in T150.
+
+The measurables stay in document order, because the slot list is in document order and is rebuilt when an id moves, so `measurePlacedNodes` still pairs measurable `i` with child `i`. T150's geometry rules do not change.
+
+What is left O(n) per update of a list: `update`'s walk. The proposed T152 walk would compare the children and their slots together, by reference first. It would replace T150's two numeric passes for held children. The estimate for the proposed walk on `single-row-1000` is about 2,000 reference checks, with no groups or composition. The plan does not state whether the numeric size and position checks remain for a child that is not the held object, so that detail is left open before T152 starts. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not.
+
+What runs per change:
+
+| Change | Loop steps in that `PlacedNodes` | Child scopes recomposed |
+|---|---|---|
+| One child's content changes, same id | 0 | that child |
+| Several children change, same ids | 0 | those children |
+| A child is added, removed or reordered | all children, keyed by id, as today | changed and new children |
+| `drawing` changes (fonts, bindings, scroll indexes) | all children | all children, as today |
+| Nothing changes | 0 (the `PlacedNodes` itself is not recomposed) | none |
+
+If T151 is not merged first, `childModifier` is left out and added by whichever merges second. Files: `PlacedNodes.kt` and new tests. All internal; no change to `DrawnDocument.kt` beyond T151, `core`, the producer or the wire.
+
+##### Invariants
+
+Numbers continue after T151's 36.
+
+37. An update that adds, removes and moves no child of a `PlacedNodes` calls `Draw` only for the children whose node changed: none for the others. Test: test 1.
+38. A changed child shows its new content in the frame that composes the revision, before that revision is reported handled. Test: test 2.
+39. A child keeps its remembered state across updates, inserts, removals and moves inside its parent, as today. Test: test 3 and the #444 slot state test.
+40. Each child is drawn by the current `drawing`; a new `drawing` reaches every child in the frame that composes it. Test: test 4 and the #444 bindings test.
+41. The children are composed, measured and placed in document order, at their document boxes, after any change of ids. Test: test 3 and T150's test 4.
+
+Invariants 1, 10, 16 to 21 and 28 to 36 and rules 3b, 3f, 13 and 14 do not change. Every child is still composed and measured (ADR 0041, FR-076), so every app component is still measured and reported.
+
+##### Tests first, for the worker
+
+JVM behaviour tests in `consumer/src/jvmTest`, given, when, then. `Draw` calls are counted from outside with a test `NodeDrawing` whose `Draw` is `@NonSkippableComposable` and counts each call, so a count is the number of times `PlacedNodes` asked for a child, whatever the code inside looks like.
+
+1. Given a `PlacedNodes` of 1,000 children with the counting drawing, when the list is replaced by one where child 1 is a new object with the same id and box, then `Draw` is called once in that frame, and child 1 shows its new text. When the next list changes nothing, `Draw` is called 0 times. Break: run the loop in `PlacedNodes`'s own scope, as today (1,000 calls).
+2. Given a shown 1,000-row screen, when a revision changes row 1's text, then in the frame in which `onHandled` is called with `shown = true` the text already reads the new value, and in no frame before. Break: write the slots in a `SideEffect` (the row recomposes a frame later and the acknowledgement claims a frame that did not show it).
+3. Given 1,000 rows, each with a component whose binding remembers a counter that its test increments, when a revision inserts a row in the middle, then one removes row 10, then one swaps rows 20 and 21, then each row is at its document box, in document order, and every row that stayed keeps its counter. Break: a new slot list that does not reuse slots by id and a loop keyed by position (state moves to the wrong row), or no write of `slots` (the new row is missing).
+4. Given a shown screen, when the app's bindings change and no node changes, then every component is drawn by the new binding in that frame. Break: hold `drawing` in the remembered layout instead of passing it to `PlacedChildren` (the loop is skipped and the old binding stays).
+5. Given a scroll whose row is a decorated box with two texts, when one of the texts changes, then `Draw` is called once in the scroll's `PlacedNodes` and once in the row's, and the text shows. Break: compare ids only and not the node object (the box row is not written and its text stays old).
+
+Existing tests keep passing unchanged: T150's tests 1 to 9, T151's tests, `FarComponentMeasuredTest`, `ShownStateTest`, the #444 slot state and bindings tests, `DrawnDocumentPlacementTest`, `ScrollUpdateRecompositionTest`, the slot and pending tests. Run `./gradlew --no-daemon :consumer:jvmTest` while building, and `./gradlew build` and `./gradlew check --configuration-cache` before the pull request.
+
+##### Phone check that accepts it
+
+As T151's procedure, the base being main with T150 (and T151 if merged first). Workloads: `single-row-1000`, `rows-1000`, `home-100`, and the scroll run.
+
+Accept when all of these hold:
+
+- On `single-row-1000`, `Compose:recompose` per update drops by at least 5 ms against the paired base, and the median main-thread time per update drops by at least 5 ms.
+- On every workload each revision is reported handled once, at most one frame waits, and the screens look the same, with the changed row's new text in the frame of its acknowledgement (trace: the text measure lies in the frame before `ScreenApplied(shown = true)` is sent).
+- `rows-1000`, `home-100` and the scroll run are no worse than the base beyond the A-leg spread.
+
+Reject on any of: `Compose:recompose` on `single-row-1000` down by less than 3 ms; any acknowledged revision whose new text appears in a later frame; an app component that loses its state; a missing acknowledgement; a visual difference; a crash or ANR.
+
+No sample workload adds or removes a row per update. That path runs today's loop plus the slot list rebuild, and its cost is checked by test 3's behaviour only. If the owner wants it timed, T145's matrix needs a workload that inserts one row per update.
+
+With T150, T151 and T152 together the throwaways reached a median of 13.1 ms and p95 of 14.6 ms, against SC-017's 8 and 16 ms. About 6.2 ms per update lies outside every trace slice and none of the three designs touches it. So these three are not expected to pass SC-017's median alone. T145 keeps SC-017, and the next step after them is to find the outside-slice time.
+
+##### Owner decisions
+
+1. Option 1, a state per child, over option 2's chunks anchored on ids. Recommended: option 1, no change to how state is kept, and a one-row update walks no other row.
+2. Keep `update`'s reference walk over the children instead of driving the slots from the reconciler's changed ids. Recommended: keep it; it is microseconds of reference checks and keeps `PlacedNodes` free of the reconciler's output. Revisit only if the phone trace shows it.
+3. Do not time the insert and remove path on the phone for this task. Recommended: agree, since today's loop runs there unchanged; add an insert workload to T145 only if the owner wants it.
+4. No ADR. Recommended: none. It is internal, no library or architecture choice, and it keeps every child in its parent's group, so the state rule (open question #183) does not change. Option 2 would have needed one.
+
+##### Assumed, not proven
+
+- That a slot written in composition recomposes its child in the same pass on Compose 1.13, Android and desktop. Known from the runtime's code; test 2 proves it on desktop and the phone check on Android.
+- That 2,000 reference checks in `update` cost well under 1 ms on the Moto G6.
+- That the phone result of option 1 is at least the E9 arm's, since it walks fewer groups (none, against 65).
+- That the extra memory is small: one slot and one state object per child, about 150 KB for 2,001 children, not measured.
+
 #### Drawing interface for the child lambda (#444)
 
 [#444](https://github.com/dev-tonholo/ssr-compose/issues/444) found that the composable lambda which draws each child is tracked by Compose's `ComposableLambda`. On every update, Compose searches the list of tracked callers once per row, and the list is emptied on each update, so one update costs a search that grows with the square of the row count. The owner chose option (d) of decision 4 on 2026-12-19. The approved fix replaces that lambda with an internal drawing interface in both render paths. Only `consumer` internals change: no public API, wire format, producer change or ADR.
