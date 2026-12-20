@@ -132,7 +132,7 @@ Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were writ
 
 ## Release performance evidence
 
-The [SC-020 release checkpoint](../measurements.md#sc-020-release-checkpoint-moto-g6) measured off-main decode and preparation on the Moto G6. The recorder-only median was 246.496 ms against the 50 ms limit. T145 remains open, and the conditions in [SC-020](../spec.md#success-criteria-mandatory) still govern when the producer sends only what changed.
+The [SC-020 release checkpoint](../measurements.md#sc-020-release-checkpoint-moto-g6) measured off-main decode and preparation on the Moto G6 and failed its timing limit. T145 remains open, and the conditions in [SC-020](../spec.md#success-criteria-mandatory) still govern when the producer sends only what changed.
 
 ## Seams in `core`
 
