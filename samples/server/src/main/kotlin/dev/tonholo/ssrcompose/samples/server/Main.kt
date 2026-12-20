@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.samples.server.bridge.v1.CATALOG_VERSION
 import dev.tonholo.ssrcompose.samples.server.screen.emptyCatalog
+import dev.tonholo.ssrcompose.samples.server.screen.showcaseCatalog
 import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
@@ -53,6 +54,7 @@ internal fun sampleProducer(
         probeScreens()
     }
     emptyCatalog(waitForTick = waitForTick)
+    showcaseCatalog(waitForTick = waitForTick)
 }
 
 internal suspend fun Producer.serveSampleConnection(connection: Connection, log: (String) -> Unit = ::println) =

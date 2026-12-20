@@ -28,6 +28,7 @@ dependencies {
     implementation(repositoryVersion.map { "dev.tonholo.ssrcompose:producer-text-layoutlib:$it" })
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
+    implementation(libs.kotlinx.collections.immutable)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.ktor.server.websockets)
     implementation(libs.ktor.server.netty)
@@ -76,9 +77,27 @@ application {
     applicationDefaultJvmArgs = listOf(nativeAccessFlag)
 }
 
+val showcaseRecording = layout.projectDirectory.dir("../showcase-recording")
+val recordingTestClass = "*RecordShowcaseDelivery"
+
 tasks.withType<Test>().configureEach {
     jvmArgs(nativeAccessFlag)
     systemProperty("ssrcompose.layoutlib.home", layout.buildDirectory.dir("layoutlib-home").get().asFile)
+    systemProperty("ssrcompose.showcase.recording", showcaseRecording.asFile)
+}
+
+tasks.test {
+    inputs.dir(showcaseRecording)
+    filter { excludeTestsMatching(recordingTestClass) }
+}
+
+tasks.register<Test>("recordShowcaseDelivery") {
+    description = "Plays the sample delivery against the sample producer and writes samples/showcase-recording again."
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching(recordingTestClass) }
+    outputs.upToDateWhen { false }
 }
 
 detekt {
