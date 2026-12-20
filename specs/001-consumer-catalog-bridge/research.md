@@ -4018,6 +4018,14 @@ Results of steps 3, 4 and 5, 2026-12-16. They ran on the Pixel Tablet emulator (
 
 T145's acceptance runs follow these.
 
+The release checkpoints ran on the Moto G6 on 2026-12-20 UTC, from
+`683103dd`, at one change per second. SC-017 failed on the 1,000-row
+screen, so #343 stays open. SC-019 showed unchanged-size ticks from one
+document over real Wi-Fi, and missed its draw latency limit, so #346 stays
+open. No tick that changed a size was scored. The figures and limits are in
+[the SC-017 and SC-019 measurements](measurements.md#sc-017-and-sc-019-release-checkpoints-moto-g6).
+T145 stays open. SC-018, SC-021 and the 16 ms rate are not covered.
+
 ##### Slices
 
 One slice, about 450 lines with tests, consumer only, no wire and no public API: `ScrollIndex` in the reconciler (`DocumentReconciler.kt`, `ReconcileResultAssembly.kt`, `AppliedDocument.kt`), `ScrollWindow.kt`, `DrawnDocument.kt` and `PlacedNodes.kt`, plus the kept accessibility device test. The ADR draft and the rule wording land with it. No split is needed. If the device run after it still misses the update line, the next step is a trace of what is left, not a second slice designed here (owner decision 4).
