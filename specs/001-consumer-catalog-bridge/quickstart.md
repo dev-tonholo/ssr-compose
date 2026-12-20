@@ -181,7 +181,7 @@ Expected: a report with 10,000 sessions held at once over 10 served catalog vers
 
 ## 9. The Kotlin toolchain
 
-In `samples/toolchain-server`, a copy of the sample server set up for the Kotlin toolchain. The Gradle samples use the root build as an included build; the Kotlin toolchain cannot, so it reads the published artifacts. Publish them to the local Maven repository first. How the toolchain finds them there is not checked until T030 runs.
+In `samples/toolchain-server`, a copy of the sample server set up for the Kotlin toolchain. The Gradle samples use the root build as an included build; the Kotlin toolchain cannot, so it reads the published artifacts. Maven local `0.1.0-SNAPSHOT` resolution with `repositories: [mavenLocal]` and `-Dmaven.repo.local=<disposable-m2>` is verified on the `samples/toolchain-probe/` probe ([research.md R2](research.md#r2-the-order-of-the-two-compiler-plugins-is-a-correctness-matter) and [R5](research.md#the-kotlin-toolchain-probe-t030)). The end-to-end `samples/toolchain-server/` sample (T101/T102), `ssrCatalogSync`, and automatic injection of `-Xcompiler-plugin-order` by a toolchain plugin are not verified yet; today the probe sets `-Xcompiler-plugin-order` in `module.yaml`.
 
 ```sh
 ./gradlew publishToMavenLocal
@@ -189,7 +189,7 @@ kotlin do ssrCatalogSync
 kotlin build
 ```
 
-Expected: the same saved catalogs and the same bridges as the Gradle sample. Until this runs, the Kotlin toolchain path is not verified.
+Expected: the same saved catalogs and the same bridges as the Gradle sample. Until T101 and T102 run, the end-to-end Kotlin toolchain sample path is not verified.
 
 ## 10. Build performance
 
