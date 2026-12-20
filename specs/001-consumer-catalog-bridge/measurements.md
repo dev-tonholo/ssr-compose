@@ -327,3 +327,49 @@ The local archive at
 `.crew/archives/spec-0001-2026-12-20/sc020-release-checkpoint/`
 contains the build and run commands, APK and patch checksums, report,
 per-revision TSVs, traces, GC splits, and analysis scripts.
+
+### Checkpoint commands
+
+Use an isolated checkout at `683103dd`. This run added three local
+patches: a loopback TLS listener for the sample server, timing inside the
+consumer's decode and reconcile blocks, and a release overlay with
+`Sc020Activity` and trust limited to the temporary loopback CA. Use the
+archived patches and handoff to recreate that fixture. The plain APK has
+the same release launcher and TLS setup with the timing patch removed.
+
+Build from the scratch checkout root. Align and sign both unsigned APKs
+with the Android SDK's `zipalign` and `apksigner` using the same ephemeral
+QA signing key. Verify the signature and APK SHA-256 before installation.
+
+```sh
+./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
+./gradlew --no-daemon -p samples/server installDist
+./gradlew --no-daemon -p samples/app -PssrComposeSampleServer=wss://127.0.0.1:8792 assembleCurrentRelease
+```
+
+Start the patched sample server with `SSRCOMPOSE_SAMPLE_HOST=127.0.0.1`,
+`SSRCOMPOSE_SAMPLE_PORT=8792`, and the local TLS keystore, password-file,
+and alias parameters. Use `adb -s 0048569855 reverse tcp:8792 tcp:8792`.
+For each APK, install with `adb install -r` on that serial and run
+`adb -s 0048569855 shell cmd package compile -m speed -f dev.tonholo.ssrcompose.samples.app`.
+Check the installed APK hash and speed-compiled, non-debuggable state.
+
+The archived `logs/sc020-runner.py` drove the following runs from the QA
+workspace. It launches `Sc020Activity` on `rows-1000` with the given flags,
+waits for `SC020_DONE`, and pulls the TSV and metadata. The `--atrace` mode
+also starts and stops `atrace` with buffer 12288, the sample package, and
+the `view dalvik sched freq` categories.
+
+```sh
+python3 .crew/372-sc020/logs/sc020-runner.py --label armA-plain --plain-apk --gfxinfo --warmup 5 --measure 60
+python3 .crew/372-sc020/logs/sc020-runner.py --label armB-recorder --record true --trace false --warmup 5 --measure 60 --gfxinfo
+python3 .crew/372-sc020/logs/sc020-runner.py --label armC-leg1 --record true --trace true --atrace --warmup 5 --measure 60
+python3 .crew/372-sc020/logs/sc020-runner.py --label armC-leg2 --record true --trace true --atrace --warmup 5 --measure 60
+python3 .crew/372-sc020/logs/sc020-runner.py --label armC-leg3 --record true --trace true --atrace --warmup 5 --measure 60
+python3 .crew/372-sc020/logs/sc020-runner.py --label armB-recorder-r2 --record true --trace false --warmup 5 --measure 60 --gfxinfo
+```
+
+Run the archived `logs/analyze-perfetto-windows.py` on the three trace and
+TSV pairs to generate the scheduling and GC windows. Use the archived
+`scripts/analyze-sc020.py` with the TSV and, for traced legs, the GC windows
+and verified clock offset. The report lists the tool versions and exits.

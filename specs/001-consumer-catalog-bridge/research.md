@@ -4124,7 +4124,7 @@ The Moto G5 is an extra low-end target only. Its results would add to the G6 res
 
 ##### SC-020 release checkpoint (T145, open)
 
-The Moto G6 ran the locally signed `currentRelease` build from `683103dd` with scratch-only timing on December 20, 2026 UTC. Decode and preparation took a median of 246.496 ms across 117 updates with tracing off. All 296 steady-state samples exceeded 50 ms, and all ran off the main thread. The trace and GC-free splits show the same failure. See [the release measurements and evidence](measurements.md#sc-020-release-checkpoint-moto-g6). T145 stays open for the remaining criteria, including SC-017 and SC-019 before the ScreenPatch decision.
+The Moto G6 ran the locally signed `currentRelease` build from `683103dd` with scratch-only timing on December 20, 2026 UTC. SC-020 failed its timing limit, and the measured work stayed off the main thread. Decode dominated the cost. See [the release measurements and evidence](measurements.md#sc-020-release-checkpoint-moto-g6). T145 stays open for the remaining criteria, including SC-017 and SC-019 before the ScreenPatch decision.
 
 ### Probes
 
