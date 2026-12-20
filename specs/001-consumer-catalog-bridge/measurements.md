@@ -1192,3 +1192,28 @@ strictly increasing from `1`, while `reconcile` retries legitimately share
 one `frameSeq`). The fixture README's Requirements section lists the
 measured tool versions (`adb`, `android`, `trace_processor_shell`,
 `python3`, host cores) and full setup and single-leg commands.
+
+## T150 release checkpoint, Moto G6
+
+Paired check of [T150](research.md#stable-layout-when-nothing-moves-t150-343) on the Moto G6 (Android 9, night mode on, USB power), result GO. Base is main `3c9e1204`, head is `3a21616d` (PR #464 on top of it), both built as signed, speed-compiled `currentRelease` apps, non-minified in both arms, against one server build. Traces are 60 s windows after a 10 s warmup.
+
+Builds. Base APK SHA-256 `5fc66d869045bda6befbddd37f662ca337dcc97011ecacd567a51caf98614a8a`, head APK SHA-256 `d3b2c95347bf06ed74b3c5d2f4e4a4a6586d59027805f1c89829a52464bf43eb`, both signed with a temporary key. Server revision `cb132eee5043be1d3b2cb3ba8146307429ad805e`, which is main plus the #462 screen (now merged), one build for both arms. The T149 harness patches 01 to 03 (recorder, app overlay, session hooks) and 05 (server loopback TLS) were applied unchanged to both arms; they are the bundle from #463. Twelve scored legs ran in ABBA blocks: two legs per arm for each of `single-row-1000`, `rows-1000` and `home-100`. An update runs from the start of one revision's decode to the next; main-thread time is the Running time of the main thread in that span, and `measureAndLayout` is the self time of its slices.
+
+| Workload | Figure | Base | Head | Head minus base |
+|---|---|---|---|---|
+| `single-row-1000` | `measureAndLayout` per update, mean (ms) | 19.2 | 0.28 | -18.9 |
+| `single-row-1000` | main thread per update, median (ms) | 45.0 | 27.4 | -17.4 (Welch -34.4 to -0.5, bootstrap -18.2 to -16.6) |
+| `rows-1000` | main thread per update, median (ms) | 110.9 | 99.9 | not worse; inside the 14.1 ms spread of the two base legs |
+| `home-100` | main thread per update, median (ms) | 39.0 | 38.3 | equal; inside the 0.7 ms spread of the two base legs |
+
+- Every revision was acknowledged with `shown = true` on all 13 legs (received, shown and acknowledged are equal), at most one frame waited, the longest gap between two updates was 1.18 s, and there was no crash, no ANR and no recorder drop. The screenshots of the base and the head are the same on all three screens, except for the changing values.
+- On the head, the largest single `measureAndLayout` update on `single-row-1000` is 0.55 ms by self time (1.44 ms counting everything nested in the slice), against the 5 ms reject line.
+- What is left in a head `single-row-1000` update is mostly recompose (11.3 ms), draw (6.4 ms) and time outside any slice (5.7 ms).
+
+Limits:
+
+- Each arm has two legs per workload, so the Welch intervals are wide; the effect on `single-row-1000` is larger than the spread, the other two workloads are not decided by the intervals alone.
+- `rows-1000` has a gain of about 11 to 16 ms on the median that the 14.1 ms leg spread cannot separate; the 95th percentile and the layout time are lower on the head in both head legs.
+- `home-100` ran at about 5.5 updates per second, not the 10 its name suggests. The cause was not found. Both arms got the same range.
+- The sample server ran on another machine behind a tunnel, unlike the earlier single-row run, the same for both arms; one `home-100` trace clock was lost and that leg was repeated.
+- SC-017 is still not met: the median of 27 ms per update is far above its 8 ms target. T145 keeps SC-017.
