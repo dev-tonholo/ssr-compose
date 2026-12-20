@@ -557,6 +557,215 @@ All these paths are in the ignored `.crew/` folder. Large binaries are not commi
 - Pixel light and visual follow-up: `.crew/qa-444-device/light-follow-up/REPORT.md`
 - Pixel functional report: `.crew/qa-444-functional/REPORT.md`, with the XML files named above
 
+## T149 confirmed form off the main thread, Moto G6 (#459)
+
+This section records the paired device check and the garbage collection check of [T149](research.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread). research.md links here and repeats no figure. The runs compare T149 with its own base on three workloads. They do not qualify SC-017 to SC-021, which stay open under T145, and no figure here is set against a limit of the spec.
+
+A figure read from the in-app recorder is measured. A statement marked inferred is a reading that no capture proves. The runs' QA reports, raw legs and traces are not in the repository; every figure below comes from those reports.
+
+### Revisions and set-up
+
+| Item | Value |
+|---|---|
+| Base | `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b`, the main commit `docs(spec): make benchmark evidence replayable` |
+| Head | `e673d76b947abfc84ccc43e35444a7af965c7d87`, `docs(spec): add T149 and link the confirmed field to it`: the T149 commits as they were before the rebase on the viewport and retry changes (#453, #454). That commit is not on main. Its production code is the same as in `perf(consumer): prepare the confirmed form off the main thread` on this branch |
+| Server | `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b` plus the loopback TLS patch, one build for both arms |
+| Not measured | The rebased code, which has not run on a device |
+| Device | Moto G6, Android 9 (API 28), 60 Hz, night mode on, USB power, battery 24.0 to 25.5 C |
+| Build type | `currentRelease`, signed, not debuggable, speed-compiled on the device after every install. The sample trusts a temporary loopback certificate authority only, and cleartext is off |
+| Transport | WSS to the loopback address of the host through `adb reverse`. One server build served both arms: base source plus a loopback TLS patch |
+| Added code | Local patches only: a recorder, a release overlay activity and one hook set per arm. No product behavior, wire format, public API or threshold changed |
+
+| APK of the paired run | SHA-256 |
+|---|---|
+| Base | `dfaf0932c4d6478ed1ad8c6f52702d349d824a2d3857d301ebbcb77dff911486` |
+| Head | `7d98e82dc999517c254c5a47ff9e59ab9079bf2651a3b68159950fc53bede8b0` |
+| Server files (112) | `7ebcb02504ce91e00fa00ab86f0d3622fc590783416757e4ff47fe37d2117576` |
+
+The two APKs carry the same signing certificate, and the installed file hashes matched. The garbage collection run used new builds of the same two revisions with the same patches, and their hashes matched between the host and the phone.
+
+### Plan
+
+The paired run was ABBA per workload with the same fixtures and rates on both arms, a 10 second warmup and a 60 second window per leg. Leg labels are `<workload>-<arm>-<number>`: `base-1` and `base-4` are the scored base legs, `head-2` and `head-3` the scored head legs. A `control` leg has the recorder off and the trace on. A `plain` leg has both off, and exists for `rows-1000` only.
+
+| Workload | Rate | Scored legs | Control legs | Plain legs |
+|---|---|---|---|---|
+| `rows-1000` | one ticker change per second | 2 base, 2 head | 1 base, 1 head | 1 base, 1 head |
+| `nodes-1000` | one per second | 2 base, 2 head | 1 base, 1 head | none |
+| `home-100` | one per 100 ms | 2 base, 2 head | 1 base, 1 head | none |
+
+The garbage collection run was fixed before its first scored run: 20 runs of `nodes-1000` at one change per second, in the order ABBA BAAB ABBA BAAB ABBA (A is base, B is head), 10 second warmup, 60 second window, recorder on, no trace. A run is invalid only if the app stopped, the connection went more than 3 seconds without a new update, the recorder dropped events, or fewer than 55 updates were shown. No run was invalid, and none was dropped.
+
+Decision rule on GC time, fixed before the first scored run. The difference of a block is the mean of its two head runs minus the mean of its two base runs, which gives five differences. The 95 percent interval is their mean plus or minus t(4) times their spread over the square root of five. Worse: the whole interval is above 0. Not worse: the interval includes 0 and its upper end is below 2 percent of the base mean. Unsettled: anything else. Welch's test on the 20 runs is the cross-check.
+
+### Figures
+
+Elapsed time is the clock time between two points, including waits and garbage collection pauses. Running time is only the time a thread was scheduled on a CPU. The two are never compared. An update is one change of the ticker, from the arrival of its frame to its display. The terms below are used as defined here:
+
+| Figure | What it measures | Kind |
+|---|---|---|
+| Confirm | From the resume of the confirm, after its reports left, to the write of the shown state, on the main thread | Elapsed |
+| Preparation | The build of the confirmed form. On base it runs inside the confirm on the main thread. On head it runs in the reconciler on the decoding thread, and a revision's figure is the sum of all its builds | Elapsed |
+| Decode, reconcile and build | The decode of the frame, every reconcile attempt for the revision and the build, summed. On base the build is the one in the confirm, so the sum covers two threads. It leaves out transport and the wait for the previous revision | Elapsed |
+| Frame total | The platform's total for one frame, from its vsync stamp to the end of its render, which includes time waiting behind an earlier frame. A vsync is the display's refresh tick, every 16.7 ms at 60 Hz, at which the next frame is scheduled | Elapsed |
+| Updates shown per second | The revisions the screen showed inside the 60 second window, divided by its length. The report does not state the formula, so this is read from its name | Count |
+| GC time | The app's garbage collections in the window, from the platform counters, whatever caused them | Elapsed |
+| Heap peak | The largest of the samples taken every 500 ms in the window | Memory |
+| p50 and p95 | The median and the 95th percentile over the revisions of one leg. A cell is the mean of the two scored legs of an arm | Statistic |
+
+Population. Confirm and preparation use the revisions that lie fully inside the window of the two scored legs of an arm: 59 or 60 per leg on `rows-1000` and `nodes-1000`, and 554 to 566 on `home-100`. Left out are warmup and the 0 to 2 revisions per leg that were cut at the start or finished after the end. Control and plain legs have no recorder events. The recorder counted pending frames, reports, confirms and shown acknowledgements, and the four counts are equal within each scored leg. It did not count pending documents.
+
+### Confirm and preparation
+
+Scored legs, p50 and p95 in ms.
+
+| Figure | `rows-1000` base | `rows-1000` head | `nodes-1000` base | `nodes-1000` head | `home-100` base | `home-100` head |
+|---|---|---|---|---|---|---|
+| Confirm, main thread | 16.8 / 24.7 | 0.05 / 0.27 | 36.2 / 42.5 | 0.07 / 0.16 | 0.58 / 1.14 | 0.09 / 0.24 |
+| Preparation on the main thread, p50 | 16.7 | 0 | 36.1 | 0 | 0.46 | 0 |
+| Preparation off the main thread | 0 | 11.0 / 17.9 | 0 | 25.0 / 38.7 | 0 | 0.20 / 0.31 |
+
+On head the confirm is under 0.1 ms at p50 on `rows-1000` and `nodes-1000`, where it is 16.8 and 36.2 ms on base. The preparation moved to the decoding thread and costs 11.0 and 25.0 ms there at p50.
+
+Updates shown per second and peak heap, scored legs. Population: the two scored legs of each arm, in the window, as for the table above; a cell is the mean of the two legs.
+
+| Figure | `rows-1000` base | `rows-1000` head | `nodes-1000` base | `nodes-1000` head | `home-100` base | `home-100` head |
+|---|---|---|---|---|---|---|
+| Updates shown per second | 0.99 | 0.98 | 0.98 | 0.98 | 9.33 | 9.42 |
+| Heap peak (MB) | 50.2 | 48.7 | 89.0 | 89.6 | 9.5 | 9.7 |
+
+### Frames over 33 ms
+
+Population: every frame the platform reported inside the window of the `rows-1000` legs, counts per leg. A frame reported after the window closed is not counted.
+
+| Leg kind | Base | Head |
+|---|---|---|
+| Scored (`base-1`, `base-4` and `head-2`, `head-3`) | 87, 91 | 119, 120 |
+| Control | 88 | 112 |
+| Plain | 92 | 105 |
+
+The count rose on head in every pair. On `nodes-1000` it is 136 on base and 137 on head, and on `home-100` it is 0.5 and 0 (mean of the two scored legs).
+
+Measured, on the scored and control `rows-1000` legs:
+
+- Every update has four frames on both arms, plain legs included: 240 frames for 60 updates on each leg, and 236 for 59 on the plain base leg. So no frame was split in two. The third frame is over 33 ms on every update on both arms. Only the fourth frame changes its count.
+- The fourth frame runs little: its `doFrame`, the main thread's callback that does one frame's work, takes 3.5 to 3.8 ms.
+- For the updates where no garbage collection overlaps the third frame, the confirm on `base-1` takes about 12 ms and ends as the third frame starts its `doFrame`. On `head-2` and `head-3` it takes about 0.05 ms and ends before the vsync of the third frame. These are the legs whose trace clock was verified.
+- No decode, reconcile or build span on head overlaps a recorded frame, so the build does not run during a frame.
+- Garbage collection pauses did not change: 720 per traced leg, 0.7 ms at most, none blocking, on both arms.
+
+Inferred, not shown by any capture:
+
+- The total of the fourth frame is mostly a wait of 26 to 33 ms inside the third frame's `doFrame`. The recorder has no delay column, so this is the total minus the time spent in the frame, not a measurement.
+- The shorter confirm lets the third frame start sooner. That gives the fourth frame an earlier vsync stamp, so it crosses 33 ms more often. Android 9 emits no application trace sections for a non-debuggable app, so the trace does not record when the fourth frame was requested.
+- The extra counted frames are the same work seen from an earlier stamp, not more work. The elapsed time from the start of the decode to the end of the fourth frame is level on the two arms, which is consistent with this: its p50 is 383.2 and 394.1 ms on `base-1` and `base-4`, and 387.5 and 389.1 ms on `head-2` and `head-3`.
+
+### GC and heap
+
+Population: all 20 runs of `nodes-1000` at one change per second, 59 revisions shown in each. Interval and decision rule are in the plan.
+
+| Figure | Base mean | Head mean | Head minus base | 95 percent interval | In percent of base |
+|---|---|---|---|---|---|
+| GC time (ms) | 24778.6 | 24694.8 | -83.8 | -436.9 to +269.3 | -0.34 (-1.76 to +1.09) |
+| Peak heap (MB) | 90.94 | 90.28 | -0.66 | -2.86 to +1.53 | -0.73 (-3.14 to +1.68) |
+| Median per update of decode, reconcile and build (ms) | 606.2 | 605.9 | -0.3 | -41.9 to +41.4 | -0.05 (-6.92 to +6.82) |
+
+The decision is not worse: the interval of GC time includes 0, and its upper end is below the 2 percent limit of 495.6 ms. Welch's test on the 20 runs agrees, from -381.7 to +214.1 ms with p = 0.55. GC count was 45.2 on base and 45.0 on head, and no collection blocked. The block differences were -477, +81.5, +108, +162.5 and -294 ms. The median of decode, reconcile and build sits near 575 or near 655 ms in both arms, and the cause was not investigated.
+
+The paired run, with two scored legs per arm, had shown GC time higher on head on all three workloads: +375 ms on `nodes-1000`, +435 ms on `rows-1000` and +42 ms on `home-100`. Only `nodes-1000` was repeated, and its 20 runs put that +375 ms above the upper end of the interval. GC time on `rows-1000` and `home-100` stays unsettled. The 20 runs say nothing about frames or other rates.
+
+### Commands
+
+The effects are those the QA reports state. The build logs are not in the repository, so the effects of the build commands were not checked against them. Replace `<serial>` with the test device's serial and `<package>` with the package id of the arm; each arm has its own id so the two never replace each other.
+
+| Command | Effect |
+|---|---|
+| `git clone --no-checkout`, `git checkout <commit>` and `git apply <patches>` in a scratch clone per arm | A clean tree with the arm's revision and local patches. The head clone starts at the base commit and applies `00-t149-source.patch` of the [replay bundle](#replay-bundle), whose tree is `9f2f4ff821f48c4729a039b1d4de25a0f9f1d1e3`, the tree of `e673d76b`. The garbage collection run also set the app id suffix in `samples/app/build.gradle.kts` with `sed` |
+| `./gradlew -p samples/app assembleCurrentRelease -PssrComposeSampleServer=wss://127.0.0.1:8792 --no-daemon` | The unsigned release APK of the arm, pointing at the loopback address |
+| `./gradlew -p <server clone> :producer-text-layoutlib:publish --no-daemon` | The handoff of the paired run says the publish went only to the local `sample` repository. Whether the sample server's text engine came from that publish or from the included repository build was not checked |
+| `./gradlew -p samples/server installDist --no-daemon` | The sample server distribution that both arms used |
+| `sha256sum` or `shasum -a 256`, then `zipalign` and `apksigner` with a temporary key | Recorded each hash, signed each APK and verified the signature |
+| `adb -s <serial> reverse tcp:8792 tcp:8792` | Made the loopback server reachable from the phone |
+| `adb -s <serial> install -r <apk>` then `adb -s <serial> shell cmd package compile -m speed -f <package>` | Installed the arm and speed-compiled it |
+| `adb -s <serial> shell atrace --async_start -b 12288 -a <package> view dalvik sched freq` | Started the system trace of a scored or control leg |
+| `adb -s <serial> shell am start -W -S -n <package>/dev.tonholo.ssrcompose.samples.app.T149Activity --es screen rows-1000 --es label rows-1000-base-1 --ei warmupSeconds 10 --ei measureSeconds 60 --ez record true` | Ran one leg and wrote its `.meta`, `.events`, `.frames` and `.ticks` files in the app's external files folder. A control leg uses `--ez record false`, and the garbage collection runs use `--es screen nodes-1000` with no trace |
+| `adb -s <serial> shell atrace --async_stop -o <remote file>`, then `adb -s <serial> pull` | Stopped the trace and copied it and the leg's files to the host |
+| `adb -s <serial> logcat -d -s AndroidRuntime:E ActivityManager:E T149Run:I` | Looked for crash and ANR lines. None was found |
+| `python3 <tools>/analyze.py <logs folder> --trace-processor <path>` | Read the legs and wrote a per-leg analysis. Every leg came out `OK`; the report marks the run `INCOMPLETE` for the reasons below |
+| `python3 <tools>/gc_stats.py score <logs folder>` | Scored the 20 runs and ran Welch's test. Its self-test on made-up data reproduced the known figures before the scored runs |
+
+Before each leg, `accessibility_enabled` was read and had to be 0, and night mode, battery and `top` were recorded. Do not run `android layout`, which turns accessibility on for a moment, and do not capture the screen during a scored leg.
+
+### Inputs that are not in the repository
+
+<a id="replay-bundle"></a>Download the [T149 source-only replay bundle](fixtures/ssr-compose-t149-replay-683103dd.zip) (SHA-256 `9d7b48e848135845e790ecc18a61b961cfa44888a80e78ef9b864276396f46e3`, 85,932 bytes). It holds the source patch of the measured head against the base commit, the five local patches, the analyzer, the scorer, the server, key, signing and leg scripts, the files of the declined-update run (patch 06 and its tools), and a README with the steps. It holds no key, certificate, trace, raw log, APK or device serial. Its steps were followed in a fresh clone with new throwaway keys, which built both release APKs and the server, and the keys were deleted. They were not run on a device again, and `leg.py` is not the script of the paired run (its README says how it differs).
+
+A rerun still needs:
+
+- The trace processor at version 55.3, and a phone.
+- A temporary certificate authority, a server key and a signing key, made by the bundle's key script and deleted after the runs. New keys give different APK hashes.
+- The raw legs, traces and per-leg analysis files of the measured runs, which are in an ignored folder of the host and not in the repository.
+
+### Declined updates
+
+The scored windows above had no declined updates, so a second paired run measured them. On a screen where every update is declined, head builds the confirmed form off the main thread for a frame the consumer then throws away, and base builds nothing.
+
+| Item | Value |
+|---|---|
+| Base | main `3c9e1204d88198b2bfa4852379fa56f7571329a5`, no T149, with patches 01, 02 and 03 |
+| Head | The production code of this branch, tip `6c630239132081cbddac7f868a593e4038afef46` when the run was built. The docs commits were rewritten after that, so the tip hash changed; the production code is the commit `perf(consumer): prepare the confirmed form off the main thread` (`d6d1f652`) and is identical, with patches 01, 02 and 04 |
+| Server | `3c9e1204d88198b2bfa4852379fa56f7571329a5` with patches 05 and 06, one build for both arms |
+| Workload | `nodes-decline-3000`: 1,000 nodes (100 components) and one update every 3 s. The first ticker takes counts of 2 to 9 digits and back, so its text changes size on every update. The consumer declines each pending frame because its measured size differs from the one in the document, and the producer sends a correction. A host test (`DeclinedUpdateContractTest`) checks that each update is declined once and followed by one correction |
+| Device | Moto G6, Android 9, night mode on, accessibility off, USB power, `currentRelease` apps with separate application ids, speed-compiled. The server ran on another machine and its port was forwarded to the host of the phone, then to the phone with `adb reverse`; the same path served both arms |
+| Plan, fixed before the run | 16 runs in 4 blocks of 4 (ABBA BAAB ABBA BAAB), a 15 s warmup and a 180 s window (60 updates) each, recorder on, no trace. A run is invalid when the app did not finish or crashed, the connection was lost for more than 6 s, the recorder dropped events, fewer than 50 updates were declined or shown, more than 1 pending document was alive, or it was not the planned arm and screen. An invalid run is repeated once. There is no pass limit; each figure is compared with an interval |
+| Runs | All 16 slots hold a valid run. `d04-base` was invalid (a port forward stopped for a tool time limit and the connection dropped for 8.2 s) and its repeat `d04r-base` was valid. A smoke run before it declined and showed 60 updates on each arm. A first attempt at one update per second was not scored: each update then took about 1.5 s, so updates overlapped and there was about 24 s of garbage collection per 60 s |
+
+Each value is the mean of 8 valid runs, one value per 180 s window. Corrected time is the time from the start of the decode of the declined frame to the moment its correction was shown, so it is end to end and not main thread time. A decline is paired only with a shown correction: exactly revision n + 1, when it was shown (a missing n + 1 is unmatched), timed at its publish if it was not pending, or at the end of its confirm if it arrived pending. The first scoring paired the next revision once it had a publish time, which could include a pending or unshown frame; the analyzer was fixed, then fixed again to use exactly revision n + 1, and the 16 runs were scored again from the raw legs each time. Every decline had a shown correction at revision n + 1, and every correction arrived not pending, so the rescorings changed no figure. An off-main build dropped is a build of the confirmed form that ran and was never published. The frame counts were counted from the frame log, which reports about 240 frames per window.
+
+| Figure | Base | Head |
+|---|---|---|
+| Declined updates | 59.9 | 60 |
+| Declines paired with a shown correction | 479 of 479 (8 runs) | 480 of 480 (8 runs) |
+| Corrected time, median per update (ms) | 1548.6 | 1584.3 |
+| Corrected time, 95th percentile per update (ms) | 1783.3 | 1848.8 |
+| Frames over 33 ms (of about 240) | 156.4 | 161.1 |
+| Garbage collection time (ms, of 180,000) | 52,368 | 53,967 |
+| Garbage collections | 94.0 | 98.4 |
+| Java heap peak (MB) | 87.7 | 87.8 |
+| Off-main builds dropped | 0 | 60 in every run |
+| Time in those builds (ms) | 0 | 1,791 |
+| Pending documents alive at once, recorder drops | 1, 0 | 1, 0 |
+
+Head minus base, with 95 percent intervals. The paired interval is on the 4 block differences (3 degrees of freedom); Welch's is over the 8 runs of each arm.
+
+| Figure | Paired | Welch |
+|---|---|---|
+| Corrected time, median (ms) | +35.7 (-21.3 to +92.7) | +35.7 (-4.1 to +75.5) |
+| Corrected time, 95th percentile (ms) | +65.6 (+0.007 to +131.1) | +65.6 (-22.7 to +153.9) |
+| Frames over 33 ms | +4.8 (-1.6 to +11.1) | +4.8 (-1.7 to +11.2) |
+| Garbage collection time (ms) | +1,599 (-1,839 to +5,038) | +1,599 (-1,402 to +4,600) |
+| Garbage collections | +4.4 (-1.7 to +10.4) | +4.4 (-1.5 to +10.3) |
+| Java heap peak (MB) | +0.13 (-2.0 to +2.3) | +0.13 (-1.6 to +1.9) |
+| Time in dropped builds (ms) | +1,791 (+1,612 to +1,970) | +1,791 (+1,681 to +1,901) |
+
+Head is not clearly worse on a declined update, and it probably costs a little. Every interval includes 0 except the time in dropped builds, which is the cost by design (about 30 ms of background work per update for a form that is never used), and the paired interval of the 95th percentile, which starts at +0.007 ms while Welch's interval for the same figure includes 0. All the timing estimates lean the same way, a correction about 36 ms (2 percent) later at the median and about 66 ms (4 percent) later at the tail, so the cost is likely small and real, and the intervals leave room for it to be 0. Garbage collection used about 29 percent of the window on both arms, which the declined workload and this phone make heavy. The run has no pass limit to compare against, so it reports the cost and does not name a verdict.
+
+Not measured here: confirmed updates (the gain this cost is traded for), another phone, and a server on the same machine as the phone's host. Main thread time per update was not recorded, so the corrected time includes waiting for the decoding thread. Even at one update every 3 s, a correction took about 1.5 s; the run does not explain why, and base shows it too. The replay steps are in the [bundle](#replay-bundle), in its section "Declined-update run". The legs are run with the installed application ids and the longer warmup and window, `<serial>` being the test device's serial:
+
+```sh
+ANDROID_SERIAL=<serial> T149_PACKAGE_BASE=dev.tonholo.ssrcompose.samples.app.t149base T149_PACKAGE_HEAD=dev.tonholo.ssrcompose.samples.app.t149head \
+  T149_WARMUP_SECONDS=15 T149_MEASURE_SECONDS=180 python3 <S>/tools/leg.py --screen nodes-decline-3000 d01-base d02-head d03-head d04-base d05-head d06-base d07-base d08-head d09-base d10-head d11-head d12-base d13-head d14-base d15-base d16-head
+```
+
+### Not measured and limits
+
+- The cost of a declined or superseded update inside the scored windows above. Every scored leg recorded 0 declined, superseded, retried and discarded revisions; the next section measures declined updates in a run of its own. Outside the windows, at startup, each leg declined 2 to 4 revisions, and head's builds for them took 0.13 to 37.3 ms each depending on the screen. Those are not scored.
+- What the paired run recorded and this section leaves out: frames over 16.7 ms, frame p50 and p95, main thread running time per update, end heap and GC count. GC time and heap are given for the 20 runs instead.
+- The number of pending documents. Pending frames were counted, and at most 1 frame was waiting at any time.
+- Visual parity was checked on `rows-1000` and `home-100` and matched apart from the ticker value and the clock. `nodes-1000` was not captured.
+- The paired run is `INCOMPLETE` by its own rules. Three scored legs have an unverified trace clock: `rows-1000-base-4` (sync marks 2.078 ms apart, limit 2 ms), `nodes-1000-head-2` (the first head leg, no sync mark) and `home-100-base-1` (2.319 ms apart). Trace figures use only the other legs. Host load at the start of a leg went from 3 to 194 and was higher in both base blocks than in most of the head block. The Google app used 68 percent of the CPU when the `home-100` base control started, and `system_server` 68 percent when the `rows-1000` head control started.
+- One device, one Android version and three workloads at fixed rates. The one second tickers are not the 16 ms upper rate of the spec and not SC-017's single row case.
+
 ## SC-020 release checkpoint, Moto G6
 
 On December 20, 2026 UTC, the Moto G6 (Android 9, API 28, 60 Hz) ran
