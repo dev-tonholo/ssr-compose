@@ -8,10 +8,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.producer.CatalogScope
@@ -27,6 +29,10 @@ private const val SECTION_COUNT = 99
 private const val ROWS_PER_SECTION = 25
 private const val NO_TICKS_LABEL = 0L
 private const val SECOND_WORD_OFFSET = 3
+private const val CHANGING_ROW = 1
+private const val CHANGING_VALUE_DIGITS = 4
+private const val CHANGING_VALUE_MODULO = 10_000L
+private const val CHANGING_VALUE_PAD = '0'
 private val SlowTick = 1.seconds
 private val FastTick = 100.milliseconds
 private val Words = listOf("alpha", "beta", "gamma", "delta", "omega", "sigma", "kappa", "theta")
@@ -43,11 +49,12 @@ internal enum class ProbeShape(val prefix: String) {
     Rows(prefix = "rows"),
     Nodes(prefix = "nodes"),
     RowsPanel(prefix = "rows-panel"),
+    SingleRow(prefix = "single-row"),
 }
 
 /**
  * One measurement screen. [period] is the time between ticks, or null for a screen that never changes.
- * The first ticker is the one that changes.
+ * The first ticker is the one that changes, except on [ProbeShape.SingleRow], which has no ticker above its rows.
  */
 internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
     val name: String get() = "${shape.prefix}-${period?.inWholeMilliseconds ?: NO_TICKS_LABEL}"
@@ -66,6 +73,7 @@ internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
             ProbeShape.Rows -> RowsScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
             ProbeShape.Nodes -> NodesScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
             ProbeShape.RowsPanel -> RowsPanelScreen()
+            ProbeShape.SingleRow -> SingleRowScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
         }
     }
 }
@@ -79,6 +87,8 @@ internal val ProbeScreens = listOf(
     ProbeScreen(shape = ProbeShape.Nodes, period = SlowTick),
     ProbeScreen(shape = ProbeShape.Nodes, period = FastTick),
     ProbeScreen(shape = ProbeShape.RowsPanel, period = null),
+    ProbeScreen(shape = ProbeShape.SingleRow, period = SlowTick),
+    ProbeScreen(shape = ProbeShape.SingleRow, period = FastTick),
 )
 
 internal fun CatalogScope.probeScreens() {
@@ -88,13 +98,21 @@ internal fun CatalogScope.probeScreens() {
 internal fun serverClockMillis(): Long = System.currentTimeMillis()
 
 @Composable
-private fun ChangingCount(period: Duration?, waitForTick: suspend (Duration) -> Unit, tickValue: () -> Long): Long {
+private fun rememberChangingCount(
+    period: Duration?,
+    waitForTick: suspend (Duration) -> Unit,
+    tickValue: () -> Long,
+): LongState {
     val count = remember { mutableLongStateOf(value = 0L) }
     if (period != null) {
         TickerEffect(waitForTick = waitForTick, period = period, onTick = { count.longValue = tickValue() })
     }
-    return count.longValue
+    return count
 }
+
+@Composable
+private fun ChangingCount(period: Duration?, waitForTick: suspend (Duration) -> Unit, tickValue: () -> Long): Long =
+    rememberChangingCount(period = period, waitForTick = waitForTick, tickValue = tickValue).longValue
 
 @Composable
 private fun RowsScreen(period: Duration?, waitForTick: suspend (Duration) -> Unit, tickValue: () -> Long) {
@@ -106,14 +124,50 @@ private fun RowsScreen(period: Duration?, waitForTick: suspend (Duration) -> Uni
     ) {
         Ticker(count = count)
         for (index in 1..ROW_COUNT) {
-            Row(horizontalArrangement = Arrangement.spacedBy(space = CellSpacing)) {
-                BasicText(
-                    text = "Row $index ${Words[index % Words.size]}",
-                    style = TextStyle(fontFamily = font, fontSize = RowTextSize),
-                )
-                Ticker(count = index.toLong())
-            }
+            CounterRow(index = index, font = font)
         }
+    }
+}
+
+/**
+ * The 1,000 rows of [RowsScreen], with no ticker above them. Only the text of row [CHANGING_ROW] changes: it ends
+ * in a value with a fixed number of digits, so its size stays the same.
+ */
+@Composable
+private fun SingleRowScreen(
+    period: Duration?,
+    waitForTick: suspend (Duration) -> Unit,
+    tickValue: () -> Long,
+    modifier: Modifier = Modifier,
+) {
+    val count = rememberChangingCount(period = period, waitForTick = waitForTick, tickValue = tickValue)
+    val font = LocalConsumer.current.fonts.default
+    Column(
+        modifier = modifier.verticalScroll(state = rememberScrollState()).padding(all = ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(space = RowSpacing),
+    ) {
+        ChangingRow(readCount = { count.longValue }, font = font)
+        for (index in CHANGING_ROW + 1..ROW_COUNT) {
+            CounterRow(index = index, font = font)
+        }
+    }
+}
+
+@Composable
+private fun ChangingRow(readCount: () -> Long, font: FontFamily, modifier: Modifier = Modifier) {
+    val changingValue = (readCount() % CHANGING_VALUE_MODULO).toString()
+        .padStart(length = CHANGING_VALUE_DIGITS, padChar = CHANGING_VALUE_PAD)
+    CounterRow(index = CHANGING_ROW, font = font, modifier = modifier, suffix = " $changingValue")
+}
+
+@Composable
+private fun CounterRow(index: Int, font: FontFamily, modifier: Modifier = Modifier, suffix: String = "") {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(space = CellSpacing)) {
+        BasicText(
+            text = "Row $index ${Words[index % Words.size]}$suffix",
+            style = TextStyle(fontFamily = font, fontSize = RowTextSize),
+        )
+        Ticker(count = index.toLong())
     }
 }
 
