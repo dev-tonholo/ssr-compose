@@ -100,7 +100,7 @@ internal class SessionDocuments(
         } ?: return
         val shown = SessionState.Showing(
             revision = revision,
-            applied = confirmedPending.applied.asConfirmed(),
+            applied = confirmedPending.confirmed,
             changes = pendingChanges ?: confirmedPending.changes,
         )
         stateLed.components.forget(leftIds = shown.changes.leftComponentIds)

@@ -49,11 +49,13 @@ class PendingScreenWalkTest {
             held = first.applied,
             received = first.document.copy(root = first.document.root.copy(children = children)),
             density = UNIT_DENSITY,
+            pending = true,
         )
         val pending = PendingDocument(
             revision = NEXT_REVISION,
             applied = reconciled.applied,
             changes = reconciled.changes,
+            confirmed = checkNotNull(reconciled.confirmed),
         )
         val readsBeforeCompose = children.reads
 
@@ -89,11 +91,13 @@ class PendingScreenWalkTest {
                 held = null,
                 received = documentOf().let { doc -> doc.copy(root = doc.root.copy(children = children)) },
                 density = UNIT_DENSITY,
+                pending = true,
             )
             val pending = PendingDocument(
                 revision = NEXT_REVISION,
                 applied = reconciled.applied,
                 changes = reconciled.changes,
+                confirmed = checkNotNull(reconciled.confirmed),
             )
             val mismatches = mutableListOf<Pair<Long, String>>()
             val readsBeforeCompose = children.reads

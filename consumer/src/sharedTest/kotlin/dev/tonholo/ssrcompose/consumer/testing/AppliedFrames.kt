@@ -19,6 +19,16 @@ internal fun shownFrame(
 }
 
 internal fun pendingFrame(revision: Long, document: ScreenDocument): PendingDocument {
-    (val applied, val changes) = DocumentReconciler.reconcile(held = null, received = document, density = UNIT_DENSITY)
-    return PendingDocument(revision = revision, applied = applied, changes = changes)
+    (val applied, val changes, val confirmed) = DocumentReconciler.reconcile(
+        held = null,
+        received = document,
+        density = UNIT_DENSITY,
+        pending = true,
+    )
+    return PendingDocument(
+        revision = revision,
+        applied = applied,
+        changes = changes,
+        confirmed = checkNotNull(confirmed),
+    )
 }

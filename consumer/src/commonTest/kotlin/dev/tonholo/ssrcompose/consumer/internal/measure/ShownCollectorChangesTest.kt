@@ -92,7 +92,12 @@ class ShownCollectorChangesTest {
 
         // Act
         documents.holdAside(
-            PendingDocument(revision = pending.revision, applied = pending.applied, changes = pending.changes),
+            PendingDocument(
+                revision = pending.revision,
+                applied = pending.applied,
+                changes = pending.changes,
+                confirmed = pending.applied,
+            ),
         )
 
         // Assert
@@ -118,7 +123,12 @@ class ShownCollectorChangesTest {
         val withoutCard = documentOf(badge)
         val pending = shownFrame(revision = NEXT_REVISION, document = withoutCard, held = first.applied)
         documents.holdAside(
-            PendingDocument(revision = pending.revision, applied = pending.applied, changes = pending.changes),
+            PendingDocument(
+                revision = pending.revision,
+                applied = pending.applied,
+                changes = pending.changes,
+                confirmed = pending.applied,
+            ),
         )
 
         // Act
