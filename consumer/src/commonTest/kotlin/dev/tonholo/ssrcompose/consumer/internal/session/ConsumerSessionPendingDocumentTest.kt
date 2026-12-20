@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -132,6 +133,53 @@ class ConsumerSessionPendingDocumentTest {
         // Assert
         assertNull(actual = harness.session.pendingDocument.value)
     }
+
+    @Test
+    fun `given a problem and a pending document without an answer, when asked, then the problem offers no retry`() =
+        runTest {
+            // Arrange
+            val harness = acceptedHarness()
+            harness.deliverUnavailable()
+
+            // Act
+            harness.deliverScreen(revision = PENDING_REVISION, pending = true)
+
+            // Assert
+            assertEquals(expected = false, actual = harness.session.offersRetry)
+        }
+
+    @Test
+    fun `given a problem and a pending document the screen declined, when asked, then the problem offers a retry`() =
+        runTest {
+            // Arrange
+            val harness = acceptedHarness()
+            harness.deliverUnavailable()
+            harness.deliverScreen(revision = PENDING_REVISION, pending = true)
+
+            // Act
+            harness.handle(revision = PENDING_REVISION, shown = false)
+
+            // Assert
+            assertEquals(expected = true, actual = harness.session.offersRetry)
+        }
+
+    @Test
+    fun `given a pending document without an answer, when a later problem arrives, then it offers a retry`() =
+        runTest {
+            // Arrange
+            val harness = acceptedHarness()
+            harness.deliverUnavailable()
+            harness.deliverScreen(revision = PENDING_REVISION, pending = true)
+
+            // Act
+            harness.connection.deliver(
+                message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
+            )
+            runCurrent()
+
+            // Assert
+            assertEquals(expected = true, actual = harness.session.offersRetry)
+        }
 
     @Test
     fun `given a pending document, when a mismatch is reported for it, then the screen is a mismatch`() = runTest {

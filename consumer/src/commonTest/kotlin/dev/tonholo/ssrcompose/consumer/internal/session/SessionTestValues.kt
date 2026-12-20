@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
@@ -34,6 +35,7 @@ internal val DEVICE = DeviceContext(
     ),
     layoutDirection = LayoutDirection.Ltr,
 )
+internal val SPACE = Viewport(width = 400f, height = 800f)
 internal val ACCEPTED = ProducerMessage.Answered(
     answer = Answer.Accepted(contractVersion = CONTRACT_VERSION_OF_JSON_CODEC),
 )

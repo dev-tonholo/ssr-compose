@@ -4,7 +4,7 @@ import androidx.annotation.MainThread
 import androidx.compose.runtime.snapshotFlow
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
-import dev.tonholo.ssrcompose.consumer.internal.device.windowViewport
+import dev.tonholo.ssrcompose.consumer.internal.device.ScreenSpace
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
 import dev.tonholo.ssrcompose.consumer.internal.document.ReconcileResult
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
@@ -32,6 +32,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
@@ -49,8 +50,9 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
 /**
  * One app's conversation with the producer about one screen.
  *
- * [run] waits for a window size, opens a connection with [openConnection], introduces the app, opens [screen] and
- * publishes what the producer sends in [state]. It runs until its coroutine is cancelled, which closes the connection.
+ * [run] waits for a window size and a usable [screenSpace], opens a connection with [openConnection], introduces
+ * the app, opens [screen] and publishes what the producer sends in [state]. It runs until its coroutine is cancelled,
+ * which closes the connection.
  * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
@@ -63,6 +65,7 @@ internal class ConsumerSession(
     private val catalogVersion: CatalogVersion,
     private val app: AppIdentity,
     private val deviceValues: DeviceValues,
+    private val screenSpace: ScreenSpace,
     private val openConnection: suspend () -> Connection,
     private val codec: MessageCodec,
     private val decodingContext: CoroutineContext,
@@ -76,13 +79,20 @@ internal class ConsumerSession(
     /** The latest pending screen, or null once a screen that is not pending, a problem or a new request replaces it. */
     val pendingDocument: StateFlow<PendingDocument?> get() = documents.pending
 
-    private val retries = Channel<Unit>(capacity = Channel.CONFLATED)
+    /** Each request carries the answer count of the problem it was made for. */
+    private val retries = Channel<Long>(capacity = Channel.CONFLATED)
     private val unreadableReports = Channel<Long>(capacity = Channel.CONFLATED)
 
-    /** Asks for the screen again, or introduces the app again when the last conversation ended. */
+    /** Tells whether a retry from the problem on screen is welcome, which the screen's retry button asks first. */
+    val offersRetry: Boolean get() = documents.offersRetry
+
+    /**
+     * Asks for the screen again, or introduces the app again when the last conversation ended.
+     * Callers check [offersRetry] first.
+     */
     @MainThread
     fun retry() {
-        retries.trySend(element = Unit)
+        retries.trySend(element = documents.answers)
     }
 
     /**
@@ -128,8 +138,13 @@ internal class ConsumerSession(
     suspend fun run(): Nothing = withContext(context = mainContext) { converseUntilCancelled() }
 
     private suspend fun converseUntilCancelled(): Nothing {
+        var reconnecting = false
         while (true) {
+            if (reconnecting) screenSpace.expectLoadingMeasure()
+            reconnecting = true
             documents.replace(next = SessionState.Connecting)
+            screenSpace.awaitLoadingMeasure()
+            snapshotFlow { screenSpace.current }.filterNotNull().first()
             val device = deviceValues.devicesWithWindow().first()
             val ending = SessionState.Problem(problem = converse(device = device))
             documents.replace(next = ending)
@@ -247,7 +262,8 @@ internal class ConsumerSession(
         }
 
         private suspend fun openScreen() {
-            val openScreen = ConsumerMessage.OpenScreen(screen = screen, viewport = sentDevice.windowViewport())
+            val viewport = checkNotNull(screenSpace.current)
+            val openScreen = ConsumerMessage.OpenScreen(screen = screen, viewport = viewport)
             connection.send(frame = codec.encode(message = openScreen))
         }
 
@@ -263,10 +279,15 @@ internal class ConsumerSession(
         }
 
         private suspend fun answerRetries() {
+            var lastRetriedAnswers: Long? = null
             while (true) {
-                retries.receive()
+                val answers = retries.receive()
+                if (answers == lastRetriedAnswers || answers != documents.answers) continue
+                lastRetriedAnswers = answers
+                screenSpace.expectLoadingMeasure()
                 documents.replace(next = SessionState.Connecting)
-                openScreen()
+                screenSpace.awaitLoadingMeasureOrAnswer(documents = documents)
+                if (documents.isAwaitingAnswer) openScreen()
             }
         }
 
@@ -312,6 +333,20 @@ private suspend inline fun connectionEndedOnFailure(block: () -> ScreenProblem):
         currentCoroutineContext().ensureActive()
         ScreenProblem.ConnectionEnded
     }
+
+private suspend fun ScreenSpace.awaitLoadingMeasure() {
+    snapshotFlow { loadingMeasured }.first { measured -> measured }
+}
+
+/** Returns once the loading layout is measured, or once the producer has answered, which makes a retry moot. */
+private suspend fun ScreenSpace.awaitLoadingMeasureOrAnswer(documents: SessionDocuments) {
+    combine(documents.state, documents.pending, snapshotFlow { loadingMeasured }) { state, pending, measured ->
+        measured || state !is SessionState.Connecting || pending != null
+    }.first { settled -> settled }
+}
+
+private val SessionDocuments.isAwaitingAnswer: Boolean
+    get() = state.value is SessionState.Connecting && pending.value == null
 
 private fun DeviceValues.devicesWithWindow() = snapshotFlow { current }
     .filter { device -> device.screenWidthPx >= MIN_WINDOW_PX && device.screenHeightPx >= MIN_WINDOW_PX }

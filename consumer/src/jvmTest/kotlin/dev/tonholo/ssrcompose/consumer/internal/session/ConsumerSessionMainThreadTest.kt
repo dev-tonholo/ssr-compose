@@ -52,6 +52,7 @@ class ConsumerSessionMainThreadTest {
                 catalogVersion = CATALOG_VERSION,
                 app = APP,
                 deviceValues = FakeDeviceValues(initial = DEVICE),
+                screenSpace = FakeScreenSpace(initial = SPACE),
                 openConnection = {
                     threads += Thread.currentThread()
                     connection

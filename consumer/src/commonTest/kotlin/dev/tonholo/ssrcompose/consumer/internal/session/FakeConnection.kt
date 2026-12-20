@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 
 internal class FakeConnection(
@@ -22,7 +23,13 @@ internal class FakeConnection(
     var sendFailure: Throwable? = null
     var beforeSend: suspend () -> Unit = {}
 
-    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
+    /** The frames delivered, and the frames the session took. It takes the next one after it handled the one before. */
+    var delivered = 0
+        private set
+    var taken = 0
+        private set
+
+    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow().onEach { taken++ }
 
     override suspend fun send(frame: ByteArray) {
         check(!failOnSend) { "The connection failed" }
@@ -39,10 +46,11 @@ internal class FakeConnection(
     }
 
     fun deliver(message: ProducerMessage) {
-        inbox.trySend(element = codec.encode(message = message))
+        deliverFrame(frame = codec.encode(message = message))
     }
 
     fun deliverFrame(frame: ByteArray) {
+        delivered++
         inbox.trySend(element = frame)
     }
 
