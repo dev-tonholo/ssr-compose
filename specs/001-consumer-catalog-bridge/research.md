@@ -3895,6 +3895,77 @@ Touches: the two-trees rules 1 to 4 as merged (same answers, same tests), FR-076
 
 Tests: invariants 12 to 15 for a pending document. `ComponentOwnersTest`, `PendingOwnershipTest`, `PendingCompositionTest` and `MeasuringDocumentTest` pass with only their construction changed. Given 1,000 composed components and one asked, then one input is built. Two pending revisions in a row: shown A matches; the first pending collector sees A's live size change and sends it; the second pending document still says A's old size, measured; its collector sends A again (invariant 13). A changed, unasked pending node whose shown size no longer matches it is sent in the first flush. The collector tests drain the fixture's changed queues before collecting, so each candidate list is what makes its test pass. The reconciler: a component in an inactive variant has no `drawOrder` and switching `selected` moves it in. Break: start each pending collector with an empty set of its own and the two-revision test fails; decide every composed id up front and the count test fails; drop the `drawOrder` check and invariant 14's test fails; drop the sort and invariant 15's test fails.
 
+##### T149 (#459): the confirmed form is prepared off the main thread
+
+Recorded on 2026-12-19 by the system-architect against main at 683103dd, for [#459](https://github.com/dev-tonholo/ssr-compose/issues/459) under #343. The owner approved this design before it was written down. It moves existing work to another thread and changes no behaviour: no threshold, wire format, public API, layout or product change, and no ADR. A material change to it goes back to the owner before code.
+
+###### Why T149
+
+The release checkpoint of [#372](https://github.com/dev-tonholo/ssr-compose/issues/372#issuecomment-7878422031) still fails SC-017. Its trace triage ([#343](https://github.com/dev-tonholo/ssr-compose/issues/343#issuecomment-7878555117)) found that `SessionDocuments.confirm` builds the confirmed form on the main thread: `AppliedDocument.asConfirmed` runs `withEveryComponentMeasured` over the whole tree, then walks the result again to rebuild `nodesById` and `componentsById`. The main-thread spans captured before the lifecycle recorder filled were 11.32 to 16.52 ms on `rows-1000` and 22.67 to 41.85 ms on `nodes-1000`. That breaks invariant 12, and rule 1 already lists the confirmed form among what the reconciler's result carries; T135's text named a `confirmed` value, while the code builds it on demand in `confirm`. T149 brings the code back to rule 1 and invariant 12. It does not optimize the build itself, and the extra frame work the trace shows needs its own diagnosis (#343).
+
+The release checkpoint of [#372](https://github.com/dev-tonholo/ssr-compose/issues/372#issuecomment-7878422031) still fails SC-017. Its trace triage ([#343](https://github.com/dev-tonholo/ssr-compose/issues/343#issuecomment-7878555117)) found that `SessionDocuments.confirm` builds the confirmed form on the main thread: `AppliedDocument.asConfirmed` runs `withEveryComponentMeasured` over the whole tree, then walks the result again to rebuild `nodesById` and `componentsById`. The main-thread spans captured before the lifecycle recorder filled were 11.32 to 16.52 ms on `rows-1000` and 22.67 to 41.85 ms on `nodes-1000`. That breaks invariant 12, and rule 1 already lists the confirmed form among what the reconciler's result carries; T135's text named a `confirmed` value, while the code builds it on demand in `confirm`. T149 brings the code back to rule 1 and invariant 12. It does not optimize the build itself. The extra frame work the trace showed was diagnosed after the device run, in [the frames section of measurements.md](measurements.md#frames-over-33-ms).
+
+###### Design
+
+1. Who builds it. The reconciler builds the confirmed form from the immutable `AppliedDocument` it just assembled, inside the same `withContext(decodingContext)` call of `ConsumerSession.Conversation.decode`, and its result carries it (rule 1). It uses the existing helper `ScreenDocument.withEveryComponentMeasured()` in `core` and the index rebuild `asConfirmed` runs today, so the code stays the same and only the thread and the time change. The session passes only whether the `Screen` is pending and reads no node content.
+2. When. Only for a `Screen` with `pending = true` and a non-empty `askedIds`. A pending document with nothing asked uses its `applied` object as its confirmed form, with nothing allocated. A `Screen` with `pending = false` gets none, since it is shown at once and never confirmed (rule 3f).
+3. Where it lives. `PendingDocument` takes it from the result and keeps it as a value next to `applied`. `AppliedDocument` gets no field for it, so neither a shown document nor the held document that the next reconcile reads refers to a second form, and the confirmed form refers back to nothing.
+4. Publication. `SessionDocuments.confirm` keeps its conditions and their order: the revision is pending and unanswered, `reports.awaitSent(since = pendingQueueMark)` is true, and the same check passes again after the wait. Only then does it write `SessionState.Showing` with the confirmed form of the `PendingDocument` that passed the check. The changes it publishes, `stateLed.components.forget`, the report clearing and the acknowledgement of rule 13 stay as they are.
+5. Retry and cancellation. When `documents.held` changed during the call, the `decode` loop reconciles again and builds the confirmed form again with it. A discarded or cancelled call publishes neither.
+
+###### Ownership
+
+`core` keeps the one definition of the confirmed form. `consumer/internal/document` builds it as a plain function of immutable values and knows nothing of sessions or threads. `consumer/internal/session` decides that one is needed, asks for it in the decoding context, holds it in `PendingDocument` and publishes it on the main thread. The session state stays main-thread-only ([ADR 0040](../../docs/adr/0040-the-consumer-session-is-main-thread-only.md)) and is written only by `holdAside`, `replace` and `confirm`; T149 adds no coroutine, dispatcher, lock, flow, snapshot state or effect. `consumer/internal/measure` and `consumer/internal/screen` still decide rule 3f from the pending `applied` and never see the confirmed form. The producer owns layout ([ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md)); the confirmed form changes `measured` only.
+
+###### Invariants of T149
+
+Numbers continue those of T141.
+
+22. Parity. After a confirm, the shown document is the pending one with `measured = true` on every component and `askedIds` empty. Every node, child list and slot content off the paths from an asked component to the root is the same object as in the pending document. Ids, positions, sizes, slot names and `space`, child and slot order, `slotParents`, `drawOrder`, `scrollIndexes` and `measurable` are the pending document's, and `nodesById` and `componentsById` hold the confirmed nodes under the same keys in the same order. The published changes are those today's code publishes.
+23. Nothing extra. A pending document with nothing asked publishes its own `applied` object, and a document that is not pending gets no confirmed form.
+24. No walk on the main thread. Promoting a pending document reads none of its child lists on the main thread (invariant 12).
+25. One lifecycle. A confirmed form is published only after the pending document's reports left and while its revision is still pending and unanswered (rules 3b, 3f and 13). A pending document that is declined, replaced by a mismatch or another problem, superseded by a newer `Screen`, dropped by a retry or reconnect, or whose session or confirm is cancelled, publishes nothing, and its confirmed form goes with its `PendingDocument`.
+26. Bounded memory. At most one confirmed form is alive per session, the held pending document's (rule 13 with `FRAMES_IN_FLIGHT = 1`), reachable only through that `PendingDocument`. Nothing caches or queues confirmed forms. The type holds this; the device run checks the heap.
+27. Reuse continues. The next `Screen` reconciles against the shown confirmed form as today: unchanged subtrees stay the held objects (invariant 10) and unchanged scrolls keep their `ScrollIndex`.
+
+###### Cost, as assumptions
+
+None of this is measured yet; the device checks below measure it.
+
+- Main thread: the confirm loses both walks and keeps its state writes and `forget(leftIds)`, which grow with what changed. Recomposition after the show does not change, because the nodes on asked paths are new objects, as today.
+- Off the main thread: every pending document with an asked component pays the build, including one that is then declined, mismatched or superseded and that pays nothing today. An accepted frame moves the cost and a declined frame adds it. The cost is assumed close to today's main-thread span for the same document. Whether it competes with the main thread for CPU on the Moto G6 is not proven. It counts towards the 50 ms of SC-020.
+- Memory: the confirmed form (two index maps of the document's size, plus new nodes and lists on the asked paths) now lives from decode until it is promoted or dropped, where today it lives from the confirm on. The garbage of one build is the same as today's confirm. The assumption is the same heap peak within noise under the same workload, and more allocation in total when frames are declined. No ceiling is claimed beyond SC-018's.
+- If paired data shows that the preparation breaks SC-020, or that heap or garbage collection gets worse, stop and escalate. Do not change a threshold, skip the build for some documents or add a cache.
+
+###### Tests first for T149
+
+Behaviour tests in `consumer/src/commonTest`, through `ConsumerSession`, `SessionDocuments` and the reconciler's result, never through a private function name ([the testing rules](../../.ai/rules/testing.md)). Run `./gradlew :consumer:jvmTest` and `./gradlew :contract-tests:jvmTest` while building.
+
+1. Red on main: no walk at promotion (invariant 24). A first `Screen` that is pending, with an asked component and an unchanged `Box` whose children are a list that counts its reads, as `FakeCountingChildren` in `ShownCollectorChangesTest` does. Decode and hold it aside, then record the reads. Report its measurement and call `confirmPending` before the frame is handled, as `PendingScreen` does. Then the revision is shown and the read count did not grow. Today it grows.
+2. Red on main: prepared before promotion. For a pending `Screen`, the confirmed form is present once the frame is held aside, and the shown `applied` after the confirm is that same object.
+3. Green before and after: shape and identity (invariants 22 and 23). A pending document with an asked component in a slot, under a scroll and next to a switcher: the shown document equals the pending one with every component measured, with `assertSame` on unchanged subtrees, child lists and slot contents, and the same ids, slot names, slot spaces, order, `drawOrder` and `scrollIndexes`. A pending document with nothing asked shows its own `applied` object, and a `Screen` that is not pending shows its reconciled object.
+4. Green before and after: report, then promote, and decline (invariant 25). The tests in `ConsumerSessionConfirmedShowTest` pass with only their construction changed. New ones: a pending revision superseded by a newer pending `Screen` before its confirm publishes nothing, and the newer one's form is shown when it confirms. A retry during the report wait publishes nothing. A session cancelled while it decodes a pending frame changes no state.
+5. Green before and after: reuse (invariant 27). After a confirm, a `Screen` that changes one leaf keeps every other subtree as the shown confirmed object.
+
+The two confirmed-form tests in `DocumentReconcilerTest` change only how they get the form. Break checks: build the form in `confirm` again and test 1 fails. Publish the pending `applied` and test 3 fails on `measured`. Build a form when nothing is asked and test 3 fails on sameness. Publish before `awaitSent` and the report-first test fails. Keep a superseded document's form and the supersede test fails. Before the pull request, run `./gradlew build` and `./gradlew check --configuration-cache`.
+
+###### Device validation checklist, Moto G6 (Android 9, 60 Hz)
+
+This is QA's checklist, and it is also the list the system-architect checks the delivery against.
+
+1. Same build and procedure as the #372 checkpoint: signed `currentRelease`, speed-compiled. T149's head is paired with its base on main, built on the same day with the same server build and run in ABBA order, with every APK SHA-256 recorded.
+2. Same fixture and rate on both sides: `rows-1000` and `nodes-1000` with one row change per second (the SC-017 workload), plus `home-100`, the home screen at 100 ms ticks, as a no-regression row.
+3. Coverage. Each leg's recorders cover its whole scored window with no dropped event. Each leg has more than zero pending documents, `ComponentMeasured` reports, confirmed shows and `ScreenApplied(shown = true)`, because a leg with no confirm says nothing about T149.
+4. Confirm window. The main-thread span of each confirmed revision, from the resume of the confirm to the state write, on both sides of the same run. On the head it should not grow from `rows-1000` to `nodes-1000`.
+5. Preparation cost. The off-main span of each build, the decode, reconcile and build total against SC-020's 50 ms, and the number of declined or superseded pending revisions with what their builds cost.
+6. Memory. `heapPeakMb`, `heapEndMb`, `gcCount` and `gcMillis` for the same workload on both sides, reported as the difference. SC-018's 16 MB limit is a gate only where SC-018's own workload ran.
+7. Visible progress. Shown updates per second, `changeP50` and `changeP95`, frames over 16.7 ms and 33 ms, and SC-017's main thread median and p95 per update, reported against the unchanged 8, 16 and 33 ms limits.
+8. Pending work. At most one frame waiting (rule 13), never more than one pending document, and no crash or ANR.
+9. Visual parity. The head draws the confirmed shows the same as the base, with no slot or geometry difference.
+10. Tooling. If the confirm or the build has no trace section, QA adds one with a throwaway patch applied to both sides and records the patch's SHA-256, as the tracer patch in [measurements.md](measurements.md) was recorded.
+
+When data is incomplete, the run is `INCOMPLETE` with the reason, not a pass. Check for: a recorder that filled or dropped events, a missing or unpaired control leg, zero confirms or reports, updates left out for garbage collection or cut at a trace edge, background load on the phone, and APK or server builds that differ from those recorded. A shorter confirm window is a result of this slice only. SC-017 to SC-021 stay open until their own thresholds pass in their own runs.
+
 ##### Device check after T136
 
 Run the Moto G6 harness in [samples/scripts/run-update-matrix.sh](../../samples/scripts/run-update-matrix.sh) after T136 and record the pass lines below.
