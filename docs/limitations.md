@@ -157,11 +157,18 @@ A device that never sends `ScreenApplied` gets no further updates of that screen
 
 ### Viewport
 
-On `main`, `ConsumerSession` sends the full window size in `OpenScreen` rather than the actual layout constraints given to `SsrScreen`, and does not send `ViewportChanged` when `SsrScreen`'s space changes ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)). See [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
+On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifier`, with the window's side for a side that is not bounded, and each side capped at 100,000 dp. The consumer does not send `ViewportChanged` when that space changes later ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)):
+
+- A screen opened while the keyboard is up, or inside a container that is still growing, keeps the smaller layout after the keyboard closes or the container grows, until the screen is asked for again.
+- A screen with no space (0 dp on a side), such as one in a collapsed pane, does not connect until it gets space. Only the real layout pass counts. A target that a lookahead pass plans does not open a screen.
+- A retry of the same screen opens with the room of its own loading layout, or with the last usable space when that room is 0, even if the pane has collapsed since. A different screen, catalog version or app at the same place starts again and waits for space of its own. It never opens with the space of the one before.
+- While `SsrScreen` shows nothing, it reports at least the window's size as its intrinsic size, and the parent's constraints still cap it. A parent that sizes it by `IntrinsicSize.Min` or `IntrinsicSize.Max` therefore gives it room to load, and the screen opens with that room. A parent that gives it no room still gives none, and the screen waits. Once the screen shows a document or a problem, its intrinsic size is that of what it shows.
+
+See [ScreenSpaceModifier.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/device/ScreenSpaceModifier.kt) and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
 
 ### Reconnects and connection ownership
 
-When `SsrScreen` shows `ScreenProblem.Unavailable` or `ScreenProblem.Mismatch`, invoking `retry` asks for the screen again over the same connection.
+When `SsrScreen` shows `ScreenProblem.Unavailable` or `ScreenProblem.Mismatch`, invoking `retry` asks for the screen again over the same connection. The retry does nothing while a newer screen that waits to be measured is behind the error, because that screen takes the error's place once it is measured. A retry works again if that screen is declined, a later problem replaces it, or the connection ends.
 
 When the conversation has ended (`ScreenProblem.ConnectionEnded`, `ScreenProblem.Refused`, or `ScreenProblem.AnswerUnreadable`), `SsrScreen` does not reconnect automatically; invoking `retry` opens a fresh connection and re-introduces the app.
 
