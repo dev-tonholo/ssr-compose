@@ -81,7 +81,7 @@ An action ID is a short text the producer assigns. It is unique inside a session
 
 ## Rules
 
-Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). As of 2026-12-16 the code follows rules 3b, 3f, 13 and 14: the consumer handles one `Screen` at a time, confirms and shows matching pending documents after their reports leave, and sends `ScreenApplied(revision, shown)`, while the producer keeps one `Screen` in flight, renders only when it may send, and settles confirmed revisions without a second `Screen`. The confirm rule was checked on a physical device on 2026-12-16 ([research.md](../research.md)).
+Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). As of 2026-12-16 the code follows rules 3b, 3f, 13 and 14: the consumer handles one `Screen` at a time, confirms and shows matching pending documents after their reports leave, and sends `ScreenApplied(revision, shown)`, while the producer keeps one `Screen` in flight, renders only when it may send, and settles confirmed revisions without a second `Screen`. The confirm rule was checked on a physical device on 2026-12-16 ([research.md](../research.md)), and again in a [release checkpoint over Wi-Fi](../measurements.md#sc-017-and-sc-019-release-checkpoints-moto-g6), which did not meet every SC-019 limit.
 
 1. `Introduce` is the first message, and only the first frame may carry it. Anything else before acceptance gets `Refused`, kind "introduction not valid".
 2. No `Screen` is sent before `Accepted`.

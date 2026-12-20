@@ -274,7 +274,261 @@ python3 -I compare_servers.py
 
 Device test classes: the Pixel command above.
 
-## Raw QA files
+## SC-017 and SC-019 release checkpoints, Moto G6
+
+On 2026-12-20 UTC, QA ran both checkpoints on the Moto G6 (Android 9,
+API 28, 60 Hz) from main `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b`.
+The APKs were `currentRelease` builds with local timing code, signed with
+a temporary key, verified as non-debuggable and speed-compiled. All numbers
+in this section come from one server change per second, except the
+`rows-100` fixture.
+
+| Criterion | Scope of this run | Result |
+|---|---|---|
+| SC-017 | `rows-1000`, 1 s, loopback WSS | Fail |
+| SC-019, one document | `home-1000`, 1 s, real Wi-Fi WSS, unchanged size | Pass, for unchanged-size ticks only |
+| SC-019, draw latency under 100 ms median | Same legs | Fail |
+
+This does not cover the 16 ms upper rate, SC-018 or SC-021, and T145 stays
+open.
+
+### SC-017 per-update main thread time
+
+The screen has 2,003 nodes and a JSON frame of about 354 to 356 KB. Each
+tick changes 3 nodes and 1 app component. Each leg had 5 seconds of warmup
+and 60 seconds of measurement. Revisions up to 3, the initial document and
+revisions outside the measure window are left out. Percentiles are nearest
+rank.
+
+Two figures describe one update, and neither is picked here as the meaning
+of "the app's main thread" in SC-017:
+
+- Full-window CPU is the main thread's `Running` time from the start of one
+  `apply` to the start of the next. It includes every main thread task in
+  about 1 second, so it can count work the update did not cause.
+- Apply-and-frame wall time is the merged length of the `apply` spans and
+  every `Choreographer#doFrame` slice that overlaps that window. It misses
+  main thread work outside those slices, such as `confirm` and measurement.
+
+| Leg and split | Updates | Full-window CPU median / p95 / max (ms) | Runnable median (ms) | Apply-and-frame wall median / p95 / max (ms) |
+|---|---:|---|---:|---|
+| 1, all | 60 | 98.875 / 138.503 / 234.665 | 0.685 | 76.770 / 113.238 / 153.015 |
+| 1, GC-free | 10 | 84.890 / 100.277 / 100.277 | 0.582 | 56.599 / 76.770 / 76.770 |
+| 1, GC-affected | 50 | 126.456 / 139.552 / 234.665 | 0.714 | 99.961 / 114.243 / 153.015 |
+| 2, all | 59 | 127.381 / 140.156 / 146.913 | 0.764 | 102.887 / 115.111 / 116.028 |
+| 2, GC-free | 10 | 86.615 / 99.653 / 99.653 | 0.764 | 59.098 / 81.405 / 81.405 |
+| 2, GC-affected | 49 | 131.318 / 140.156 / 146.913 | 0.720 | 110.288 / 115.111 / 116.028 |
+| 3, all | 59 | 129.615 / 143.824 / 147.946 | 0.660 | 87.053 / 117.872 / 120.579 |
+| 3, GC-free | 11 | 89.598 / 98.469 / 98.469 | 0.455 | 60.432 / 78.904 / 78.904 |
+| 3, GC-affected | 48 | 133.221 / 143.824 / 147.946 | 0.715 | 106.337 / 117.872 / 120.579 |
+
+An update is GC-affected when any `HeapTaskDaemon` slice touches its
+window. That is a different rule from the one in the #444 check, so do not
+compare the two. With 10 or 11 GC-free updates, p95 is the maximum.
+
+Frame lengths come from `FrameMetrics` `TOTAL_DURATION`, one value per
+frame, with no dropped reports. The plain control has the frame recorder
+but no consumer timing code and no atrace.
+
+| Run | Frames | Median / p95 / max (ms) | Over 16.7 ms | Over 33 ms |
+|---|---:|---|---:|---:|
+| Plain control | 236 | 26.157 / 102.271 / 108.333 | 134 | 89 |
+| Traced leg 1 | 240 | 26.283 / 103.025 / 117.691 | 141 | 85 |
+| Traced leg 2 | 240 | 26.568 / 104.393 / 117.760 | 138 | 92 |
+| Traced leg 3 | 240 | 28.880 / 107.227 / 114.039 | 141 | 99 |
+
+SC-017 fails on this workload. Both per-update figures are far above 8 ms
+median and 16 ms p95, also in the GC-free updates, and 85 to 99 frames per
+traced leg are longer than 33 ms. The main thread spent little time waiting
+for a CPU (runnable median under 1 ms), so the wall times are not mostly
+scheduler wait. The plain control recorded 89 frames over 33 ms without the
+consumer timing patch or atrace, so long frames occur in the plain build. The
+separate runs leave unmeasured how much the consumer timing patch and atrace
+affected the traced frame counts and durations. The control has no CPU trace,
+so it supports only the frame length result.
+
+#### Coverage caveat
+
+The lifecycle recorder holds 4,096 events and filled up on the large
+screens. It dropped 58,352 to 59,359 events on `rows-1000` and 2,384 on
+`nodes-1000`. The analyzer written for it covered only 3 revisions of
+`rows-1000` leg 1. It counts `apply`, `confirm` and frames up to the
+acknowledgement, and gave a 70.232 ms wall median and a 65.072 ms CPU
+median. The tables above come from a second analyzer. It takes revision
+boundaries from the SC-020 recorder, which dropped nothing, and thread
+states and framework slices from the traces. Application trace sections
+do not appear in this non-debuggable build. The peak clock match between
+the recorder and the trace was at 0 ms offset.
+
+### Larger screen at the same tick
+
+`nodes-1000` has 5,052 nodes and about 837 KB of JSON, with the same 3
+changed nodes. This compares two sizes only. It is a diagnostic, not a
+completed size series. All 60 updates in both `nodes-1000` legs were
+GC-affected, so compare them with the `rows-1000` all or GC-affected rows.
+
+| Figure | `rows-1000`, three legs | `nodes-1000`, two legs |
+|---|---|---|
+| Full-window CPU median (ms) | 98.875 to 129.615 | 136.178 to 175.756 |
+| Full-window CPU p95 (ms) | 138.503 to 143.824 | 215.012 to 216.336 |
+| Apply-and-frame wall median (ms) | 76.770 to 102.887 | 108.995 to 132.110 |
+| Apply-and-frame wall p95 (ms) | 113.238 to 117.872 | 173.831 to 177.199 |
+| Frame median (ms) | 26.283 to 28.880 | 46.784 to 47.904 |
+| Frames over 33 ms | 85 to 99 | 137 to 138 |
+
+The `rows-100` name means a 100 ms tick, not 100 rows. It is 1,000 rows
+changing every 100 ms. In both 60 second legs no update was shown: every
+pending decision was unconfirmed, every acknowledgement said
+`shown=false`, and nothing was drawn. Its short frames therefore say
+nothing about update cost. The cause was not isolated. The case with 100
+rows at 1 second was not run, and no 100-row fixture exists. No size or
+rate requirement is accepted from these runs.
+
+### SC-019 on real Wi-Fi
+
+The phone reached the server over the local network with TLS. There was no
+`adb reverse`: the list was empty before and after each leg. The server saw
+one non-loopback peer per leg, and the QA report records that it was the
+phone's Wi-Fi address. It also records a validated 5 GHz network on the
+same subnet as the server, and a listener bound to that one address. Those
+two readings were not saved as raw output.
+
+Three legs ran without the frame recorder and a fourth ran with it. Each
+had 5 seconds of warmup and 60 seconds of measurement. A 10 second smoke
+run is not counted.
+
+In the scored windows, 237 ticks (60, 59, 59 and 59) kept the same
+component size and slot space, and each was shown from one document. There
+was no `shown=false`, no producer read request, no correction revision and
+no second `Screen` for a tick. No tick in a scored window changed size, so
+the round trip that SC-019 allows was not measured there. During warmup,
+each leg did not show revisions 1 and 3. Revision 3, where the ticker grew
+from `0` to 13 digits, got a second `Screen` (revision 4) for the same
+tick.
+
+Latency runs from the server's tick time to a timestamp taken in the
+ticker's `drawWithContent` on the phone, right after `drawContent()`, at
+the first recorded draw of each value. The clock offset is the one from the
+shortest of 20 `/clock` pings before the run. Another 20 pings after the
+run give the drift.
+
+| Leg | Draw median / p95 / max (ms) | Median / p95 without the first tick (ms) | Clock RTT before, min / median / p95 (ms) | Offset uncertainty (ms) | Drift (ms) |
+|---|---|---|---|---|---:|
+| 1 | 144.156 / 261.454 / 1153.943 | 140.580 / 258.884 | 7.147 / 8.192 / 9.771 | +/-3.574 | +0.012 |
+| 2 | 160.069 / 272.682 / 2764.869 | 160.069 / 272.682 | 6.898 / 8.023 / 9.427 | +/-3.449 | -0.439 |
+| 3 | 146.728 / 278.717 / 2496.353 | 146.728 / 278.717 | 6.334 / 8.276 / 10.944 | +/-3.167 | +0.209 |
+| 4, frame recorder on | 141.918 / 290.662 / 2399.432 | 141.918 / 290.662 | 7.125 / 8.083 / 11.192 | +/-3.562 | -0.358 |
+
+| Leg | Clock RTT after, min / median / p95 (ms) | Offset uncertainty after (ms) |
+|---|---|---|
+| 1 | 9.582 / 11.028 / 12.842 | +/-4.791 |
+| 2 | 8.529 / 11.446 / 17.156 | +/-4.265 |
+| 3 | 9.178 / 11.045 / 13.316 | +/-4.589 |
+| 4 | 8.946 / 10.995 / 14.324 | +/-4.473 |
+
+Every drift is smaller than either uncertainty.
+
+The raw figures cover 61, 60, 60 and 60 recorded ticks. The recorder starts
+with the measure window, and the first entry of each leg has a server time
+about 1.1 s before it. It reads 1.09 to 1.19 s, most likely a redraw of a
+value that was already on screen. Both medians, raw (141.918 to 160.069
+ms) and without that entry (140.580 to 160.069 ms), miss the limit of under
+100 ms. The one-document result passes and the latency result fails.
+
+The end of draw is not the time the pixels are on screen. In leg 4,
+`SwapBuffers` had a 3.232 ms median and 4.384 ms p95, and display scanout
+at 60 Hz comes after it. Neither is added to the draw figures. Leg 4 frames
+had a 13.850 ms median, 24.464 ms p95 and 27.924 ms max, with none over
+33 ms.
+
+These observations are diagnostics, and none is a proven root cause:
+
+- In leg 1, the time from the start of `apply` to the draw was 57.633 ms
+  median and 64.907 ms p95. It includes the wait to confirm the document.
+- Besides the first entry, legs 2, 3 and 4 each had one tick over 1 s:
+  2,764.869, 2,496.353 and 2,399.432 ms, at entries 3, 4 and 23.
+- For the leg 2 tick, the `apply` of revision 10 started 3,559.749 ms after
+  that of revision 9, then drew 56.908 ms later. A network or radio stall is
+  one possible reading. The other two were not traced. All stay in the
+  figures.
+
+### SC-017 and SC-019 commands
+
+The run used an isolated checkout at `683103dd` with four local patches (the
+TLS server and wire log, a producer recorder, consumer recorders and a
+release overlay with `CheckpointActivity`). These commands cannot be run
+from this repository alone. The patches, overlays, runner and analyzer
+scripts are not published. The temporary TLS and signing keys were deleted
+after QA. The exact Gradle build commands were not recorded. A repeat needs
+all of those and gives different APK hashes.
+
+| APK | SHA-256 |
+|---|---|
+| SC-017 plain control | `e50af1fd01f5aafafec6df8c5987b69cda3a9c2b185a36999e2cb96acdd0deec` |
+| SC-017 traced | `516b39d124b481edc8d30ed8bdf44b5baf8e311807dce8d147fce9189e841031` |
+| SC-019 | `da58653966796fb8b8ac392928919c37bb5a418a7f92048e1642a5b4f748e1dc` |
+
+| Local patch on `683103dd` | SHA-256 |
+|---|---|
+| `01-server-tls-and-wire.patch` | `11c9e44855c08c8890816c9cdd4c3ce345087b9b36057d8b9a4c074015233fbe` |
+| `02-producer-sc019.patch` | `860d41aa361533ec68d93f57786ce8f804649e205b9e604ea2400776cb984e6a` |
+| `03-consumer-sc017-sc019-sc020.patch` | `3dc7e02bc507a286fe61b43d766060fdaf3725d3344930d8c018353733c20bcc` |
+| `04-release-overlay-non-secret.patch` | `74e46532f30bc2d7b72e2da0270bdb3de1cbc08f9428045350a950f02fa1d7d1` |
+
+The plain control was built without the consumer patch.
+
+Each APK was installed and compiled with:
+
+```sh
+adb -s <device-serial> install -r <apk>
+adb -s <device-serial> shell cmd package compile -m speed -f dev.tonholo.ssrcompose.samples.app
+```
+
+The sample server took `SSRCOMPOSE_SAMPLE_HOST`, `SSRCOMPOSE_SAMPLE_PORT`
+and, from the local patch, `SSRCOMPOSE_QA_TLS_KEYSTORE`,
+`SSRCOMPOSE_QA_TLS_PASSWORD_FILE`, `SSRCOMPOSE_QA_TLS_ALIAS` and
+`SSRCOMPOSE_QA_SERVER_LOG`. SC-017 used `127.0.0.1:8792` with
+`adb -s <device-serial> reverse tcp:8792 tcp:8792`. SC-019 used
+`<lan-ip>:8793` with `SSRCOMPOSE_QA_TLS_ALLOWED_LAN_HOST=<lan-ip>` and
+`SSRCOMPOSE_QA_TLS_ALLOWED_PEER_IP=<phone-ip>`.
+
+A traced SC-017 leg started atrace, launched the activity, and stopped
+atrace after the app logged `CHECKPOINT_DONE`:
+
+```sh
+adb -s <device-serial> shell atrace --async_start -b 12288 -a dev.tonholo.ssrcompose.samples.app view dalvik sched freq
+adb -s <device-serial> shell am start -W -S -n dev.tonholo.ssrcompose.samples.app/.CheckpointActivity --es screen rows-1000 --es label <label> --ei warmupSeconds 5 --ei measureSeconds 60 --ez record true --ez trace true --ez frameMetrics true --ez tickLatencies false --ez clockPings false
+adb -s <device-serial> shell atrace --async_stop -o /data/local/tmp/<label>.atrace
+```
+
+The plain control passed only `screen`, `label`, the two durations and
+`--ez frameMetrics true`. An SC-019 leg used:
+
+```sh
+adb -s <device-serial> shell am start -W -S -n dev.tonholo.ssrcompose.samples.app/.CheckpointActivity --es screen home-1000 --es label <label> --ei warmupSeconds 5 --ei measureSeconds 60 --ez record true --ez trace false --ez frameMetrics false --ez tickLatencies true --ez clockPings true
+```
+
+Leg 4 set `frameMetrics` to `true`. The analyses can be rerun as follows,
+with `<logs>` for the retained log folder:
+
+```sh
+python3 -I analyze-sc017-full.py --sc020 <logs>/<label>.tsv --frames <logs>/<label>.frames.tsv --trace <logs>/<label>.atrace --json-out <out>.json
+python3 -I analyze-sc017-main.py --lifecycle <logs>/<label>.lifecycle.tsv --frames <logs>/<label>.frames.tsv --trace <logs>/<label>.atrace --json-out <out>.json
+python3 -I analyze-sc019.py --server-wire <logs>/<label>.server-wire.tsv --consumer-lifecycle <logs>/<label>.lifecycle.tsv --ticks <logs>/<label>.ticks.tsv --clock <logs>/<label>.clock.tsv
+```
+
+The SC-017 analyzers call Perfetto's `trace_processor_shell` from
+`~/.local/share/perfetto/prebuilts/`.
+
+The frozen report, the logs, traces, patches, scripts and APKs stay in the
+local crew folder `.crew/372-sc017-sc019/`. `receipt/REPORT.md` there is a
+copy of the QA report (SHA-256
+`5eb90a4092adb2c4740064f6c79a30586b5ed59d2828d0646c243a97d71c1d1c`), and
+`receipt/SHA256SUMS` lists the checksums of 153 retained files (SHA-256
+`e0b4beac120c2a7a47e72bffada93caad73d71586e7816c8df63cc8f59b9e4e0`). The
+raw logs hold network and device identifiers and are not published.
+
+## Raw QA files for #444
 
 All these paths are in the ignored `.crew/` folder. Large binaries are not committed.
 
