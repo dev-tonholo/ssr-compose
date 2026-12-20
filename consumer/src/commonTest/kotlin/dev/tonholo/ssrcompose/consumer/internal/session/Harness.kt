@@ -37,6 +37,8 @@ internal class Harness(
     private val openFailure: Throwable? = null,
     private val opening: Opening = Opening.AtOnce,
     decodingContext: CoroutineContext = UnconfinedTestDispatcher(scheduler = scope.testScheduler),
+    mainContext: CoroutineContext = EmptyCoroutineContext,
+    codec: MessageCodec = MessageCodec.json(),
 ) {
     enum class Opening { AtOnce, Cancellable, IgnoringCancellation }
 
@@ -64,9 +66,9 @@ internal class Harness(
                 Opening.IgnoringCancellation -> suspendCoroutine { continuation -> pendingOpen = continuation }
             }
         },
-        codec = MessageCodec.json(),
+        codec = codec,
         decodingContext = decodingContext,
-        mainContext = EmptyCoroutineContext,
+        mainContext = mainContext,
         clock = scope.testScheduler.timeSource,
     )
     val connection: FakeConnection get() = connections.first()
@@ -162,8 +164,8 @@ internal class Harness(
     }
 }
 
-internal fun TestScope.acceptedHarness(): Harness {
-    val harness = Harness(scope = this)
+internal fun TestScope.acceptedHarness(codec: MessageCodec = MessageCodec.json()): Harness {
+    val harness = Harness(scope = this, codec = codec)
     harness.start()
     runCurrent()
     harness.accept()

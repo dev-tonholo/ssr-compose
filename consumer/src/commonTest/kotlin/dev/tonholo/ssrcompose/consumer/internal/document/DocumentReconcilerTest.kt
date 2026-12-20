@@ -9,10 +9,12 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
+import dev.tonholo.ssrcompose.core.document.SlotSpace
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -373,7 +375,7 @@ class DocumentReconcilerTest {
     }
 
     @Test
-    fun `given an asked component, when reconciled, then confirmed matches manual measured fixture`() {
+    fun `given a pending Screen with an asked component, when reconciled, then its confirmed form measures it`() {
         // Arrange
         val asked = componentNode(id = 2, name = "Card").copy(measured = false)
         val unchanged = textNode(id = 3, text = "Keep")
@@ -381,26 +383,105 @@ class DocumentReconcilerTest {
         val expectedConfirmed = documentOf(asked.copy(measured = true), unchanged)
 
         // Act
-        val result = DocumentReconciler.reconcile(held = null, received = received, density = DEFAULT_DENSITY)
+        val result = DocumentReconciler.reconcile(
+            held = null,
+            received = received,
+            density = DEFAULT_DENSITY,
+            pending = true,
+        )
 
         // Assert
-        val confirmed = result.applied.asConfirmed().document
-        assertEquals(expected = expectedConfirmed, actual = confirmed)
-        assertSame(expected = unchanged, actual = confirmed.root.children[1])
+        val confirmed = assertNotNull(actual = result.confirmed)
+        assertEquals(expected = expectedConfirmed, actual = confirmed.document)
+        assertSame(expected = unchanged, actual = confirmed.document.root.children[1])
+        assertEquals(expected = listOf(2), actual = result.applied.askedIds)
+        assertFalse(actual = result.applied.componentsById.getValue(key = 2).measured)
     }
 
     @Test
-    fun `given no asked components, when reconciled, then confirmed is the same object as document`() {
+    fun `given a pending Screen with nothing asked, when reconciled, then its confirmed form is its applied object`() {
         // Arrange
         val measured = componentNode(id = 2, name = "Card").copy(measured = true)
-        val unchanged = textNode(id = 3, text = "Keep")
-        val received = documentOf(measured, unchanged)
+        val received = documentOf(measured, textNode(id = 3, text = "Keep"))
+
+        // Act
+        val result = DocumentReconciler.reconcile(
+            held = null,
+            received = received,
+            density = DEFAULT_DENSITY,
+            pending = true,
+        )
+
+        // Assert
+        assertSame(expected = result.applied, actual = result.confirmed)
+    }
+
+    @Test
+    fun `given a Screen that is not pending, when reconciled, then it has no confirmed form`() {
+        // Arrange
+        val asked = componentNode(id = 2, name = "Card").copy(measured = false)
+        val received = documentOf(asked)
 
         // Act
         val result = DocumentReconciler.reconcile(held = null, received = received, density = DEFAULT_DENSITY)
 
         // Assert
-        assertSame(expected = result.applied.document, actual = result.applied.asConfirmed().document)
+        assertNull(actual = result.confirmed)
+    }
+
+    @Test
+    fun `given an asked component in a slot under a scroll, when reconciled as pending, then only its paths change`() {
+        // Arrange
+        val asked = componentNode(id = 17, name = "ScrollBadge").copy(measured = false)
+        val slotScroll = scrollNode(id = 10, children = arrayOf(textNode(id = 11, text = "InSlotScroll"), asked))
+        val slotSwitcher = switcherNode(
+            id = 12,
+            variants = listOf(listOf(componentNode(id = 13, name = "Badge")), listOf(textNode(id = 14))),
+        )
+        val slotContent = SlotContent(
+            width = ROOT_SIDE_DP,
+            height = ITEM_HEIGHT,
+            space = SlotSpace(maxWidth = ROOT_SIDE_DP, maxHeight = ITEM_HEIGHT),
+            nodes = listOf(slotScroll, slotSwitcher),
+        )
+        val card = componentNode(id = 9, name = "Card").copy(slots = mapOf("content" to slotContent))
+        val unchangedBox = boxNode(
+            id = 2,
+            textNode(id = 3, text = "Static"),
+            scrollNode(id = 4, children = arrayOf(textNode(id = 5, text = "ScrollItem"))),
+            switcherNode(id = 6, variants = listOf(listOf(textNode(id = 7)), listOf(textNode(id = 8)))),
+        )
+        val received = documentOf(unchangedBox, card)
+
+        // Act
+        val result = DocumentReconciler.reconcile(
+            held = null,
+            received = received,
+            density = DEFAULT_DENSITY,
+            pending = true,
+        )
+
+        // Assert
+        val pending = result.applied
+        val confirmed = assertNotNull(actual = result.confirmed)
+        assertTrue(actual = confirmed.componentsById.values.all { component -> component.measured })
+        assertEquals(expected = emptyList(), actual = confirmed.askedIds)
+        assertEquals(expected = pending.nodesById.keys.toList(), actual = confirmed.nodesById.keys.toList())
+        assertEquals(expected = pending.componentsById.keys.toList(), actual = confirmed.componentsById.keys.toList())
+        assertSame(expected = confirmed.document.root, actual = confirmed.nodesById.getValue(key = ROOT_ID))
+        assertSame(expected = unchangedBox, actual = confirmed.nodesById.getValue(key = 2))
+        assertSame(expected = slotSwitcher, actual = confirmed.nodesById.getValue(key = 12))
+        val confirmedSlot = confirmed.componentsById.getValue(key = 9).slots.getValue(key = "content")
+        assertEquals(expected = slotContent.space, actual = confirmedSlot.space)
+        assertEquals(expected = listOf(10, 12), actual = confirmedSlot.nodes.map { node -> node.id })
+        assertSame(expected = slotSwitcher, actual = confirmedSlot.nodes[1])
+        assertEquals(expected = pending.slotParents, actual = confirmed.slotParents)
+        assertEquals(expected = pending.drawOrder, actual = confirmed.drawOrder)
+        assertSame(
+            expected = pending.scrollIndexes.getValue(key = 4),
+            actual = confirmed.scrollIndexes.getValue(key = 4),
+        )
+        assertSame(expected = pending.measurable, actual = confirmed.measurable)
     }
 
     @Test

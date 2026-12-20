@@ -4,15 +4,24 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 
-/** Result of reconciling a received [ScreenDocument] against the held [AppliedDocument]. */
+/**
+ * Result of reconciling a received [ScreenDocument] against the held [AppliedDocument].
+ * [confirmed] is the document to show once a pending screen is confirmed, and null for a screen that is not pending.
+ */
 internal data class ReconcileResult(
     val applied: AppliedDocument,
     val changes: DocumentChanges,
+    val confirmed: AppliedDocument? = null,
 )
 
 /** Reconciles each received [ScreenDocument] against the held [AppliedDocument], reusing unchanged subtrees. */
 internal object DocumentReconciler {
-    fun reconcile(held: AppliedDocument?, received: ScreenDocument, density: Float): ReconcileResult {
+    fun reconcile(
+        held: AppliedDocument?,
+        received: ScreenDocument,
+        density: Float,
+        pending: Boolean = false,
+    ): ReconcileResult {
         val preOrder = collectPreOrder(root = received.root)
         val reconciledById = HashMap<Int, DocumentNode>(preOrder.size)
         val changedNodes = HashSet<Int>()
@@ -26,7 +35,7 @@ internal object DocumentReconciler {
                 if (reconciled is DocumentNode.Component) changedComponentIds.add(element = reconciled.id)
             }
         }
-        return assembleReconcileResult(
+        val result = assembleReconcileResult(
             state = ReconciledTreeState(
                 held = held,
                 received = received,
@@ -37,6 +46,7 @@ internal object DocumentReconciler {
                 changedComponentIds = changedComponentIds,
             ),
         )
+        return if (pending) result.copy(confirmed = result.applied.asConfirmed()) else result
     }
 }
 

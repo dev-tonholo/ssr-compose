@@ -228,7 +228,12 @@ internal class ConsumerSession(
                 val held = documents.held
                 val density = sentDevice.density
                 val result = withContext(context = decodingContext) {
-                    DocumentReconciler.reconcile(held = held, received = message.content, density = density)
+                    DocumentReconciler.reconcile(
+                        held = held,
+                        received = message.content,
+                        density = density,
+                        pending = message.pending,
+                    )
                 }
                 if (documents.held === held) return result
             }
@@ -300,11 +305,16 @@ internal class ConsumerSession(
         private suspend fun onScreen(message: ProducerMessage.Screen) {
             if (message.screen != screen) return
             previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
-            (val applied, val changes) = decode(message = message)
+            (val applied, val changes, val confirmed) = decode(message = message)
             stateLed.fontsChanged(next = message.fontVersion)
             when {
                 message.pending -> documents.holdAside(
-                    document = PendingDocument(revision = message.revision, applied = applied, changes = changes),
+                    document = PendingDocument(
+                        revision = message.revision,
+                        applied = applied,
+                        changes = changes,
+                        confirmed = checkNotNull(confirmed),
+                    ),
                 )
                 else -> documents.replace(
                     next = SessionState.Showing(revision = message.revision, applied = applied, changes = changes),

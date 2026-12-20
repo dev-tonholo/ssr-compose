@@ -1,5 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import dev.tonholo.ssrcompose.consumer.testing.componentNode
+import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
@@ -101,6 +103,61 @@ class ConsumerSessionMainThreadTest {
                 main.close()
             }
         }
+
+    @Test
+    fun `given a pending screen, when main confirms it, then only the decoding thread reads the document`() = runTest {
+        // Arrange
+        val main = Executors.newSingleThreadExecutor { task -> Thread(task) }.asCoroutineDispatcher()
+        val decoding = Executors.newSingleThreadExecutor { task -> Thread(task) }.asCoroutineDispatcher()
+        val decodingThread = withContext(context = decoding) { Thread.currentThread() }
+        val documentReads = ConcurrentLinkedQueue<Thread>()
+        val connection = FakeConnection()
+        val session = ConsumerSession(
+            screen = SCREEN,
+            catalogVersion = CATALOG_VERSION,
+            app = APP,
+            deviceValues = FakeDeviceValues(initial = DEVICE),
+            screenSpace = FakeScreenSpace(initial = SPACE),
+            openConnection = { connection },
+            codec = FakeDocumentReadCodec(documentReads = documentReads),
+            decodingContext = decoding,
+            mainContext = main,
+        )
+        val asked = componentNode(id = COMPONENT_ID, name = COMPONENT).copy(measured = false)
+
+        try {
+            withContext(context = Dispatchers.Default) {
+                val running = launch { session.run() }
+
+                // Act
+                connection.deliver(message = ACCEPTED)
+                connection.deliver(
+                    message = ProducerMessage.Screen(
+                        screen = SCREEN,
+                        revision = REVISION,
+                        pending = true,
+                        content = documentOf(asked),
+                    ),
+                )
+                withTimeout(timeout = WAIT_LIMIT) { session.pendingDocument.first { it != null } }
+                withContext(context = main) {
+                    session.reportMeasurements(
+                        revision = REVISION,
+                        components = listOf(Measurement(id = COMPONENT_ID, width = 1f, height = 1f)),
+                    )
+                    session.confirmPending(revision = REVISION)
+                }
+                running.cancelAndJoin()
+            }
+
+            // Assert
+            assertEquals(expected = setOf(decodingThread), actual = documentReads.toSet())
+            assertEquals(expected = REVISION, actual = (session.state.value as SessionState.Showing).revision)
+        } finally {
+            decoding.close()
+            main.close()
+        }
+    }
 }
 
 private class FakeDocumentReadCodec(

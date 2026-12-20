@@ -298,12 +298,18 @@ class PendingConfirmedTest {
                 values = mapOf(TITLE to DataValue.Text(value = NEW_TITLE)),
             ).copy(width = WIDTH_DP, height = HEIGHT_DP, measured = false)
             val shown = shownFrame(revision = SHOWN_REVISION, document = documentOf(shownNode), density = DENSITY)
-            (val applied, val changes) = DocumentReconciler.reconcile(
+            (val applied, val changes, val confirmed) = DocumentReconciler.reconcile(
                 held = shown.applied,
                 received = documentOf(pendingNode),
                 density = DENSITY,
+                pending = true,
             )
-            val pending = PendingDocument(revision = PENDING_REVISION, applied = applied, changes = changes)
+            val pending = PendingDocument(
+                revision = PENDING_REVISION,
+                applied = applied,
+                changes = changes,
+                confirmed = checkNotNull(confirmed),
+            )
             val harness = pendingHarness(
                 pending = pending,
                 shown = shown,
