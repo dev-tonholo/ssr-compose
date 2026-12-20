@@ -334,7 +334,7 @@ per-revision TSVs, traces, GC splits, and analysis scripts.
 Download the [SC-020 source-only replay fixture](fixtures/ssr-compose-sc020-replay-683103dd.zip)
 and follow its `README.md`. The ZIP contains the exact source patches,
 the plain activity overlay, and portable helpers. Its SHA-256 is
-`da5277db2170c71b51926aa1500ebb1213c4e426200bea925e81a90fd94a5083`.
+`ab9db1f743f6b9d7de762512726e01b3ba5fe56b379db391716dc33035797765`.
 
 ### Checkpoint commands
 
@@ -388,12 +388,30 @@ Regenerating ephemeral keys produces different APK signatures and SHA-256
 values. The source patches match the measured run. On a fresh checkout,
 `scripts/run-tls-smoke.py` creates `logs/` before opening the server log.
 `scripts/sc020-runner.py` validates labels, clears only that label's stale
-remote trace before starting `atrace`, attempts a bounded stop and
-best-effort diagnostic pulls on timeout or interruption without deleting
-the remote trace, and exits nonzero if stop or pull fails. Run
-`scripts/analyze-perfetto-windows.py` on the three trace and TSV pairs to
-generate the scheduling and GC windows, then pool per-update timings (with
-`frameSeq` local to each `--leg` and nearest-rank ceiling percentiles):
+remote trace before starting `atrace`, and exits nonzero if stop or pull
+fails. Until a stop succeeds, any failure, timeout or interruption leads to a
+bounded cleanup stop attempt and best-effort diagnostic pulls, without deleting
+the remote trace. A second attempt writes to a separate `.retry` file on the
+device.
+
+For a fresh capture, run `scripts/analyze-perfetto-windows.py` on the three
+trace and TSV pairs, then pool per-update timings without a GC CSV or clock
+offset (with `frameSeq` local to each `--leg` and nearest-rank ceiling
+percentiles):
+
+```sh
+python3 scripts/analyze-sc020.py --leg logs/armB-recorder.tsv --leg logs/armB-recorder-r2.tsv
+python3 scripts/analyze-sc020.py --leg logs/armC-leg1.tsv --leg logs/armC-leg2.tsv --leg logs/armC-leg3.tsv
+```
+
+Add the GC CSVs only after checking which OS thread ran the updates and that
+the recording and the trace line up on the same clock, and pass the verified
+offset for each leg. The fixture README explains why its scheduling scan is not
+that check.
+
+The next commands are the historical recipe. They reproduce the table from the
+archived December 20, 2026 files. Their `0` offset rests on the heuristic scan,
+so the two GC rows are not a verified split:
 
 ```sh
 python3 scripts/analyze-sc020.py --leg logs/armB-recorder.tsv --leg logs/armB-recorder-r2.tsv
@@ -411,9 +429,9 @@ recorded samples alone cannot certify a `PASS` when end-of-window coverage
 is unproved.
 
 GC-free and GC-affected splits appear only when every `--leg` provides an
-existing GC CSV and an explicit operator-verified clock offset in
-nanoseconds (including `0`). Plain no-CSV calls stay supported without GC
-splits. The analyzer rejects any scored leg with zero completed steady-state
+existing GC CSV and an explicit clock offset in nanoseconds, even when it
+is `0`. The analyzer cannot check that value. Plain no-CSV calls stay
+supported without GC splits. The analyzer rejects any scored leg with zero completed steady-state
 updates or non-increasing/duplicate `decode` `frameSeq` values (each
 archived capture was one continuous conversation with `decode` `frameSeq`
 strictly increasing from `1`, while `reconcile` retries legitimately share
