@@ -32,9 +32,7 @@ private const val FOREIGN_CANCELLATION = "The transport cancelled its read"
 private val NO_WINDOW = DEVICE.copy(screenWidthPx = 0, screenHeightPx = 0)
 private val ROTATED = DEVICE.copy(screenWidthPx = 2400, screenHeightPx = 1080)
 
-// DEVICE's window of 1080 by 2400 px at density 2.5, and ROTATED's 2400 by 1080 px, in dp.
-private val DEVICE_VIEWPORT = Viewport(width = 432f, height = 960f)
-private val ROTATED_VIEWPORT = Viewport(width = 960f, height = 432f)
+private val NEW_SPACE = Viewport(width = 300f, height = 500f)
 private val REFUSED = ProducerMessage.Answered(
     answer = Answer.Refused(kind = RefusalKind.CatalogVersionNotSupported, reason = REASON),
 )
@@ -139,21 +137,20 @@ class ConsumerSessionTest {
 
         // Assert
         assertEquals(
-            expected = listOf<ConsumerMessage>(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)),
+            expected = listOf<ConsumerMessage>(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = SPACE)),
             actual = harness.connection.messagesAfterIntroduction(),
         )
     }
 
     @Test
-    fun `given a device change after acceptance, when the screen is asked again, then it opens in the new window`() =
+    fun `given a space change after acceptance, when the screen is asked again, then it opens in the new space`() =
         runTest {
             // Arrange
             val harness = Harness(scope = this)
             harness.start()
             runCurrent()
             harness.accept()
-            harness.changeDevice(device = ROTATED)
-            runCurrent()
+            harness.changeSpace(space = NEW_SPACE)
 
             // Act
             harness.session.retry()
@@ -161,7 +158,7 @@ class ConsumerSessionTest {
 
             // Assert
             assertEquals(
-                expected = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = ROTATED_VIEWPORT),
+                expected = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = NEW_SPACE),
                 actual = harness.connection.messagesAfterIntroduction().last(),
             )
         }
@@ -468,7 +465,7 @@ class ConsumerSessionTest {
 
         // Assert
         assertEquals(
-            expected = listOf<ConsumerMessage>(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)),
+            expected = listOf<ConsumerMessage>(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = SPACE)),
             actual = harness.connection.messagesAfterIntroduction(),
         )
     }
@@ -521,7 +518,7 @@ class ConsumerSessionTest {
         runCurrent()
 
         // Assert
-        val openScreen = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)
+        val openScreen = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = SPACE)
         assertEquals(
             expected = listOf<ConsumerMessage>(openScreen, openScreen),
             actual = harness.connection.messagesAfterIntroduction(),
@@ -562,7 +559,7 @@ class ConsumerSessionTest {
         runCurrent()
 
         // Assert
-        val openScreen = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)
+        val openScreen = ConsumerMessage.OpenScreen(screen = SCREEN, viewport = SPACE)
         assertEquals(
             expected = listOf(openScreen, openScreen),
             actual = harness.connection.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.OpenScreen>(),
@@ -582,7 +579,7 @@ class ConsumerSessionTest {
 
         // Assert
         assertEquals(
-            expected = listOf<ConsumerMessage>(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)),
+            expected = listOf<ConsumerMessage>(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = SPACE)),
             actual = harness.connection.messagesAfterIntroduction(),
         )
     }
@@ -805,12 +802,13 @@ class ConsumerSessionTest {
     }
 
     @Test
-    fun `given a device change while connecting, when accepted, then the newest values are sent`() = runTest {
+    fun `given changes while connecting, when accepted, then the newest values are sent`() = runTest {
         // Arrange
         val harness = Harness(scope = this)
         harness.start()
         runCurrent()
         harness.changeDevice(device = ROTATED)
+        harness.changeSpace(space = NEW_SPACE)
 
         // Act
         harness.accept()
@@ -818,7 +816,7 @@ class ConsumerSessionTest {
         // Assert
         assertEquals(
             expected = listOf(
-                ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT),
+                ConsumerMessage.OpenScreen(screen = SCREEN, viewport = NEW_SPACE),
                 ConsumerMessage.DeviceChanged(device = ROTATED),
             ),
             actual = harness.connection.messagesAfterIntroduction(),
@@ -950,7 +948,7 @@ class ConsumerSessionTest {
 
         // Assert
         assertEquals(
-            expected = listOf(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = DEVICE_VIEWPORT)),
+            expected = listOf(ConsumerMessage.OpenScreen(screen = SCREEN, viewport = SPACE)),
             actual = harness.connection.messagesAfterIntroduction(),
         )
     }

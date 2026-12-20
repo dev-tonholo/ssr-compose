@@ -10,6 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import dev.tonholo.ssrcompose.consumer.internal.device.MeasuredScreenSpace
+import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
@@ -70,12 +73,14 @@ public fun SsrScreen(
 ) {
     val deviceValues = rememberDeviceValues()
     val latestConnection by rememberUpdatedState(newValue = connection)
-    val session = remember(screen, catalogVersion, app) {
-        ConsumerSession(
+    val (screenSpace, session) = remember(screen, catalogVersion, app) {
+        val space = MeasuredScreenSpace()
+        space to ConsumerSession(
             screen = screen,
             catalogVersion = catalogVersion,
             app = app,
             deviceValues = deviceValues,
+            screenSpace = space,
             openConnection = { latestConnection() },
             codec = MessageCodec.json(),
             decodingContext = Dispatchers.Default,
@@ -103,9 +108,16 @@ public fun SsrScreen(
         pending = pending,
         components = components,
         reports = reports,
-        modifier = modifier,
+        modifier = modifier.recordingSpace(
+            space = screenSpace,
+            windowSize = LocalWindowInfo.current.containerSize,
+            loading = current is SessionState.Connecting,
+        ),
     ) {
-        if (current is SessionState.Problem) unavailable(current.problem, session::retry)
+        if (current is SessionState.Problem) {
+            val retry = remember(session) { { if (session.offersRetry) session.retry() } }
+            unavailable(current.problem, retry)
+        }
     }
 }
 

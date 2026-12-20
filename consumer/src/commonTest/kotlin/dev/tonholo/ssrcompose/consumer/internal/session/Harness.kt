@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
@@ -31,6 +32,7 @@ import kotlinx.coroutines.test.runCurrent
 internal class Harness(
     val scope: TestScope,
     device: DeviceContext = DEVICE,
+    space: Viewport? = SPACE,
     private val connections: MutableList<FakeConnection> = mutableListOf(FakeConnection()),
     private val openFailure: Throwable? = null,
     private val opening: Opening = Opening.AtOnce,
@@ -42,6 +44,7 @@ internal class Harness(
     var openCancelled = false
         private set
     val deviceValues = FakeDeviceValues(initial = device)
+    val screenSpace = FakeScreenSpace(initial = space)
     var opened = 0
         private set
     val session = ConsumerSession(
@@ -49,6 +52,7 @@ internal class Harness(
         catalogVersion = CATALOG_VERSION,
         app = APP,
         deviceValues = deviceValues,
+        screenSpace = screenSpace,
         openConnection = {
             openFailure?.let { throw it }
             when (opening) {
@@ -82,6 +86,12 @@ internal class Harness(
 
     fun changeDevice(device: DeviceContext) {
         deviceValues.current = device
+        Snapshot.sendApplyNotifications()
+        scope.runCurrent()
+    }
+
+    fun changeSpace(space: Viewport?) {
+        screenSpace.current = space
         Snapshot.sendApplyNotifications()
         scope.runCurrent()
     }

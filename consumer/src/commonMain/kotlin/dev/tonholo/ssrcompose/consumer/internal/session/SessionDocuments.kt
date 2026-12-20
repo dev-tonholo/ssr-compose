@@ -26,6 +26,10 @@ internal class SessionDocuments(
     val pending: StateFlow<PendingDocument?>
         field = MutableStateFlow<PendingDocument?>(null)
 
+    /** Counts what the session was told to hold, so a request can say which answer it was made for. */
+    var answers = 0L
+        private set
+
     private val reports = ReportQueue(clock = clock)
     private val handledFrames = HandledFrames()
     private val queuedGenerations = HashMap<Int, Long>()
@@ -35,6 +39,10 @@ internal class SessionDocuments(
     val held: AppliedDocument?
         get() = pending.value?.applied ?: (state.value as? SessionState.Showing)?.applied
 
+    /** Tells whether the problem on screen may be retried: no newer document is still waiting for an answer. */
+    val offersRetry: Boolean
+        get() = state.value is SessionState.Problem && handledFrames.unansweredRevision == null
+
     private val latestRevision: Long?
         get() = pending.value?.revision ?: (state.value as? SessionState.Showing)?.revision
 
@@ -43,6 +51,7 @@ internal class SessionDocuments(
      * [keepAcknowledgement]. A shown [next] is the frame to wait for; anything else gives up the wait.
      */
     fun replace(next: SessionState, keepAcknowledgement: Boolean = false) {
+        if (next !is SessionState.Connecting) answers++
         val shown = (next as? SessionState.Showing)?.let { showing ->
             pendingChanges?.let { changes -> showing.copy(changes = changes + showing.changes) } ?: showing
         }
@@ -71,6 +80,7 @@ internal class SessionDocuments(
 
     /** Keeps [document] aside, as the frame to wait for, and drops the waiting reports, leaving the state as it is. */
     fun holdAside(document: PendingDocument) {
+        answers++
         pendingChanges = pendingChanges?.plus(document.changes) ?: document.changes
         pending.update { document }
         clearReports()
