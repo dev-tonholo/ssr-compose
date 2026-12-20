@@ -3991,6 +3991,10 @@ Not verified: SC-017 (8 ms, and the 16 ms and 33 ms limits), SC-018 to SC-021 (u
 
 The Moto G5 is an extra low-end target only. Its results would add to the G6 results and would not replace them. No G5 run has been done yet.
 
+##### SC-020 release checkpoint (T145, open)
+
+The Moto G6 ran the locally signed `currentRelease` build from `683103dd` with scratch-only timing on December 20, 2026 UTC. Decode and preparation took a median of 246.496 ms across 117 updates with tracing off. All 296 steady-state samples exceeded 50 ms, and all ran off the main thread. The trace and GC-free splits show the same failure. See [the release measurements and evidence](measurements.md#sc-020-release-checkpoint-moto-g6). T145 stays open for the remaining criteria, including SC-017 and SC-019 before the ScreenPatch decision.
+
 ### Probes
 
 Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `core/src/jvmTest` (`./gradlew :core:jvmTest --tests dev.tonholo.ssrcompose.core.probe.ProbeTest --configuration-cache`, exit 0), and a producer probe (`./gradlew :producer:test --tests dev.tonholo.ssrcompose.producer.probe.ProbeTest --configuration-cache`, exit 0). P4 to P9 and P11 in a throwaway Gradle project outside the repository: Kotlin 2.4.21, Compose Multiplatform 1.12.2 desktop (`ui-desktop`, `foundation-desktop`), `skiko-awt-runtime-macos-arm64` 0.150.2, JVM 17 with `-Djava.awt.headless=true`, on macOS arm64, run by `./gradlew -p <probe> test` (exit 0). Both were removed afterwards.

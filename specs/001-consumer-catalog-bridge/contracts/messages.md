@@ -130,6 +130,10 @@ Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were writ
     - There is no timeout. A device that never acknowledges is sent no further `Screen`, and its session stays open and idle until the connection ends.
     - A value above 1 needs a probe of its own, and rule 3f is defined only at 1.
 
+## Release performance evidence
+
+The [SC-020 release checkpoint](../measurements.md#sc-020-release-checkpoint-moto-g6) measured off-main decode and preparation on the Moto G6. The recorder-only median was 246.496 ms against the 50 ms limit. T145 remains open, and the conditions in [SC-020](../spec.md#success-criteria-mandatory) still govern when the producer sends only what changed.
+
 ## Seams in `core`
 
 ```kotlin
