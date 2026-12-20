@@ -165,20 +165,36 @@ Changes between cases in `<probe>/app/module.yaml`:
 - Intended order: change `freeCompilerArgs` to `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin`.
 - Default order (`kotlin` before `compose`): delete the `freeCompilerArgs` block and clear `<probe>/build/artifacts/CompiledJvmArtifact/appjvm/kotlin-output` before running.
 - Default order (`compose` before `kotlin`): with `freeCompilerArgs` still removed, move the `compose:` block above `kotlin:` under `settings:` to check whether YAML key order changes the outcome.
+- Android library (`android-lib`, `mode: consumer`): leave the checked-in `samples/toolchain-probe/android-lib/module.yaml` and `samples/toolchain-probe/android-lib/src/Greeting.kt` as-is (no edits) and run with the same wrapper, caches, and `<disposable-m2>` override:
 
-Observed results and evidence source (worker debug logs saved under `.crew/33-toolchain-order/logs/`, independent reruns from reviewer `ctx_c916d6057ec6`):
+```
+env KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="<probe>/build/kotlin-cli" \
+  KOTLIN_CLI_JAVA_OPTIONS="-Dmaven.repo.local=<disposable-m2>" \
+  "<probe>/kotlin" --shared-cache-dir="<probe>/build/shared-cache" \
+  build -m android-lib --project-dir="<probe>"
+```
+
+  Android SDK prerequisite: platform `android-37.0` (`<android-sdk>/platforms/android-37.0/android.jar`) available via `ANDROID_HOME` or `ANDROID_SDK_ROOT` (the worker Linux log `05-android-lib/debug.log` showed `android-37.0/android.jar`). Unlike the 2026-11-16 macOS run (Kotlin `2.4.21`, `unspecified` artifacts via `publish-probe.init.gradle.kts` in global `~/.m2`), this 2026-12-19 Linux run used Kotlin `2.5.0` and `0.1.0-SNAPSHOT` artifacts published directly by `PublishingConventionPlugin` into `<disposable-m2>`. Because `android-lib` runs with `mode: consumer`, it does not register `TextRewriteIrExtension`, so this build checks compilation only and not IR plugin ordering.
+
+Observed results and evidence provenance:
+
+- Worker run (2026-12-19): saved logs under `.crew/33-toolchain-order/logs/` (`01-reversed/debug.log` through `05-android-lib/debug.log`), plus `javap` output from the intended-order build.
+- First independent review (`ctx_c916d6057ec6`): reran only the explicit intended-order and reversed-order `app` cases; assessed the other cases from the saved worker debug logs.
+- Second independent review (`ctx_a6717d21c02a`): rebuilt the documented artifact inputs into a disposable Maven repository and reran all four `app` cases plus `android-lib` (exit 0).
+
+In the table below, `PLUGIN_ORDER` refers to the diagnostic factory name `PluginOrderDiagnostics.PLUGIN_ORDER` in `compiler-plugin` source; it is not printed literally in the error line.
 
 | Case | `freeCompilerArgs` | `settings` key order | `-Xplugin=` order | Exit | Verification source | Observed result |
 |---|---|---|---|---|---|---|
-| Reversed order (control) | `androidx.compose.compiler.plugins.kotlin>dev.tonholo.ssrcompose` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Worker run and independent reviewer rerun (`ctx_c916d6057ec6`) | Failed in `:app:compileJvm` with `PLUGIN_ORDER` |
-| Intended order | `dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | Worker run and independent reviewer rerun (`ctx_c916d6057ec6`) | Built cleanly; `javap -c -p MainKt.class` shows `ScaledBasicText-RWo7tUw` |
-| Default order (no flag) | none | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Worker debug log (`03-default/debug.log`) | Failed in `:app:compileJvm` with `PLUGIN_ORDER` |
-| Default order (compose key first) | none | `compose`, then `kotlin` | Compose first, `compiler-plugin` second | 1 | Worker debug log (`04-default-compose-first/debug.log`) | Failed in `:app:compileJvm` with `PLUGIN_ORDER`; YAML key order did not change the outcome |
-| `android-lib` (`mode: consumer`) | `dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | Worker debug log (`05-android-lib/debug.log`) | `Compilation successful for 'android-lib' [android]` (no `TextRewriteIrExtension` in consumer mode) |
+| Reversed order (control) | `androidx.compose.compiler.plugins.kotlin>dev.tonholo.ssrcompose` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Worker (`01-reversed/debug.log`), reviewer `ctx_c916d6057ec6`, reviewer `ctx_a6717d21c02a` | Failed in `:app:compileJvm` with the `PLUGIN_ORDER` message below |
+| Intended order | `dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | Worker (`02-intended/debug.log`), reviewer `ctx_c916d6057ec6`, reviewer `ctx_a6717d21c02a` | Built cleanly; `javap -c -p MainKt.class` shows `ScaledBasicText-RWo7tUw` |
+| Default order (no flag) | none | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 1 | Worker (`03-default/debug.log`) and reviewer `ctx_a6717d21c02a` | Failed in `:app:compileJvm` with the `PLUGIN_ORDER` message below |
+| Default order (compose key first) | none | `compose`, then `kotlin` | Compose first, `compiler-plugin` second | 1 | Worker (`04-default-compose-first/debug.log`) and reviewer `ctx_a6717d21c02a` | Failed in `:app:compileJvm` with the `PLUGIN_ORDER` message below; YAML key order did not change the outcome |
+| `android-lib` (`mode: consumer`) | `dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` | `kotlin`, then `compose` | Compose first, `compiler-plugin` second | 0 | Worker (`05-android-lib/debug.log`) and reviewer `ctx_a6717d21c02a` | `Compilation successful for 'android-lib' [android]`; worker built `build/tasks/_android-lib_aarAndroidDebug/android-lib-jvm.aar` (2183 bytes) with `SsrPluginOptions(mode=Consumer, ...)` |
 
 Concise receipts:
 
-- Reversed order, default order, and compose-first default order all emitted:
+- Reversed order, default order, and compose-first default order all emitted the `PluginOrderDiagnostics.PLUGIN_ORDER` message:
 
 ```
 ERROR: The SSR Compose compiler plugin 'dev.tonholo.ssrcompose' must run before the Compose compiler plugin. Pass -Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin
@@ -191,10 +207,10 @@ ERROR: Task ':app:compileJvm' failed: Kotlin compilation failed with 1 errors (s
 68: invokestatic  #55                 // Method dev/tonholo/ssrcompose/producer/ScaledBasicTextKt."ScaledBasicText-RWo7tUw":(Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/text/TextStyle;Lkotlin/jvm/functions/Function1;IZIILandroidx/compose/ui/graphics/ColorProducer;Landroidx/compose/foundation/text/TextAutoSize;Landroidx/compose/runtime/Composer;II)V
 ```
 
-- In all five runs, the `-Xplugin=` compiler argument listed `kotlin-compose-compiler-plugin-embeddable-2.5.0.jar` before `compiler-plugin-0.1.0-SNAPSHOT.jar`. In both default-order runs, no `-Xcompiler-plugin-order=` flag appeared on the compiler command line (only inside the error message text).
-- So on Kotlin toolchain `0.14.0` with Kotlin `2.5.0`, omitting `-Xcompiler-plugin-order` fails with `PLUGIN_ORDER`, reversing the flag fails with `PLUGIN_ORDER`, and passing `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` passes and rewrites `BasicText` to `ScaledBasicText`.
+- In all five worker debug logs, the `-Xplugin=` compiler argument listed `kotlin-compose-compiler-plugin-embeddable-2.5.0.jar` before `compiler-plugin-0.1.0-SNAPSHOT.jar`. In both default-order logs, no `-Xcompiler-plugin-order=` flag appeared on the compiler command line (only inside the error message text). No Android IR-order subprocess trace was checked (consumer mode does not register `TextRewriteIrExtension`).
+- So on Kotlin toolchain `0.14.0` with Kotlin `2.5.0`, omitting `-Xcompiler-plugin-order` fails with the `PLUGIN_ORDER` diagnostic message, reversing the flag fails with that message, and passing `-Xcompiler-plugin-order=dev.tonholo.ssrcompose>androidx.compose.compiler.plugins.kotlin` passes and rewrites `BasicText` to `ScaledBasicText`.
 
-Not checked: adding the flag from a `KotlinCompilerPluginSupportPlugin` (T025 passed it from a plain `build.gradle.kts`), and that the Android Gradle Plugin keeps it. Also not checked: that the toolchain plugin of T101 can add the flag itself (see [Open risk for T101](#open-risk-for-t101) in R5), and the internal Kotlin toolchain source code that builds the `-Xplugin=` list.
+Not checked: adding the flag from a `KotlinCompilerPluginSupportPlugin` (T025 passed it from a plain `build.gradle.kts`), and that the Android Gradle Plugin keeps it. Also not checked: that the toolchain plugin of T101 can add the flag itself (see [Open risk for T101](#open-risk-for-t101) in R5), an Android IR-order subprocess trace, and the internal Kotlin toolchain source code that builds the `-Xplugin=` list.
 
 ## R3. A real enum for a choice list needs a workaround
 
@@ -308,10 +324,10 @@ env KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="$PWD/samples/toolchain-probe/build/kotlin-cl
 
 - Each command also ends with `--project-dir=samples/toolchain-probe`, which is left out of the examples to keep them short.
 
-How the toolchain finds the artifacts after `./gradlew publishToMavenLocal`:
+How the toolchain found the artifacts on 2026-11-16 (historical; for the current 2026-12-19 publication recipe using `PublishingConventionPlugin` and `-Dmaven.repo.local`, see [R2](#r2-the-order-of-the-two-compiler-plugins-is-a-correctness-matter)):
 
-- The command does not publish everything. It published `core`, `core-jvm`, `core-android`, `core-testing` and its two variants, `consumer` and `consumer-android`, and the Gradle plugin with its marker. It did not publish `compiler-plugin`, `catalog-model`, `producer` or `tooling`. Those modules apply `maven-publish` but declare no publication, so the task has nothing to write. Every artifact is published at the version `unspecified`. (2026-12-19 rerun note: `PublishingConventionPlugin` now registers a `maven` publication for plain Kotlin JVM modules at `0.1.0-SNAPSHOT`, so `:core`, `:catalog-model`, `:compiler-plugin`, `:producer` and `:producer-text-layoutlib` publish directly to a disposable repo with `./gradlew -Dmaven.repo.local="<disposable-m2>" ...publishToMavenLocal` without the init script. The toolchain uses the same override via `KOTLIN_CLI_JAVA_OPTIONS="-Dmaven.repo.local=<disposable-m2>"` with `repositories: [mavenLocal]`; `file://` URL repositories are rejected by the toolchain.)
-- The probe works around this with an init script, `samples/toolchain-probe/publish-probe.init.gradle.kts`, that adds one `java` publication to `:compiler-plugin` and `:catalog-model`. No build file of the repository changed. A real fix needs a publication and a real version in those modules (T101 and T113 depend on it):
+- At that time, `./gradlew publishToMavenLocal` did not publish everything. It published `core`, `core-jvm`, `core-android`, `core-testing` and its two variants, `consumer` and `consumer-android`, and the Gradle plugin with its marker. It did not publish `compiler-plugin`, `catalog-model`, `producer` or `tooling`. Those modules applied `maven-publish` but declared no publication, so the task had nothing to write. Every artifact was published at the version `unspecified`.
+- That November probe worked around this with an init script, `samples/toolchain-probe/publish-probe.init.gradle.kts`, that added one `java` publication to `:compiler-plugin` and `:catalog-model`. No build file of the repository changed:
 
 ```
 $ ./gradlew --init-script samples/toolchain-probe/publish-probe.init.gradle.kts :compiler-plugin:publishToMavenLocal :catalog-model:publishToMavenLocal
