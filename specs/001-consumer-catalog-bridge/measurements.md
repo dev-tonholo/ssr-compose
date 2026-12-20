@@ -317,8 +317,11 @@ pooled median was 8.537 ms higher. Host load rose during the second
 recorder-only leg. Its median was 246.496 ms, within 0.04 ms of the first.
 
 Android 9 did not emit application trace sections for this release build.
-The analysis used recorder timestamps and matched them against Perfetto
-scheduling and GC intervals. The clock cross-check supported zero offset.
+The analysis used recorder timestamps and compared them against Perfetto
+scheduling and GC intervals. The zero-offset scheduling peak came from a
+heuristic scan over `Default*` workers (it did not join on OS thread ID).
+The raw SC-020 timing failure holds independently without GC classification;
+a positive GC-split pass would require verified OS-thread alignment.
 The measurement shows the cost of full-frame decoding on this workload.
 T145 remains open, and the spec's SC-017 and SC-019 conditions for
 ScreenPatch remain in force.
@@ -331,7 +334,7 @@ per-revision TSVs, traces, GC splits, and analysis scripts.
 Download the [SC-020 source-only replay fixture](fixtures/ssr-compose-sc020-replay-683103dd.zip)
 and follow its `README.md`. The ZIP contains the exact source patches,
 the plain activity overlay, and portable helpers. Its SHA-256 is
-`25ad0007e0849e9e2e6ea9d72280e3d799fd85c1d4e61527be7f1710489ecb6f`.
+`e4b94eefcc5dc2e602a7624a3a5c8a5a9a42fd04573fc8fcf54966e7fc6dc979`.
 
 ### Checkpoint commands
 
@@ -384,8 +387,9 @@ Regenerating ephemeral keys produces different APK signatures and SHA-256
 values. The source patches match the measured run. On a fresh checkout,
 `scripts/run-tls-smoke.py` creates `logs/` before opening the server log.
 `scripts/sc020-runner.py` validates labels, clears only that label's stale
-remote trace before starting `atrace`, keeps diagnostic pulls on failure,
-and exits nonzero if stop or pull fails. Run
+remote trace before starting `atrace`, attempts a bounded stop and
+best-effort diagnostic pulls on timeout or interruption without deleting
+the remote trace, and exits nonzero if stop or pull fails. Run
 `scripts/analyze-perfetto-windows.py` on the three trace and TSV pairs to
 generate the scheduling and GC windows, then pool per-update timings (with
 `frameSeq` local to each `--leg` and nearest-rank ceiling percentiles):
@@ -409,6 +413,9 @@ GC-free and GC-affected splits appear only when every `--leg` provides an
 existing GC CSV and an explicit operator-verified clock offset in
 nanoseconds (including `0`). Plain no-CSV calls stay supported without GC
 splits. The analyzer rejects any scored leg with zero completed steady-state
-updates. The fixture README's Requirements section lists the measured tool
-versions (`adb`, `android`, `trace_processor_shell`, `python3`, host cores)
-and full setup and single-leg commands.
+updates or non-increasing/duplicate `decode` `frameSeq` values (each
+archived capture was one continuous conversation with `decode` `frameSeq`
+strictly increasing from `1`, while `reconcile` retries legitimately share
+one `frameSeq`). The fixture README's Requirements section lists the
+measured tool versions (`adb`, `android`, `trace_processor_shell`,
+`python3`, host cores) and full setup and single-leg commands.
