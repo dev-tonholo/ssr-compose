@@ -243,6 +243,29 @@ class ConsumerSessionPreparedConfirmationTest {
         }
 
     @Test
+    fun `given a problem and a pending frame, when it is confirmed, then its prepared form is shown with no retry`() =
+        runTest {
+            // Arrange
+            val harness = acceptedHarness()
+            harness.deliverUnavailable()
+            harness.deliverScreen(
+                document = documentOf(askedComponent(id = COMPONENT_ID)),
+                revision = PENDING_REVISION,
+                pending = true,
+            )
+            val prepared = assertNotNull(actual = harness.session.pendingDocument.value).confirmed
+            harness.report(revision = PENDING_REVISION, MEASUREMENT)
+
+            // Act
+            harness.session.confirmPending(revision = PENDING_REVISION)
+            harness.handle(revision = PENDING_REVISION, shown = true)
+
+            // Assert
+            assertSame(expected = prepared, actual = harness.showing().applied)
+            assertFalse(actual = harness.session.offersRetry)
+        }
+
+    @Test
     fun `given a retry while a confirm waits for its report, when the report leaves, then nothing is shown`() =
         runTest {
             // Arrange
