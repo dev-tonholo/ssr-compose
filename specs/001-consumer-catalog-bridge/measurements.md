@@ -286,12 +286,26 @@ of the 1,000 rows.
 
 | Criterion | Scope of this run | Result |
 |---|---|---|
-| SC-017 | `rows-1000` ticker diagnostic, 1 s, loopback WSS. The one-row mutation that SC-017 asks for was not measured. | Diagnostic only. The frame budget was missed for the ticker workload. SC-017 has no result. |
+| SC-017 | `rows-1000` ticker diagnostic, 1 s, loopback WSS. The one-row mutation that SC-017 asks for was not measured in this run. | Diagnostic only. The frame budget was missed for the ticker workload. SC-017 has no result from this run. |
 | SC-019, one document | `home-1000`, 1 s, real Wi-Fi WSS, unchanged size | Pass, for unchanged-size ticks only |
 | SC-019, draw latency under 100 ms median | Same legs | Fail |
 
 This does not cover the 16 ms upper rate, SC-018 or SC-021. The one-row
-mutation that SC-017 requires is unmeasured. T145 stays open.
+mutation that SC-017 requires was measured later on 2026-12-20, see
+[the single-row result](#sc-017-single-row-result-moto-g6). T145 stays open.
+
+The fixture for that mutation is the `single-row-1000` case: 1,000 rows built
+like `rows-1000`, no ticker above them, and one update per second that changes
+only the text of row 1. `single-row-100` is the same screen at 100 ms.
+`single-row-1000` was measured later, see [the single-row result](#sc-017-single-row-result-moto-g6).
+`single-row-100` has not been measured.
+
+`run-update-matrix.sh` does not run `single-row-1000` by default. Name it with
+`CASES=single-row-1000`. The app counts shown updates from the tick values of
+its tickers, and this case keeps those fixed. So the matrix reports no shown
+updates, no change latency and no server CPU per shown update for it. Frames,
+heap, garbage collections and bytes received are still reported. SC-017 for
+this case is measured with a trace of the main thread.
 
 ### SC-017 main thread totals on the `rows-1000` ticker
 
@@ -321,7 +335,7 @@ observation window, or over the frames that overlap it:
 These totals cannot assign time or frames to the update. This limit comes
 from how the totals are measured. It is separate from the workload
 difference: the ticker changes a value above the rows, and the one-row
-mutation has not been run.
+mutation is measured separately in [the single-row result](#sc-017-single-row-result-moto-g6).
 
 | Leg and split | Updates | Full-window CPU median / p95 / max (ms) | Runnable median (ms) | Apply-and-frame wall median / p95 / max (ms) |
 |---|---:|---|---:|---|
@@ -542,6 +556,268 @@ copy of the QA report (SHA-256
 `receipt/SHA256SUMS` lists the checksums of 153 retained files (SHA-256
 `e0b4beac120c2a7a47e72bffada93caad73d71586e7816c8df63cc8f59b9e4e0`). The
 raw logs hold network and device identifiers and are not published.
+
+## SC-017 single-row result, Moto G6
+
+On 2026-12-20 UTC, QA measured the one-row change on the Moto G6 (Android 9,
+API 28, 60 Hz, night mode on, USB power). The revision was
+`0e0c60cc7e9961a3b36db2a8b08f81e4673a7e9e`, the PR #462 branch. Its library
+code was equal to main `af0dccb4`. Main has changed since, see the end of this
+section. The app was a `currentRelease` build, not
+debuggable and speed-compiled, with recorder and trace code added. The server
+ran on a Mac and the app connected over loopback WSS through `adb reverse`.
+
+The case was `single-row-1000`: 1,000 rows, one update per second that changes
+only the text of row 1. QA ran four scored legs (`single-1` to `single-4`),
+two untraced controls of the same screen without the recorder (`control-1`,
+`control-2`), two `rows-1000` legs for comparison (`rows-1`, `rows-2`) and one
+smoke leg that is not scored. Each leg had a 10 second warmup and a 60 second
+window.
+
+### What is counted
+
+Every count below was recounted from the per-leg `events.tsv` and `frames.tsv`
+files, with the matching rule of the analyzer.
+
+| Population, scored `single-row-1000` legs | `single-1` | `single-2` | `single-3` | `single-4` | Total |
+|---|---|---|---|---|---|
+| Updates received and shown, none declined | 59 | 60 | 59 | 59 | 237 |
+| Complete updates | 58 | 59 | 58 | 58 | 233 |
+| Frames in the window | 118 | 118 | 118 | 118 | 472 |
+| Frames matched to a complete update | 116 | 118 | 116 | 116 | 466 |
+| Updates with main-thread figures | 0 | 59 | 58 | 58 | 175 |
+
+- An update starts when the app starts to decode its message (the decode
+  start) and ends at the next decode start. The last
+  update of a window has no next one, so it is shown but not scored. That is
+  why 237 updates were shown and 233 are complete.
+- The 6 frames that match no complete update are the last two frames of
+  `single-1`, `single-3` and `single-4`, which belong to that last update. In
+  `single-2` the 60th update decoded at 59.99 s, after the last recorded frame
+  at 59.3 s, so none of its frames are in the window and none are left over.
+- Main-thread figures come from the trace. The trace of `single-1` is left out
+  because its two sync marks differ by 2.090 ms, over the 2 ms rule. Its
+  updates and frames are in every other count. The traces are not in the
+  repository, so the sync check and the slice times were not recounted. The
+  count, median, 95th percentile and maximum of the 175 per-update values were
+  checked against the analysis output, and are the results below.
+- The controls have no recorder, so they have no updates. Each has 120 frames
+  in 60 groups of two, one group per second, and 240 frames in 120 groups
+  together. Frame figures are the only figures they give.
+- The two `rows-1000` legs have 59 updates shown, 58 complete, 238 frames
+  each, of which 232 match a complete update. The trace of `rows-1` is left out
+  for the same rule (2.088 ms), so `rows-1000` has 58 updates with
+  main-thread figures, all from `rows-2`.
+
+### Results
+
+Two kinds of figure appear below, and they are not compared with each other.
+The main-thread figure comes from the trace. For one update it is the time the
+main thread was in the scheduler state Running, from the update's decode start
+to the next decode start (`running_in` in the analyzer sums only `Running`). It
+counts everything the main thread ran in that interval, including work that
+does not belong to the update. Time spent runnable but not running (median
+0.13 ms, 95th percentile 0.66 ms, maximum 6.9 ms per update) and blocked time
+are left out. The frame figures come from the frame metrics of the app, which
+exist with or without the trace. A frame's total time is the platform total
+duration of the frame, from its intended vsync to its end. Its UI time is the
+sum of the input, animation, layout and measure, and draw durations of the
+frame, which is elapsed time on the main thread, not running time.
+
+| Part of SC-017 | Limit | Result | Counted | Verdict |
+|---|---|---|---|---|
+| Main thread per update, median | 8 ms | 46.0 ms | 175 updates | NO-GO |
+| Main thread per update, 95th percentile | 16 ms | 49.7 ms | 175 updates | NO-GO |
+| No frame longer than 33 ms | none | every update has one | 233 of 233 complete updates | NO-GO |
+| Work grows with what changed, not with the screen | none | no smaller screen with the same change was run | not counted | INCOMPLETE |
+
+The lowest of the 175 updates took 41.8 ms and the largest 83.5 ms, so every
+update is over both main-thread limits. Counting only from the decode start to
+the end of the update's last frame, the median is 42.9 ms, the 95th percentile
+46.0 ms and the maximum 80.6 ms, so the choice of interval does not change the
+verdict. The traced `rows-1000` leg that was
+kept (`rows-2`) had a median of 95.2 ms over its 58 updates. Its change alters
+a size, so it adds a confirm step and two more frames, and it cannot stand in
+for a smaller screen. SC-017 for a smaller screen with the same one-row change
+is still open.
+
+Frames over 33 ms, by frame total time. A group is the two frames of one
+update, or of one second in the controls.
+
+| Legs | Frames | Over 33 ms | Groups | Groups with a frame over 33 ms | Longest |
+|---|---|---|---|---|---|
+| 4 traced scored legs | 472 | 326 | 236 | 236 | 81.6 ms |
+| 2 untraced controls | 240 | 125 | 120 | 120 | 49.1 ms |
+
+In the traced legs, 323 of the 466 matched frames are over 33 ms, and each of
+the 233 complete updates has at least one. The first frame of a group is over
+33 ms in all 236 traced groups and all 120 control groups. The second frame is
+over 33 ms in 90 traced groups and 5 control groups.
+
+The first frame does the work. Its UI time has a median of 38.6 to 41.4 ms per traced leg and 33.2 and 37.1 ms
+on the untraced controls, with a lowest value of 32.6 ms. The second frame
+does almost nothing itself (median 0.4 to 0.6 ms per leg). It gets its vsync
+stamp while the first frame is still running and ends 4.2 to 4.8 ms after it
+(median per leg). The two frames overlap in time, so per-frame main-thread
+figures are not additive.
+
+Main thread running time of the first frame, mean over the 175 traced updates,
+by innermost trace slice:
+
+| Slice | ms |
+|---|---|
+| `AndroidOwner:measureAndLayout` | 20.1 |
+| `Compose:recompose` | 10.1 |
+| `AndroidOwner:draw` | 7.0 |
+| `Compose:applyChanges` | 1.0 |
+| Outside any slice | 0.9 |
+| `TextStringSimpleNode::measure` | 0.6 |
+
+These six rows add up to 39.6 of the 41.5 ms of the first frame. Over the whole
+update, 5.8 ms is outside any slice, 4.9 ms more than in the first frame.
+RenderThread takes about 4.4 ms per frame (mean render time of the 350 frames
+of the 175 traced updates) and is not part of the main-thread figure. This section names no cause in the
+library. The diagnosis is recorded on
+[#343](https://github.com/dev-tonholo/ssr-compose/issues/343).
+
+### Limits of these numbers
+
+- Main-thread running time was measured only with the trace and recorder on,
+  and its cost was not measured. The only hint is the total time of the first
+  frame: median 42.1 and 38.2 ms on the two untraced controls against 43.9 to
+  46.6 ms on the four traced legs. The legs differ from each other by up to
+  3.9 ms on the controls and 2.7 ms on the traced legs, so this is a hint that
+  the traced figures may be a little high, not an estimate of by how much.
+- The sample app's ticker binding gives each of the 1,000 rows its own draw
+  modifier and callback. Its cost was not measured. The first frame's median
+  total time is 38 to 47 ms per leg, only 5 to 14 ms over the 33 ms frame
+  limit, so the binding could be part of that margin. The longest frames are
+  the firmest evidence.
+- One device, one Android version, one update per second. Nothing was measured
+  at the 16 ms update rate.
+
+The NO-GO above is for the build that ran, `0e0c60cc`. The branch has since been
+rebased on main, which holds the consumer change of #453: the app sends the
+measured viewport of the screen when it opens it, instead of the window's. That
+change was not in the measured build, and the rebased consumer was not
+measured. This section does not claim that the timing carries over to it.
+
+The server commits of PR #462 after `0e0c60cc` change only how the server
+composes the screen, with their tests and docs. Before the rebase, a test
+compared what the server sends between `0e0c60cc` and the head of the branch:
+the first document and three updates of `single-row-1000`, and the first
+document of `rows-1000`. They are identical. Both sides were opened with the
+same viewport, a fixed 400 by 800 of the test, not the viewport the phone
+measures. So the comparison covers only what the server sends for the same
+inputs, and says nothing about the documents for the phone's own viewport or
+about timing. `single-row-100` has not been measured. T145 stays open.
+
+### SC-017 single-row commands
+
+The run used an isolated checkout with four local patches and two replaced
+files. These commands cannot be run from this repository alone. The patches,
+the two files, the runner and analyzer scripts and the raw captures are not in
+the repository. The temporary TLS and signing keys were deleted after QA. A
+repeat gives different APK hashes. Steps that are the same as in
+[SC-017 and SC-019 commands](#sc-017-and-sc-019-commands) are linked, and only
+the difference is given.
+
+| Local input | SHA-256 |
+|---|---|
+| `01-common-recorder.patch` | `9e7235636ee619a111c071e641ca3dfa3d01776a26bb32217f5fb0e93b80e431` |
+| `02-common-app-overlay.patch` | `f35ec536235c64135facee4dfe7609f5dbea9acccea0d90677774806d7f0315c` |
+| `03-base-hooks.patch` | `1d02f82d85df2217613d5edf5d027e77b5ab50ee5a5e9e45777d97f4cffd460c` |
+| `05-server-loopback-tls.patch` | `e7a3d87eb9651bc16d3ee424d4bd090d25d4714fc63c9a931dce0f57a1919f15` |
+| `T149Activity.kt`, replaces the overlay's | `6ddb0b99779ed35c62184e9f0ba0ee133001496f3f8ead979fed00e3447c0cfc` |
+| `QaArm.kt`, replaces the hooks patch's | `0295b86a0b49e6c929c2531c11256c9c53480ce5581c82e65832fbe0ccf8af3e` |
+| Signed APK | `469e38a6fae0ac967a6730c823841712d2cff98fd5964be3bbddbce6832021f2` |
+| Unsigned APK | `b378c2902a1d7ca741a55997f2808882be78e0d463c2dc33f4079c3eebf17a34` |
+| Server distribution (tar) | `3a59bc11906e3e5437311354a1fc11f4eb9275390baf497387f2f19d14a14afc` |
+
+The source was the PR #462 revision, patched and then given the two files:
+
+```sh
+git -C <build> checkout -q 0e0c60cc7e9961a3b36db2a8b08f81e4673a7e9e
+git -C <build> apply 01-common-recorder.patch 02-common-app-overlay.patch 03-base-hooks.patch 05-server-loopback-tls.patch
+cp T149Activity.kt <build>/samples/app/src/release/kotlin/dev/tonholo/ssrcompose/samples/app/T149Activity.kt
+cp QaArm.kt <build>/consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/qa/QaArm.kt
+```
+
+Three Gradle builds followed, each with `ANDROID_HOME=<android-sdk>` and
+`--console=plain`, and each ended with `BUILD SUCCESSFUL`. The first ran the
+`publish` task of the layoutlib text engine module, but that task ended
+`UP-TO-DATE` and published nothing, so it was not needed. The second built the
+server distribution, and the build log shows the layoutlib module compiled and
+packed by the included repository build, which is where the text engine jars
+in the distribution came from. The third builds the release app, with the
+server URL of the loopback tunnel. The run did not use the init script of the
+shared steps, and the two commands below are enough to get a working server.
+The server log of the smoke leg starts with `Layoutlib text engine started`,
+so layoutlib measured the server text:
+
+```sh
+<build>/gradlew -p <build>/samples/server installDist --console=plain
+<build>/gradlew -p <build>/samples/app assembleCurrentRelease -PssrComposeSampleServer=wss://127.0.0.1:8792 --console=plain
+```
+
+`sign-and-verify.py <unsigned.apk> <signed.apk> <keystore.p12> <pass-file>`
+then aligned and signed the app with build-tools 37.0.0 (`zipalign -f -p 4`,
+`apksigner sign` with a PKCS12 key, `apksigner verify --print-certs`) and used
+`aapt2 dump badging` to check that it is not debuggable. The app id is
+`dev.tonholo.ssrcompose.samples.app.t149`, and the replaced activity calls the
+hidden `Trace.setAppTracingAllowed(true)` so that Compose trace sections
+appear in a release build on API 28.
+
+The server ran as in the shared steps, from the installed distribution, with
+`SSRCOMPOSE_SAMPLE_HOST=127.0.0.1`, `SSRCOMPOSE_SAMPLE_PORT=8792` and the
+`SSRCOMPOSE_QA_TLS_KEYSTORE`, `SSRCOMPOSE_QA_TLS_PASSWORD_FILE` and
+`SSRCOMPOSE_QA_TLS_ALIAS=qa-server` variables, through `serve.py`. The tunnel,
+install and compile commands equal the shared ones, with this app id:
+
+```sh
+adb -s <device-serial> reverse tcp:8792 tcp:8792
+adb -s <device-serial> install -r <signed.apk>
+adb -s <device-serial> shell cmd package compile -m speed -f dev.tonholo.ssrcompose.samples.app.t149
+```
+
+The legs ran in this order, each with `leg.py <label> <screen> <traced|plain>`:
+`smoke`, `single-1`, `rows-1`, `control-1`, `single-2`, `single-3`,
+`control-2`, `rows-2`, `single-4`. The screen was `single-row-1000`, except
+`rows-1` and `rows-2`, which used `rows-1000`. The smoke leg also took
+`--shots`. The controls were `plain` and
+every other leg was `traced`. A traced leg ran these device commands:
+
+```sh
+adb -s <device-serial> shell atrace --async_start -b 12288 -a dev.tonholo.ssrcompose.samples.app.t149 view dalvik sched freq
+adb -s <device-serial> shell am start -W -S -n dev.tonholo.ssrcompose.samples.app.t149/dev.tonholo.ssrcompose.samples.app.T149Activity --es screen <screen> --es label <label> --ei warmupSeconds 10 --ei measureSeconds 60 --ez record true
+adb -s <device-serial> shell atrace --async_stop -o /data/local/tmp/sc017-<label>.atrace
+adb -s <device-serial> pull /data/local/tmp/sc017-<label>.atrace <logs>/<label>.atrace
+```
+
+A plain control sent no `atrace` command and passed `--ez record false`, so it
+wrote no `events.tsv` and no trace. Each leg waited for the status file to read
+`done`, then pulled `<label>.status`, `<label>.meta.txt`, `<label>.frames.tsv`
+and `<label>.ticks.tsv`, plus `<label>.events.tsv` for traced legs, from
+`/sdcard/Android/data/dev.tonholo.ssrcompose.samples.app.t149/files/t149/`.
+The runner first checked that `accessibility_enabled` was 0, and it stopped the
+app after the leg. After the last leg the app was uninstalled and the tunnel
+removed with `adb -s <device-serial> reverse --remove tcp:8792`.
+
+The analysis used Perfetto trace processor `v55.3-df2b6e4be`. The first
+command writes the analysis files. `tables.py` reads those and the frames files
+of the legs. `first_frames.py` reads only the frames files of the folders it is
+given, and skips the `rows-1000` legs:
+
+```sh
+python3 -B analyze_sc017.py <trace_processor_shell> <analysis> single-1=<logs> single-2=<logs> single-3=<logs> single-4=<logs> rows-1=<logs> rows-2=<logs> control-1=<logs> control-2=<logs> --pool single=single-1,single-2,single-3,single-4 --pool rows=rows-1,rows-2 > <analysis>/all.txt
+python3 -B tables.py <analysis> <logs>
+python3 -B first_frames.py <smoke-logs> <logs>
+```
+
+`analyze_sc017.py` imports its sibling `analyze_t149.py`, so both must be in
+one folder. The frozen report, the logs, traces, patches, scripts and APKs stay
+in a local QA folder, and the raw logs hold device and network identifiers, so
+none of it is published.
 
 ## Raw QA files for #444
 

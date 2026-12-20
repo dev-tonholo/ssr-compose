@@ -4024,12 +4024,20 @@ The release checkpoints ran on the Moto G6 on 2026-12-20 UTC, from
 `683103dd`, at one change per second. On the 1,000-row screen the changing
 value is the top ticker above 1,000 rows that do not change. That `rows-1000`
 ticker case is a diagnostic: its recorded frames go past the 33 ms limit for
-that workload. The one-row mutation SC-017 asks for is unmeasured, so SC-017
-has no result, and #343 stays open. SC-019 showed unchanged-size ticks from one
+that workload. The one-row mutation SC-017 asks for was not measured in these
+runs, so SC-017 has no result from them, and #343 stays open. SC-019 showed unchanged-size ticks from one
 document over real Wi-Fi, and missed its draw latency limit, so #346 stays
 open. No tick that changed a size was scored. The figures and limits are in
 [the SC-017 and SC-019 measurements](measurements.md#sc-017-and-sc-019-release-checkpoints-moto-g6).
 T145 stays open. SC-018, SC-021 and the 16 ms rate are not covered.
+
+The one-row mutation was measured later on 2026-12-20 on the same device, with
+`single-row-1000` from `0e0c60cc` (library code then equal to main `af0dccb4`),
+at one change per second. The consumer change of #453 came after that build and
+was not measured. SC-017 median and 95th percentile of main thread time and
+the frame limit are NO-GO, and growth with screen size is INCOMPLETE.
+`single-row-100` is unmeasured. The figures, counts, limits and caveats are in
+[the single-row result](measurements.md#sc-017-single-row-result-moto-g6).
 
 ##### Slices
 
