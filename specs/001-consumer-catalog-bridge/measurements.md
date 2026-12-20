@@ -331,7 +331,7 @@ per-revision TSVs, traces, GC splits, and analysis scripts.
 Download the [SC-020 source-only replay fixture](fixtures/ssr-compose-sc020-replay-683103dd.zip)
 and follow its `README.md`. The ZIP contains the exact source patches,
 the plain activity overlay, and portable helpers. Its SHA-256 is
-`886e37869116247a6dd5dabd256b7627ad8329c7ec12722f88106ce7f3d27d96`.
+`e4a42ae14593763fd58a20545fe5abb725be9ff6ab8890ed16f22165f41bd8cd`.
 
 ### Checkpoint commands
 
@@ -381,8 +381,20 @@ python3 scripts/sc020-runner.py --label armB-recorder-r2 --record true --trace f
 ```
 
 Regenerating ephemeral keys produces different APK signatures and SHA-256
-values. The source patches match the measured run. Run
+values. The source patches match the measured run. On a fresh checkout,
+`scripts/run-tls-smoke.py` creates `logs/` before opening the server log.
+`scripts/sc020-runner.py` validates labels, clears only that label's stale
+remote trace before starting `atrace`, keeps diagnostic pulls on failure,
+and exits nonzero if stop or pull fails. Run
 `scripts/analyze-perfetto-windows.py` on the three trace and TSV pairs to
-generate the scheduling and GC windows. Use
-`scripts/analyze-sc020.py` with the TSV and, for traced legs, the GC windows
-and verified clock offset. The fixture README lists the tool versions.
+generate the scheduling and GC windows, then pool per-update timings (with
+`frameSeq` local to each `--leg` and nearest-rank ceiling percentiles):
+
+```sh
+python3 scripts/analyze-sc020.py --leg logs/armB-recorder.tsv --leg logs/armB-recorder-r2.tsv
+python3 scripts/analyze-sc020.py --leg logs/armC-leg1.tsv logs/armC-leg1.gc.csv 0 --leg logs/armC-leg2.tsv logs/armC-leg2.gc.csv 0 --leg logs/armC-leg3.tsv logs/armC-leg3.gc.csv 0
+```
+
+GC-free and GC-affected splits appear only when every `--leg` provides an
+existing GC CSV and its verified clock offset in nanoseconds. The fixture
+README lists the tool versions and full single-leg commands.
