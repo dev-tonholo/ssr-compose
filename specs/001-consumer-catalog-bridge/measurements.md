@@ -328,13 +328,18 @@ The local archive at
 contains the build and run commands, APK and patch checksums, report,
 per-revision TSVs, traces, GC splits, and analysis scripts.
 
+Download the [SC-020 source-only replay fixture](fixtures/ssr-compose-sc020-replay-683103dd.zip)
+and follow its `README.md`. The ZIP contains the exact source patches,
+the plain activity overlay, and portable helpers. Its SHA-256 is
+`886e37869116247a6dd5dabd256b7627ad8329c7ec12722f88106ce7f3d27d96`.
+
 ### Checkpoint commands
 
 Use an isolated checkout at `683103dd`. This run added three local
 patches: a loopback TLS listener for the sample server, timing inside the
 consumer's decode and reconcile blocks, and a release overlay with
 `Sc020Activity` and trust limited to the temporary loopback CA. Use the
-archived patches and handoff to recreate that fixture. The plain APK has
+replay fixture's patches and README. The plain APK has
 the same release launcher and TLS setup with the timing patch removed.
 
 Build from the scratch checkout root. Align and sign both unsigned APKs
@@ -350,16 +355,16 @@ QA signing key. Verify the signature and APK SHA-256 before installation.
 Start the patched sample server with `SSRCOMPOSE_SAMPLE_HOST=127.0.0.1`,
 `SSRCOMPOSE_SAMPLE_PORT=8792`, `SSRCOMPOSE_QA_TLS_KEYSTORE` set to the local
 `qa-server.p12`, `SSRCOMPOSE_QA_TLS_PASSWORD_FILE` set to the local
-`qa-server-pass.txt`, and `SSRCOMPOSE_QA_TLS_ALIAS=qa-server`. The archived
-`logs/start-qa-server.py` passes those five environment variables and writes
-server output to `logs/qa-server.log`. Use
-`adb -s 0048569855 reverse tcp:8792 tcp:8792`. For each APK, install with
-`adb install -r` on that serial and run
-`adb -s 0048569855 shell cmd package compile -m speed -f dev.tonholo.ssrcompose.samples.app`.
+`qa-server-pass.txt`, and `SSRCOMPOSE_QA_TLS_ALIAS=qa-server`. The replay
+helper `scripts/start-qa-server.py` passes those five variables. Set
+`ANDROID_SERIAL` to the dedicated test device's serial and run
+`adb -s "$ANDROID_SERIAL" reverse tcp:8792 tcp:8792`. For each APK, install
+with `adb install -r` on that serial and run
+`adb -s "$ANDROID_SERIAL" shell cmd package compile -m speed -f dev.tonholo.ssrcompose.samples.app`.
 Check the installed APK hash and speed-compiled, non-debuggable state.
 
-The archived `logs/sc020-runner.py` drove the following runs from the QA
-workspace on the dedicated Moto G6. It clears `logcat` before each leg,
+Run these commands from the unpacked fixture with `ANDROID_SERIAL` set.
+The runner clears `logcat` before each leg,
 launches `Sc020Activity` on `rows-1000` with the given flags, waits for
 `SC020_DONE`, and pulls the TSV and metadata. It requires `--record` and
 `--trace` on every invocation, including Arm A. The `--atrace` mode also
@@ -367,18 +372,17 @@ starts and stops `atrace` with buffer 12288, the sample package, and the
 `view dalvik sched freq` categories.
 
 ```sh
-python3 .crew/372-sc020/logs/sc020-runner.py --label armA-plain --record false --trace false --warmup 5 --measure 60 --plain-apk --gfxinfo
-python3 .crew/372-sc020/logs/sc020-runner.py --label armB-recorder --record true --trace false --warmup 5 --measure 60 --gfxinfo
-python3 .crew/372-sc020/logs/sc020-runner.py --label armC-leg1 --record true --trace true --atrace --warmup 5 --measure 60
-python3 .crew/372-sc020/logs/sc020-runner.py --label armC-leg2 --record true --trace true --atrace --warmup 5 --measure 60
-python3 .crew/372-sc020/logs/sc020-runner.py --label armC-leg3 --record true --trace true --atrace --warmup 5 --measure 60
-python3 .crew/372-sc020/logs/sc020-runner.py --label armB-recorder-r2 --record true --trace false --warmup 5 --measure 60 --gfxinfo
+python3 scripts/sc020-runner.py --label armA-plain --record false --trace false --warmup 5 --measure 60 --plain-apk --gfxinfo
+python3 scripts/sc020-runner.py --label armB-recorder --record true --trace false --warmup 5 --measure 60 --gfxinfo
+python3 scripts/sc020-runner.py --label armC-leg1 --record true --trace true --atrace --warmup 5 --measure 60
+python3 scripts/sc020-runner.py --label armC-leg2 --record true --trace true --atrace --warmup 5 --measure 60
+python3 scripts/sc020-runner.py --label armC-leg3 --record true --trace true --atrace --warmup 5 --measure 60
+python3 scripts/sc020-runner.py --label armB-recorder-r2 --record true --trace false --warmup 5 --measure 60 --gfxinfo
 ```
 
-Note that regenerating ephemeral keys produces different APK signatures and
-SHA-256 values than the measured December 20, 2026 run; only the source
-patches match byte-for-byte. Run the archived
-`logs/analyze-perfetto-windows.py` on the three trace and TSV pairs to
-generate the scheduling and GC windows. Use the archived
+Regenerating ephemeral keys produces different APK signatures and SHA-256
+values. The source patches match the measured run. Run
+`scripts/analyze-perfetto-windows.py` on the three trace and TSV pairs to
+generate the scheduling and GC windows. Use
 `scripts/analyze-sc020.py` with the TSV and, for traced legs, the GC windows
-and verified clock offset. The report lists the tool versions and exits.
+and verified clock offset. The fixture README lists the tool versions.
