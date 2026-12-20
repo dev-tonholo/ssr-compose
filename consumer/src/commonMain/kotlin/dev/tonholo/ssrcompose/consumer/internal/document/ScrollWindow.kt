@@ -19,7 +19,7 @@ internal class ScrollWindow(
 )
 
 /**
- * Places each child of [nodes] in [placeables] at its own x and y while its own box meets the band from
+ * Places each child of [boxes] in [placeables] at its own x and y while its own box meets the band from
  * [NEAR_VIEWPORTS] viewports before what [window] shows to [NEAR_VIEWPORTS] after it, and no other child.
  * The scroll offset is read here, so a scroll step runs this and nothing else.
  *
@@ -29,7 +29,7 @@ internal fun Placeable.PlacementScope.placeNear(
     window: ScrollWindow,
     measure: MeasureScope,
     placeables: List<Placeable>,
-    nodes: List<DocumentNode>,
+    boxes: PlacedBoxes,
     contentWidth: Int,
 ) {
     val horizontal = window.orientation == DocumentNode.Scroll.Orientation.Horizontal
@@ -45,11 +45,11 @@ internal fun Placeable.PlacementScope.placeNear(
     while (position < placeables.size) {
         if (index.ordered && index.startOf(child = position) >= bandEndDp) break
         with(measure) {
-            val node = nodes[position]
-            val x = node.x.dp.roundToPx()
-            val y = node.y.dp.roundToPx()
+            val x = boxes.x[position].dp.roundToPx()
+            val y = boxes.y[position].dp.roundToPx()
             val start = if (horizontal) x else y
-            val end = start + if (horizontal) node.width.dp.roundToPx() else node.height.dp.roundToPx()
+            val length = if (horizontal) boxes.width[position] else boxes.height[position]
+            val end = start + length.dp.roundToPx()
             if (end > bandStart && start < bandEnd) placeables[position].place(x = x, y = y)
         }
         position++
