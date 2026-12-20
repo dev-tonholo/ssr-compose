@@ -25,7 +25,7 @@ Option 1 is recommended. It is the only one where a move places and measures not
 
 ## The design: `PlacedNodes`
 
-`PlacedNodes` remembers one `PlacedLayout`, an internal class in `PlacedNodes.kt` that implements `MeasurePolicy`. It holds two snapshot states, `measured` and `placed`, each an immutable value of the boxes of the children (their x, y, width and height as plain numbers, not the nodes), `width`, `height` and `window` of the last write. Each recomposition calls `update(nodes, width, height, window)` before `Layout`, the way `rememberUpdatedState` writes in composition. Neither state is read in composition, so the write cannot recompose anything.
+`PlacedNodes` remembers one `PlacedLayout`, an internal class in `PlacedNodes.kt` that implements `MeasurePolicy`. It holds two snapshot states of geometry, `measured` and `placed`, each an immutable value of the boxes of the children (their x, y, width and height as plain numbers, not the nodes), `width`, `height` and `window` of the last write, and since [T152](T152-short-child-loop.md#a-short-child-loop-t152-343) a third one with the child slots. Each recomposition calls `update(nodes, width, height, window)` before `Layout`, the way `rememberUpdatedState` writes in composition. Neither geometry state is read in composition, so writing them cannot recompose anything.
 
 `update` writes:
 

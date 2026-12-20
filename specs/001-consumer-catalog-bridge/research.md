@@ -674,6 +674,16 @@ Alternatives considered: A policy remembered under a geometry key, or each child
 
 Details: [Stable layout when nothing moves (T150, #343)](design/T150-stable-layout.md#stable-layout-when-nothing-moves-t150-343).
 
+#### A short child loop (T152, #343)
+
+Decision: `PlacedLayout` keeps one snapshot state per child, and the keyed child loop runs only when an id is added, removed or moved, or the drawing changes.
+
+Why: One text change on a 1,000-row screen walked all 2,001 children, and every child must stay in its parent's key group to keep its state.
+
+Alternatives considered: Chunks anchored on ids or keyed by position can lose row state, a lazy layout disposes app components, and waiting for `ScreenPatch` would not remove the loop.
+
+Details: [A short child loop (T152, #343)](design/T152-short-child-loop.md#a-short-child-loop-t152-343).
+
 #### Drawing interface for the child lambda (#444)
 
 Decision: An internal `NodeDrawing` interface replaces the composable lambda that draws each child, in both the document and slot render paths.
