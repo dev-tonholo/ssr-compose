@@ -33,6 +33,9 @@ private const val NODES_COMPONENTS = 100
 private const val NODES_NODES = 5_052
 private const val ROWS_PANEL_TEXTS = 146
 private const val SINGLE_ROW_COUNT = 1_000
+private const val SMALL_ROW_COUNT = 100
+private const val SCREEN_CONTAINERS = 2
+private const val SMALL_ROW_NODES = SMALL_ROW_COUNT + SMALL_ROW_COUNT + SCREEN_CONTAINERS
 private const val TICK_VALUE = 1_234L
 private const val NEXT_TICK_VALUE = 5_678L
 private const val CHANGING_ROW_BEFORE = "Row 1 beta 0000"
@@ -145,6 +148,48 @@ class ProbeScreensTest {
         }
 
     @Test
+    fun `given the small single row screen, when it settles, then it holds 100 components in 202 nodes`() = runTest {
+        // Arrange
+        val screen = ProbeScreen(shape = ProbeShape.SingleRowSmall, period = TEST_TICK_PERIOD)
+
+        // Act
+        val settled = settle(screen = screen, waitForTick = { awaitCancellation() })
+
+        // Assert
+        assertEquals(expected = SMALL_ROW_COUNT, actual = settled.componentCount())
+        assertEquals(expected = SMALL_ROW_NODES, actual = settled.nodeCount())
+    }
+
+    @Test
+    fun `given the small single row screen, when it ticks, then only the text of row 1 changes`() = runTest {
+        // Arrange
+        val screen = ProbeScreen(shape = ProbeShape.SingleRowSmall, period = TEST_TICK_PERIOD)
+        val tick = Channel<Unit>(capacity = TICK_CHANNEL_CAPACITY)
+        val tickValues = ArrayDeque(elements = listOf(TICK_VALUE, NEXT_TICK_VALUE))
+
+        // Act
+        [val opened, val before, val after] = settleAndUpdate(
+            screen = screen,
+            waitForTick = { tick.receive() },
+            tickValue = { tickValues.removeFirst() },
+            update = { tick.send(Unit) },
+        )
+
+        // Assert
+        assertEquals(expected = CHANGING_ROW_BEFORE, actual = opened.texts().first().text)
+        assertEquals(expected = CHANGING_ROW_FIRST_UPDATE, actual = before.texts().first().text)
+        assertEquals(expected = CHANGING_ROW_AFTER, actual = after.texts().first().text)
+        assertEquals(
+            expected = opened.comparableWithFirstTextBlanked(markMeasured = true),
+            actual = before.comparableWithFirstTextBlanked(),
+        )
+        assertEquals(
+            expected = before.comparableWithFirstTextBlanked(),
+            actual = after.comparableWithFirstTextBlanked(),
+        )
+    }
+
+    @Test
     fun `given a screen with no ticks, when it settles, then it never waits for a tick`() = runTest {
         // Arrange
         var waits = 0
@@ -173,6 +218,25 @@ class ProbeScreensTest {
 
         // Assert
         assertEquals(expected = TICK_VALUE, actual = ticked.firstTicker())
+    }
+
+    @Test
+    fun `given the probe screens, when listing their names, then the small and 16 ms screens are there`() {
+        // Arrange
+        val added = listOf(
+            "home-16",
+            "rows-16",
+            "single-row-16",
+            "single-row-of-100rows-1000",
+            "single-row-of-100rows-100",
+            "single-row-of-100rows-16",
+        )
+
+        // Act
+        val names = ProbeScreens.map { it.name }
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = added - names.toSet())
     }
 
     @Test

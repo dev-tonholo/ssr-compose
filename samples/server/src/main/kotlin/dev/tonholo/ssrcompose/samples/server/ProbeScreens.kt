@@ -25,6 +25,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
 private const val ROW_COUNT = 1_000
+private const val SMALL_ROW_COUNT = 100
 private const val SECTION_COUNT = 99
 private const val ROWS_PER_SECTION = 25
 private const val NO_TICKS_LABEL = 0L
@@ -35,6 +36,7 @@ private const val CHANGING_VALUE_MODULO = 10_000L
 private const val CHANGING_VALUE_PAD = '0'
 private val SlowTick = 1.seconds
 private val FastTick = 100.milliseconds
+private val FrameTick = 16.milliseconds
 private val Words = listOf("alpha", "beta", "gamma", "delta", "omega", "sigma", "kappa", "theta")
 private val ScreenPadding = 16.dp
 private val RowSpacing = 4.dp
@@ -50,11 +52,13 @@ internal enum class ProbeShape(val prefix: String) {
     Nodes(prefix = "nodes"),
     RowsPanel(prefix = "rows-panel"),
     SingleRow(prefix = "single-row"),
+    SingleRowSmall(prefix = "single-row-of-100rows"),
 }
 
 /**
  * One measurement screen. [period] is the time between ticks, or null for a screen that never changes.
- * The first ticker is the one that changes, except on [ProbeShape.SingleRow], which has no ticker above its rows.
+ * The first ticker is the one that changes, except on [ProbeShape.SingleRow] and
+ * [ProbeShape.SingleRowSmall], which have no ticker above their rows.
  */
 internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
     val name: String get() = "${shape.prefix}-${period?.inWholeMilliseconds ?: NO_TICKS_LABEL}"
@@ -73,7 +77,18 @@ internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
             ProbeShape.Rows -> RowsScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
             ProbeShape.Nodes -> NodesScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
             ProbeShape.RowsPanel -> RowsPanelScreen()
-            ProbeShape.SingleRow -> SingleRowScreen(period = period, waitForTick = waitForTick, tickValue = tickValue)
+            ProbeShape.SingleRow -> SingleRowScreen(
+                rowCount = ROW_COUNT,
+                period = period,
+                waitForTick = waitForTick,
+                tickValue = tickValue,
+            )
+            ProbeShape.SingleRowSmall -> SingleRowScreen(
+                rowCount = SMALL_ROW_COUNT,
+                period = period,
+                waitForTick = waitForTick,
+                tickValue = tickValue,
+            )
         }
     }
 }
@@ -89,6 +104,12 @@ internal val ProbeScreens = listOf(
     ProbeScreen(shape = ProbeShape.RowsPanel, period = null),
     ProbeScreen(shape = ProbeShape.SingleRow, period = SlowTick),
     ProbeScreen(shape = ProbeShape.SingleRow, period = FastTick),
+    ProbeScreen(shape = ProbeShape.Home, period = FrameTick),
+    ProbeScreen(shape = ProbeShape.Rows, period = FrameTick),
+    ProbeScreen(shape = ProbeShape.SingleRow, period = FrameTick),
+    ProbeScreen(shape = ProbeShape.SingleRowSmall, period = SlowTick),
+    ProbeScreen(shape = ProbeShape.SingleRowSmall, period = FastTick),
+    ProbeScreen(shape = ProbeShape.SingleRowSmall, period = FrameTick),
 )
 
 internal fun CatalogScope.probeScreens() {
@@ -130,11 +151,12 @@ private fun RowsScreen(period: Duration?, waitForTick: suspend (Duration) -> Uni
 }
 
 /**
- * The 1,000 rows of [RowsScreen], with no ticker above them. Only the text of row [CHANGING_ROW] changes: it ends
- * in a value with a fixed number of digits, so its size stays the same.
+ * The first [rowCount] rows of [RowsScreen], with no ticker above them. Only the text of row [CHANGING_ROW] changes:
+ * it ends in a value with a fixed number of digits, so its size stays the same.
  */
 @Composable
 private fun SingleRowScreen(
+    rowCount: Int,
     period: Duration?,
     waitForTick: suspend (Duration) -> Unit,
     tickValue: () -> Long,
@@ -147,7 +169,7 @@ private fun SingleRowScreen(
         verticalArrangement = Arrangement.spacedBy(space = RowSpacing),
     ) {
         ChangingRow(readCount = { count.longValue }, font = font)
-        for (index in CHANGING_ROW + 1..ROW_COUNT) {
+        for (index in CHANGING_ROW + 1..rowCount) {
             CounterRow(index = index, font = font)
         }
     }
