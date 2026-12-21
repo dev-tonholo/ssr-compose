@@ -20,6 +20,8 @@ import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotSpace
@@ -69,7 +71,23 @@ private const val FOOTER_TEXT = "Served by the producer"
 private const val FOOTER_TEXT_SP = 14
 private const val FOOTER_MAX_LINES = 2
 private const val FOOTER_LAID_OUT_LINES = 1
+private const val TITLE = "title"
+private const val TITLE_TEXT = "Hi"
+private const val BELOW_TEXT = "Below the app's card"
+private const val BELOW_TEXT_SP = 14
+private const val COMPONENT_WIDTH_DP = 379.4f
+private const val COMPONENT_HEIGHT_DP = 120f
+private const val COMPONENT_X_DP = 16f
+private const val COMPONENT_Y_DP = 16f
+private const val BELOW_TEXT_X_DP = 16f
+private const val BELOW_TEXT_Y_DP = 152f
+private const val BELOW_TEXT_WIDTH_DP = 379.4f
+private const val BELOW_TEXT_HEIGHT_DP = 16.4f
+private const val BELOW_TEXT_WEIGHT = 400
+private const val OFFERED_WIDTH_DP = 379.4f
+private const val OFFERED_HEIGHT_DP = 811.4f
 private val CARD_COLOR = Color(color = 0xFF6200EE)
+private val BELOW_TEXT_COLOR = DocumentColor(argb = 0xFF000000u)
 private val FOOTER_COLOR = Color(color = 0xDE000000)
 
 class FirstScreenContractTest {
@@ -150,6 +168,55 @@ class FirstScreenContractTest {
     }
 
     @Test
+    fun `given R20 example two, when the consumer measures the component, then the text below it moves into place`() =
+        runTest {
+            // Arrange
+            val producer = producer { ExampleTwo() }
+            withSession(producer = producer) { session ->
+                val pending = session.awaitPending()
+                val component = assertIs<DocumentNode.Component>(value = pending.document.root.children.first())
+                assertEquals(expected = OFFERED_WIDTH_DP, actual = component.maxWidth)
+                assertEquals(expected = OFFERED_HEIGHT_DP, actual = component.maxHeight)
+                val measurement = Measurement(
+                    id = component.id,
+                    width = COMPONENT_WIDTH_DP,
+                    height = COMPONENT_HEIGHT_DP,
+                )
+
+                // Act
+                session.reportMeasurements(revision = pending.revision, components = listOf(measurement))
+                session.reportHandled(revision = pending.revision, shown = false)
+                val shown = session.awaitShown()
+
+                // Assert
+                val pendingText = pending.document.root.children.filterIsInstance<DocumentNode.Text>().single()
+                assertEquals(expected = BELOW_TEXT, actual = pendingText.text)
+                assertTrue(actual = pendingText.y < BELOW_TEXT_Y_DP)
+                assertTrue(actual = shown.revision > pending.revision)
+                [val componentNode, val textNode] = shown.document.root.children
+                val text = assertIs<DocumentNode.Text>(value = textNode)
+                assertEquals(expected = BELOW_TEXT, actual = text.text)
+                assertEquals(expected = BELOW_TEXT_X_DP, actual = text.x)
+                assertEquals(expected = BELOW_TEXT_Y_DP, actual = text.y)
+                assertEquals(expected = BELOW_TEXT_WIDTH_DP, actual = text.width)
+                assertEquals(expected = BELOW_TEXT_HEIGHT_DP, actual = text.height)
+                assertEquals(expected = BELOW_TEXT_SP.toFloat(), actual = text.style.size)
+                assertEquals(expected = BELOW_TEXT_WEIGHT, actual = text.style.weight)
+                assertEquals(expected = BELOW_TEXT_COLOR, actual = text.style.color)
+                val placed = assertIs<DocumentNode.Component>(value = componentNode)
+                assertEquals(expected = component.id, actual = placed.id)
+                assertEquals(expected = GREETING, actual = placed.name)
+                assertEquals(expected = DataValue.Text(value = TITLE_TEXT), actual = placed.values[TITLE])
+                assertEquals(expected = COMPONENT_X_DP, actual = placed.x)
+                assertEquals(expected = COMPONENT_Y_DP, actual = placed.y)
+                assertEquals(expected = COMPONENT_WIDTH_DP, actual = placed.width)
+                assertEquals(expected = COMPONENT_HEIGHT_DP, actual = placed.height)
+                assertEquals(expected = OFFERED_WIDTH_DP, actual = placed.maxWidth)
+                assertEquals(expected = OFFERED_HEIGHT_DP, actual = placed.maxHeight)
+            }
+        }
+
+    @Test
     fun `given a pending component, when measured, then the next screen is shown`() =
         runTest {
             // Arrange
@@ -174,6 +241,26 @@ class FirstScreenContractTest {
                 assertEquals(expected = MEASURED_HEIGHT_DP, actual = placed.height)
             }
         }
+}
+
+@Composable
+private fun ExampleTwo(modifier: Modifier = Modifier) {
+    Column(modifier = modifier.padding(all = PADDING_DP.dp)) {
+        ConsumerComponent(
+            catalogVersion = CatalogVersion(value = CATALOG),
+            name = GREETING,
+            values = mapOf(TITLE to DataValue.Text(value = TITLE_TEXT)),
+        )
+        Spacer(modifier = Modifier.height(height = PADDING_DP.dp))
+        ScaledBasicText(
+            text = BELOW_TEXT,
+            modifier = Modifier.fillMaxWidth(),
+            style = TextStyle(
+                fontFamily = LocalConsumer.current.fonts.default,
+                fontSize = BELOW_TEXT_SP.sp,
+            ),
+        )
+    }
 }
 
 @Composable
