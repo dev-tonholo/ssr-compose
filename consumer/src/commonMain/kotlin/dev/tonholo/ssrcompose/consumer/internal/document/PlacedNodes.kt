@@ -1,10 +1,13 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -22,6 +25,8 @@ import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMapIndexed
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The one layout that places document nodes. Each of [nodes] is measured at its own width and height and placed at
@@ -43,14 +48,38 @@ internal fun PlacedNodes(
     window: ScrollWindow? = null,
 ) {
     val layout = remember {
-        PlacedLayout(initial = PlacedGeometry.of(nodes = nodes, width = width, height = height, window = window))
+        PlacedLayout(
+            initial = PlacedGeometry.of(nodes = nodes, width = width, height = height, window = window),
+            nodes = nodes,
+        )
     }
     layout.update(nodes = nodes, width = width, height = height, window = window)
     Layout(
-        content = { nodes.fastForEach { node -> key(node.id) { drawing.Draw(node = node) } } },
+        content = { PlacedChildren(layout = layout, drawing = drawing) },
         modifier = modifier,
         measurePolicy = layout,
     )
+}
+
+/**
+ * Draws each slot of [layout] under the key of its id. It runs again only when a child is added, removed or moved, or
+ * [drawing] changes. Otherwise a [PlacedChild] recomposes alone when its node changes.
+ */
+@Composable
+private fun PlacedChildren(layout: PlacedLayout, drawing: NodeDrawing) {
+    layout.slots.fastForEach { slot ->
+        key(slot.id) { PlacedChild(slot = slot, drawing = drawing) }
+    }
+}
+
+@Composable
+private fun PlacedChild(slot: ChildSlot, drawing: NodeDrawing) {
+    drawing.Draw(node = slot.node)
+}
+
+/** The node of one child of a [PlacedNodes], in a state that only the scope drawing that child reads. */
+internal class ChildSlot(val id: Int, node: DocumentNode) {
+    var node: DocumentNode by mutableStateOf(value = node, policy = referentialEqualityPolicy())
 }
 
 /** The box of each child in dp, kept apart from the children so that none of their content is held. */
@@ -105,12 +134,23 @@ internal class PlacedGeometry(
  * read while placing changes. So the sizes are in one state, read when measuring, and the places in another, read
  * when placing, and [update] writes only the one a change reaches.
  */
-internal class PlacedLayout(initial: PlacedGeometry) : MeasurePolicy {
+internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) : MeasurePolicy {
     private val measured = mutableStateOf(value = initial, policy = neverEqualPolicy())
     private val placed = mutableStateOf(value = initial, policy = neverEqualPolicy())
+    private val childSlots = mutableStateOf(
+        value = nodes.fastMap { node -> ChildSlot(id = node.id, node = node) }.toImmutableList(),
+    )
 
-    /** Writes the geometry of [nodes] to the states a difference from the last write reaches, and nothing otherwise. */
+    /** One slot per child, in document order. */
+    val slots: ImmutableList<ChildSlot> get() = childSlots.value
+
+    /**
+     * Writes the geometry of [nodes] to the states a difference from the last write reaches, and nothing otherwise.
+     * The slots are written only for a child whose node is another object, and replaced when an id is added, removed
+     * or moved.
+     */
     fun update(nodes: List<DocumentNode>, width: Float, height: Float, window: ScrollWindow?) {
+        updateSlots(nodes = nodes)
         val held = Snapshot.withoutReadObservation { placed.value }
         when {
             width != held.width || height != held.height || !held.boxes.hasSizesOf(nodes = nodes) -> {
@@ -122,6 +162,18 @@ internal class PlacedLayout(initial: PlacedGeometry) : MeasurePolicy {
                 placed.value = PlacedGeometry.of(nodes = nodes, width = width, height = height, window = window)
             !held.hasSameWindowAs(other = window) -> placed.value = held.withWindow(window = window)
         }
+    }
+
+    private fun updateSlots(nodes: List<DocumentNode>) {
+        val held = Snapshot.withoutReadObservation { childSlots.value }
+        if (held.size == nodes.size && nodes.indices.all { position -> held[position].id == nodes[position].id }) {
+            nodes.fastForEachIndexed { position, node -> held[position].node = node }
+            return
+        }
+        val byId = held.associateBy { slot -> slot.id }
+        childSlots.value = nodes.fastMap { node ->
+            byId[node.id]?.also { slot -> slot.node = node } ?: ChildSlot(id = node.id, node = node)
+        }.toImmutableList()
     }
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult =
