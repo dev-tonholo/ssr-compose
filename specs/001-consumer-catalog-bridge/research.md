@@ -4179,7 +4179,7 @@ Option 1 is recommended. It is the only one where a move places and measures not
 
 ##### The design: `PlacedNodes`
 
-`PlacedNodes` remembers one `PlacedLayout`, an internal class in `PlacedNodes.kt` that implements `MeasurePolicy`. It holds two snapshot states, `measured` and `placed`, each an immutable value of the boxes of the children (their x, y, width and height as plain numbers, not the nodes), `width`, `height` and `window` of the last write. Each recomposition calls `update(nodes, width, height, window)` before `Layout`, the way `rememberUpdatedState` writes in composition. Neither state is read in composition, so the write cannot recompose anything.
+`PlacedNodes` remembers one `PlacedLayout`, an internal class in `PlacedNodes.kt` that implements `MeasurePolicy`. It holds two snapshot states of geometry, `measured` and `placed`, each an immutable value of the boxes of the children (their x, y, width and height as plain numbers, not the nodes), `width`, `height` and `window` of the last write, and since [T152](#a-short-child-loop-t152-343) a third one with the child slots. Each recomposition calls `update(nodes, width, height, window)` before `Layout`, the way `rememberUpdatedState` writes in composition. Neither geometry state is read in composition, so writing them cannot recompose anything.
 
 `update` writes:
 
@@ -4419,17 +4419,17 @@ Option 1 is recommended. Children never leave their parent group, so state keepi
 `PlacedLayout` (T150) also holds the children's slots:
 
 - `slots`: a snapshot state of an immutable list of `ChildSlot`, one per child, in document order. `ChildSlot` is an internal class with the child's `id` and `node`, a snapshot state of `DocumentNode` with `referentialEqualityPolicy`.
-- T150 currently makes two numeric passes over the children in `update`: sizes first, then positions when sizes match (see [T150](#stable-layout-when-nothing-moves-t150-343)). T152 proposes that `update(nodes, width, height, window)` compare the new children with the held slots in the same walk that compares geometry, by reference first:
+- T150 currently makes two numeric passes over the children in `update`: sizes first, then positions when sizes match (see [T150](#stable-layout-when-nothing-moves-t150-343)). Those passes stay, for every child. `update(nodes, width, height, window)` compares the new children with the held slots in a walk of its own, `updateSlots`, which checks the ids by position and then each node by reference:
   - Same count and the same id at every position: for each position whose node is not the same object as the slot's, write the slot's `node`. Write `slots` nothing.
   - Otherwise: build a new slot list in document order, reusing the held slot of every id that stays (and writing its `node` when it changed), with a new slot for each new id, and write `slots`.
-- The children are drawn by a new internal composable `PlacedChildren(slots: List<ChildSlot>, drawing: NodeDrawing, childModifier: Modifier)`, called as the `Layout` content with `layout.slots` read there. It runs `slots.fastForEach { slot -> key(slot.id) { PlacedChild(slot, drawing, childModifier) } }`. It is skipped as a whole when the slot list, `drawing` and `childModifier` are the same objects, which is every update that changes no id.
-- `PlacedChild(slot, drawing, childModifier)` reads `slot.node` and calls `drawing.Draw(node, childModifier)`. Its scope is the only one that reads that slot, so a write recomposes this child only.
+- The children are drawn by a new private composable `PlacedChildren(layout: PlacedLayout, drawing: NodeDrawing)`, called as the `Layout` content. It reads `layout.slots` itself: `Layout` is inline, so a read at the call would belong to `PlacedNodes` and compose it a second time for every add, remove or move. It runs `layout.slots.fastForEach { slot -> key(slot.id) { PlacedChild(slot, drawing) } }`. It runs again only when the slot list or `drawing` changes, so not for an update that changes no id.
+- `PlacedChild(slot, drawing)` reads `slot.node` and calls `drawing.Draw(node)`. Its scope is the only one that reads that slot, so a write recomposes this child only.
 
-The writes happen in composition, before `Layout` runs its content, like T150's geometry writes. Each written slot is read by a scope later in the same composition, so Compose recomposes it in the same pass: the runtime records an invalidation of a scope that lies after the composer's current position as an imminent one (`tryImminentInvalidation` in the composer of runtime 1.13.0), and a skipped group still recomposes the invalidated scopes inside it. Test 2 proves it: the changed row must show in the same frame, before the revision is reported handled. Writing in composition, not in a `SideEffect`, keeps a discarded composition from leaving its values behind, as in T150.
+The writes happen in composition, before `Layout` runs its content, like T150's geometry writes. Each written state is read by a scope later in the same composition, the slot list by `PlacedChildren` and each slot by its `PlacedChild`, so Compose recomposes those scopes in the same pass: the runtime records an invalidation of a scope that lies after the composer's current position as an imminent one (`tryImminentInvalidation` in the composer of runtime 1.13.0), and a skipped group still recomposes the invalidated scopes inside it. Test 2 proves it: the changed row must show in the same frame, before the revision is reported handled. Writing in composition, as T150 does, means the next `update` compares with what is held.
 
 The measurables stay in document order, because the slot list is in document order and is rebuilt when an id moves, so `measurePlacedNodes` still pairs measurable `i` with child `i`. T150's geometry rules do not change.
 
-What is left O(n) per update of a list: `update`'s walk. The proposed T152 walk would compare the children and their slots together, by reference first. It would replace T150's two numeric passes for held children. The estimate for the proposed walk on `single-row-1000` is about 2,000 reference checks, with no groups or composition. The plan does not state whether the numeric size and position checks remain for a child that is not the held object, so that detail is left open before T152 starts. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not.
+What is left O(n) per update of a list: `update`'s walks. `updateSlots` compares each child with its slot by reference, about 2,000 checks on `single-row-1000`, with no groups or composition, and T150's two numeric passes over sizes and positions run next to it. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not.
 
 What runs per change:
 
@@ -4437,18 +4437,18 @@ What runs per change:
 |---|---|---|
 | One child's content changes, same id | 0 | that child |
 | Several children change, same ids | 0 | those children |
-| A child is added, removed or reordered | all children, keyed by id, as today | changed and new children |
+| A child is added, removed or reordered | all children, keyed by id | changed and new children |
 | `drawing` changes (fonts, bindings, scroll indexes) | all children | all children, as today |
 | Nothing changes | 0 (the `PlacedNodes` itself is not recomposed) | none |
 
-If T151 is not merged first, `childModifier` is left out and added by whichever merges second. Files: `PlacedNodes.kt` and new tests. All internal; no change to `DrawnDocument.kt` beyond T151, `core`, the producer or the wire.
+`childModifier` is left out here; T151 adds it when it merges. Files: `PlacedNodes.kt` and new tests. All internal; no change to `DrawnDocument.kt` beyond T151, `core`, the producer or the wire.
 
 ##### Invariants
 
 Numbers continue after T151's 36.
 
-37. An update that adds, removes and moves no child of a `PlacedNodes` calls `Draw` only for the children whose node changed: none for the others. Test: test 1.
-38. A changed child shows its new content in the frame that composes the revision, before that revision is reported handled. Test: test 2.
+37. An update that adds, removes and moves no child of a `PlacedNodes` calls `Draw` only for the children whose node changed: none for the others. Test: tests 1 and 6.
+38. A changed child shows its new content in the frame that composes the revision, before that revision is reported handled. Test: tests 2 and 7.
 39. A child keeps its remembered state across updates, inserts, removals and moves inside its parent, as today. Test: test 3 and the #444 slot state test.
 40. Each child is drawn by the current `drawing`; a new `drawing` reaches every child in the frame that composes it. Test: test 4 and the #444 bindings test.
 41. The children are composed, measured and placed in document order, at their document boxes, after any change of ids. Test: test 3 and T150's test 4.
@@ -4459,11 +4459,13 @@ Invariants 1, 10, 16 to 21 and 28 to 36 and rules 3b, 3f, 13 and 14 do not chang
 
 JVM behaviour tests in `consumer/src/jvmTest`, given, when, then. `Draw` calls are counted from outside with a test `NodeDrawing` whose `Draw` is `@NonSkippableComposable` and counts each call, so a count is the number of times `PlacedNodes` asked for a child, whatever the code inside looks like.
 
-1. Given a `PlacedNodes` of 1,000 children with the counting drawing, when the list is replaced by one where child 1 is a new object with the same id and box, then `Draw` is called once in that frame, and child 1 shows its new text. When the next list changes nothing, `Draw` is called 0 times. Break: run the loop in `PlacedNodes`'s own scope, as today (1,000 calls).
-2. Given a shown 1,000-row screen, when a revision changes row 1's text, then in the frame in which `onHandled` is called with `shown = true` the text already reads the new value, and in no frame before. Break: write the slots in a `SideEffect` (the row recomposes a frame later and the acknowledgement claims a frame that did not show it).
-3. Given 1,000 rows, each with a component whose binding remembers a counter that its test increments, when a revision inserts a row in the middle, then one removes row 10, then one swaps rows 20 and 21, then each row is at its document box, in document order, and every row that stayed keeps its counter. Break: a new slot list that does not reuse slots by id and a loop keyed by position (state moves to the wrong row), or no write of `slots` (the new row is missing).
-4. Given a shown screen, when the app's bindings change and no node changes, then every component is drawn by the new binding in that frame. Break: hold `drawing` in the remembered layout instead of passing it to `PlacedChildren` (the loop is skipped and the old binding stays).
-5. Given a scroll whose row is a decorated box with two texts, when one of the texts changes, then `Draw` is called once in the scroll's `PlacedNodes` and once in the row's, and the text shows. Break: compare ids only and not the node object (the box row is not written and its text stays old).
+1. Given a `PlacedNodes` of 1,000 children with the counting drawing, when the list is replaced by one where child 1 is a new object with the same id and box, then `Draw` is called once, and child 1 shows its new text. Break: run the loop in `PlacedNodes`'s own scope, as before T152 (1,000 calls).
+2. Given a shown 1,000-row screen, when a revision changes row 1's text, then the text does not read the new value before, and does by the time `onHandled` reports the revision. Break: write the slots in a `SideEffect` (the row recomposes a frame later and the acknowledgement claims a frame that did not show it).
+3. Given 1,000 rows, each with a component whose binding remembers a counter that the test writes to, when revisions insert a row at position 3, then remove the row at 5, then swap the rows at 7 and 8, then the first rows are at their document boxes, in document order, and every row that stayed keeps its counter. Break: a new slot list that does not reuse slots by id and a loop keyed by position (state moves to the wrong row), or no write of `slots` (the new row is missing).
+4. Given a `PlacedNodes` of 1,000 texts, when the `NodeDrawing` changes and no node does, then every child is drawn by the new one. Break: hold `drawing` in the remembered layout instead of passing it to `PlacedChildren` (the loop is skipped and the old drawing stays).
+5. Given rows that are boxes of two texts, when one text changes, then `Draw` is called only for its box and for the text, and the text shows. Break: compare ids only and not the node object (the box row is not written and its text stays old).
+6. Given a `PlacedNodes` of 1,000 children, when an equal new list arrives, then none is drawn again. Break: run the loop in `PlacedNodes`'s own scope (1,000 calls).
+7. Given a shown screen, when a revision inserts a row and changes another, then both show when it is handled. The screen has 1,000 rows and the change to the other row is its text. Break: keep a slot by id without writing its new node while the slot list is rebuilt (the changed row keeps its old text).
 
 Existing tests keep passing unchanged: T150's tests 1 to 9, T151's tests, `FarComponentMeasuredTest`, `ShownStateTest`, the #444 slot state and bindings tests, `DrawnDocumentPlacementTest`, `ScrollUpdateRecompositionTest`, the slot and pending tests. Run `./gradlew --no-daemon :consumer:jvmTest` while building, and `./gradlew build` and `./gradlew check --configuration-cache` before the pull request.
 

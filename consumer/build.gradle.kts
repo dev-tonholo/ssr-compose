@@ -33,6 +33,7 @@ kotlin {
         implementation(libs.compose.foundation)
         implementation(libs.compose.ui)
         implementation(libs.compose.ui.util)
+        implementation(libs.kotlinx.collections.immutable)
         compileOnly(libs.compose.ui.tooling.preview)
     }
 
