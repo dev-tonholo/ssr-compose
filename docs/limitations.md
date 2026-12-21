@@ -54,6 +54,17 @@ On `main`, `minLines` is not refused, and expands the text box height on the pro
 
 ## Layout, styling, and components
 
+### Material 3 components
+
+You cannot build a server screen from Material 3 components yet ([issue #473](https://github.com/dev-tonholo/ssr-compose/issues/473)).
+
+- `Text` is refused, because the compiler plugin only rewrites `BasicText` ([text scaling](#text-scaling-autosize-and-text-input)).
+- `BasicText` with a Material text style is refused too, because every Material text style sets `letterSpacing` and `lineHeightStyle` ([text styles](#text-styles-and-decorations)).
+- `Surface`, `Card` and `Scaffold` are refused, because they clip their content in a graphics layer ([graphics layers](#graphics-layers-and-transforms)).
+- `HorizontalDivider` is custom drawing, so the line is missing on the device ([custom drawing](#custom-drawing)).
+
+Workaround: use `BasicText` with your own `TextStyle` in the bundled Roboto family, `LocalConsumer.current.fonts.default` ([fonts and faces](#fonts-and-faces)), a `Box` with a solid `background` and a `border` for cards and surfaces ([brushes and shapes](#brushes-shapes-and-decorations)), and the plain line from [custom drawing](#custom-drawing) for dividers. For real Material components, declare an app component in your catalog.
+
 ### Images
 
 You cannot render images directly from server composables. Any node with a paint modifier or `Role.Image` semantics is refused.
@@ -71,6 +82,12 @@ Workaround: use solid `Color` values with `RectangleShape` or `RoundedCornerShap
 You cannot use `Modifier.shadow` or `Modifier.graphicsLayer` when it scales, rotates, translates, fades, clips, or uses a lambda block, nor custom layouts that apply non-translation transforms. Alpha or clip changes inside a custom layout's `placeWithLayer` are silently ignored if they do not change the transform matrix.
 
 Workaround: keep visual effects inside app components. See [LayerReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/LayerReading.kt).
+
+### Custom drawing
+
+The producer does not see what `Canvas` or `Modifier.drawBehind` draws yet ([issue #441](https://github.com/dev-tonholo/ssr-compose/issues/441)). The drawing is left out, and no producer event tells you. Supported content in the same element, such as a text inside a `Box` with `drawBehind`, is still sent. An element that only draws leaves an empty space.
+
+Workaround: draw it in an app component. For a plain horizontal line, use a `Box` with `fillMaxWidth()`, a height and a `background`.
 
 ### Scroll containers and lazy lists
 
@@ -184,7 +201,7 @@ Each `SsrScreen` requires its own `Connection` because one conversation serves o
 
 The producer runs all scenes on a single `ssr-compose-scene` thread ([ADR 0021](adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). A composable that blocks during composition stalls every screen in that producer process.
 
-Workaround: keep composition non-blocking and run I/O or heavy work inside `LaunchedEffect` with `withContext(Dispatchers.IO)`.
+Workaround: keep composition non-blocking and run I/O or heavy work inside `LaunchedEffect` with `withContext(Dispatchers.IO)`. Do not measure text there ([producer API](../specs/001-consumer-catalog-bridge/contracts/producer-api.md)).
 
 ## Platforms
 
