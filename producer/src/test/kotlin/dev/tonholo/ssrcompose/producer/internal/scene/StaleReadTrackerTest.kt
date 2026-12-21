@@ -245,17 +245,7 @@ class StaleReadTrackerTest {
                 ObserverHandle {}
             },
         )
-        val inOnApply = CompletableDeferred<Unit>()
-        val releaseOnApply = CountDownLatch(1)
-        val delayedChanges = object : AbstractSet<Any>() {
-            private val delegate = setOf(state)
-            override val size: Int get() = delegate.size
-            override fun iterator(): Iterator<Any> {
-                inOnApply.complete(Unit)
-                releaseOnApply.await()
-                return delegate.iterator()
-            }
-        }
+        val delayedChanges = DelayedChanges(change = state)
         var nextStepAnnouncements = 0
         val applyHandle = Snapshot.registerApplyObserver { changed, _ ->
             if (state in changed) nextStepAnnouncements++
@@ -268,9 +258,9 @@ class StaleReadTrackerTest {
                 applyThread = thread {
                     capturedApplyObserver(delayedChanges, Snapshot.current)
                 }
-                runBlocking { inOnApply.await() }
+                delayedChanges.awaitStart()
             }
-            releaseOnApply.countDown()
+            delayedChanges.resume()
             applyThread?.join()
             val heldAfterClose = tracker.heldWriteCount
             nextStepAnnouncements = 0
@@ -282,7 +272,47 @@ class StaleReadTrackerTest {
             assertEquals(expected = EXPECTED_NO_ANNOUNCEMENTS, actual = heldAfterClose)
             assertEquals(expected = EXPECTED_NO_ANNOUNCEMENTS, actual = nextStepAnnouncements)
         } finally {
-            releaseOnApply.countDown()
+            delayedChanges.resume()
+            applyHandle.dispose()
+            tracker.close()
+        }
+    }
+
+    @Test
+    fun `given an apply resuming in a later step, when that step closes, then it does not touch the state`() {
+        // Arrange
+        val state = mutableStateOf(INITIAL_VALUE)
+        lateinit var capturedApplyObserver: (Set<Any>, Snapshot) -> Unit
+        val tracker = StaleReadTracker(
+            registerApplyObserver = { observer ->
+                capturedApplyObserver = observer
+                ObserverHandle {}
+            },
+        )
+        val delayedChanges = DelayedChanges(change = state)
+        var announcements = 0
+        val applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+            if (state in changed) announcements++
+        }
+
+        try {
+            // Act
+            var applyThread: Thread? = null
+            tracker.trackLayoutStep {
+                applyThread = thread {
+                    capturedApplyObserver(delayedChanges, Snapshot.current)
+                }
+                delayedChanges.awaitStart()
+            }
+            tracker.trackLayoutStep {
+                delayedChanges.resume()
+                applyThread?.join()
+            }
+
+            // Assert
+            assertEquals(expected = EXPECTED_NO_ANNOUNCEMENTS, actual = announcements)
+        } finally {
+            delayedChanges.resume()
             applyHandle.dispose()
             tracker.close()
         }
@@ -321,6 +351,23 @@ class StaleReadTrackerTest {
         } finally {
             snapshot.dispose()
         }
+    }
+
+    private class DelayedChanges(private val change: Any) : AbstractSet<Any>() {
+        private val started = CompletableDeferred<Unit>()
+        private val released = CountDownLatch(1)
+
+        override val size: Int get() = 1
+
+        override fun iterator(): Iterator<Any> {
+            started.complete(Unit)
+            released.await()
+            return setOf(change).iterator()
+        }
+
+        fun awaitStart() = runBlocking { started.await() }
+
+        fun resume() = released.countDown()
     }
 
     private companion object {
