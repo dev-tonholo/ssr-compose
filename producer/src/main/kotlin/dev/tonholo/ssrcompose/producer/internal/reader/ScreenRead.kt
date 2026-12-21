@@ -34,7 +34,7 @@ internal sealed interface ScreenRead {
         val components: List<ReadComponent> = emptyList(),
     ) : ScreenRead
 
-    data class NotSendable(val reason: NotSendableReason) : ScreenRead
+    data class NotSendable(val reason: NotSendableReason, val detail: String? = null) : ScreenRead
 
     data class OtherCatalog(val component: String, val bridge: CatalogVersion) : ScreenRead
 }

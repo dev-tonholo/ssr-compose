@@ -34,6 +34,7 @@ import dev.tonholo.ssrcompose.producer.internal.text.textLayoutCallbackMark
 import kotlin.math.abs
 
 private const val TEXT_SEPARATOR = ""
+private const val BUNDLED_FAMILY_NAME = "Roboto"
 private const val SIZE_TOLERANCE_DP = 0.01f
 private val SENT_OVERFLOWS = mapOf(
     TextOverflow.Clip to DocumentNode.Text.Overflow.Clip,
@@ -127,7 +128,11 @@ private fun TextStyle.refuseUnavailableFace() {
     val weight = fontWeight ?: FontWeight.Normal
     val style = fontStyle ?: FontStyle.Normal
     if (RobotoFace.entries.none { it.weight == weight && it.style == style }) {
-        refuse(reason = NotSendableReason.UnavailableFontFace)
+        val italic = if (style == FontStyle.Italic) " italic" else ""
+        refuse(
+            reason = NotSendableReason.UnavailableFontFace,
+            detail = "$BUNDLED_FAMILY_NAME, weight ${weight.weight}$italic",
+        )
     }
 }
 

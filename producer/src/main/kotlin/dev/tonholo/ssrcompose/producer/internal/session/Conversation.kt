@@ -25,6 +25,7 @@ import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 
 private const val UNREADABLE_FRAME_REASON = "a frame that cannot be decoded"
+private const val DETAIL_SEPARATOR = ": "
 
 /** Owns one accepted session and decides which messages it sends. */
 internal class Conversation(
@@ -168,7 +169,7 @@ internal class Conversation(
             is ScreenFrame.Sent -> sendScreen(screen = screen, frame = frame)
             is ScreenFrame.NotSendable -> reject(
                 screen = screen,
-                event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = frame.reason.description),
+                event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = frame.fullReason()),
             )
             is ScreenFrame.OtherCatalog -> reject(
                 screen = screen,
@@ -228,6 +229,9 @@ internal data class ConversationSetup(
     val screens: ScreenRegistry,
     val limits: ProducerLimits,
 )
+
+private fun ScreenFrame.NotSendable.fullReason(): String =
+    listOfNotNull(reason.description, detail).joinToString(separator = DETAIL_SEPARATOR)
 
 private fun screenUnavailable(screen: String) =
     ProducerMessage.ScreenUnavailable(screen = screen, reason = ReasonTexts.screenUnavailable())
