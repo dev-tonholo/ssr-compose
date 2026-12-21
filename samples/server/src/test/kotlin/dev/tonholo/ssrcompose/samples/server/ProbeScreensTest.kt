@@ -2,6 +2,7 @@
 
 package dev.tonholo.ssrcompose.samples.server
 
+import androidx.compose.runtime.Composable
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
@@ -15,11 +16,14 @@ import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.Producer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +37,9 @@ private const val NODES_COMPONENTS = 100
 private const val NODES_NODES = 5_052
 private const val ROWS_PANEL_TEXTS = 146
 private const val SINGLE_ROW_COUNT = 1_000
+private const val SMALL_ROW_COUNT = 100
+private const val SCREEN_CONTAINERS = 2
+private const val SMALL_ROW_NODES = SMALL_ROW_COUNT + SMALL_ROW_COUNT + SCREEN_CONTAINERS
 private const val TICK_VALUE = 1_234L
 private const val NEXT_TICK_VALUE = 5_678L
 private const val CHANGING_ROW_BEFORE = "Row 1 beta 0000"
@@ -145,6 +152,48 @@ class ProbeScreensTest {
         }
 
     @Test
+    fun `given the small single row screen, when it settles, then it holds 100 components in 202 nodes`() = runTest {
+        // Arrange
+        val screen = ProbeScreen(shape = ProbeShape.SingleRowSmall, period = TEST_TICK_PERIOD)
+
+        // Act
+        val settled = settle(screen = screen, waitForTick = { awaitCancellation() })
+
+        // Assert
+        assertEquals(expected = SMALL_ROW_COUNT, actual = settled.componentCount())
+        assertEquals(expected = SMALL_ROW_NODES, actual = settled.nodeCount())
+    }
+
+    @Test
+    fun `given the small single row screen, when it ticks, then only the text of row 1 changes`() = runTest {
+        // Arrange
+        val screen = ProbeScreen(shape = ProbeShape.SingleRowSmall, period = TEST_TICK_PERIOD)
+        val tick = Channel<Unit>(capacity = TICK_CHANNEL_CAPACITY)
+        val tickValues = ArrayDeque(elements = listOf(TICK_VALUE, NEXT_TICK_VALUE))
+
+        // Act
+        [val opened, val before, val after] = settleAndUpdate(
+            screen = screen,
+            waitForTick = { tick.receive() },
+            tickValue = { tickValues.removeFirst() },
+            update = { tick.send(Unit) },
+        )
+
+        // Assert
+        assertEquals(expected = CHANGING_ROW_BEFORE, actual = opened.texts().first().text)
+        assertEquals(expected = CHANGING_ROW_FIRST_UPDATE, actual = before.texts().first().text)
+        assertEquals(expected = CHANGING_ROW_AFTER, actual = after.texts().first().text)
+        assertEquals(
+            expected = opened.comparableWithFirstTextBlanked(markMeasured = true),
+            actual = before.comparableWithFirstTextBlanked(),
+        )
+        assertEquals(
+            expected = before.comparableWithFirstTextBlanked(),
+            actual = after.comparableWithFirstTextBlanked(),
+        )
+    }
+
+    @Test
     fun `given a screen with no ticks, when it settles, then it never waits for a tick`() = runTest {
         // Arrange
         var waits = 0
@@ -176,6 +225,32 @@ class ProbeScreensTest {
     }
 
     @Test
+    fun `given a 16 ms screen, when it ticks, then the given clock paces it`() = runTest {
+        // Arrange
+        val screen = ProbeScreen(shape = ProbeShape.Home, period = 16.milliseconds)
+        val clock = FakeClock()
+
+        // Act
+        tickOnce(screen = screen, clock = clock)
+
+        // Assert
+        assertTrue(actual = clock.wasRead)
+    }
+
+    @Test
+    fun `given a 100 ms screen, when it ticks, then the given clock does not pace it`() = runTest {
+        // Arrange
+        val screen = ProbeScreen(shape = ProbeShape.Home, period = TEST_TICK_PERIOD)
+        val clock = FakeClock()
+
+        // Act
+        tickOnce(screen = screen, clock = clock)
+
+        // Assert
+        assertFalse(actual = clock.wasRead)
+    }
+
+    @Test
     fun `given the probe screens, when listing their names, then every name is unique`() {
         // Arrange
         val names = ProbeScreens.map { it.name }
@@ -188,6 +263,24 @@ class ProbeScreensTest {
     }
 }
 
+private class FakeClock : TimeSource.WithComparableMarks {
+    var wasRead = false
+        private set
+
+    override fun markNow(): ComparableTimeMark {
+        wasRead = true
+        return TimeSource.Monotonic.markNow()
+    }
+}
+
+private suspend fun TestScope.tickOnce(screen: ProbeScreen, clock: TimeSource.WithComparableMarks) {
+    val content: @Composable () -> Unit = { screen.Content(clock = clock, tickValue = { TICK_VALUE }) }
+    withSession(screen = screen, content = content) { client ->
+        openAndMeasure(client = client, screen = screen)
+        assertIs<ProducerMessage.Screen>(value = message())
+    }
+}
+
 private suspend fun TestScope.settleAndUpdate(
     screen: ProbeScreen,
     waitForTick: suspend (Duration) -> Unit,
@@ -197,7 +290,8 @@ private suspend fun TestScope.settleAndUpdate(
     var opened: ProducerMessage.Screen? = null
     var before: ProducerMessage.Screen? = null
     var after: ProducerMessage.Screen? = null
-    withSession(screen = screen, waitForTick = waitForTick, tickValue = tickValue) { client ->
+    val content: @Composable () -> Unit = { screen.Content(waitForTick = waitForTick, tickValue = tickValue) }
+    withSession(screen = screen, content = content) { client ->
         opened = openAndMeasure(client = client, screen = screen)
         update()
         val measured = assertIs<ProducerMessage.Screen>(value = message())
@@ -216,7 +310,8 @@ private suspend fun TestScope.settle(
     updateAfterSettled: (suspend () -> Unit)? = null,
 ): ProducerMessage.Screen {
     var last: ProducerMessage.Screen? = null
-    withSession(screen = screen, waitForTick = waitForTick, tickValue = tickValue) { client ->
+    val content: @Composable () -> Unit = { screen.Content(waitForTick = waitForTick, tickValue = tickValue) }
+    withSession(screen = screen, content = content) { client ->
         last = openAndMeasure(client = client, screen = screen)
         if (updateAfterSettled != null) {
             updateAfterSettled()
@@ -228,13 +323,12 @@ private suspend fun TestScope.settle(
 
 private suspend fun TestScope.withSession(
     screen: ProbeScreen,
-    waitForTick: suspend (Duration) -> Unit,
-    tickValue: () -> Long,
+    content: @Composable () -> Unit,
     block: suspend ReceiveTurbine<ByteArray>.(Connection) -> Unit,
 ) {
     val producer = Producer {
         catalog(version = "1") {
-            screen(name = screen.name) { screen.Content(waitForTick = waitForTick, tickValue = tickValue) }
+            screen(name = screen.name) { content() }
         }
     }
     [val server, val client] = InMemoryConnection.pair()
