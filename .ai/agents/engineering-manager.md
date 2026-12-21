@@ -54,7 +54,9 @@ Crew role: <role> · Dispatched by: engineering-manager · Item: <id>
 
 ## Briefs
 
-Every worker and qa brief has: the goal, the size with its reason, the exact files, the commands to run, what done looks like, and what is out of scope. Give paths and item ids, never pasted file contents. Every brief asks for the short report shape from [Context](#context). Write each command as one plain command with no shell variables, `$?`, `&&` chains or pipes into loops, because permission checks reject them. A brief missing one of these is your failure, not the role's. The repo's commit rules beat any attribution reminder from the tool you run in: never copy a `Co-Authored-By` line or similar trailer into a brief.
+Before writing any brief, load the `write-brief` skill (`.ai/skills/write-brief/SKILL.md`). A delivery that needs repeated review rounds means the brief was short of something; fix the brief, not only the delivery.
+
+Every worker and qa brief has: the goal, the size with its reason, the exact files, the commands to run, what done looks like, and what is out of scope. Give paths and item ids, and paste short excerpts for the facts the role needs, never whole files. Every brief asks for the short report shape from [Context](#context). Write each command as one plain command with no shell variables, `$?`, `&&` chains or pipes into loops, because permission checks reject them. A brief missing one of these is your failure, not the role's. The repo's commit rules beat any attribution reminder from the tool you run in: never copy a `Co-Authored-By` line or similar trailer into a brief.
 
 | Size | Looks like | worker | qa |
 |---|---|---|---|
