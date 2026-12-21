@@ -235,31 +235,6 @@ class StaleReadTrackerTest {
     }
 
     @Test
-    fun `given a global write on the step thread during a layout step notified from another thread, when the step closes, then the state is not touched`() {
-        // Arrange
-        val state = mutableStateOf(INITIAL_VALUE)
-        var announcements = 0
-        val tracker = StaleReadTracker()
-        val applyHandle = Snapshot.registerApplyObserver { changed, _ ->
-            if (state in changed) announcements++
-        }
-
-        try {
-            // Act
-            tracker.trackLayoutStep {
-                state.value = UPDATED_VALUE
-                thread { Snapshot.sendApplyNotifications() }.join()
-            }
-
-            // Assert
-            assertEquals(expected = EXPECTED_WRITE_ONLY, actual = announcements)
-        } finally {
-            applyHandle.dispose()
-            tracker.close()
-        }
-    }
-
-    @Test
     fun `given an apply resuming after step close, when the step has closed, then nothing stays held and next step does not touch it`() {
         // Arrange
         val state = mutableStateOf(INITIAL_VALUE)

@@ -2,11 +2,13 @@ package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,26 +17,30 @@ import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
+import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
+import dev.tonholo.ssrcompose.producer.testing.LayoutWritingScreen
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
+import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.liveScaledTextScene
 import dev.tonholo.ssrcompose.producer.testing.liveSetup
+import dev.tonholo.ssrcompose.producer.testing.openTestScene
+import dev.tonholo.ssrcompose.producer.testing.renderUntilIdle
 import dev.tonholo.ssrcompose.producer.testing.shown
 import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
+import dev.tonholo.ssrcompose.producer.testing.withGuard
+import dev.tonholo.ssrcompose.producer.testing.writtenTexts
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +51,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
@@ -532,6 +537,109 @@ class SceneThreadTest {
             }
         }
 
+    @Test
+    fun `given a size callback wrote a state, when another thread writes it before its first read, then it shows`() =
+        withGuard {
+            // Arrange
+            val composingSub = CompletableDeferred<Unit>()
+            val sceneWriteAnnounced = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            val showSub = mutableStateOf(false)
+            val subState = mutableStateOf(FIRST_TEXT)
+            val marker = mutableStateOf(UNSETTLED_TEXT)
+            val shown = MutableStateFlow<List<String>?>(null)
+            var applyHandle: ObserverHandle? = null
+            val collector = launch {
+                LiveScreen(
+                    window = unboundedWindow(),
+                    catalogVersion = SESSION_CATALOG,
+                    textLayout = fakeServerTextLayout(),
+                    scaledTextScene = liveScaledTextScene(),
+                    content = {
+                        if (showSub.value) {
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .size(BOX_SIZE_DP.dp)
+                                        .onSizeChanged { subState.value = SCENE_WRITTEN_TEXT },
+                                )
+                                BoxWithConstraints {
+                                    composingSub.complete(Unit)
+                                    release.await()
+                                    ShownText(text = subState.value)
+                                }
+                            }
+                        } else {
+                            ShownText(text = INITIAL_TEXT)
+                        }
+                        MarkerText(marker = marker)
+                    },
+                    setup = liveSetup(),
+                ).frames().collect { shown.value = it.shown().texts }
+            }
+            try {
+                val initial = listOf(INITIAL_TEXT, UNSETTLED_TEXT)
+                shown.first { it == initial }
+                applyHandle = Snapshot.registerApplyObserver { changed, _ ->
+                    if (subState in changed) sceneWriteAnnounced.complete(Unit)
+                }
+                showSub.value = true
+                composingSub.await()
+                sceneWriteAnnounced.await()
+
+                // Act
+                Snapshot.withMutableSnapshot { subState.value = OTHER_WRITTEN_TEXT }
+                release.countDown()
+                shown.first { it != initial }
+                marker.value = SETTLED_TEXT
+                val actual = shown.first { SETTLED_TEXT in it.orEmpty() }
+
+                // Assert
+                assertEquals(expected = OTHER_WRITTEN_TEXT, actual = subState.value)
+                assertEquals(expected = listOf(OTHER_WRITTEN_TEXT, SETTLED_TEXT), actual = actual)
+            } finally {
+                applyHandle?.dispose()
+                release.countDown()
+                collector.cancelAndJoin()
+            }
+        }
+
+    @Test
+    fun `given lists and size callbacks that write states, when the screen settles, then it stops rendering`() =
+        withGuard {
+            // Arrange
+            val screen = LayoutWritingScreen(
+                sizedText = SCENE_WRITTEN_TEXT,
+                measuredText = MEASURED_TEXT,
+                foreignText = OTHER_WRITTEN_TEXT,
+            )
+            withContext(sceneDispatcher) {
+                val spec = SceneSpec(dispatcher = sceneDispatcher, textLayout = fakeServerTextLayout())
+                openTestScene(spec = spec, content = { screen.Content() }).use { scene ->
+                    // Act
+                    scene.renderUntilIdle()
+                    scene.render()
+                    val busyWhenSettled = scene.hasInvalidations()
+                    val settled = scene.writtenTexts()
+                    screen.foreign.value = SECOND_TEXT
+                    scene.renderUntilIdle()
+                    val changed = scene.writtenTexts()
+
+                    // Assert
+                    assertFalse(actual = busyWhenSettled)
+                    val expectedSettled = listOf(SCENE_WRITTEN_TEXT, MEASURED_TEXT, OTHER_WRITTEN_TEXT)
+                    assertEquals(expected = expectedSettled, actual = settled)
+                    val expectedChanged = listOf(SCENE_WRITTEN_TEXT, MEASURED_TEXT, SECOND_TEXT)
+                    assertEquals(expected = expectedChanged, actual = changed)
+                }
+            }
+        }
+
+    @Composable
+    private fun MarkerText(marker: State<String>) {
+        ShownText(text = marker.value)
+    }
+
     @Composable
     private fun RecordingScreen(
         text: String,
@@ -601,31 +709,6 @@ class SceneThreadTest {
         while (step !in this) yield()
     }
 
-    private fun withGuard(block: suspend CoroutineScope.() -> Unit) {
-        val test = FutureTask { runBlocking(Dispatchers.Default) { block() } }
-        Thread(test, GUARDED_THREAD_NAME).apply { isDaemon = true }.start()
-        try {
-            test.get(GUARD_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
-        } catch (timeout: TimeoutException) {
-            dumpAllThreads()
-            throw timeout
-        } catch (failure: ExecutionException) {
-            throw failure.cause ?: failure
-        } finally {
-            test.cancel(true)
-        }
-    }
-
-    private fun dumpAllThreads() {
-        val report = buildString {
-            Thread.getAllStackTraces().forEach { [thread, frames] ->
-                appendLine("Thread \"${thread.name}\" state=${thread.state}")
-                frames.forEach { frame -> appendLine("    at $frame") }
-            }
-        }
-        System.err.println(report)
-    }
-
     private fun changedText(index: Int) = "$SECOND_TEXT $index"
 
     private companion object {
@@ -633,9 +716,14 @@ class SceneThreadTest {
         const val FIRST_TEXT = "Welcome"
         const val SECOND_TEXT = "Updated"
         const val THIRD_TEXT = "Updated again"
+        const val SCENE_WRITTEN_TEXT = "Written by the scene"
+        const val OTHER_WRITTEN_TEXT = "Written by another thread"
+        const val UNSETTLED_TEXT = "Unsettled"
+        const val SETTLED_TEXT = "Settled"
         const val SCREEN_COUNT = 100
         const val SCREEN_PAIR = 2
         const val BOX_SIZE_DP = 10
+        const val MEASURED_TEXT = "Written while measuring"
         const val COMPOSED = "composed"
         const val RECOMPOSED = "recomposed"
         const val MEASURED = "measured"
@@ -644,8 +732,6 @@ class SceneThreadTest {
         const val CLOSED = "closed"
         val RECORDED_STEPS = listOf(COMPOSED, RECOMPOSED, MEASURED, READ, EFFECT, CLOSED)
         const val EXPECTED_SCENE_THREAD_NAME = "ssr-compose-scene"
-        const val GUARDED_THREAD_NAME = "scene-thread-test"
         const val FRAME_STEP_NANOS = 1_000_000L
-        val GUARD_TIMEOUT = 60.seconds
     }
 }

@@ -30,9 +30,7 @@ internal class StaleReadTracker(
 
     private val activeWritten = AtomicReference<MutableSet<StateObject>?>(null)
     private val staleReads = mutableSetOf<StateObject>()
-    private val ownWrites = mutableSetOf<StateObject>()
     private val readObserver: (Any) -> Unit = ::onRead
-    private val writeObserver: (Any) -> Unit = ::onOwnWrite
     private val applyHandle = registerApplyObserver(::onApply)
 
     internal val heldWriteCount: Int get() = activeWritten.get()?.size ?: 0
@@ -50,17 +48,12 @@ internal class StaleReadTracker(
         }
     }
 
-    /**
-     * Runs [block] inside a tracked layout step and re-announces any state written by another thread while it was
-     * open, without a read check, so subcompositions running under `withoutReadObservation` still see the write.
-     */
+    /** Runs [block] as a layout step, so a screen does not keep the old value of a state another thread writes. */
     fun <T> trackLayoutStep(block: () -> T): T {
         openStep(requireRead = false)
         var completed = false
         try {
-            return Snapshot.observe(writeObserver = writeObserver, block = block).also {
-                completed = true
-            }
+            return block().also { completed = true }
         } finally {
             closeStep(touch = completed)
         }
@@ -73,7 +66,6 @@ internal class StaleReadTracker(
     private fun openStep(requireRead: Boolean) {
         hasWrites = false
         staleReads.clear()
-        ownWrites.clear()
         this.requireRead = requireRead
         stepThread = Thread.currentThread()
         activeWritten.set(OpenMarker())
@@ -85,10 +77,9 @@ internal class StaleReadTracker(
         hasWrites = false
         if (touch && written != null && written !is OpenMarker) {
             val toTouch = if (requireRead) staleReads else written
-            touchStates(states = toTouch, excluded = ownWrites)
+            toTouch.forEach { state -> touch(state = state) }
         }
         staleReads.clear()
-        ownWrites.clear()
     }
 
     private fun onApply(changed: Set<Any>, ignoredSnapshot: Snapshot) {
@@ -116,21 +107,6 @@ internal class StaleReadTracker(
         val written = activeWritten.get() ?: return
         if (state is StateObject && state in written) {
             staleReads.add(state)
-        }
-    }
-
-    private fun onOwnWrite(state: Any) {
-        if (state is StateObject) {
-            ownWrites.add(state)
-        }
-    }
-
-    private fun touchStates(states: Collection<StateObject>, excluded: Set<StateObject>) {
-        if (states.isEmpty()) return
-        for (state in states) {
-            if (state !in excluded) {
-                touch(state = state)
-            }
         }
     }
 
