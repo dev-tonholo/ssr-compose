@@ -5,12 +5,14 @@ import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.StateObject
 import androidx.compose.runtime.snapshots.writable
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicReference
+import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.persistentHashSetOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
- * Tracks state objects written while a scene step is open and re-announces any that were read in that step so
- * Compose invalidates scopes whose first composition read happened after the original apply notification.
+ * Announces again the states written while a scene step is open, so Compose also invalidates the scopes that first
+ * read them after the original notification. A composition step announces only the states it read.
  * Assumes the single scene thread (ADR 0021).
  */
 internal class StaleReadTracker(
@@ -20,20 +22,13 @@ internal class StaleReadTracker(
     private val takeMutableSnapshot: () -> MutableSnapshot = { Snapshot.takeMutableSnapshot() },
 ) : AutoCloseable {
     @Volatile
-    private var hasWrites = false
+    private var step: OpenStep? = null
 
-    @Volatile
-    private var requireRead = true
-
-    @Volatile
-    private var stepThread: Thread? = null
-
-    private val activeWritten = AtomicReference<MutableSet<StateObject>?>(null)
     private val staleReads = mutableSetOf<StateObject>()
     private val readObserver: (Any) -> Unit = ::onRead
     private val applyHandle = registerApplyObserver(::onApply)
 
-    internal val heldWriteCount: Int get() = activeWritten.get()?.size ?: 0
+    internal val heldWriteCount: Int get() = step?.written?.value?.size ?: 0
 
     /** Runs [block] inside a tracked composition step and re-announces any state both written and read during it. */
     fun <T> trackStep(block: () -> T): T {
@@ -64,48 +59,29 @@ internal class StaleReadTracker(
     }
 
     private fun openStep(requireRead: Boolean) {
-        hasWrites = false
         staleReads.clear()
-        this.requireRead = requireRead
-        stepThread = Thread.currentThread()
-        activeWritten.set(OpenMarker())
+        step = OpenStep(requireRead = requireRead)
     }
 
     private fun closeStep(touch: Boolean) {
-        val written = activeWritten.getAndSet(null)
-        stepThread = null
-        hasWrites = false
-        if (touch && written != null && written !is OpenMarker) {
-            val toTouch = if (requireRead) staleReads else written
+        val closed = step
+        step = null
+        if (touch && closed != null) {
+            val toTouch = if (closed.requireRead) staleReads else closed.written.value
             toTouch.forEach { state -> touch(state = state) }
         }
         staleReads.clear()
     }
 
     private fun onApply(changed: Set<Any>, ignoredSnapshot: Snapshot) {
-        val written = activeWriteSet() ?: return
-        if (!requireRead && Thread.currentThread() === stepThread) return
-        for (item in changed) {
-            if (item is StateObject) {
-                written.add(item)
-                hasWrites = true
-            }
-        }
-    }
-
-    private fun activeWriteSet(): MutableSet<StateObject>? {
-        val current = activeWritten.get()
-        return when (current) {
-            null -> null
-            is OpenMarker -> activeWritten.claimWriteSet(marker = current)
-            else -> current
-        }
+        val open = step ?: return
+        if (!open.requireRead && Thread.currentThread() === open.thread) return
+        open.written.update { states -> states.addingAll(changed.filterIsInstance<StateObject>()) }
     }
 
     private fun onRead(state: Any) {
-        if (!hasWrites) return
-        val written = activeWritten.get() ?: return
-        if (state is StateObject && state in written) {
+        val states = step?.written?.value ?: return
+        if (state is StateObject && state in states) {
             staleReads.add(state)
         }
     }
@@ -122,27 +98,12 @@ internal class StaleReadTracker(
         }
     }
 
+    private class OpenStep(val requireRead: Boolean) {
+        val thread: Thread = Thread.currentThread()
+        val written = MutableStateFlow<PersistentSet<StateObject>>(value = persistentHashSetOf())
+    }
+
     companion object {
         val shared: StaleReadTracker = StaleReadTracker()
     }
-}
-
-private fun AtomicReference<MutableSet<StateObject>?>.claimWriteSet(
-    marker: MutableSet<StateObject>,
-): MutableSet<StateObject>? {
-    val created = ConcurrentHashMap.newKeySet<StateObject>()
-    if (compareAndSet(marker, created)) return created
-    return get()?.takeIf { it !is OpenMarker }
-}
-
-private class OpenMarker : AbstractMutableSet<StateObject>() {
-    override val size: Int = 0
-    override fun add(element: StateObject): Boolean = false
-    override fun iterator(): MutableIterator<StateObject> = EmptyMutableIterator
-}
-
-private object EmptyMutableIterator : MutableIterator<StateObject> {
-    override fun hasNext(): Boolean = false
-    override fun next(): StateObject = throw NoSuchElementException()
-    override fun remove() = Unit
 }

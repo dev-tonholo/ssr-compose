@@ -51,6 +51,7 @@ dependencies {
     api(libs.compose.runtime)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
+    implementation(libs.kotlinx.collections.immutable)
     implementation(libs.roboto.fonts) { isTransitive = false }
     implementation(projects.producerTextLayoutlib)
 
