@@ -12,7 +12,7 @@ internal sealed interface ScreenFrame {
     /** [pending] is true while an app component the document shows has no report for what it shows now. */
     data class Sent(val revision: Long, val document: ScreenDocument, val pending: Boolean) : ScreenFrame
 
-    data class NotSendable(val reason: NotSendableReason) : ScreenFrame
+    data class NotSendable(val reason: NotSendableReason, val detail: String? = null) : ScreenFrame
 
     data class OtherCatalog(val component: String, val bridge: CatalogVersion) : ScreenFrame
 }

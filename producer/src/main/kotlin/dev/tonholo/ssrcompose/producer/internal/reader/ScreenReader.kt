@@ -47,7 +47,7 @@ internal fun readScreen(
             isMeasured = isMeasured,
         ).readDocument(roots = roots, holes = holes)
     } catch (refusal: NotSendableException) {
-        ScreenRead.NotSendable(reason = refusal.reason)
+        ScreenRead.NotSendable(reason = refusal.reason, detail = refusal.detail)
     }
     return ScreenReading(outcome = outcome, markedHoles = holes.mapNotNull { call -> call.markedHole })
 }

@@ -14,6 +14,7 @@ private const val TEXT_SIZE_SP = 14
 private const val LIGHT = 300
 private const val REGULAR = 400
 private const val MEDIUM = 500
+private const val SEMI_BOLD = 600
 private const val BOLD = 700
 private val BUNDLED_FACES = listOf(
     REGULAR to FontStyle.Normal,
@@ -21,7 +22,6 @@ private val BUNDLED_FACES = listOf(
     BOLD to FontStyle.Normal,
     REGULAR to FontStyle.Italic,
 )
-private val UNAVAILABLE_FACE = ScreenRead.NotSendable(reason = NotSendableReason.UnavailableFontFace)
 
 class TextFaceRefusalTest {
     @Test
@@ -52,7 +52,7 @@ class TextFaceRefusalTest {
         val actual = readSceneOf { ScaledBasicText(text = TEXT, style = style) }
 
         // Assert
-        assertEquals(expected = UNAVAILABLE_FACE, actual = actual)
+        assertEquals(expected = unavailableFace(detail = "Roboto, weight 300"), actual = actual)
     }
 
     @Test
@@ -64,6 +64,33 @@ class TextFaceRefusalTest {
         val actual = readSceneOf { ScaledBasicText(text = TEXT, style = style) }
 
         // Assert
-        assertEquals(expected = UNAVAILABLE_FACE, actual = actual)
+        assertEquals(expected = unavailableFace(detail = "Roboto, weight 500 italic"), actual = actual)
+    }
+
+    @Test
+    fun `given an upright weight 600, when read, then the refusal names that face`() {
+        // Arrange
+        val style = robotoStyle(sizeSp = TEXT_SIZE_SP, weight = FontWeight(SEMI_BOLD))
+
+        // Act
+        val actual = readSceneOf { ScaledBasicText(text = TEXT, style = style) }
+
+        // Assert
+        assertEquals(expected = unavailableFace(detail = "Roboto, weight 600"), actual = actual)
+    }
+
+    @Test
+    fun `given an italic weight 700, when read, then the refusal names that face`() {
+        // Arrange
+        val style = robotoStyle(sizeSp = TEXT_SIZE_SP, weight = FontWeight(BOLD)).copy(fontStyle = FontStyle.Italic)
+
+        // Act
+        val actual = readSceneOf { ScaledBasicText(text = TEXT, style = style) }
+
+        // Assert
+        assertEquals(expected = unavailableFace(detail = "Roboto, weight 700 italic"), actual = actual)
     }
 }
+
+private fun unavailableFace(detail: String) =
+    ScreenRead.NotSendable(reason = NotSendableReason.UnavailableFontFace, detail = detail)

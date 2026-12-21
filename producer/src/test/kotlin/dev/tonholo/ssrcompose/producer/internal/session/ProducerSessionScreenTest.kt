@@ -67,6 +67,7 @@ private const val SMALL_DOCUMENT_LIMIT = 100
 private const val UPDATE_COUNT = 5
 private const val INITIAL_COUNT = 0
 private const val LAZY_ROWS = 3
+private const val SEMI_BOLD = 600
 private const val EXAMPLE_PADDING_DP = 16
 private const val EXAMPLE_CARD_HEIGHT_DP = 96
 private const val EXAMPLE_CARD_RADIUS_DP = 12
@@ -223,6 +224,62 @@ class ProducerSessionScreenTest {
                 assertNotSendable(event = event, detail = "lazy list")
                 assertTrue(actual = disposedAtReply)
                 assertEquals(expected = DETAILS, actual = next.screen)
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    fun `given a text in a weight with no file, when opened, then reports the face it asked for`() = runTest {
+        // Arrange
+        val style = robotoStyle(sizeSp = EXAMPLE_CARD_TEXT_SP, weight = FontWeight(SEMI_BOLD))
+        val producer = screenProducer(HOME to { ScaledBasicText(text = EXAMPLE_CARD_TEXT, style = style) })
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer) { client ->
+                // Act
+                client.request(screen = HOME)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertEquals(
+                    expected = ProducerEvent.ScreenNotSendable(
+                        screen = HOME,
+                        reason = "a text in a weight or italic that the bundled Roboto has no file for: " +
+                            "Roboto, weight 600",
+                    ),
+                    actual = event,
+                )
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    fun `given a refusal with nothing to name, when opened, then the reason is its description alone`() = runTest {
+        // Arrange
+        val producer = screenProducer(
+            HOME to { LazyColumn { items(count = LAZY_ROWS) { ScreenText(text = it.toString()) } } },
+        )
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer) { client ->
+                // Act
+                client.request(screen = HOME)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertEquals(
+                    expected = ProducerEvent.ScreenNotSendable(
+                        screen = HOME,
+                        reason = "a lazy list, which composes only its visible items; use verticalScroll",
+                    ),
+                    actual = event,
+                )
             }
             events.cancel()
         }
