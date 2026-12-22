@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.cash.turbine.testIn
@@ -65,6 +66,7 @@ private const val UPDATE_COUNT = 5
 private const val INITIAL_COUNT = 0
 private const val LAZY_ROWS = 3
 private const val SEMI_BOLD = 600
+private const val LANGUAGE = "ja-JP"
 private const val EXAMPLE_PADDING_DP = 16
 private const val EXAMPLE_CARD_HEIGHT_DP = 96
 private const val EXAMPLE_CARD_RADIUS_DP = 12
@@ -249,6 +251,27 @@ class ProducerSessionScreenTest {
                     ),
                     actual = event,
                 )
+            }
+            events.cancel()
+        }
+    }
+
+    @Test
+    fun `given a text with its own locale, when opened, then the event names the field`() = runTest {
+        // Arrange
+        val style = robotoStyle(sizeSp = EXAMPLE_CARD_TEXT_SP).copy(localeList = LocaleList(LANGUAGE))
+        val producer = screenProducer(HOME to { ScaledBasicText(text = EXAMPLE_CARD_TEXT, style = style) })
+        turbineScope {
+            val events = producer.events.testIn(scope = backgroundScope)
+            withClient(producer = producer) { client ->
+                // Act
+                client.request(screen = HOME)
+                val reply = client.awaitReply()
+                val event = events.awaitItem()
+
+                // Assert
+                assertUnavailable(actual = reply)
+                assertNotSendable(event = event, detail = ": localeList")
             }
             events.cancel()
         }
