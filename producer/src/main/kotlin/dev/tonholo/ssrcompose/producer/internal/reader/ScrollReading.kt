@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.semantics.SemanticsNode
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
 private const val STATE_PROPERTY = "state"
@@ -8,6 +9,15 @@ private const val VERTICAL_PROPERTY = "isVertical"
 
 /** Whether this `scroll` modifier scrolls vertically. */
 internal fun InspectedModifier.isVerticalScroll(): Boolean = property(VERTICAL_PROPERTY) as Boolean
+
+/**
+ * The box of all the content of this `scroll` modifier of [node], wherever the scroll position and the layout
+ * direction have placed it.
+ */
+internal fun InspectedModifier.contentBox(node: SemanticsNode): NodeBox =
+    generateSequence(node.layoutInfo.coordinates) { inner -> inner.parentCoordinates }
+        .first { inner -> inner.parentCoordinates === coordinates }
+        .toNodeBox()
 
 /**
  * Reads a `verticalScroll` or `horizontalScroll` container at [placement], holding [children]. Its content is
