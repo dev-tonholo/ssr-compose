@@ -118,7 +118,7 @@ Workaround: size app components using explicit constraints or let them measure n
 
 ### App components that change their own size
 
-When an app component changes its size because of its own state, the server content below it may not move and can overlap it. The sample's `ExpandablePanel` shows this when you open it, and later server updates do not fix it.
+When an app component changes its size because of its own state, the server content below it may not move and can overlap it. The sample's `ExpandablePanel` shows this when you open it, and later server updates do not fix it. When a server update makes a component change its size only after its effects have waited for something, such as a frame, a delay or a network answer, the update is shown with the component's old box until the server answers ([issue #474](https://github.com/dev-tonholo/ssr-compose/issues/474)). The same can happen to an update that comes right after one whose sizes did not match, when another thread delivers the component's state change late.
 
 The sample app has a "State-led measurements" switch that makes the content move. It sets `LocalStateLedMeasurements`, which is an internal API and is off by default. The showcase sample always turns it on. See [LocalStateLedMeasurements.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/LocalStateLedMeasurements.kt) and [SampleScreen.kt](../samples/app/src/main/kotlin/dev/tonholo/ssrcompose/samples/app/SampleScreen.kt).
 
