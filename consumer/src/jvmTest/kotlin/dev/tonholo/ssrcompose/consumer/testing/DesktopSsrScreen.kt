@@ -20,15 +20,16 @@ private val FRAME_INTERVAL = 16.milliseconds
 private val SCREEN_TIMEOUT = 5.seconds
 
 /**
- * Shows an [SsrScreen] that talks over [connection] with [bindings] in a desktop scene, on the main dispatcher the
- * session needs, and returns what [block] returns.
+ * Shows an [SsrScreen] that talks over [connection] with [bindings] in a desktop scene at [density], on the main
+ * dispatcher the session needs, and returns what [block] returns.
  */
 internal fun <T> runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
+    density: Float = 1f,
     block: suspend (ImageComposeScene) -> T,
 ): T = runBlocking(context = desktopMain()) {
-    withDesktopScene(context = coroutineContext) { scene ->
+    withDesktopScene(context = coroutineContext, density = density) { scene ->
         scene.setContent {
             SsrScreen(
                 screen = SCREEN,
