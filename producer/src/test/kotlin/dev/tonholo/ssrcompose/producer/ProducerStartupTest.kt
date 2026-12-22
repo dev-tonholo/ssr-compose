@@ -27,7 +27,9 @@ import dev.tonholo.ssrcompose.producer.text.layoutlib.TextFont
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextIntrinsics
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextMeasurement
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
+import java.io.File
 import java.io.IOException
+import java.net.URLClassLoader
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -40,8 +42,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.skiko.LibraryLoadException
+import org.junit.jupiter.api.io.TempDir
 
 class ProducerStartupTest {
+    @TempDir
+    lateinit var root: File
+
     @Test
     fun `given a startup assertion error, when creating two producers, then the error escapes without caching`() {
         // Arrange
@@ -206,6 +212,28 @@ class ProducerStartupTest {
 
         // Act
         Producer { configured = true }
+
+        // Assert
+        assertTrue(actual = configured)
+    }
+
+    @Test
+    fun `given a broken index on the context class loader, when creating a producer, then it starts`() {
+        // Arrange
+        root.resolve(FontVersionsIndex.PATH).apply { parentFile.mkdirs() }.writeText("{}")
+        val thread = Thread.currentThread()
+        val original = thread.contextClassLoader
+        var configured = false
+
+        // Act
+        URLClassLoader(arrayOf(root.toURI().toURL()), original).use { loader ->
+            thread.contextClassLoader = loader
+            try {
+                Producer { configured = true }
+            } finally {
+                thread.contextClassLoader = original
+            }
+        }
 
         // Assert
         assertTrue(actual = configured)
