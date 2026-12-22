@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import kotlinx.collections.immutable.ImmutableMap
 
 private const val RESERVED_FAMILY = "default"
+private const val HASH_FACTOR = 31
 
 /**
  * The app's own fonts: the [version] of its font bundle and its [families], by the name server text uses.
@@ -20,4 +21,9 @@ public class AppFonts(
     init {
         require(RESERVED_FAMILY !in families) { "A font family cannot be called $RESERVED_FAMILY" }
     }
+
+    override fun equals(other: Any?): Boolean =
+        this === other || other is AppFonts && version == other.version && families == other.families
+
+    override fun hashCode(): Int = HASH_FACTOR * version.hashCode() + families.hashCode()
 }

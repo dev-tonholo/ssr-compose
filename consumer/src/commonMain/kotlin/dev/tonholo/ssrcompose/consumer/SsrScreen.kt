@@ -16,8 +16,10 @@ import dev.tonholo.ssrcompose.consumer.internal.device.ShownContent
 import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
+import dev.tonholo.ssrcompose.consumer.internal.document.appFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
@@ -65,6 +67,8 @@ private val defaultUnavailable: @Composable (problem: ScreenProblem, retry: () -
  * @param connection opens a new connection for this screen alone. It is called again when the app is introduced again
  * after a retry. Two screens must not share a connection, because the producer refuses a second introduction.
  * @param app who the app says it is.
+ * @param fonts the app's own fonts, which draw the server text that names one of their families. Null when the app
+ * declares no font. A change draws the screen with the new families and keeps the conversation.
  * @param unavailable shows a [ScreenProblem]. Its `retry` asks for the same screen again, or introduces the app again
  * after [ScreenProblem.Refused], [ScreenProblem.ConnectionEnded] or [ScreenProblem.AnswerUnreadable].
  * Without it, a [ScreenProblemMessage] with the library's texts and look is shown.
@@ -77,6 +81,7 @@ public fun SsrScreen(
     connection: suspend () -> Connection,
     app: AppIdentity,
     modifier: Modifier = Modifier,
+    fonts: AppFonts? = null,
     unavailable: @Composable (problem: ScreenProblem, retry: () -> Unit) -> Unit = defaultUnavailable,
 ) {
     TimedSsrScreen(
@@ -87,6 +92,7 @@ public fun SsrScreen(
         app = app,
         timing = productionTiming,
         modifier = modifier,
+        fonts = fonts,
         unavailable = unavailable,
     )
 }
@@ -101,6 +107,7 @@ internal fun TimedSsrScreen(
     app: AppIdentity,
     timing: SessionTiming,
     modifier: Modifier = Modifier,
+    fonts: AppFonts? = null,
     unavailable: @Composable (problem: ScreenProblem, retry: () -> Unit) -> Unit = defaultUnavailable,
 ) {
     val deviceValues = rememberDeviceValues()
@@ -122,8 +129,8 @@ internal fun TimedSsrScreen(
     LaunchedEffect(session) { session.run() }
     val state by session.state.collectAsState()
     val pendingMeasure = rememberPendingMeasure(session = session)
-    val fonts = rememberBundledFonts()
-    val components = remember(bindings, fonts) { AppComponents(bindings = bindings, fonts = fonts) }
+    val documentFonts = rememberDocumentFonts(fonts = fonts)
+    val components = remember(bindings, documentFonts) { AppComponents(bindings = bindings, fonts = documentFonts) }
     val reports = remember(session) {
         ScreenReports(
             onReport = session::reportMeasurements,
@@ -160,6 +167,12 @@ internal fun TimedSsrScreen(
             PendingHost(measure = pendingMeasure, shown = shownApplied, rendering = rendering)
         },
     )
+}
+
+@Composable
+private fun rememberDocumentFonts(fonts: AppFonts?): DocumentFonts {
+    val bundled = rememberBundledFonts()
+    return remember(bundled, fonts) { appFonts(bundled = bundled, families = fonts?.families.orEmpty()) }
 }
 
 /** Hands each pending document of [session] to the off-screen tree as soon as it arrives. */

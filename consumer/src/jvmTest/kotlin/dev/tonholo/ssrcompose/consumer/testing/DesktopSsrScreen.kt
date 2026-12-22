@@ -5,6 +5,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import dev.tonholo.ssrcompose.consumer.AppFonts
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.TimedSsrScreen
 import dev.tonholo.ssrcompose.consumer.internal.session.APP
@@ -30,6 +31,7 @@ internal fun runSsrScreen(
     density: Float = 1f,
     resumesAtOnce: Boolean = false,
     host: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
+    fonts: @Composable () -> AppFonts? = { null },
     block: suspend TestScope.(ImageComposeScene) -> Unit,
 ) = runControlledScene(
     density = density,
@@ -43,6 +45,7 @@ internal fun runSsrScreen(
                 connection = { connection },
                 app = APP,
                 timing = this,
+                fonts = fonts(),
             )
         }
     },

@@ -20,3 +20,8 @@ internal expect fun rememberBundledFonts(): DocumentFonts
 
 /** Resolves the bundled family for text whose style has no family name. */
 internal fun bundledRobotoFonts(family: FontFamily) = DocumentFonts { name -> family.takeIf { name == null } }
+
+/** The [bundled] family for text whose style has no family name, else the app's family of that name. */
+internal fun appFonts(bundled: DocumentFonts, families: Map<String, FontFamily>) = DocumentFonts { name ->
+    if (name == null) bundled.familyOf(name = null) else families[name]
+}
