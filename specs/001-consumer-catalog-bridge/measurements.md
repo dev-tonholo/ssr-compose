@@ -1245,6 +1245,36 @@ Limits:
 - No workload adds, removes or moves a row, so keeping state is checked by the JVM tests and not on the phone.
 - SC-017 is still not met: 22.78 ms at the median and 23.99 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
 
+## T151 pooled row layers, Moto G6
+
+Paired check of [T151](design/T151-pooled-row-layers.md#pooled-layers-for-scroll-rows-t151-343) on the Moto G6 (Android 9, night mode on, USB power), run on 2026-12-22. Every accept limit is met and no reject condition fired. Base is `3a6fc9f2` (T150 and T152, no row layers), head is `1f8be0e1` (PR #466; later versions of the PR change documents, tests and the search for near rows, which runs once per scroll step and never in an update. On a desktop JVM the new search takes about 1 µs for 90 near rows of 1,000, against 0.1 µs before; it was not measured on the phone), both signed, speed-compiled `currentRelease` apps, non-minified, against one server build (`cb132eee`).
+
+Builds. Base APK SHA-256 `2ef45d67c043c976aa23e84a6acb2c58d592ad014323d10bb13db34c5e8b9c0a`, head APK SHA-256 `714def7b73f144c46e885d6fba537129aef27cb537175b8ad1d3f56e10676968`, one temporary signing key. The plan was fixed before the first scored run. Traces are 60 s windows after a 10 s warmup, three runs per arm and workload in the order base, head, head, base, base, head, and all 18 trace clocks verified. The scroll is 80 swipes down and 80 up on `rows-1000`, untraced, five runs per arm, and both directions fit in the window of every run. An update runs from the start of one revision's decode to the next; main-thread time is the Running time of the main thread in that span. Draw time is the Running time of the main thread in the `AndroidOwner:draw` slice, without its child slices.
+
+| Workload | Figure | Base | Head | Head minus base | Accept limit |
+|---|---|---|---|---|---|
+| `single-row-1000` | draw time per update, mean of run medians (ms) | 6.10 | 1.17 | -4.93 | at least 4 lower: met |
+| `single-row-1000` | main thread per update, median (ms) | 22.88 | 17.99 | -4.88 | at least 3 lower: met |
+| `single-row-1000` | main thread per update, 95th percentile (ms) | 23.93 | 19.33 | -4.60 | none |
+| `single-row-1000` | recompose per update, mean (ms) | 5.78 | 5.89 | +0.12 | none |
+| `rows-1000` | main thread per update, mean of run medians (ms) | 61.93 | 64.37 | +2.43 | no worse than the base spread of 3.79: met |
+| `home-100` | main thread per update, mean of run medians (ms) | 38.31 | 39.17 | +0.86 | no worse than the base spread of 0.98: met |
+| scroll, back at the top | total PSS (MB) | 113.50 | 116.77 | +3.27 | at most 4 more: met, see below |
+| scroll, back at the top | native heap (MB) | 6.25 | 7.93 | +1.68 | at most 2 more: met |
+| scroll, bottom and back at the top | Views | 13 | 172 | +159 | at most 200 on the head, the same at both points: met |
+| scroll, both directions | frames over 33 ms | 19.06 % | 17.44 % | -1.61 points | no worse than the base spread of 2.85 points: met |
+
+- The 95 % interval of the PSS difference is -5.8 to +12.3 MB, so it crosses the limit of 4 MB. The design says that native heap and Views then decide, and both are within their limits. The first version of T151 ended the same scroll with 2,013 Views and 9.5 MB more PSS.
+- On the three traced workloads every revision was acknowledged with `shown = true`, and at most one frame waited. The scroll runs record no revisions. There was no crash and no ANR, and the screenshots differ only in the changing numbers.
+
+Limits:
+
+- On `home-100` every head run is a little above every base run. The limit is met by 0.12 ms, and the 95 % interval of the difference is -0.20 to +1.91 ms. The cause was not looked for.
+- The `rows-1000` medians move a lot between the head runs (58.1 to 74.6 ms), and another project was building on the computer that drove the phone, so that line cannot show a small change.
+- Native heap is close to its limit: the 95 % interval of the difference is +1.39 to +1.97 MB, and the limit is 2 MB.
+- No workload adds, removes or moves a row, and no screen has a scroll inside a scroll. The JVM tests check those.
+- SC-017 is still not met: 17.99 ms at the median and 19.33 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
+
 ## Device checks of server screens
 
 ### Device checkpoint for story 1 (T148, #374)
