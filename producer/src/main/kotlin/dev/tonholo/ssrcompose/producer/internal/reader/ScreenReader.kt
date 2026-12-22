@@ -246,13 +246,15 @@ private class NodeReader(
     ): DocumentNode.Scroll {
         if (decorated != null) refuse(reason = NotSendableReason.ScrollWithDecoration)
         val box = scroll.coordinates.toNodeBox()
+        val content = scroll.contentBox(node = this)
         return scroll.readScroll(
             id = id,
             placement = box.placedIn(parent = parent, density = density.density),
+            content = content,
             density = density.density,
             children = readChildren(
                 node = this,
-                parent = scroll.contentBox(node = this),
+                parent = content,
                 level = level,
                 inUnspacedSlot = inUnspacedSlot,
             ),
