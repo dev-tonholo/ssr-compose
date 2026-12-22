@@ -1,6 +1,5 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
-import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
@@ -27,8 +26,6 @@ import kotlinx.coroutines.yield
 private const val CARD = "Card"
 private const val WIDTH_DP = 120f
 private const val HEIGHT_DP = 40f
-private const val WIDTH_PX = 120
-private const val HEIGHT_PX = 40
 private val CATALOG = CatalogVersion(value = "1.0.0")
 
 class LiveScreenReportThreadTest {
@@ -65,7 +62,7 @@ class LiveScreenReportThreadTest {
 
             // Assert
             assertNull(actual = beforeTheSceneThreadRuns)
-            assertEquals(expected = IntSize(width = WIDTH_PX, height = HEIGHT_PX), actual = hole.measurement?.size)
+            assertEquals(expected = report, actual = hole.measurement)
             collector.cancel()
             runUntilIdle(sceneThread, notifierThread)
         }

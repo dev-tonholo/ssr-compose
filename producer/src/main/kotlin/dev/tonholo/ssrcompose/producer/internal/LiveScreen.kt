@@ -33,6 +33,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
@@ -47,7 +48,7 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * One screen of one session, hosted in a scene while something collects [frames].
  *
  * @param content the screen, as the server developer wrote it.
- * @param setup the size, density and direction the scene lays the screen out with.
+ * @param setup the size, density and direction the scene lays the screen out with, until [resize] gives another.
  * @param scaledTextScene the device's font scale curve and font scale, read in composition so a device change
  * recomposes the texts.
  * @param catalogVersion the session's catalog version. A screen with a component from another version's bridge is not
@@ -66,7 +67,7 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  */
 internal class LiveScreen(
     private val content: @Composable () -> Unit,
-    private val setup: SceneSetup,
+    setup: SceneSetup,
     private val textLayout: ServerTextLayout,
     private val scaledTextScene: () -> ScaledTextScene,
     private val catalogVersion: CatalogVersion,
@@ -83,6 +84,7 @@ internal class LiveScreen(
     init {
         require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
     }
+    private val latestSetup = MutableStateFlow(value = setup)
     private val events = MeasuringEventQueue()
     private val measuringContext = AtomicLong()
 
@@ -92,13 +94,13 @@ internal class LiveScreen(
 
     /**
      * Lays the screen out for each collector and emits what it shows. It lays it out again whenever a state it reads
-     * changes, an effect asks for a frame, a report from [measured] is applied to a component, or [contextChanged] is
-     * called, but only while the window has room: after a frame is emitted, it waits for [applied] to name that frame,
-     * takes reports meanwhile, and then renders once with the latest state. It emits a frame when the document, or
-     * whether it is pending, differs from the last one, or a component it shows changed in a way no frame has shown,
-     * as after [contextChanged]. Another screen's change renders this one only if this one reads it. While an effect
-     * keeps asking for frames, such as an animation, the scene renders at most one frame per 16 ms. By default, a
-     * collector that falls behind gets the latest frame only.
+     * changes, an effect asks for a frame, a report from [measured] is applied to a component, [resize] gives another
+     * setup, or [contextChanged] is called, but only while the window has room: after a frame is emitted, it waits for
+     * [applied] to name that frame, takes reports meanwhile, and then renders once with the latest state. It emits a
+     * frame when the document, or whether it is pending, differs from the last one, or a component it shows changed
+     * in a way no frame has shown, as after [contextChanged]. Another screen's change renders this one only if this
+     * one reads it. While an effect keeps asking for frames, such as an animation, the scene renders at most one frame
+     * per 16 ms. By default, a collector that falls behind gets the latest frame only.
      * The flow fails with the error of a composition or an effect that throws. The scene is closed when the flow
      * ends, however it ends.
      */
@@ -106,6 +108,16 @@ internal class LiveScreen(
         channelFlow { host() }
             .buffer(capacity = bufferCapacity)
             .flowOn(dispatcher)
+
+    /**
+     * Gives the screen the size, density and layout direction of [setup], and keeps its state. Call it from any thread.
+     * The screen applies it on its scene thread before it renders again, so of all the setups given before a render, it
+     * takes the newest only. Only a new density makes earlier reports stale: for a new layout direction or any other
+     * device value, call [contextChanged] first.
+     */
+    fun resize(setup: SceneSetup) {
+        latestSetup.value = setup
+    }
 
     /**
      * Gives the screen what the device measured in the document it holds at [revision]. Call it from any thread. The
@@ -144,8 +156,9 @@ internal class LiveScreen(
         launch(start = CoroutineStart.UNDISPATCHED) { notifier.applyWritesWhileWaiting() }
         val failEffects = CoroutineExceptionHandler { _, error -> changes.close(cause = error) }
         val wake: () -> Unit = { changes.trySend(Unit) }
+        launch { latestSetup.collect { wake() } }
         ScreenScene(
-            setup = setup,
+            setup = latestSetup.value,
             coroutineContext = dispatcher + failEffects,
             frameTime = frameTime,
             textLayout = textLayout,
@@ -176,6 +189,11 @@ internal class LiveScreen(
         while (true) {
             applier.cacheConfirmedMeasurements()
             markedHoles.requestMeasure()
+            val setup = latestSetup.value
+            if (setup.density != scene.density) measuringContext.incrementAndGet()
+            scene.applyIfNew(setup = setup) {
+                rounds.startNewChange(records = records, measuringContext = measuringContext.get())
+            }
             scene.render()
             val context = measuringContext.get()
             val reading = reads.readWatched(scene = scene, records = records, context = context)
@@ -195,7 +213,9 @@ internal class LiveScreen(
                     result.needsARead
                 },
                 untilHoldRelease = rounds::untilRelease,
-                hasOtherWork = { reads.haveChanged || scene.hasInvalidations() },
+                hasOtherWork = {
+                    reads.haveChanged || scene.hasInvalidations() || scene.setup != latestSetup.value
+                },
             )
         }
     }
@@ -247,4 +267,10 @@ internal class LiveScreen(
     private fun Channel<Unit>.dropLeftoverSignal() {
         tryReceive()
     }
+}
+
+private inline fun ScreenScene.applyIfNew(setup: SceneSetup, onNewSetup: () -> Unit) {
+    if (setup == this.setup) return
+    onNewSetup()
+    resize(setup = setup)
 }

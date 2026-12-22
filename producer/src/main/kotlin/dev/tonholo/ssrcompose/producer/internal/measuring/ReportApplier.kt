@@ -5,9 +5,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
+import dev.tonholo.ssrcompose.producer.internal.hole.toHoleMeasurementOrNull
 
 /**
  * Applies what one hosted screen is told to the components of its [records], and tells [observer] what it had to
@@ -130,9 +132,8 @@ internal class ReportApplier(
         val outcomes = Snapshot.withMutableSnapshot {
             report.components.mapTo(destination = HashSet()) { measurement ->
                 val measurementRevision = report.revisionsById[measurement.id] ?: report.revision
-                val inPixels = measurement.toHoleMeasurementOrNull(density = density)
                 val outcome = applyOne(
-                    report = Report(id = measurement.id, measurement = inPixels, revision = measurementRevision),
+                    report = Report(measurement = measurement, revision = measurementRevision),
                     density = density,
                     measuringContext = measuringContext,
                     holding = wasHolding,
@@ -186,15 +187,17 @@ internal class ReportApplier(
         measuringContext: Long,
         holding: Boolean,
     ): MeasurementOutcome {
-        (val id, val measurement, val revision) = report
+        (val measurement, val revision) = report
+        val id = measurement.id
         val record = records[id]
         val latest = sent?.takeIf { it.frame.revision == revision }
         val node = latest?.components?.get(key = id)
-        val matchesFrame = measurement != null && node?.matches(measurement = measurement, density = density) == true
+        val inPixels = measurement.toHoleMeasurementOrNull(density = density)
+        val matchesFrame = inPixels != null && node?.matches(measurement = inPixels, density = density) == true
         val outcome = when {
-            measurement == null -> MeasurementOutcome.MeasurementTooLarge
+            inPixels == null -> MeasurementOutcome.MeasurementTooLarge
             record == null -> MeasurementOutcome.UnknownComponent
-            holding && record.hasAnyReport -> {
+            holding && record.hasUsableReport -> {
                 rounds?.hold(
                     id = id,
                     revision = revision,
@@ -216,7 +219,7 @@ internal class ReportApplier(
         return outcome
     }
 
-    private data class Report(val id: Int, val measurement: HoleMeasurement?, val revision: Long)
+    private data class Report(val measurement: Measurement, val revision: Long)
 
     private class SentMeasurements(
         val frame: ScreenFrame.Sent,

@@ -1,7 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import androidx.compose.runtime.snapshots.Snapshot
-import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
+import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -11,14 +11,14 @@ private val HOLD_DURATION = 1.seconds
 
 /**
  * Tracks measuring rounds for one hosted screen and holds reports once the round limit is reached until the screen
- * has been quiet for one second or its measuring context changes. Not safe for concurrent use.
+ * has been quiet for one second, a new change starts or its measuring context changes. Not safe for concurrent use.
  */
 internal class MeasuringRounds(
     private val limitOffset: Int,
     private val clock: TimeSource,
     private val observer: MeasuringObserver,
 ) {
-    private data class HeldMeasurement(val revision: Long, val measurement: HoleMeasurement)
+    private data class HeldMeasurement(val revision: Long, val measurement: Measurement)
 
     private var rounds: Int = 0
     private var lastCountedRevision: Long? = null
@@ -41,11 +41,6 @@ internal class MeasuringRounds(
         isHolding = false
         lastReportAt = null
         held.clear()
-    }
-
-    /** Resets the round count when a frame is sent not pending outside a hold. */
-    fun onFrameSent(pending: Boolean) {
-        if (!pending) onFrameShown()
     }
 
     /** Resets the round count outside a hold. */
@@ -82,7 +77,7 @@ internal class MeasuringRounds(
      * Merges [measurement] for component [id] into the held reports, keeping only [givenSlots] and the latest
      * revision.
      */
-    fun hold(id: Int, revision: Long, measurement: HoleMeasurement, givenSlots: Set<String>) {
+    fun hold(id: Int, revision: Long, measurement: Measurement, givenSlots: Set<String>) {
         val existing = held[id]
         if (existing != null && revision < existing.revision) return
         val filtered = measurement.copy(slots = measurement.slots.filterKeys { name -> name in givenSlots })
@@ -130,6 +125,12 @@ internal class MeasuringRounds(
      */
     fun releaseIfDue(records: ComponentRecords, measuringContext: Long): Boolean {
         if (untilRelease() != Duration.ZERO) return false
+        startNewChange(records = records, measuringContext = measuringContext)
+        return true
+    }
+
+    /** Starts the round count again, ends a hold and applies all held reports in one snapshot. */
+    fun startNewChange(records: ComponentRecords, measuringContext: Long) {
         isHolding = false
         rounds = 0
         lastReportAt = null
@@ -146,6 +147,5 @@ internal class MeasuringRounds(
                 }
             }
         }
-        return true
     }
 }

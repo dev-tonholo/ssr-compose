@@ -19,7 +19,6 @@ import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.Revisions
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
-import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
 import dev.tonholo.ssrcompose.producer.internal.reader.ReadComponent
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
@@ -27,6 +26,7 @@ import dev.tonholo.ssrcompose.producer.internal.reader.SlotSize
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
 import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
 import dev.tonholo.ssrcompose.producer.testing.component
+import dev.tonholo.ssrcompose.producer.testing.reportAtDensityOne
 import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
@@ -118,7 +118,7 @@ class LiveScreenHoldTest {
         rounds.hold(
             id = COMPONENT_ID,
             revision = INITIAL_REVISION,
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = HELD_SIZE_PX, height = HELD_SIZE_PX),
                 slots = emptyMap(),
             ),
@@ -149,7 +149,7 @@ class LiveScreenHoldTest {
         rounds.hold(
             id = COMPONENT_ID,
             revision = INITIAL_REVISION,
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = HELD_SIZE_PX, height = HELD_SIZE_PX),
                 slots = mapOf(
                     CONTENT_SLOT to Constraints(maxWidth = HELD_SIZE_PX, maxHeight = HELD_SIZE_PX),

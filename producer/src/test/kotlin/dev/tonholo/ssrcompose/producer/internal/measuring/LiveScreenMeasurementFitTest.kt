@@ -9,16 +9,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.cash.turbine.test
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
-import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
@@ -56,8 +55,6 @@ private const val TALL_HEIGHT_THAT_FITS_DP = 70_000f
 private const val SIDE_THAT_FITS_ONLY_ALONE_DP = 20_000f
 private const val WIDE_SPACE_THAT_FITS_DP = 70_000f
 private const val THIN_SPACE_HEIGHT_DP = 100f
-private const val WIDE_SPACE_THAT_FITS_PX = 245_000
-private const val THIN_SPACE_HEIGHT_PX = 350
 private val CATALOG = CatalogVersion(value = "1.0.0")
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -155,7 +152,7 @@ class LiveScreenMeasurementFitTest {
             // Assert
             assertTrue(actual = second.component(name = SECTION).measured)
             assertEquals(
-                expected = Constraints(maxWidth = WIDE_SPACE_THAT_FITS_PX, maxHeight = THIN_SPACE_HEIGHT_PX),
+                expected = space,
                 actual = hole.measurement?.slots?.get(key = CONTENT_SLOT),
             )
             assertEquals(expected = 0, actual = observer.measurementsTooLarge)
@@ -346,7 +343,7 @@ class LiveScreenMeasurementFitTest {
 
     private data class ReportOutcome(
         val framesAfterTheReport: Int,
-        val laidOut: HoleMeasurement?,
+        val laidOut: Measurement?,
         val timesReported: Int,
     )
 
