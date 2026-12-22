@@ -24,6 +24,7 @@ internal enum class BenchmarkPhase(val key: String) {
 internal class BenchmarkTools(
     val frames: FrameRecorder,
     val ticks: TickLatencies,
+    val firstScreen: FirstScreenTimer,
     val wire: WireCounters,
     val clockSamples: suspend () -> List<ClockSample>,
 )
@@ -69,6 +70,7 @@ internal class BenchmarkRun(
             heapPeakKilobytes = peaks.heapKilobytes,
             nativePeakKilobytes = peaks.nativeKilobytes,
             totalKilobytes = processTotalKilobytes(),
+            firstScreenMillis = checkNotNull(tools.firstScreen.millis()) { "Drawn before connecting" },
         )
     }
 

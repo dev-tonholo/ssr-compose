@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 private const val KILOBYTES_PER_TWO_MEGABYTES = 2_048L
 private const val KILOBYTES_PER_THREE_MEGABYTES = 3_072L
 private const val KILOBYTES_PER_FOUR_MEGABYTES = 4_096L
+private const val FIRST_SCREEN_MILLIS = 250.0
 private const val DROPPED_REPORTS = 4
 private const val RECEIVED_FRAMES = 6L
 private const val RECEIVED_BYTES = 900L
@@ -55,7 +56,7 @@ class PhaseMeasurementTest {
     }
 
     @Test
-    fun `given memory numbers, when written as a line, then they follow the unchanged old figures`() {
+    fun `given new numbers, when written as a line, then they follow the unchanged old figures`() {
         // Arrange
         val measurement = measurement()
 
@@ -63,7 +64,7 @@ class PhaseMeasurementTest {
         val line = measurement.toReport(phase = BenchmarkPhase.Still).toLine()
 
         // Assert
-        assertEquals(expected = "$OLD_LINE nativePeakMb=3.0 totalPssMb=4.0", actual = line)
+        assertEquals(expected = "$OLD_LINE nativePeakMb=3.0 totalPssMb=4.0 firstScreenMs=250.0", actual = line)
     }
 
     private fun measurement() = PhaseMeasurement(
@@ -76,5 +77,6 @@ class PhaseMeasurementTest {
         heapPeakKilobytes = KILOBYTES_PER_TWO_MEGABYTES,
         nativePeakKilobytes = KILOBYTES_PER_THREE_MEGABYTES,
         totalKilobytes = KILOBYTES_PER_FOUR_MEGABYTES,
+        firstScreenMillis = FIRST_SCREEN_MILLIS,
     )
 }
