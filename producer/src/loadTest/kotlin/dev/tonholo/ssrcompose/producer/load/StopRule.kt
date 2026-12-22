@@ -7,13 +7,18 @@ internal class StopRule(
     private val stages: MemoryStages,
     private val heapMaxKb: Long,
     private val hasRoom: () -> Boolean,
-    private val swappedKb: () -> Long?,
+    private val swap: SwapReadings,
 ) {
     fun stopBefore(nextStage: Int): StopReason? = when {
         !hasRoom() -> StopReason.MachineMemory
-        (swappedKb() ?: 0) > 0 -> StopReason.Swap
+        hasUsedSwap() -> StopReason.Swap
         wouldOverfillHeap(nextStage = nextStage) -> StopReason.Heap
         else -> null
+    }
+
+    private fun hasUsedSwap(): Boolean {
+        swap.read()
+        return swap.worst == SwapUse.Used
     }
 
     private fun wouldOverfillHeap(nextStage: Int): Boolean {
