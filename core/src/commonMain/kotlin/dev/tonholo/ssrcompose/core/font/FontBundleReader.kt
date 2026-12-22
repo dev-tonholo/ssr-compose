@@ -1,13 +1,14 @@
 package dev.tonholo.ssrcompose.core.font
 
 import dev.tonholo.ssrcompose.core.font.internal.FontBundleFile
+import dev.tonholo.ssrcompose.core.font.internal.requireStaticOpenType
 import kotlinx.serialization.json.Json
 
 private const val BYTES_PER_MEBIBYTE = 1_048_576
 private const val FONT_FILE_MEBIBYTES = 16
 
 /**
- * Reads the `fonts.json` of a font bundle and checks the size of its font files. It does not check fingerprints:
+ * Reads the `fonts.json` of a font bundle and checks its font files. It does not check fingerprints:
  * the producer and the build tooling hash the files they read.
  */
 public object FontBundleReader {
@@ -46,5 +47,16 @@ public object FontBundleReader {
         if (sizeBytes > sizeCap) {
             throw FontBundleException(message = "A font file is larger than $sizeCap bytes")
         }
+    }
+
+    /**
+     * Refuses a font file that is not one static font, from its first bytes and its table list alone. A file that
+     * passes can still be damaged, so load it before you rely on it.
+     *
+     * @throws FontBundleException when [bytes] are a variable font, a font collection, too short for a table list, or
+     * do not start as a TTF or OTF font.
+     */
+    public fun requireStaticFont(bytes: ByteArray) {
+        requireStaticOpenType(bytes = bytes)
     }
 }
