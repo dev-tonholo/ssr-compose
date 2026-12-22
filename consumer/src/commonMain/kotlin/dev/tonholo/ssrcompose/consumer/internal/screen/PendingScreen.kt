@@ -35,6 +35,7 @@ internal fun PendingScreen(
     shown: AppliedDocument?,
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
+    awaitSizes: suspend () -> Unit = {},
     onComposed: (MeasuredSizes) -> Unit = {},
 ) {
     if (!rememberIsMeasurable(applied = pending.applied)) {
@@ -43,7 +44,13 @@ internal fun PendingScreen(
     }
     val sizes = rememberMeasuredSizes()
     val owners = rememberOwners(shown = shown, latest = pending.applied, rendering = rendering)
-    PendingReportsEffect(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
+    PendingReportsEffect(
+        pending = pending,
+        owners = owners,
+        sizes = sizes,
+        rendering = rendering,
+        awaitSizes = awaitSizes,
+    )
     val problems = rememberPlacedProblems(
         revision = pending.revision,
         applied = pending.applied,
@@ -84,6 +91,7 @@ private fun PendingReportsEffect(
     owners: State<ComponentOwners>,
     sizes: MeasuredSizes,
     rendering: ScreenRendering,
+    awaitSizes: suspend () -> Unit,
 ) {
     val density = LocalDensity.current
     val report = rememberUpdatedState(newValue = rendering.reports.onReport)
@@ -113,6 +121,7 @@ private fun PendingReportsEffect(
     }
     LaunchedEffect(collector) {
         collector.collect(
+            awaitSizes = awaitSizes,
             onFirstFlush = { isConfirmed ->
                 if (isConfirmed) {
                     confirmed.value(pending.revision)

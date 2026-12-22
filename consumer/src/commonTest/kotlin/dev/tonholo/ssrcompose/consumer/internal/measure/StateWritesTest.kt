@@ -2,6 +2,8 @@ package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.unit.Constraints
+import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
@@ -113,5 +115,19 @@ class StateWritesTest {
 
         // Assert
         assertEquals(expected = listOf<Any>(first, second), actual = written)
+    }
+
+    @Test
+    fun `given measured sizes of a tree, when they are forgotten, then every state written is their own`() = runTest {
+        // Arrange
+        val sizes = MeasuredSizes()
+        val copy = SlotCopy(componentId = WRITTEN, slot = "content", compositionOrder = 0)
+        sizes.slotMeasured(copy = copy, constraints = Constraints())
+
+        // Act
+        val written = statesWrittenWhile(limit = THREADS) { sizes.forgetSizes() }
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = written.filterNot(predicate = sizes.owns))
     }
 }

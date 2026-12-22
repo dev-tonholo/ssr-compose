@@ -1,7 +1,9 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -20,6 +22,7 @@ internal class MeasuredSizes(
     private val stateLed: State<StateLedMeasurementState?>? = null,
 ) : SlotSpaceReporter {
     private val sizes = HashMap<Int, ComponentSize>()
+    private val measureRound = mutableIntStateOf(value = 0)
     private val slotSpaces = LiveSlotSpaces()
     val slotLocals = LiveSlotLocals()
     private val composedCounts = mutableStateMapOf<Int, Int>()
@@ -31,6 +34,18 @@ internal class MeasuredSizes(
 
     /** Drops every slot space. A slot has one again once it is measured again. */
     val forgetSlotSpaces: () -> Unit = { slotSpaces.forget() }
+
+    /** Tells whether a state is one of the four states this class writes. */
+    val owns: (state: Any) -> Boolean = { state ->
+        state === composedCounts || state === measureRound || slotSpaces.owns(state) || slotLocals.owns(state)
+    }
+
+    /** Drops every size and slot space, and has the next layout that reaches them record them again. */
+    val forgetSizes: () -> Unit = {
+        sizes.clear()
+        forgetSlotSpaces()
+        measureRound.intValue++
+    }
 
     /** The ids that currently have a recorded size in this tree. */
     val measuredIds: Set<Int>
@@ -81,6 +96,7 @@ internal class MeasuredSizes(
 
     /** Records that [node] measured [size] in pixels at [density]. */
     fun componentMeasured(node: DocumentNode.Component, size: IntSize, density: Float) {
+        measureRound.remeasureCallerOnChange()
         sizes[node.id] = ComponentSize(
             node = node,
             size = size,
@@ -91,6 +107,7 @@ internal class MeasuredSizes(
     }
 
     override fun slotMeasured(copy: SlotCopy, constraints: Constraints) {
+        measureRound.remeasureCallerOnChange()
         slotSpaces.measured(copy = copy, constraints = constraints)
         notifyChanged(id = copy.componentId)
     }
@@ -105,6 +122,15 @@ internal class MeasuredSizes(
         changedIds.add(element = id)
         changed.trySend(element = Unit)
     }
+}
+
+/**
+ * Compose runs a measure block again when a state it read changes. This reads the state for that reason only, so the
+ * value is not used. Without the read, a component or slot whose layout did not change would not be recorded again
+ * after [MeasuredSizes.forgetSizes].
+ */
+private fun IntState.remeasureCallerOnChange() {
+    intValue
 }
 
 /** Keeps sizes in pixels for the tree's document density, including measures in slot locals. */
