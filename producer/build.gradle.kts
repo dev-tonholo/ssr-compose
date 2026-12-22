@@ -35,6 +35,11 @@ tasks.withType<Test>().configureEach {
 val aloneInItsJvmTestClasses = mapOf(
     "robotoFacesLoadedTest" to "*RobotoFacesLoadedFirstScreenTest",
     "skikoRegisteredTest" to "*SkikoRegisteredFirstScreenTest",
+    "brokenPackagedFontsTest" to "*BrokenPackagedFontsTest",
+)
+
+val extraClasspathOfAloneTests = mapOf(
+    "brokenPackagedFontsTest" to layout.projectDirectory.dir("src/brokenPackagedFonts/resources"),
 )
 
 tasks.test {
@@ -49,7 +54,7 @@ val aloneInItsJvmTests = aloneInItsJvmTestClasses.map { (taskName, testClass) ->
         description = "Runs $testClass in a JVM of its own, so no earlier test can hide what it checks."
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         testClassesDirs = sourceSets.test.get().output.classesDirs
-        classpath = sourceSets.test.get().runtimeClasspath
+        classpath = sourceSets.test.get().runtimeClasspath + files(listOfNotNull(extraClasspathOfAloneTests[taskName]))
         filter { includeTestsMatching(testClass) }
     }
 }
