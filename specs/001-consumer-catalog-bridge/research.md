@@ -692,6 +692,16 @@ Why: Compose tracked the lambda and searched its list of callers once per row, s
 
 Details: [Drawing interface for the child lambda (#444)](design/R20-child-lambda-drawing.md#drawing-interface-for-the-child-lambda-444).
 
+### Sending only what changed (T143, T144, #345)
+
+Decision: An update will be a `ScreenPatch` from the last revision the device answered with `shown = true`, or a whole `Screen` when there is no such revision, when a patch would write more than half of the nodes, or when it breaks a size limit. A device that cannot use a patch answers `PatchNotApplied` and gets the whole `Screen`. Not built.
+
+Why: Decoding a whole 1,000-row screen took 225.7 ms at the median on the Moto G6, over the 50 ms of SC-020.
+
+Alternatives considered: A binary codec or compression with whole screens, changed rows as whole subtrees, a hash of the document and a patch from a revision that was not shown were among those rejected.
+
+Details: [Sending only what changed (#345, T143 and T144)](design/R20-sending-only-what-changed.md#sending-only-what-changed-345-t143-and-t144).
+
 ### Probes
 
 The numbers P1, P2 and so on name probes, which are throwaway experiments, source reads and measurement runs that check what the design assumes, each recorded with what was run or read.
