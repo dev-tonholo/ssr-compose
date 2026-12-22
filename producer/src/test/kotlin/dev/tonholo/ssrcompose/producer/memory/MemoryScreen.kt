@@ -20,7 +20,7 @@ import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 
-private const val SCREEN_ROWS = 50
+internal const val SCREEN_ROWS = 50
 private const val TEXT_SIZE_SP = 14
 private const val ROW_PADDING_DP = 4
 private const val GAP_DP = 8
@@ -60,7 +60,7 @@ internal fun MemoryScreenWithoutTexts() {
 }
 
 @Composable
-private fun FiftyRows(modifier: Modifier = Modifier, content: @Composable (row: Int) -> Unit) {
+internal fun FiftyRows(modifier: Modifier = Modifier, content: @Composable (row: Int) -> Unit) {
     Column(modifier = modifier.fillMaxSize().background(Color.White)) {
         repeat(SCREEN_ROWS) { row ->
             Row(modifier = Modifier.fillMaxWidth().padding(ROW_PADDING_DP.dp).background(Color(ROW_COLOR))) {
