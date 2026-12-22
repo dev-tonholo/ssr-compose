@@ -8,9 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntRect
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
@@ -200,11 +198,6 @@ private fun labelledTrio(label: String): List<DocumentNode> = trio().map { box -
 
 private fun textScroll(changed: Map<Int, String> = emptyMap()): DocumentNode.Scroll =
     textRowsDocument(rows = THOUSAND_ROWS, changed = changed).root.children.single() as DocumentNode.Scroll
-
-private fun ImageComposeScene.pixels(): IntArray = render().use { image ->
-    val bitmap = image.toComposeImageBitmap()
-    IntArray(size = bitmap.width * bitmap.height).also { buffer -> bitmap.readPixels(buffer = buffer) }
-}
 
 private fun rowPixels(pixels: IntArray, row: Int): List<Int> {
     val width = ROOT_SIDE_DP.toInt()
