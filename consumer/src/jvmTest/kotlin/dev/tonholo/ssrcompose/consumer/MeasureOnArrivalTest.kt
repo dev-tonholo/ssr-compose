@@ -6,16 +6,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
@@ -81,6 +87,9 @@ private const val EXTRA_FRAMES = 2
 private const val HANDOFFS = 7
 private val MESSAGE_TIMEOUT = 5.seconds
 private val POLL_INTERVAL = 1.milliseconds
+
+/** A size the app gives to its components from its own composition. */
+private val LocalHeight = staticCompositionLocalOf { HEIGHT_DP }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeasureOnArrivalTest {
@@ -355,6 +364,74 @@ class MeasureOnArrivalTest {
     }
 
     @Test
+    fun `given a state written while composed, when an effect writes it again, then the old screen stays`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                val height = remember { mutableStateOf(value = 0f).also { state -> state.value = HEIGHT_DP } }
+                LaunchedEffect(Unit) { Snapshot.withMutableSnapshot { height.value = GROWN_DP } }
+                MeasuredHeightBox(heightDp = { height.value })
+            }
+        }
+
+        // Act
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+        }
+
+        // Assert
+        assertNotShown(connection = connection, revision = SECOND_REVISION)
+    }
+
+    @Test
+    fun `given a component that writes a state of the app, when that state sizes it, then the old screen stays`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val appHeight = mutableStateOf(value = HEIGHT_DP)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                val height = LocalHeight.current
+                SideEffect { appHeight.value = GROWN_DP }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp))
+            }
+        }
+
+        // Act
+        runArrival(connection = connection, bindings = bindings, appHeight = appHeight) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+        }
+
+        // Assert
+        assertNotShown(connection = connection, revision = SECOND_REVISION)
+    }
+
+    @Test
+    fun `given a size from a local, when the app changes it during an arrival, then the old screen stays`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val appHeight = mutableStateOf(value = HEIGHT_DP)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                val height = LocalHeight.current
+                LaunchedEffect(Unit) { appHeight.value = GROWN_DP }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp))
+            }
+        }
+
+        // Act
+        runArrival(connection = connection, bindings = bindings, appHeight = appHeight) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+        }
+
+        // Assert
+        assertNotShown(connection = connection, revision = SECOND_REVISION)
+    }
+
+    @Test
     fun `given a document held for a frame, when a later one arrives, then that one is measured on arrival`() {
         // Arrange
         val connection = shown(text(value = OLD_TEXT))
@@ -459,8 +536,14 @@ private fun CoroutineScope.launchInTurn(depth: Int, last: () -> Unit) {
 private fun runArrival(
     connection: FakeConnection,
     bindings: ComponentBindings,
+    appHeight: State<Float> = mutableStateOf(value = HEIGHT_DP),
     block: suspend (ImageComposeScene) -> Unit,
-) = runSsrScreen(connection = connection, bindings = bindings, context = Dispatchers.Main) { scene ->
+) = runSsrScreen(
+    connection = connection,
+    bindings = bindings,
+    context = Dispatchers.Main,
+    host = { content -> CompositionLocalProvider(LocalHeight provides appHeight.value, content = content) },
+) { scene ->
     assertTrue(actual = scene.awaitApplied(connection = connection, revision = FIRST_REVISION))
     block(scene)
 }
@@ -542,6 +625,14 @@ private fun FixedCard(
 ) {
     Box(modifier = modifier.size(width = widthDp.dp, height = heightDp.dp)) {
         BasicText(text = label)
+    }
+}
+
+/** Reads its height only while it is measured. */
+@Composable
+private fun MeasuredHeightBox(heightDp: () -> Float, modifier: Modifier = Modifier) {
+    Layout(modifier = modifier) { _, _ ->
+        layout(width = WIDTH_DP.dp.roundToPx(), height = heightDp().dp.roundToPx()) {}
     }
 }
 

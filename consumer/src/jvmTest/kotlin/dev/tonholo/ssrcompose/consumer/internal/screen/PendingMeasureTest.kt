@@ -4,17 +4,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateMeasurement
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.PlacedComponentScope
@@ -52,6 +63,10 @@ private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
 private const val GROWN_DP = 60f
 private const val LATER_FRAMES = 3
+private const val OTHER_DP = 50f
+
+/** A size the app gives to its components from its own composition. */
+private val LocalHeight = staticCompositionLocalOf { HEIGHT_DP }
 
 class PendingMeasureTest {
     @Test
@@ -160,6 +175,62 @@ class PendingMeasureTest {
     }
 
     @Test
+    fun `given a component that reads a state and then writes it, when it is composed, then it is not confirmed`() {
+        // Arrange
+        val arrival = Arrival(
+            card = {
+                val height = remember { mutableStateOf(value = HEIGHT_DP) }
+                val composedHeight = height.value
+                height.value = GROWN_DP
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = composedHeight.dp))
+            },
+        )
+
+        // Act
+        arrival.run()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = arrival.confirmed)
+    }
+
+    @Test
+    fun `given an app state that waits for a frame, when a component writes it again, then it is not confirmed`() {
+        // Arrange
+        var appHeight by mutableStateOf(value = HEIGHT_DP)
+        val arrival = Arrival(
+            host = { content -> CompositionLocalProvider(LocalHeight provides appHeight, content = content) },
+            card = {
+                val height = LocalHeight.current
+                SideEffect { appHeight = GROWN_DP }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp))
+            },
+        )
+        arrival.beforeFollow = {
+            appHeight = OTHER_DP
+            Snapshot.sendApplyNotifications()
+            repeat(times = LATER_FRAMES) { yield() }
+        }
+
+        // Act
+        arrival.run()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = arrival.confirmed)
+    }
+
+    @Test
+    fun `given a node that asks for a new measure with no state, when it then grows, then its old size is confirmed`() {
+        // Arrange
+        val arrival = Arrival(card = { Box(modifier = GrowingElement) })
+
+        // Act
+        arrival.run()
+
+        // Assert
+        assertEquals(expected = listOf(REVISION), actual = arrival.confirmed)
+    }
+
+    @Test
     fun `given a no on arrival, when follow returns, then whoever reads what is held was told`() {
         // Arrange
         val arrival = Arrival(card = { Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = GROWN_DP.dp)) })
@@ -238,8 +309,12 @@ class PendingMeasureTest {
     }
 
     /** Composes the host in a scene on a dispatcher that posts, and hands it one pending document. */
-    private class Arrival(private val card: @Composable (scope: PlacedComponentScope) -> Unit) {
+    private class Arrival(
+        private val host: @Composable (content: @Composable () -> Unit) -> Unit = { content -> content() },
+        private val card: @Composable (scope: PlacedComponentScope) -> Unit,
+    ) {
         var drawFrame: () -> Unit = {}
+        var beforeFollow: suspend () -> Unit = {}
         val confirmed = mutableListOf<Long>()
         val reported = mutableListOf<Measurement>()
         var pending = true
@@ -255,6 +330,7 @@ class PendingMeasureTest {
             withDesktopScene(context = coroutineContext) { scene ->
                 drawFrame = { launch { scene.render().close() } }
                 scene.compose()
+                beforeFollow()
                 val job = launch {
                     measure.follow(next = cardDocument(), shown = sessionShows)
                     onReturn()
@@ -276,7 +352,7 @@ class PendingMeasureTest {
                 stateLed = null,
                 unsettled = UnsettledComponents(),
             )
-            setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
+            setContent { host { PendingHost(measure = measure, shown = null, rendering = rendering) } }
             render().close()
         }
     }
@@ -331,4 +407,27 @@ private class EffectLife {
     fun snapshot() {
         disposedAfterFollow = disposed
     }
+}
+
+/** Grows from a coroutine of its own node, and writes no state. */
+private data object GrowingElement : ModifierNodeElement<GrowingNode>() {
+    override fun create() = GrowingNode()
+
+    override fun update(node: GrowingNode) = Unit
+}
+
+private class GrowingNode :
+    Modifier.Node(),
+    LayoutModifierNode {
+    private var height = HEIGHT_DP
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            height = GROWN_DP
+            invalidateMeasurement()
+        }
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult =
+        layout(width = WIDTH_DP.dp.roundToPx(), height = height.dp.roundToPx()) {}
 }
