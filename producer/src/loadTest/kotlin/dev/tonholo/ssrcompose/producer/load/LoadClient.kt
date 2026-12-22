@@ -19,6 +19,7 @@ internal class LoadClient(
     private val listener: ClientListener,
     private val codec: MessageCodec = MessageCodec.json(),
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val clientTime: ClientTime = ClientTime(),
 ) : Connection {
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
 
@@ -32,6 +33,10 @@ internal class LoadClient(
 
     override suspend fun send(frame: ByteArray) {
         val arrived = timeSource.markNow()
+        clientTime.measured { answer(frame = frame, arrived = arrived) }
+    }
+
+    private fun answer(frame: ByteArray, arrived: ComparableTimeMark) {
         val message = try {
             codec.decodeProducerMessage(frame = frame)
         } catch (error: MessageDecodingException) {
