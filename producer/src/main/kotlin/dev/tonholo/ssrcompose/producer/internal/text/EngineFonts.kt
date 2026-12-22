@@ -27,6 +27,10 @@ internal class EngineFonts private constructor(
         return identity?.let(fontsByIdentity::get)
     }
 
+    /** These fonts and [fonts], keyed by the same identities. */
+    operator fun plus(fonts: Map<String, TextFont>): EngineFonts =
+        EngineFonts(fontsByIdentity = fontsByIdentity + fonts)
+
     companion object {
         /** Returns an empty [EngineFonts] for tests that do not measure text. */
         fun empty(): EngineFonts = EngineFonts(fontsByIdentity = emptyMap())

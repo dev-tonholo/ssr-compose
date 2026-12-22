@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.isUnspecified
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextFont
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextIntrinsics
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextLayoutDirection
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextLineHeight
@@ -25,6 +26,10 @@ internal class ServerTextLayout(
     private val engine: TextEngine,
     private val fonts: EngineFonts,
 ) {
+    /** A layout on the same engine that also measures with [fonts], keyed by identity. */
+    fun withFonts(fonts: Map<String, TextFont>): ServerTextLayout =
+        ServerTextLayout(engine = engine, fonts = this.fonts + fonts)
+
     /** Builds a [TextRequest] for the given text inputs, or null when the font or font size cannot be measured. */
     fun requestFor(
         text: String,
