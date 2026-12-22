@@ -150,19 +150,19 @@ class LoadClientTest {
     fun `given a screen a client answers, when the fake apps' time is read, then the answer is in it`() = runTest {
         // Arrange
         val screen = codec.encode(message = screenOfItsOwn())
-        val clientTime = ClientTime()
+        val clientWork = ClientWork()
         val client = LoadClient(
             number = NUMBER,
             screen = LoadScreen.Rows,
             listener = FakeClientListener(),
-            clientTime = clientTime,
+            clientWork = clientWork,
         )
 
         // Act
         client.send(frame = screen)
 
         // Assert
-        assertTrue(actual = clientTime.spent > Duration.ZERO)
+        assertTrue(actual = clientWork.spent > Duration.ZERO)
     }
 
     private suspend fun screenOfItsOwn(): ProducerMessage.Screen {
