@@ -25,7 +25,7 @@ internal class HeldSessions(
     private val scope: CoroutineScope,
     private val problems: Problems,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
-    private val clientTime: ClientTime = ClientTime(),
+    private val clientWork: ClientWork = ClientWork(),
 ) {
     private val held = ArrayDeque<Pair<HeldSession, Job>>()
     private var lastNumber = 0
@@ -131,7 +131,7 @@ internal class HeldSessions(
             screen = screen,
             problems = problems,
             timeSource = timeSource,
-            clientTime = clientTime,
+            clientWork = clientWork,
         )
         held.addLast(session to session.serveIn(scope = scope, producer = producer))
         return session

@@ -58,7 +58,7 @@ internal class LoadReport(private val print: (String) -> Unit) {
         val firstScreen = if (timedScreens) "" else "the time to the first screen (SC-005), "
         line(
             text = "not checked by this run: the ten catalog versions (T103), $firstScreen" +
-                "the frames sent while idle and the memory budget",
+                "and the memory budget",
         )
     }
 
