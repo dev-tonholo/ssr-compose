@@ -29,6 +29,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.renderUntil
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -158,10 +159,16 @@ class PendingMeasureTest {
         )
 
         // Act
+        var grownReported = false
+        arrival.afterFollow = { scene ->
+            grownReported = scene.renderUntil { arrival.reported.any { it.height == GROWN_DP } }
+        }
         arrival.run()
 
         // Assert
-        assertEquals(expected = emptyList(), actual = arrival.reported.filter { it.height == HEIGHT_DP })
+        assertTrue(actual = arrival.drawnWhileFollowing)
+        assertTrue(actual = grownReported)
+        assertEquals(expected = emptyList(), actual = arrival.reported.takeWhile { it.height != GROWN_DP })
     }
 
     @Test
@@ -245,6 +252,9 @@ class PendingMeasureTest {
     /** Composes the host in a scene on a dispatcher that posts, and hands it one pending document. */
     private class Arrival(private val card: @Composable (scope: PlacedComponentScope) -> Unit) {
         var drawFrame: () -> Unit = {}
+        var drawnWhileFollowing = false
+            private set
+        var afterFollow: suspend (ImageComposeScene) -> Unit = {}
         val confirmed = mutableListOf<Long>()
         val reported = mutableListOf<Measurement>()
         var pending = true
@@ -258,7 +268,12 @@ class PendingMeasureTest {
 
         fun run(sessionShows: AppliedDocument? = null): Unit = runBlocking(context = Dispatchers.Main) {
             withDesktopScene(context = coroutineContext) { scene ->
-                drawFrame = { launch { scene.render().close() } }
+                drawFrame = {
+                    launch {
+                        scene.render().close()
+                        drawnWhileFollowing = following?.isActive == true
+                    }
+                }
                 scene.compose()
                 val job = launch {
                     measure.follow(next = cardDocument(), shown = sessionShows)
@@ -271,6 +286,7 @@ class PendingMeasureTest {
                     scene.render().close()
                     yield()
                 }
+                afterFollow(scene)
             }
         }
 
