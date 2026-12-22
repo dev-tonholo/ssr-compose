@@ -73,7 +73,7 @@ class ConfirmedShowContractTest {
                 session.reportMeasurements(revision = tickPending.revision, components = listOf(measurement))
                 session.confirmPending(revision = tickPending.revision)
                 session.reportHandled(revision = tickPending.revision, shown = true)
-                runCurrent()
+                recording.awaitRecorded(exchange = Exchange.AppliedReceived(revision = tickPending.revision))
 
                 // Assert
                 val current = assertIs<SessionState.Showing>(value = session.state.value)

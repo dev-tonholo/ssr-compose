@@ -5,9 +5,11 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
-import java.util.Collections
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 
 /** What the producer's end of a connection saw, in the order it saw it. */
 internal sealed interface Exchange {
@@ -25,23 +27,31 @@ internal class RecordingConnection(
     private val delegate: Connection,
     private val codec: MessageCodec = MessageCodec.json(),
 ) : Connection by delegate {
-    private val recorded = Collections.synchronizedList(mutableListOf<Exchange>())
+    private val recorded = MutableStateFlow(value = emptyList<Exchange>())
 
-    val exchanges: List<Exchange> get() = synchronized(recorded) { recorded.toList() }
+    val exchanges: List<Exchange> get() = recorded.value
+
+    /** Suspends until [exchange] is recorded. The producer records on its own threads. */
+    suspend fun awaitRecorded(exchange: Exchange) {
+        recorded.first { exchange in it }
+    }
 
     override val incoming: Flow<ByteArray> = delegate.incoming.onEach { frame ->
         when (val message = decodeOrNull(frame = frame)) {
-            is ConsumerMessage.ComponentMeasured -> recorded.add(Exchange.MeasuredReceived(revision = message.revision))
-            is ConsumerMessage.ScreenApplied -> recorded.add(Exchange.AppliedReceived(revision = message.revision))
+            is ConsumerMessage.ComponentMeasured ->
+                record(exchange = Exchange.MeasuredReceived(revision = message.revision))
+            is ConsumerMessage.ScreenApplied -> record(exchange = Exchange.AppliedReceived(revision = message.revision))
             else -> Unit
         }
     }
 
     override suspend fun send(frame: ByteArray) {
         val message = codec.decodeProducerMessage(frame = frame)
-        if (message is ProducerMessage.Screen) recorded.add(Exchange.ScreenSent(revision = message.revision))
+        if (message is ProducerMessage.Screen) record(exchange = Exchange.ScreenSent(revision = message.revision))
         delegate.send(frame = frame)
     }
+
+    private fun record(exchange: Exchange) = recorded.update { it + exchange }
 
     private fun decodeOrNull(frame: ByteArray): ConsumerMessage? = try {
         codec.decodeConsumerMessage(frame = frame)
