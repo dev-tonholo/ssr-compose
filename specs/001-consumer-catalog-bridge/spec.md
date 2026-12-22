@@ -39,7 +39,7 @@ The owner approved these changes later the same day, after the design was planne
 
 ### Session 2026-11-20, server-rendered content
 
-The owner turned down a content model whose only case was the app's catalog components, arranged top to bottom by the app: "THIS PROJECT IS NOT SERVER-DRIVEN RENDERING, NON-NEGOTIABLE." The core of Feature 2, server-rendered content, comes into this feature. The design is in [research.md R20](research.md#r20-server-rendered-content-194).
+The owner turned down a content model whose only case was the app's catalog components, arranged top to bottom by the app: "THIS PROJECT IS NOT SERVER-DRIVEN RENDERING, NON-NEGOTIABLE." The core of Feature 2, server-rendered content, comes into this feature. The design is in [research.md R20](design/R20-server-rendered-content.md#server-rendered-content-194).
 
 - Q: Who arranges a screen? → A: The producer. "We already send the device's density and screen size in the handshake. The server knows this information and can use it to properly measure the components." The producer measures and places everything, and the app draws what it receives.
 - Q: How does a server developer write that content? → A: With real Compose UI foundation on the producer, read through public semantics and inspector API and sent as a positioned document. The Skiko native jars per server OS, a process-wide inspector flag and the memory cost are accepted. A load test at 10,000 sessions and tests that pin which nodes the producer can read are required.

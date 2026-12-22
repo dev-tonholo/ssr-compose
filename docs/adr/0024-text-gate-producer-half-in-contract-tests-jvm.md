@@ -6,7 +6,7 @@
 
 ## Context
 
-The text gate (T123, [research.md R20](../../specs/001-consumer-catalog-bridge/research.md#text-gate-t123)) compares what the device drew with what the producer measured for the same text. The device half is in `contract-tests` (PR #212): one case list and one file format in `contract-tests/src/textGate`, compiled into the Android device tests and the Android host tests. The producer half is not built. It has four needs:
+The text gate (T123, [research.md R20](../../specs/001-consumer-catalog-bridge/design/T123-text-gate.md#text-gate-t123)) compares what the device drew with what the producer measured for the same text. The device half is in `contract-tests` (PR #212): one case list and one file format in `contract-tests/src/textGate`, compiled into the Android device tests and the Android host tests. The producer half is not built. It has four needs:
 
 1. Compose desktop and Skiko, since the producer measures in an `ImageComposeScene`.
 2. The same case list and file format as the device half, from one definition.

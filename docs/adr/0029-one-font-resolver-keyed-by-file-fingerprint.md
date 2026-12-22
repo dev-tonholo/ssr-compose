@@ -6,7 +6,7 @@
 
 ## Context
 
-Compose UI desktop 1.12.2 makes a font resolver per scene root (`RootNodeOwner.skiko.kt` line 547), and each resolver that loads a font keeps its own Skia typeface and font collection. On the reference laptop that copy costs about 720 KB per live session, a quarter of the 2.8 MB budget of [research.md R20](../../specs/001-consumer-catalog-bridge/research.md#first-slices-of-l2b). One resolver for all scenes measured 2,547 to 2,643 KB for a bare layout-only scene, against 3,280 to 3,431 KB with one per scene (#227 C1 memory report).
+Compose UI desktop 1.12.2 makes a font resolver per scene root (`RootNodeOwner.skiko.kt` line 547), and each resolver that loads a font keeps its own Skia typeface and font collection. On the reference laptop that copy costs about 720 KB per live session, a quarter of the 2.8 MB budget of [research.md R20](../../specs/001-consumer-catalog-bridge/design/R20-text-engine-on-foundation.md#first-slices-of-l2b). One resolver for all scenes measured 2,547 to 2,643 KB for a bare layout-only scene, against 3,280 to 3,431 KB with one per scene (#227 C1 memory report).
 
 The risk: Compose caches a font loaded from bytes by its class, `identity`, weight and style, never by its bytes (`DesktopFont.desktop.kt` line 37, `FontCache.load`), and `LoadedFont.equals` ignores the bytes too. Once a key is registered in a font collection it is never replaced. App fonts come in font bundles with versions ([ADR 0017](0017-app-fonts-travel-in-a-pinned-font-bundle.md)), and a new version exists exactly because a file changed, often under the same family, weight and style. Probe P46: with one resolver and the same identity, a second font file measured a line at 1,075 px, the first file's width, where alone it measures 1,093 px. The same happens inside one scene today: a session that switches bundles with `FontVersionChanged` and keeps the identity would go on measuring with the old file.
 
@@ -24,7 +24,7 @@ Option 2, accepted by the owner on 2026-11-27. The producer holds one `FontFamil
 
 ## Consequences
 
-- Good: each live session drops its own copy of the fonts, which brings the candidate design under the 2.8 MB budget on the reference laptop, without headroom for the collector. The figures, on the laptop (P47) and on a Mac (P43), are in [R20, "4. Constraints and numbers"](../../specs/001-consumer-catalog-bridge/research.md#4-constraints-and-numbers).
+- Good: each live session drops its own copy of the fonts, which brings the candidate design under the 2.8 MB budget on the reference laptop, without headroom for the collector. The figures, on the laptop (P47) and on a Mac (P43), are in [R20, "4. Constraints and numbers"](../../specs/001-consumer-catalog-bridge/design/R20-text-engine-l2b-3.md#4-constraints-and-numbers).
 - Good: the identity rule also fixes the stale font after `FontVersionChanged` inside one scene, which exists with or without sharing.
 - Bad: every typeface any session loaded stays in memory for the life of the process, bounded by the bundles loaded at start and the bundled Roboto.
 - Bad: registering a new typeface clears the shared paragraph cache of every session (`FontCache.ensureRegistered`); this happens once per font file.
