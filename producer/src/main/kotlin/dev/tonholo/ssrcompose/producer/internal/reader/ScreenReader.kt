@@ -250,7 +250,12 @@ private class NodeReader(
             id = id,
             placement = box.placedIn(parent = parent, density = density.density),
             density = density.density,
-            children = readChildren(node = this, parent = box, level = level, inUnspacedSlot = inUnspacedSlot),
+            children = readChildren(
+                node = this,
+                parent = scroll.contentBox(node = this),
+                level = level,
+                inUnspacedSlot = inUnspacedSlot,
+            ),
         )
     }
 

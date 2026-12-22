@@ -1,11 +1,15 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -528,6 +532,33 @@ class LiveScreenTest {
             }
         }
 
+    @Test
+    fun `given a sent scroll, when the server moves it and changes nothing else, then no new screen is sent`() =
+        runTest {
+            // Arrange
+            var target by mutableIntStateOf(0)
+            var scrollState: ScrollState? = null
+            val screen = testScreen {
+                val state = rememberScrollState().also { scrollState = it }
+                LaunchedEffect(target) { state.scrollTo(target) }
+                Column(Modifier.size(BOX_SIZE_DP.dp).verticalScroll(state)) {
+                    repeat(SCROLL_ROWS) { Box(Modifier.size(BOX_SIZE_DP.dp).background(Color.Red)) }
+                }
+            }
+
+            screen.frames().test {
+                awaitItem()
+
+                // Act
+                target = SCROLLED_PX
+                advanceUntilIdle()
+
+                // Assert
+                assertEquals(expected = SCROLLED_PX, actual = scrollState?.value)
+                expectNoEvents()
+            }
+        }
+
     private fun ScreenFrame.textHeightPx(): Int {
         assertIs<ScreenFrame.Sent>(this)
         return (document.root.firstText().height * TEST_DENSITY).roundToInt()
@@ -570,6 +601,8 @@ class LiveScreenTest {
         const val BOX_SIZE_DP = 10
         const val SMALL_IMAGE_SIDE_DP = 1
         const val LAYER_SHIFT_PX = 50
+        const val SCROLL_ROWS = 5
+        const val SCROLLED_PX = 20
         const val COMPOSITION_ERROR = "the first composition failed"
         const val EFFECT_ERROR = "the effect failed"
     }

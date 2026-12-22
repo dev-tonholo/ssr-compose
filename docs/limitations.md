@@ -95,6 +95,8 @@ You cannot use `LazyColumn` or `LazyRow`, attach more than one scroll modifier t
 
 Workaround: use `Column` or `Row` with `verticalScroll` or `horizontalScroll`, and wrap the scroll container in a `Box` for a background or border. See [ScrollReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScrollReading.kt).
 
+The device always opens a scroll at the start of its content, so an initial position or a `scrollTo` on the server is not followed. With `reverseScrolling` the device also starts at the top or the start side (the left, or the right in a right to left layout) and not at the end.
+
 On the consumer, every child of a scroll container is composed and measured, so app components far from the visible part keep their state and are still measured and reported. A child is placed only while its own box is within one viewport before or after what is visible ([ADR 0041](adr/0041-a-scroll-places-only-the-children-near-its-viewport.md)). A child outside that band has never been placed. The checks below ran on the Pixel Tablet emulator (Android 15, hardware keyboard), not on a phone.
 
 - Code that scrolls to it by its position does nothing. `performScrollTo` in a Compose UI test is one case. Scroll with the container's own scroll actions instead, which is what TalkBack does.
