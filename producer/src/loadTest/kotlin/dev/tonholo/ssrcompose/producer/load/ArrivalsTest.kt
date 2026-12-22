@@ -85,6 +85,20 @@ class ArrivalsTest {
         }
 
     @Test
+    fun `given each session answered before the next is due, when counted, then one waited at most`() = runTest {
+        // Arrange
+        val clock = FakeClock(scheduler = testScheduler)
+        val held = held(producer = FakeSlowProducer(clock = clock, pause = 10.milliseconds), clock = clock)
+
+        // Act
+        val arrivals = held.arrive(count = COUNT)
+
+        // Assert
+        assertEquals(expected = 1, actual = arrivals.mostWaiting)
+        held.closeAll()
+    }
+
+    @Test
     fun `given a refusal after two sessions, when more are to arrive, then only two are opened`() = runTest {
         // Arrange
         val clock = FakeClock(scheduler = testScheduler)
