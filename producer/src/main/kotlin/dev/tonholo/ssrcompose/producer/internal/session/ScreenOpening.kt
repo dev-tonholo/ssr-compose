@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import androidx.compose.runtime.CompositionLocalProvider
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.LocalConsumer
@@ -26,9 +27,10 @@ internal class ScreenOpening(
     /** Opens [request] for this session's catalog, or returns null when the name is absent. */
     fun open(scope: CoroutineScope, request: ConsumerMessage.OpenScreen): OpenedScreen? {
         val content = screens.screen(catalogVersion = consumer.catalogVersion, name = request.screen) ?: return null
+        val setupFor = { viewport: Viewport -> sceneSetup(viewport = viewport, device = consumer.device) }
         val live = LiveScreen(
             content = { CompositionLocalProvider(LocalConsumer provides consumer, content = content) },
-            setup = sceneSetup(viewport = request.viewport, device = consumer.device),
+            setup = setupFor(request.viewport),
             textLayout = environment.textLayout,
             scaledTextScene = {
                 val device = consumer.device
@@ -45,6 +47,6 @@ internal class ScreenOpening(
             measuringRounds = measuring.extraRounds,
             clock = environment.measuringClock,
         )
-        return OpenedScreen(name = request.screen, screen = live, scope = scope)
+        return OpenedScreen(name = request.screen, screen = live, setupFor = setupFor, scope = scope)
     }
 }

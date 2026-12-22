@@ -9,7 +9,7 @@ import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-/** Routes measurement reports and owns the rate budget of one conversation. */
+/** Routes measurement reports and viewport changes, and owns the rate budget of one conversation. */
 internal class Measurements(perSecond: Int, clock: TimeSource) {
     private val limiter = ReportLimiter(perSecond = perSecond, clock = clock)
     private var latestRevision: Long? = null
@@ -37,6 +37,11 @@ internal class Measurements(perSecond: Int, clock: TimeSource) {
         apply(screen = screen, reports = limiter.offer(message = message))
     }
 
+    fun receive(screen: OpenedScreen?, message: ConsumerMessage.ViewportChanged) {
+        if (screen == null) return
+        apply(screen = screen, reports = limiter.offer(message = message))
+    }
+
     fun applied(screen: AcknowledgementTarget?, message: ConsumerMessage.ScreenApplied) {
         if (message.revision != revisionAwaitingAcknowledgement) return
         revisionAwaitingAcknowledgement = null
@@ -54,7 +59,7 @@ internal class Measurements(perSecond: Int, clock: TimeSource) {
         reports.forEach { report ->
             when (report) {
                 is LimitedReport.Measured -> screen.measured(report = report)
-                is LimitedReport.ViewportSet -> Unit
+                is LimitedReport.ViewportSet -> screen.resize(report = report)
             }
         }
     }

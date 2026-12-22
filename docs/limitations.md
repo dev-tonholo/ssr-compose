@@ -159,13 +159,13 @@ See [ProducerLimits.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/produ
 Configurable `ProducerLimits` defaults:
 
 - `measuringRounds` defaults to 4 extra measuring rounds beyond component nesting depth (with the 128-level JSON decode limit capping slot nesting at 31 levels). If layout still has not settled after those rounds, the producer sends the latest sizes as not pending, emits `ProducerEvent.LayoutNotSettled`, holds later reports for components that already have a size, and applies them once no report arrives for one second ([ADR 0031](adr/0031-app-components-measured-under-the-producers-constraints.md)).
-- `measurementsPerSecond` defaults to 30 measurement messages per second. Messages beyond that budget are coalesced (keeping only the latest measurement per shown component and only its shown slots) and applied when the next one-second window starts.
+- `measurementsPerSecond` defaults to 30 measurement and viewport messages per second in all. Messages beyond that budget are coalesced (keeping only the latest viewport, and the latest measurement per shown component with only its shown slots) and applied when the next one-second window starts.
 - `callbacksPerSecond` defaults to 100 per second. Today, only unreadable-frame diagnostics (`ProducerEvent.MessageRefused`) use this budget, because `Trigger` messages are ignored.
 
 Fixed consumer batching and ignored messages:
 
 - On the consumer, `ConsumerSession` batches component measurement reports at up to 20 messages per second.
-- On `main`, the producer ignores `Trigger`, `ViewportChanged`, `DeviceChanged`, `FontVersionChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
+- On `main`, the producer ignores `Trigger`, `DeviceChanged`, `FontVersionChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
 
 See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
 
@@ -177,12 +177,14 @@ A device that never sends `ScreenApplied` gets no further updates of that screen
 
 ### Viewport
 
-On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifier`, with the window's side for a side that is not bounded, and each side capped at 100,000 dp. The consumer does not send `ViewportChanged` when that space changes later ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)):
+On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifier`, with the window's side for a side that is not bounded, and each side capped at 100,000 dp. The producer lays the open screen out again for a `ViewportChanged` and keeps its state, but the consumer does not send `ViewportChanged` yet when that space changes later ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)):
 
 - A screen opened while the keyboard is up, or inside a container that is still growing, keeps the smaller layout after the keyboard closes or the container grows, until the screen is asked for again.
 - A screen with no space (0 dp on a side), such as one in a collapsed pane, does not connect until it gets space. Only the real layout pass counts. A target that a lookahead pass plans does not open a screen.
 - A retry of the same screen opens with the room of its own loading layout, or with the last usable space when that room is 0, even if the pane has collapsed since. A different screen, catalog version or app at the same place starts again and waits for space of its own. It never opens with the space of the one before.
 - While `SsrScreen` shows nothing, it reports at least the window's size as its intrinsic size, and the parent's constraints still cap it. A parent that sizes it by `IntrinsicSize.Min` or `IntrinsicSize.Max` therefore gives it room to load, and the screen opens with that room. A parent that gives it no room still gives none, and the screen waits. Once the screen shows a document or a problem, its intrinsic size is that of what it shows.
+
+At a high density, a side within the cap can still be more pixels than Compose can lay out. Such a screen stops, when it opens and when it is resized: the app gets `ScreenUnavailable` and the server gets `ProducerEvent.ScreenStopped`.
 
 See [ScreenSpaceModifier.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/device/ScreenSpaceModifier.kt) and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
 
