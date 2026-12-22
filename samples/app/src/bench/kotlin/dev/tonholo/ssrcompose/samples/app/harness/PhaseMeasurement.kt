@@ -14,6 +14,9 @@ internal data class PhaseMeasurement(
     val garbage: GarbageCollections,
     val heapEndKilobytes: Long,
     val heapPeakKilobytes: Long,
+    val nativePeakKilobytes: Long,
+    val totalKilobytes: Long,
+    val rssPeakKilobytes: Long,
 ) {
     fun toReport(phase: BenchmarkPhase) = PhaseReport(
         phase = phase.key,
@@ -39,6 +42,9 @@ internal data class PhaseMeasurement(
             "gcBlocking" to garbage.blockingCount.toString(),
             "gcMillis" to garbage.millis.toString(),
             "bytesReceived" to received.bytes.toString(),
+            "nativePeakMb" to (nativePeakKilobytes / KILOBYTES_PER_MEGABYTE).oneDecimal(),
+            "totalPssMb" to (totalKilobytes / KILOBYTES_PER_MEGABYTE).oneDecimal(),
+            "rssPeakMb" to (rssPeakKilobytes / KILOBYTES_PER_MEGABYTE).oneDecimal(),
         ),
     )
 
