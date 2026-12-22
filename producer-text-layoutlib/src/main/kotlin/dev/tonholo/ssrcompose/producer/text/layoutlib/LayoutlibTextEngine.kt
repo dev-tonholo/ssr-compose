@@ -33,8 +33,14 @@ internal class LayoutlibTextEngine(runtimeRoot: Path) : TextEngine {
         require(bytes.isNotEmpty()) { "a font cannot be loaded from no bytes" }
         val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes)
         buffer.rewind()
-        val family = FontFamily.Builder(Font.Builder(buffer).build()).build()
+        val family = FontFamily.Builder(fontIn(buffer)).build()
         return LayoutlibFont(typeface = Typeface.CustomFallbackBuilder(family).build())
+    }
+
+    private fun fontIn(buffer: ByteBuffer): Font = try {
+        Font.Builder(buffer).build()
+    } catch (expectedOfDamagedFont: IndexOutOfBoundsException) {
+        throw IllegalArgumentException("the font points to data outside its own bytes", expectedOfDamagedFont)
     }
 
     override fun measure(request: TextRequest): TextMeasurement {

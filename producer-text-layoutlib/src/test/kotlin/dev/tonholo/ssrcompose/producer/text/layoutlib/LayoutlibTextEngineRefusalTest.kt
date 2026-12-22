@@ -4,6 +4,12 @@ import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 private const val ANY_CASE = "roboto-regular/latin-wrapping/12sp/x1.0"
+private const val SFNT_HEADER_BYTES = 12
+private const val TABLE_RECORD_BYTES = 16
+private const val OFFSET_IN_TABLE_RECORD = 8
+private const val OS2_TABLE_RECORD = 3
+private const val OS2_OFFSET_FIRST_BYTE =
+    SFNT_HEADER_BYTES + OS2_TABLE_RECORD * TABLE_RECORD_BYTES + OFFSET_IN_TABLE_RECORD
 
 class LayoutlibTextEngineRefusalTest {
     private val engine = testEngine()
@@ -61,5 +67,18 @@ class LayoutlibTextEngineRefusalTest {
 
         // Assert
         loads.forEach { load -> assertFailsWith<IllegalArgumentException> { load() } }
+    }
+
+    @Test
+    fun `given a font whose OS-2 table starts past its end, when loaded, then it is refused`() {
+        // Arrange
+        val damaged = classpathBytes(row.fontFile)
+        damaged[OS2_OFFSET_FIRST_BYTE] = 1
+
+        // Act
+        val load = { engine.loadFont(damaged) }
+
+        // Assert
+        assertFailsWith<IllegalArgumentException> { load() }
     }
 }
