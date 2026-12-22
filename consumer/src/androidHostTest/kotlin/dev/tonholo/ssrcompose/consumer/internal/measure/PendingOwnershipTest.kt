@@ -29,6 +29,7 @@ import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
+import dev.tonholo.ssrcompose.consumer.testing.unhosted
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
@@ -426,6 +427,7 @@ internal class FakeScreen(
                 pending = pending,
                 components = components,
                 reports = reports,
+                offScreen = unhosted(pending = pending),
             )
         }
     }

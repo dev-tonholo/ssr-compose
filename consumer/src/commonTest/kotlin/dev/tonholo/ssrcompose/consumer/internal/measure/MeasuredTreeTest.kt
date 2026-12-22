@@ -18,6 +18,7 @@ import dev.tonholo.ssrcompose.consumer.testing.composeAndRecompose
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
+import dev.tonholo.ssrcompose.consumer.testing.unhosted
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import kotlin.test.Test
@@ -101,7 +102,13 @@ class MeasuredTreeTest {
             content = {
                 InHeadlessUi {
                     CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                        ScreenContent(shown = shown, pending = pending, components = components, reports = reports)
+                        ScreenContent(
+                            shown = shown,
+                            pending = pending,
+                            components = components,
+                            reports = reports,
+                            offScreen = unhosted(pending = pending),
+                        )
                     }
                 }
             },

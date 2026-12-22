@@ -36,6 +36,7 @@ import dev.tonholo.ssrcompose.consumer.testing.SCREEN
 import dev.tonholo.ssrcompose.consumer.testing.awaitOpenedScreen
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.hosted
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.reportsFor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -114,6 +115,7 @@ class SsrScreenMeasuringTest {
                     pending = pending,
                     components = AppComponents(bindings = bindings, fonts = rememberBundledFonts()),
                     reports = ScreenReports(onReport = { _, components -> reported += components }),
+                    offScreen = hosted(pending = pending),
                 )
             }
         }
@@ -151,6 +153,7 @@ class SsrScreenMeasuringTest {
                 pending = pending,
                 components = AppComponents(bindings = bindings, fonts = rememberBundledFonts()),
                 reports = ScreenReports(),
+                offScreen = hosted(pending = pending),
             )
         }
         composeRule.waitForIdle()
