@@ -835,7 +835,7 @@ All these paths are in the ignored `.crew/` folder. Large binaries are not commi
 
 ## T149 confirmed form off the main thread, Moto G6 (#459)
 
-This section records the paired device check and the garbage collection check of [T149](design/R20-working-by-change.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread). research.md links here and repeats no figure. The runs compare T149 with its own base on three workloads. They do not qualify SC-017 to SC-021, which stay open under T145, and no figure here is set against a limit of the spec.
+This section records the paired device check and the garbage collection check of [T149](design/R20-working-by-change.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread). The T149 design links here and repeats no figure. The runs compare T149 with its own base on three workloads. They do not qualify SC-017 to SC-021, which stay open under T145, and no figure here is set against a limit of the spec.
 
 A figure read from the in-app recorder is measured. A statement marked inferred is a reading that no capture proves. The runs' QA reports, raw legs and traces are not in the repository; every figure below comes from those reports.
 

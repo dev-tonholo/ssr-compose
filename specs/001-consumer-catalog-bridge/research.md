@@ -37,6 +37,10 @@ Alternatives considered: a source generator that writes Kotlin files. Turned dow
 
 ## R2. The order of the two compiler plugins is a correctness matter
 
+Decision: The bridge plugin's IR step must run before the Compose compiler's. The Gradle plugin passes `-Xcompiler-plugin-order=<bridge>><compose>` itself, and a guard in the bridge plugin stops the build with a clear message if it runs second. Whether the Kotlin toolchain plugin can add the flag itself is still open (T101); in the probe the module set it by hand.
+
+Why: With the wrong order and no guard, the build passes and the program fails at run time with `NoClassDefFoundError`. The guard turns that silent miscompile into a compile error.
+
 Details: [The order of the two compiler plugins is a correctness matter](design/R2-plugin-order.md#the-order-of-the-two-compiler-plugins-is-a-correctness-matter).
 
 ## R3. A real enum for a choice list needs a workaround
@@ -51,17 +55,33 @@ Fallback if it breaks: a class with one constant per choice, created with the ty
 
 ## R4. Fragments per source file, one part per module, one manifest per catalog
 
+Decision: The compiler plugin writes one fragment per source file that has marked composables. A cacheable `ssrCatalogPart` step merges them into one part per module, and `ssrCatalogBundle` collects the parts, checks them across modules and writes the manifest with each part's fingerprint.
+
+Why: Under incremental compilation the plugin sees only the recompiled files, so a catalog it writes directly loses components. With fragments plus a merge, the incremental result is byte for byte the same as a clean build.
+
+Alternatives considered: The compiler writes the whole catalog, which the experiment turned down. One catalog file for the whole app, merged in one step, was turned down by the owner because any change would produce the whole file again and no module's result could be cached on its own.
+
 Details: [Fragments per source file, one part per module, one manifest per catalog](design/R4-fragments-and-manifest.md#fragments-per-source-file-one-part-per-module-one-manifest-per-catalog).
 
 ## R5. Build-tool plugins on top of the compiler plugin
+
+Decision: Two thin build-tool plugins, one for Gradle and one for the Kotlin toolchain, wrap the compiler plugin. Their shared logic lives in one plain library, `tooling`, so neither build tool gets a feature the other lacks.
+
+Why: The compiler alone is not enough, and the constitution says nothing may work only through Gradle.
 
 Details: [Build-tool plugins on top of the compiler plugin](design/R5-build-tool-plugins.md#build-tool-plugins-on-top-of-the-compiler-plugin).
 
 ### The Kotlin toolchain probe (T030)
 
+Decision: The toolchain plugin must build a module's part name from its folder path relative to the project, never from `module.name`. The probe also showed that the toolchain can compile an Android library with both compiler plugins.
+
+Why: The toolchain names a module after its folder alone, so `feature/home` would be `home` and not `feature-home`. One rule on a path gives both build tools the same name when the Gradle project folders follow the Gradle paths.
+
 Details: [The Kotlin toolchain probe (T030)](design/R5-build-tool-plugins.md#the-kotlin-toolchain-probe-t030).
 
 ### Open risk for T101
+
+This records an open risk: the T101 toolchain plugin may not be able to add the compiler plugin to a module, which would conflict with the plan's rule that no yaml file holds the literal plugin id. It lists three untried ways out, and the owner decides when T101 starts.
 
 Details: [Open risk for T101](design/R5-build-tool-plugins.md#open-risk-for-t101).
 
@@ -112,17 +132,35 @@ Safety: only `https` addresses and file paths are accepted by default. Part file
 
 ## R7. Consumer side: one renderer per marked composable
 
+Decision: On the app side, the compiler plugin creates one renderer per marked composable, which calls the real composable with decoded values, callbacks and slots. The bundle step writes an index from names to renderers that the consumer library loads once, and a developer can also bind by hand with `ComponentBindings`.
+
+Why: Because a renderer is created per composable, incremental compilation is safe.
+
 Details: [Consumer side: one renderer per marked composable](design/R7-consumer-renderers.md#consumer-side-one-renderer-per-marked-composable).
 
 ### Consumer-side renderers (T029)
+
+Decision: The compiler plugin keeps creating one renderer per marked composable, and the gate passes. For now this covers top-level composables with only `String` parameters, while other values, callbacks and slots wait for later tasks.
+
+Why: Tests showed that the renderers compile, call the real composable with the decoded value, and survive an edit to another composable because each has its own facade class.
 
 Details: [Consumer-side renderers (T029)](design/R7-consumer-renderers.md#consumer-side-renderers-t029).
 
 ### Hand-written bindings and device values (T052, T053)
 
+Decision: A failed strict read throws `PlacedValueException` outside `SsrScreen`, while inside it T054 (below) replaced the throw with a report and a stand-in. `PlacedComponentScope` is `@Immutable`, and since T125 two scopes are equal when their component name, values, callbacks and given slot names are equal, which replaced comparing the placed components. Device values are read in common code and published to `DeviceValues.current` in a `SideEffect`.
+
+Why: The equality lets a binding be skipped when a new scope is equal, so what it compares must not change after the scope is made. The `SideEffect` lets a reader outside composition see the values after the screen is committed.
+
 Details: [Hand-written bindings and device values (T052, T053)](design/R7-consumer-renderers.md#hand-written-bindings-and-device-values-t052-t053).
 
 ### Failed reads during composition (T054)
+
+Decision: Inside `SsrScreen`, a failed read reports the component and returns a stand-in, and the screen is replaced by `ScreenProblem.Mismatch`. A layout gate keeps that content from being drawn in the screen's window, though a `Dialog` or `Popup` can still show the stand-in briefly.
+
+Why: `try/catch` around a composable call does not compile, catching around `setContent` leaves the recomposer inactive, and this runtime has no public error boundary.
+
+Alternatives considered: Catching around `setContent` or `subcompose` avoids a crash but freezes the app. A private recomposer per `SsrScreen` needs Android-only code and a second Compose owner, and failures during measure or in a `LaunchedEffect` would still cause trouble.
 
 Details: [Failed reads during composition (T054)](design/R7-consumer-renderers.md#failed-reads-during-composition-t054).
 
@@ -354,33 +392,67 @@ Validation limits, all configurable: introduction frame at most 8 KB; density ab
 
 ## R16. Scale and build performance
 
+Decision: There is no hard limit on components or parameters, the library is tested at 20,000 components, and the manifest and each part have a size cap of 16 MiB by default. The compiler reads a binary index instead of the JSON and creates bridges only for the components a server module names, with at most 150 functions per class (first set at 500) and 118 parameters per bridge function.
+
+Why: The owner accepted these points after the scale gate measured them. Creating every function of a full catalog was far too slow, and 500 functions at the largest parameter count do not fit in one class.
+
+Alternatives considered: A separate bridge module was not chosen. A name list written by a build step, or scanning only the files the compiler receives, would cause extra rebuilds or recompiles.
+
 Details: [Scale and build performance](design/R16-scale-and-build-performance.md#scale-and-build-performance).
 
 ### What the scale gate decided
+
+Decision: Bridges are created only for the components a server module consumes, the index is binary, and SC-016 stays at 2 seconds. Functions are spread over 256 stable classes per catalog, with at most 150 per class (first set at 500) and 118 parameters per bridge, and they are internal to the module.
+
+Why: Measurement showed that 500 functions at the largest parameter count do not fit in one class. Internal functions in classes named after the module do not clash across modules.
+
+Alternatives considered: A separate bridge module was not chosen. A name list from a build step would rebuild the whole module when it changed, and scanning only the received files would recompile every other caller on each edit.
 
 Details: [What the scale gate decided](design/R16-scale-and-build-performance.md#what-the-scale-gate-decided).
 
 ### Enum classes of one catalog in two modules
 
+Decision: Each module gets its own enum classes for a catalog's choice lists, in a subpackage of the bridge package named after the module. This replaced the first wording, which also allowed an outer class named after the module (R18, ADR 0010).
+
+Why: It is the only option that cannot fail silently at run time, and it keeps the decision to have no separate bridge module. The cost is that the import depends on the module name.
+
+Alternatives considered: One shared enum per choice list was turned down because different entries fail only at run time. Creating the enums in one shared place partly reverses the no bridge module decision.
+
 Details: [Enum classes of one catalog in two modules](design/R16-scale-and-build-performance.md#enum-classes-of-one-catalog-in-two-modules).
 
 ### Who delivers what
+
+This records how T031a was split into three pull requests and what happened to each temporary experiment piece.
 
 Details: [Who delivers what](design/R16-scale-and-build-performance.md#who-delivers-what).
 
 ### Measurements
 
+This holds the scale measurements of the real plugin and why SC-016 holds: the timed plugin steps and the edited file compiles, since clean compile time cannot resolve the catalog cost.
+
 Details: [Measurements](design/R16-scale-and-build-performance.md#measurements).
 
 ### Named bridges in the real plugin
+
+Decision: On every compile, the plugin scans the module's source folders and received files, and creates internal bridges only for catalog components whose names appear as whole identifiers. Bridge classes are named `Bridge<bucket>_<module>_<hash>Kt`.
+
+Why: The scan can create too many bridges, but it does not miss a name written in a scanned file. The hash keeps module names such as `my-app` and `my_app` apart.
 
 Details: [Named bridges in the real plugin](design/R16-scale-and-build-performance.md#named-bridges-in-the-real-plugin).
 
 ### What the experiments showed
 
+This lists what the scale experiments showed, such as that one class cannot hold 20,000 functions, that Kotlin creates every function a plugin declares, and that a change to the index rebuilds the whole module that holds it.
+
 Details: [What the experiments showed](design/R16-scale-and-build-performance.md#what-the-experiments-showed).
 
 ### Class file limits of a created bridge
+
+Decision: A bridge class holds at most 150 functions and a bridge has at most 118 parameters, and going over either is a clear compile error. Names, versions and bridge packages are also limited or checked so that class files stay valid.
+
+Why: At 119 wide parameters the compile succeeds but the class fails to load. The function limit comes from the constant pool and leaves room for the constants of later kinds.
+
+Alternatives considered: A limit of 500 functions is reachable only with shared parameter names, and a catalog can hold different names, so it is not safe.
 
 Details: [Class file limits of a created bridge](design/R16-scale-and-build-performance.md#class-file-limits-of-a-created-bridge).
 
@@ -398,152 +470,312 @@ Catalog code written in `core` before this decision is moved into `catalog-model
 
 ## R18. Server bridge kinds, choice enums and ConsumerComponent (T048 design)
 
+Decision: Generated bridges call a map-based `ConsumerComponent` and convert lists with public helpers. Those entry points carry the `@InternalSsrComposeApi` opt-in at warning level, and each bridge opts in itself. Each choice list becomes a per-module `internal enum class` in a subpackage of the bridge package, with at most 2,000 entries. R21 later replaced the plain `Map` parameters with `ImmutableMap`, and R20 replaced the `PlacedNode` code described here.
+
+Why: A separate enum package per module keeps two modules that hold the same catalog from writing the same `.class` path. Converting lists inline in bridge bodies overflowed the class file constant pool, and the entry cap keeps the enum initializer within JVM method limits.
+
+Alternatives considered: Nested enums in a module-named outer class and top-level typealiases were turned down because they bring class name conflicts or collisions. Parallel arrays, inline list mapping and an error-level opt-in were also turned down.
+
 Details: [Server bridge kinds, choice enums and ConsumerComponent (T048 design)](design/T048-server-bridge-kinds.md#server-bridge-kinds-choice-enums-and-consumercomponent-t048-design).
 
 ## R19. Text the user reads and the look of the problem message (#196)
+
+Decision: Every text the library writes for the user has a key in a public enum and is read in composition from a replaceable string manager with an English default. The problem message is a public composable with Material-style parameters and defaults. The rule is still that the producer writes its reasons in the app's language, but R22 put that off, so every reason is in English for now.
+
+Why: The app may need languages the library does not ship, and the owner asked that styling never be hardcoded.
+
+Alternatives considered: Android string resources and Compose Multiplatform resources were turned down, as was writing the text in the session. One style object was replaced by the owner's choice of separate style parameters.
 
 Details: [Text the user reads and the look of the problem message (#196)](design/R19-problem-message.md#text-the-user-reads-and-the-look-of-the-problem-message-196).
 
 ### What the user reads today
 
+This part lists the library's user-facing strings as they were on 2026-11-19, each with its new key, and the literals that stay because no user reads them.
+
 Details: [What the user reads today](design/R19-problem-message.md#what-the-user-reads-today).
 
 ### Probes
+
+This part records throwaway probes run on 2026-11-19 on replacing a text through a manager and on an empty enum, and what was not checked.
 
 Details: [Probes](design/R19-problem-message.md#probes).
 
 ## R20. Server-rendered content (#194)
 
+Decision: The producer renders, measures and arranges every screen with Compose foundation and sends a positioned document, and an app component is only a hole in it, measured on the device. This replaced the model where a screen was a list of the app's catalog components. Later text also replaced Skia text measuring with the layoutlib text engine, and lets a pending screen show once the device confirms it.
+
+Why: The owner turned down the list model because it is server-driven rendering, which the project must not be.
+
+Alternatives considered: The library's own layout composables measured by the consumer, fixed or catalog-declared sizes for app components, and a tagged `ScreenContent` that kept a component list. Contract version 2 was also turned down.
+
 Details: [Server-rendered content (#194)](design/R20-server-rendered-content.md#server-rendered-content-194).
 
 ### The principle I gate
+
+Decision: The design passes the principle I gate: the producer owns arrangement and runs the composable logic, and a screen with no app component renders with an empty catalog. The consumer only places nodes at the boxes it is given, and the one behaviour it runs is the local switcher.
+
+Why: Nothing may make the app's catalog the only content or give the consumer a layout decision.
 
 Details: [The principle I gate](design/R20-server-rendered-content.md#the-principle-i-gate).
 
 ### Impact on T048, spec 001's tasks and the feature order
 
+Decision: T048's remaining bridge work does not change, since only the body of `ConsumerComponent` changes, inside `producer`. R18's `PlacedNode`, `ScreenApplier` and `PlacedNodeContent` are replaced, and `tasks.md` gained new tasks and edits for this design.
+
+Why: Bridges call `ConsumerComponent` with the same parameters.
+
 Details: [Impact on T048, spec 001's tasks and the feature order](design/R20-server-rendered-content.md#impact-on-t048-spec-001s-tasks-and-the-feature-order).
 
 ### Owner decisions of the second round
+
+Decision: The owner settled that Roboto is bundled as the default font, app fonts travel in their own pinned bundle, and the switcher is accepted. A font version change is sent with `FontVersionChanged`, the device sends its sp to dp curve, and the compiler plugin rewrites `BasicText` so the producer can convert text sizes.
+
+Why: Android 14 and later scale text non-linearly, and a scene `Density` with the curve does not reach layout. No public way was found to remap the default font.
 
 Details: [Owner decisions of the second round](design/R20-server-rendered-content.md#owner-decisions-of-the-second-round).
 
 ### Scenes and threads
 
+Decision: The producer runs every scene of a process on one scene thread, guarded by a process lock, with a watchdog that reports a task that holds the thread too long. The owner accepted this on 2026-12-21 (ADR 0021). The watchdog is not built yet (#486). Scale beyond one core comes from running more producer processes.
+
+Why: Compose UI keeps process-wide state with no lock, so scenes built on several threads at once corrupt it.
+
+Alternatives considered: A lock with scenes on each session's thread, a thread pool behind one lock, class loader lanes, warming the cache with no lock, and composing on a producer-owned recomposer, which public API does not allow.
+
 Details: [Scenes and threads](design/R20-scenes-and-threads.md#scenes-and-threads).
 
 ### A state written while a composition is open (#414)
+
+Decision: The producer tracks objects written during a scene step and applies a no-op write after the step, so Compose composes that screen again. After a composition step it does so for each object read after its write, and after a layout step for every object another thread wrote, with no read check. This replaces the owner's first choice of comparing snapshot ids, a change the text marks for the owner to confirm.
+
+Why: Compose drops a change to a state that no composition has read yet, and a snapshot id does not say which objects changed.
+
+Alternatives considered: Bumping a root state or `key()`, internal invalidate calls, sending notifications only between steps, and touching every written object in every step with no read check.
 
 Details: [A state written while a composition is open (#414)](design/R20-scenes-and-threads.md#a-state-written-while-a-composition-is-open-414).
 
 ### Text gate (T123)
 
+Decision: The text gate that compared server text sizes with recorded device sizes was dropped: its device half was built, and the producer half and the comparison never were. The owner first chose device measuring instead, and server text is now measured by the layoutlib text engine, with a replay test and device tests.
+
+Why: The first run, desktop Skia against the device's recorded rows, missed the gate's rule in 10 of 60 texts.
+
 Details: [Text gate (T123)](design/T123-text-gate.md#text-gate-t123).
 
 ### Text measured on the device (#194)
+
+Decision: Having the device measure server text and report sizes is only fallback D and is not to be built unless the owner chooses it; only its slice M0 was approved and built. It was replaced by measuring on the producer with layoutlib's text classes (L2b); its ellipsis fix still holds.
+
+Why: The owner chose L2b, which gets Android's text sizes on the server.
 
 Details: [Text measured on the device (#194)](design/R20-text-measured-on-the-device.md#text-measured-on-the-device-194).
 
 ### Text laid out by layoutlib (#194)
 
+Decision: Running the whole scene in layoutlib (L1) is a recorded alternative and is not built. The owner chose L2b, the desktop scene with text from layoutlib, which replaced the earlier L2; the ellipsis line limit fix holds in every design.
+
+Why: On the reference Linux laptop, desktop Compose laid out without drawing built and updated screens much faster than layoutlib.
+
+Alternatives considered: L1, L2 and the device-measured design D.
+
 Details: [Text laid out by layoutlib (#194)](design/R20-text-laid-out-by-layoutlib.md#text-laid-out-by-layoutlib-194).
 
 ### An engine of our own on Compose foundation (#194)
+
+Decision: Do not build our own rendering engine or Android text stack: keep desktop Compose behind an internal compat seam with a layout-only scene, and take text measurements from layoutlib's framework text classes (L2b). The later L2b-3 design replaced the plan to keep `BasicText` laid out by Skia inside a measure hook.
+
+Why: A host of our own for foundation would mean forking Compose UI. L2b reuses Android's text code and, on Linux, updates and builds screens faster than L1.
+
+Alternatives considered: Our own `Paragraph` on Skia, Minikin through JNI and text layout written from scratch were turned down. L1 stays an alternative and device measuring the fallback.
 
 Details: [An engine of our own on Compose foundation (#194)](design/R20-text-engine-on-foundation.md#an-engine-of-our-own-on-compose-foundation-194).
 
 ### L2b-3, server text measured by the layoutlib engine (#194)
 
-Details: [L2b-3, server text measured by the layoutlib engine (#194)](design/R20-text-engine-l2b-3.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194).
+Decision: The producer measures server text with layoutlib, through the `TextEngine` of `producer-text-layoutlib`, and unpacks the layoutlib runtime from the server's classpath, so it starts only on Linux x86-64 and macOS arm64. A server-screen text with `onTextLayout` is refused for now (ADR 0038), which replaced the owner's first decision to support it.
+
+Why: Desktop Skia and Android measure text differently, so the title "Sample home" got a box 1 px too narrow and "home" was cut off on the tablet. For `onTextLayout`, no public API can build a result with the engine's numbers, and the owner ruled out reflection.
+
+Alternatives considered: Keeping `BasicText` inside a `Layout` that forces the engine's size, and finding the engine with `ServiceLoader`, were rejected. For `onTextLayout`, a reflection wrapper was rejected, and a reflection-free registry swap was not built because it made some other text builds in the process fail.
+
+Details: [L2b-3, server text measured by the layoutlib engine](design/R20-text-engine-l2b-3.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194).
 
 ### Waking and fonts for live sessions (#241, #242)
 
-Details: [Waking and fonts for live sessions (#241, #242)](design/R20-waking-and-fonts.md#waking-and-fonts-for-live-sessions-241-242).
+Decision: A live session renders only when its own screen signals a change: its recomposer, its scene's layout or draw, a semantics change, or a state its last read used. Fonts use one resolver per font bundle version, which replaced one resolver for all sessions, and L2b-3 later replaced the planned `AnnotatedString` node for `String` text.
+
+Why: One change rendered every session, and a screen could miss a change it read while placing, in semantics or in the reader. One shared resolver let a session measure with a font that another session had loaded, on Linux.
+
+Alternatives considered: Waking on `onLayoutChange`, and a process-wide apply observer that filters by what each scene read, were rejected.
+
+Details: [Waking and fonts for live sessions](design/R20-waking-and-fonts.md#waking-and-fonts-for-live-sessions-241-242).
 
 ### T124 part B, the switch-over (#194)
 
-Details: [T124 part B, the switch-over (#194)](design/T124-switch-over.md#t124-part-b-the-switch-over-194).
+Decision: `ProducerMessage.Screen` carries the positioned `ScreenDocument`, `SsrScreen` draws it with `DrawnDocument`, missing bindings are keyed by node id, and `ScreenContent` is deleted. The session wiring moved to T051, and the rule that a pending document is never shown was later changed to let a confirmed one be shown.
+
+Why: This removes the last path by which the consumer arranged content on its own. The session wiring could not be part of this task because the producer had no session yet.
+
+Details: [T124 part B, the switch-over](design/T124-switch-over.md#t124-part-b-the-switch-over-194).
 
 ### T125, app components as holes (#194)
 
-Details: [T125, app components as holes (#194)](design/T125-app-components.md#t125-app-components-as-holes-194).
+Decision: `ConsumerComponent` is a hole in the producer's layout: the device measures each app component under the producer's constraints, reports it, and the producer places it. A pending document is now shown once the device confirms it, and a layout that asks for a component's intrinsic size is refused, with that mark decided after the whole render instead of inside a measure.
+
+Why: A reported size holds only under the constraints it was measured with, so using it as an intrinsic size can lock a layout at a wrong size. Deciding the mark inside a measure depended on how often and in what order Compose measured the hole.
+
+Alternatives considered: Showing an update at once in the old box, ignoring every report for an older revision, and composing slot content only once its space is reported were rejected. Reporting intrinsic sizes from the device is left to #280.
+
+Details: [T125, app components as holes](design/T125-app-components.md#t125-app-components-as-holes-194).
 
 ### One frame in flight and a confirmed show (#344, #346)
 
-Details: [One frame in flight and a confirmed show (#344, #346)](design/R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346).
+Decision: The consumer handles one `Screen` at a time and acknowledges it with `ScreenApplied`, and the producer keeps at most one frame of the open screen unacknowledged and renders only when it may send. The consumer shows a pending document once it is confirmed, and the producer then sends no second document.
+
+Why: Without the window, a 1,000-row screen with fast updates ran the phone out of memory in three runs of three. An update that changed no size also cost a round trip and a second full document.
+
+Alternatives considered: Limits on the transport's queues, a timeout that sends without an acknowledgement, a larger window and a producer that guesses sizes were among those rejected.
+
+Details: [One frame in flight and a confirmed show](design/R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346).
 
 #### Reconciling and working by change (#343)
+
+Decision: The consumer reconciles each received document against the held one off the main thread, so unchanged subtrees stay the held objects, and main-thread work per document touches only changed, left, asked and unsettled ids. One unsettled set per screen replaced the set each collector kept, and ownership and placement read only the draw path.
+
+Why: A per-document step must not walk the whole document on the main thread, and a size difference must be sent again for each revision until the node matches.
 
 Details: [Reconciling and working by change (#343)](design/R20-working-by-change.md#reconciling-and-working-by-change-343).
 
 ##### T149 (#459): the confirmed form is prepared off the main thread
 
+Decision: The reconciler builds the confirmed form in the decoding context, only for a pending `Screen` with asked components, and `PendingDocument` holds it until `confirm` publishes it. This replaced building it on the main thread inside `SessionDocuments.confirm`.
+
+Why: That build walked the whole tree on the main thread, took up to 41.85 ms in the captured spans on `nodes-1000`, and broke invariant 12.
+
 Details: [T149 (#459): the confirmed form is prepared off the main thread](design/R20-working-by-change.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread).
 
 #### Placing only near the viewport (T141, #343)
+
+Decision: A child of a `Scroll` is placed only while its box is within one viewport of the visible part, and every child is still composed and measured (ADR 0041). A scroll inside the slot of an app component still places every child.
+
+Why: Each update of a 1,000-row screen held the Moto G6 main thread about 1.5 s while the consumer composed, measured, placed and drew all 2,001 children, and a probe showed that accessibility services already get only the rows on screen.
+
+Alternatives considered: A lazy layout was rejected because it disposes app components, and fixed composed groups because an insert shifts later children into other groups. Layers for far children, extra collection semantics and drawing only near children were also rejected.
 
 Details: [Placing only near the viewport (T141, #343)](design/T141-placing-near-the-viewport.md#placing-only-near-the-viewport-t141-343).
 
 #### Stable layout when nothing moves (T150, #343)
 
+Decision: `PlacedNodes` keeps one remembered measure policy that reads two geometry states, one while measuring and one while placing. The screen root becomes a `Modifier.Node` that only places again for a new revision, and `completingOnDraw` stays new per revision.
+
+Why: A new measure lambda and layout modifier on each revision measured 2,000 children again when nothing moved, while the per-revision draw is what lets every revision be acknowledged.
+
+Alternatives considered: A policy remembered under a geometry key, or each child carrying its box as parent data, would measure all children again on a mere move.
+
 Details: [Stable layout when nothing moves (T150, #343)](design/T150-stable-layout.md#stable-layout-when-nothing-moves-t150-343).
 
 #### Drawing interface for the child lambda (#444)
+
+Decision: An internal `NodeDrawing` interface replaces the composable lambda that draws each child, in both the document and slot render paths.
+
+Why: Compose tracked the lambda and searched its list of callers once per row, so the cost of an update grew with the square of the row count.
 
 Details: [Drawing interface for the child lambda (#444)](design/R20-child-lambda-drawing.md#drawing-interface-for-the-child-lambda-444).
 
 ### Probes
 
+The numbers P1, P2 and so on name probes, which are throwaway experiments, source reads and measurement runs that check what the design assumes, each recorded with what was run or read.
+
 Details: [Probes](design/R20-probes.md#probes).
 
 ### Device checkpoint for story 1 (T148, #374)
 
-Details: [Device checkpoint for story 1 (T148, #374)](measurements.md#device-checkpoint-for-story-1-t148-374).
+Story 1 (T148) was accepted on the landed revision `0b5e3750` on a Pixel 7 Pro, with layout, scroll, server update and a TalkBack walk passing. This replaced the first checkpoint on `399508eb`, which was not accepted because Section 20 was cut off and no accessibility navigation was recorded ([device check](measurements.md#t148-result-on-the-landed-revision)).
 
 ### #340 slice 1 device verification (PR #453)
 
-Details: [#340 slice 1 device verification (PR #453)](measurements.md#340-slice-1-device-verification-pr-453).
+The #340 slice 1 viewport checks passed on the first head, where the full device suite was still NO-GO on four baseline failures, and they passed again after the viewport and retry repairs, last with a GO on the Moto G5 for parent `8bb40aa` and child `38df324` ([device check](measurements.md#340-slice-1-device-verification-pr-453)).
 
 ### #340 slice 1 first-open viewport repair (PR #453)
 
-Details: [#340 slice 1 first-open viewport repair (PR #453)](design/R20-first-open-viewport.md#340-slice-1-first-open-viewport-repair-pr-453).
+Decision: The first open of a screen now waits for, or opens with, the real space when the host is sized by `IntrinsicSize`, when a lookahead pass plans a size the real pass does not give, and when a new screen replaces a collapsed one. The repair follows the design in plan.md, with the loading size the owner approved.
+
+Why: A review of PR #453 reproduced all three cases as wrong: no connection at all, an open at 400 dp while the real height was 0, and an open at the old 200 dp.
+
+Details: [#340 slice 1 first-open viewport repair](design/R20-first-open-viewport.md#340-slice-1-first-open-viewport-repair-pr-453).
 
 ### Guardrails proposed for the rules
+
+Decision: Rule 14 of the architecture rules says the core is server-side rendering: the producer arranges every screen and the consumer places each node where it was put. The owner approved this wording and it was applied, with a `Column` and `Row` check that leaves out the problem message. ADR 0041 later changed the rule: a child of a scroll is now placed only near the viewport, except in a scroll inside the slot of an app component.
+
+Why: The old rule still allowed the top-to-bottom fallback and named `ScreenContent`.
 
 Details: [Guardrails proposed for the rules](design/R20-server-rendered-content.md#guardrails-proposed-for-the-rules).
 
 ## R21. Immutable collections for UI inputs (#294)
 
+Decision: Every composable parameter and UI state in `producer` and `consumer`, the core types they read, and `ConsumerComponent` with its generated calls move to immutable collections. This is a breaking change that the owner chose in full (ADR 0033).
+
 Details: [Immutable collections for UI inputs (#294)](design/R21-immutable-collections.md#immutable-collections-for-ui-inputs-294).
 
 ### What changes
+
+Decision: The listed collections in `core`, `producer` and `consumer` become `ImmutableList` or `ImmutableMap`, and signatures never show a `Persistent*` type. Overrides of Compose interfaces, `ScaledBasicText.inlineContent`, types no composable takes or holds, and the `*ListValue` helper inputs stay plain.
+
+Why: `ScaledBasicText` keeps `BasicText`'s `Map` because the compiler plugin rewrites each `BasicText` call into it with the same arguments.
 
 Details: [What changes](design/R21-immutable-collections.md#what-changes).
 
 ### The dependency
 
+Decision: Add `kotlinx-collections-immutable` 0.5.2 as `api` and pin `compose-runtime-annotation` to the AndroidX runtime that Compose Multiplatform resolves, with a Dependabot ignore. Maps must keep insertion order, so hash map factories are not used.
+
+Why: Public signatures show the library, a newer annotation pin would silently raise the runtime, and map order is on the wire.
+
 Details: [The dependency](design/R21-immutable-collections.md#the-dependency).
 
 ### Serialization
+
+Decision: Two internal serializers that delegate to the list and map serializers are applied with `@file:UseSerializers`, so the wire format does not change.
+
+Why: The file-level form also covers nested type arguments, which a property-level annotation does not.
+
+Alternatives considered: A contextual serializer fails at run time if a registration is missing, and a surrogate would be a second set of wire classes.
 
 Details: [Serialization](design/R21-immutable-collections.md#serialization).
 
 ### The compiler plugin
 
+Decision: The generated bridge body builds its maps with `persistentMapOf`, and `ParameterKindMapper` accepts `ImmutableList<T>` wherever it accepts `List<T>`.
+
+Why: `ConsumerComponent` takes `ImmutableMap`, and the maps must keep parameter order.
+
 Details: [The compiler plugin](design/R21-immutable-collections.md#the-compiler-plugin).
 
 ### Public API
+
+Decision: `ConsumerComponent` takes `ImmutableMap`s, `list` and `listOrNull` return `ImmutableList<DataValue>`, and bridge list parameters are `ImmutableList`. ADR 0033 records the library choice, its Alpha exception and the `@Immutable` mark in core.
 
 Details: [Public API](design/R21-immutable-collections.md#public-api).
 
 ### Slices and order
 
+Decision: The work lands in six tests-first slices: dependency and serializers, producer API and plugin, core document types, core messages and producer state, consumer composables, and last a `verifyComposeStability` gate.
+
+Why: The order avoids editing files while T125 slices 5, 7 and 10 part B are open, and the core slices never land while slices 6 and 11 are open.
+
 Details: [Slices and order](design/R21-immutable-collections.md#slices-and-order).
 
 ### Rule text
 
+Decision: The owner approved rule 8 of `.ai/rules/ui-compose.md`: composable parameters and UI state use immutable collections, with exceptions for Compose interface overrides and `ScaledBasicText`. Its checks are a `git grep` over core and `verifyComposeStability`, which R21 slice F has still to add.
+
 Details: [Rule text](design/R21-immutable-collections.md#rule-text).
 
 ## R22. The producer, its builder and the session (T051, #55)
+
+Decision: `Producer { }` builds an immutable screen registry, and one coroutine per connection owns all session state and is the only sender (ADR 0032). Two later changes replaced parts of it: the observer became `Producer.events` (ADR 0034), and the caller now closes the connection while `serve` propagates transport failures (ADR 0035).
+
+Alternatives considered: Reader and writer coroutines sharing state under a lock, or a session on the scene thread or the caller's dispatcher, were rejected. Also rejected were replacing a screen before the old one closes, adding limits and observer members slice by slice, and loading font bundles in T051.
 
 Details: [The producer, its builder and the session (T051, #55)](design/T051-producer-and-session.md#the-producer-its-builder-and-the-session-t051-55).
