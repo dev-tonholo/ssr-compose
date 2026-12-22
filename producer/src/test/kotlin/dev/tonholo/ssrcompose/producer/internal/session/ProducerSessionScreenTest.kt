@@ -246,7 +246,7 @@ class ProducerSessionScreenTest {
                 assertEquals(
                     expected = ProducerEvent.ScreenNotSendable(
                         screen = HOME,
-                        reason = "a text in a weight or italic that the bundled Roboto has no file for: " +
+                        reason = "a text in a weight or italic that its font family has no file for: " +
                             "Roboto, weight 600",
                     ),
                     actual = event,

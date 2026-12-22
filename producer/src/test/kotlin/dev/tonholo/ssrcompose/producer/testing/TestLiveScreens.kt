@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.testing
 
 import androidx.compose.runtime.Composable
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.SnapshotNotifier
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
@@ -25,6 +26,7 @@ internal data class LiveScreenTestOptions(
     val measuringRounds: Int = DEFAULT_MEASURING_ROUNDS,
     val clock: TimeSource? = null,
     val window: SendWindow = unboundedWindow(),
+    val fonts: () -> ConsumerFonts = { ConsumerFonts() },
 )
 
 /** A live screen whose scene and snapshot writes run on this test's scheduler. */
@@ -40,6 +42,7 @@ internal fun TestScope.testLiveScreen(
     textLayout = testServerTextLayout(),
     scaledTextScene = scaledTextScene,
     catalogVersion = SESSION_CATALOG,
+    fonts = options.fonts,
     dispatcher = StandardTestDispatcher(scheduler = testScheduler),
     notifier = SnapshotNotifier(dispatcher = StandardTestDispatcher(scheduler = testScheduler)),
     frameTime = options.frameTime,

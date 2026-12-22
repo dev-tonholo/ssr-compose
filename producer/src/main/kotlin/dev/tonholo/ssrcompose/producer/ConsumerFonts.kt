@@ -17,12 +17,19 @@ public class ConsumerFonts internal constructor(
     internal val version: FontBundleVersion? = null,
     private val families: Map<String, FontFamily> = emptyMap(),
 ) {
+    private val names: Map<FontFamily, String> = buildMap {
+        families.forEach { (name, family) -> getOrPut(key = family) { name } }
+    }
+
     /**
      * Returns the font family named [name] from the session's font bundle.
      *
      * @throws IllegalStateException if the bundle has no family of that name, or the app declares no font.
      */
     public fun family(name: String): FontFamily = checkNotNull(families[name]) { missing(name = name) }
+
+    /** The name of [family] in the bundle. Of several names with the same files, the first in the bundle's order. */
+    internal fun nameOf(family: FontFamily): String? = names[family]
 
     private fun missing(name: String): String {
         val held = version

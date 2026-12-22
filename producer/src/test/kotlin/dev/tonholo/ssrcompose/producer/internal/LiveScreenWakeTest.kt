@@ -22,6 +22,7 @@ import androidx.compose.ui.window.Popup
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.turbineScope
 import dev.tonholo.ssrcompose.core.document.DocumentColor
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.PlacedBy
@@ -429,6 +430,7 @@ class LiveScreenWakeTest {
         fun screen(content: @Composable () -> Unit): CountedScreen {
             val clock = FakeFrameTimeSource()
             val screen = LiveScreen(
+                fonts = { ConsumerFonts() },
                 window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 content = content,

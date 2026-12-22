@@ -13,12 +13,13 @@ import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHoleKey
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleCall
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleInfo
 import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
-import dev.tonholo.ssrcompose.producer.internal.hole.toHoleMeasurementOrNull
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
+import dev.tonholo.ssrcompose.producer.internal.hole.toHoleMeasurementOrNull
 
 private const val ROOT_SLOT_LEVEL = 1
 
@@ -37,6 +38,7 @@ internal fun readScreen(
     fontScaleCurve: FontScaleCurve,
     catalogVersion: CatalogVersion,
     measuringContext: Long,
+    fonts: ConsumerFonts,
     isMeasured: (id: Int, input: ComponentInput) -> Boolean,
 ): ScreenReading {
     val holes = holeCalls(roots = roots).withNestedCalls().toList()
@@ -45,6 +47,7 @@ internal fun readScreen(
             density = density,
             fontScaleCurve = fontScaleCurve,
             measuringContext = measuringContext,
+            fonts = fonts,
             isMeasured = isMeasured,
         ).readDocument(roots = roots, holes = holes)
     } catch (refusal: NotSendableException) {
@@ -67,6 +70,7 @@ private class NodeReader(
     private val density: Density,
     private val fontScaleCurve: FontScaleCurve,
     private val measuringContext: Long,
+    private val fonts: ConsumerFonts,
     private val isMeasured: (id: Int, input: ComponentInput) -> Boolean,
 ) {
     val components: MutableList<ReadComponent> = mutableListOf()
@@ -234,6 +238,7 @@ private class NodeReader(
             placement = ownBox().placedIn(parent = parent, density = density.density),
             fontScaleCurve = fontScaleCurve,
             density = density,
+            fonts = fonts,
         )
     }
 

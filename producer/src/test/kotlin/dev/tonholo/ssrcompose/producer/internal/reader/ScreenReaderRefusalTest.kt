@@ -138,7 +138,7 @@ class ScreenReaderRefusalTest {
     }
 
     @Test
-    fun `given a text in a family that is not the bundled Roboto, when read, then it is not sendable`() {
+    fun `given a text in a family of neither Roboto nor a bundle, when read, then it is not sendable`() {
         // Arrange
         val expected = ScreenRead.NotSendable(reason = NotSendableReason.UnknownFontFamily)
 
