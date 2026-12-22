@@ -36,6 +36,7 @@ import dev.tonholo.ssrcompose.consumer.internal.screen.placedOnlyWithoutProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
+import dev.tonholo.ssrcompose.consumer.internal.session.SessionTiming
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
@@ -43,8 +44,15 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.MessageCodec
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+
+private val productionTiming = SessionTiming(decodingContext = Dispatchers.Default, clock = TimeSource.Monotonic)
+
+private val defaultUnavailable: @Composable (problem: ScreenProblem, retry: () -> Unit) -> Unit = { problem, retry ->
+    ScreenProblemMessage(problem = problem, retry = retry, modifier = Modifier.fillMaxSize())
+}
 
 /**
  * Connects to the producer, opens the server screen called [screen] and shows what the server renders for it.
@@ -67,9 +75,31 @@ public fun SsrScreen(
     connection: suspend () -> Connection,
     app: AppIdentity,
     modifier: Modifier = Modifier,
-    unavailable: @Composable (problem: ScreenProblem, retry: () -> Unit) -> Unit = { problem, retry ->
-        ScreenProblemMessage(problem = problem, retry = retry, modifier = Modifier.fillMaxSize())
-    },
+    unavailable: @Composable (problem: ScreenProblem, retry: () -> Unit) -> Unit = defaultUnavailable,
+) {
+    TimedSsrScreen(
+        screen = screen,
+        bindings = bindings,
+        catalogVersion = catalogVersion,
+        connection = connection,
+        app = app,
+        timing = productionTiming,
+        modifier = modifier,
+        unavailable = unavailable,
+    )
+}
+
+/** [SsrScreen] with a session that decodes where [timing] says and paces its reports on the clock of [timing]. */
+@Composable
+internal fun TimedSsrScreen(
+    screen: String,
+    bindings: ComponentBindings,
+    catalogVersion: CatalogVersion,
+    connection: suspend () -> Connection,
+    app: AppIdentity,
+    timing: SessionTiming,
+    modifier: Modifier = Modifier,
+    unavailable: @Composable (problem: ScreenProblem, retry: () -> Unit) -> Unit = defaultUnavailable,
 ) {
     val deviceValues = rememberDeviceValues()
     val latestConnection by rememberUpdatedState(newValue = connection)
@@ -83,7 +113,8 @@ public fun SsrScreen(
             screenSpace = space,
             openConnection = { latestConnection() },
             codec = MessageCodec.json(),
-            decodingContext = Dispatchers.Default,
+            decodingContext = timing.decodingContext,
+            clock = timing.clock,
         )
     }
     LaunchedEffect(session) { session.run() }
