@@ -16,7 +16,7 @@ private const val FAILED = 1
 
 /**
  * One run: a warm up, then sessions opened in stages with the memory read after each, and then timed phases. A host
- * that has no room during the warm up ends the run with no session held, and no reading.
+ * that has no room during the warm up ends the run with no session held, no reading and no timed phase.
  */
 internal class LoadRun(
     private val settings: LoadSettings,
@@ -61,7 +61,7 @@ internal class LoadRun(
         val warmUpStop = warmUp(held = held)
         val stopped = warmUpStop ?: ramp(held = held)
         val reached = held.checkedCount()
-        timedPhases(held = held)
+        if (warmUpStop == null) timedPhases(held = held)
         val status = conclude(held = held, reached = reached, stopped = stopped)
         report.notChecked(timedScreens = arrivals != null && warmUpStop == null)
         coroutineContext.cancelChildren()

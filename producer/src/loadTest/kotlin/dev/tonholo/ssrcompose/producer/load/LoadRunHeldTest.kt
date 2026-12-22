@@ -59,4 +59,17 @@ class LoadRunHeldTest {
         assertEquals(expected = WRITES, actual = reached.size)
         assertEquals(expected = 0, actual = status)
     }
+
+    @Test
+    fun `given no room in the warm up, when the run ends, then nothing was held or written`() = runTest {
+        // Arrange
+        val run = fixture.run(settings = withRows, hasRoomInWarmUp = { false })
+
+        // Act
+        withContext(context = Dispatchers.Default) { run.run() }
+
+        // Assert
+        val timed = fixture.lines.filter { "hold:" in it || "write " in it }
+        assertEquals(expected = emptyList(), actual = timed)
+    }
 }
