@@ -8,6 +8,7 @@ import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -32,9 +33,11 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import org.jetbrains.skia.Image
 
 internal const val ROW = "row"
 internal const val LABEL = "label"
@@ -215,11 +218,16 @@ internal fun ImageComposeScene.scrollPosition(vertical: Boolean = true): ScrollP
     )
 }
 
-/** Moves the scroll by [delta] px along its axis with the container's own `ScrollBy` action, as a service does. */
+/**
+ * Moves the scroll by [delta] px along its axis with the container's own `ScrollBy` action, as a service does. Fails
+ * when the scroll stays where it is.
+ */
 internal fun ImageComposeScene.scrollBy(delta: Float, vertical: Boolean = true) {
+    val offsetBefore = scrollPosition(vertical = vertical).offset
     val action = assertNotNull(actual = scrollContainer().config.getOrNull(key = SemanticsActions.ScrollBy)?.action)
     assertTrue(actual = action(if (vertical) 0f else delta, if (vertical) delta else 0f))
     settle()
+    assertNotEquals(illegal = offsetBefore, actual = scrollPosition(vertical = vertical).offset)
 }
 
 /** How many times the scene's compositions have been recomposed so far. */
@@ -234,9 +242,19 @@ internal fun ImageComposeScene.settle() {
 
 /** Draws one frame, 16 ms after the last one drawn by [scrollBy], so that animated scrolls move. */
 private fun ImageComposeScene.renderNextFrame() {
+    drawNextFrame().close()
+}
+
+private fun ImageComposeScene.drawNextFrame(): Image {
     val next = frameClocks.getOrDefault(this, 0L) + FRAME_TIME.inWholeNanoseconds
     frameClocks[this] = next
-    render(nanoTime = next).close()
+    return render(nanoTime = next)
+}
+
+/** The pixels of one more frame, as the scene draws them, one ARGB value each, row after row. */
+internal fun ImageComposeScene.pixels(): IntArray = drawNextFrame().use { image ->
+    val bitmap = image.toComposeImageBitmap()
+    IntArray(size = bitmap.width * bitmap.height).also { buffer -> bitmap.readPixels(buffer = buffer) }
 }
 
 private fun ImageComposeScene.scrollContainer(): SemanticsNode =
