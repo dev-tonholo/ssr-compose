@@ -267,6 +267,10 @@ class PendingMeasureTest {
                 following = job
                 job.join()
                 onFollowed()
+                repeat(times = LATER_FRAMES) {
+                    scene.render().close()
+                    yield()
+                }
             }
         }
 
