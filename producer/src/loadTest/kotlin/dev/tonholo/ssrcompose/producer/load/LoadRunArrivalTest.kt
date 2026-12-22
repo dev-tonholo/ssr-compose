@@ -42,7 +42,7 @@ class LoadRunArrivalTest {
     }
 
     @Test
-    fun `given no rate, when the program runs, then its stages print their memory and no time`() = runTest {
+    fun `given no rate, when the program runs, then its stages print no time`() = runTest {
         // Arrange
         val run = fixture.run()
 
