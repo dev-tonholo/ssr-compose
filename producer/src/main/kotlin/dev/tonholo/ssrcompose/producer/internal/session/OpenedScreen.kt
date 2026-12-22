@@ -1,8 +1,10 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
+import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -16,6 +18,7 @@ import kotlinx.coroutines.launch
 internal class OpenedScreen(
     val name: String,
     private val screen: LiveScreen,
+    private val setupFor: (Viewport) -> SceneSetup,
     scope: CoroutineScope,
 ) : AcknowledgementTarget {
     private val frames = Channel<ScreenEvent>(capacity = Channel.CONFLATED)
@@ -35,6 +38,9 @@ internal class OpenedScreen(
     /** Passes the device's measurements to the hosted screen. */
     fun measured(report: LimitedReport.Measured) =
         screen.measured(revision = report.revision, components = report.components)
+
+    /** Gives the hosted screen the space the app now gives it, on the session's device. */
+    fun resize(report: LimitedReport.ViewportSet) = screen.resize(setup = setupFor(report.viewport))
 
     /** Tells the hosted screen the device is done with a frame, so it may send the next one. */
     override fun applied(message: ConsumerMessage.ScreenApplied) =

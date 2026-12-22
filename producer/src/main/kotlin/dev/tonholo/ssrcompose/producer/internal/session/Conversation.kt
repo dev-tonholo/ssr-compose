@@ -114,12 +114,19 @@ internal class Conversation(
             }
             is ConsumerMessage.ComponentMeasured -> measurements.receive(screen = opened, message = message)
             is ConsumerMessage.ScreenApplied -> measurements.applied(screen = opened, message = message)
+            is ConsumerMessage.ViewportChanged -> {
+                val waiting = latestOpenWhileSending
+                if (waiting == null) {
+                    measurements.receive(screen = opened, message = message)
+                } else {
+                    latestOpenWhileSending = waiting.copy(viewport = message.viewport)
+                }
+            }
             is ConsumerMessage.DeviceChanged,
             is ConsumerMessage.FontVersionChanged,
             is ConsumerMessage.Introduce,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
-            is ConsumerMessage.ViewportChanged,
             null,
             -> Unit
         }

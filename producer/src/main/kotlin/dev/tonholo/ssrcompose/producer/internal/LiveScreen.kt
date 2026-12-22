@@ -113,7 +113,7 @@ internal class LiveScreen(
      * Gives the screen the size, density and layout direction of [setup], and keeps its state. Call it from any thread.
      * The screen applies it on its scene thread before it renders again, so of all the setups given before a render, it
      * takes the newest only. Only a new density makes earlier reports stale: for a new layout direction or any other
-     * device value, call [contextChanged] first.
+     * device value, call [contextChanged] first. A size that Compose cannot hold as constraints fails [frames].
      */
     fun resize(setup: SceneSetup) {
         latestSetup.value = setup
