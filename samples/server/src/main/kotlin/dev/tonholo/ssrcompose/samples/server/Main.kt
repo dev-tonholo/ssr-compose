@@ -26,6 +26,7 @@ fun main() {
     @OptIn(InternalSsrComposeApi::class)
     startSampleTextEngine()
     val address = sampleServerAddress(System::getenv)
+    val networkDelay = sampleNetworkDelay(System::getenv)
     val limits = ProducerLimits()
     val producer = sampleProducer(limits = limits)
     val server = embeddedServer(factory = Netty, host = address.host, port = address.port) {
@@ -33,7 +34,8 @@ fun main() {
         printProducerEvents(producer = producer)
         routing {
             webSocket(path = "/") {
-                producer.serveSampleConnection(connection = WebSocketConnection(session = this))
+                val connection = delayedBy(connection = WebSocketConnection(session = this), delay = networkDelay)
+                producer.serveSampleConnection(connection = connection)
             }
             clockWebSocket()
         }
