@@ -255,10 +255,7 @@ class LiveScreenConfirmedShowTest {
         val observer = FakeMeasuringObserver()
         val options = singleFrame().copy(measuringRounds = EXTRA_ROUND, measuringObserver = observer)
         val device = FakeMeasuringDevice(screen = testLiveScreen(options = options) {
-            Box {
-                BoundedCard(value = value.intValue)
-                BoundedCard(value = value.intValue, name = SECOND_CARD)
-            }
+            TwoBoundedCards(value = value.intValue)
         })
         device.screen.frames().test {
             val initial = awaitItem().sent()
@@ -286,6 +283,44 @@ class LiveScreenConfirmedShowTest {
             assertTrue(actual = expectMostRecentItem().sent().pending)
         }
     }
+
+    @Test
+    fun `given a measuring round, when a later size arrives with the confirmation, then the next update starts fresh`() =
+        runTest {
+            // Arrange
+            val value = mutableIntStateOf(value = INITIAL_VALUE)
+            val observer = FakeMeasuringObserver()
+            val options = singleFrame().copy(measuringRounds = EXTRA_ROUND, measuringObserver = observer)
+            val device = FakeMeasuringDevice(screen = testLiveScreen(options = options) {
+                TwoBoundedCards(value = value.intValue)
+            })
+            device.screen.frames().test {
+                val initial = awaitItem().sent()
+                device.report(frame = initial, size = CARD_SIZE)
+                device.report(frame = initial, size = CARD_SIZE, name = SECOND_CARD)
+                device.applied(frame = initial, shown = false)
+                device.applied(frame = awaitItem().sent(), shown = true)
+                value.intValue++
+                val beforeRound = awaitItem().sent()
+                device.report(frame = beforeRound, size = SMALLER_SIZE)
+                device.applied(frame = beforeRound, shown = false)
+                val confirmed = awaitItem().sent()
+
+                // Act
+                device.report(frame = confirmed, size = CARD_SIZE, name = SECOND_CARD)
+                device.applied(frame = confirmed, shown = true)
+                device.report(frame = confirmed, size = SMALLER_SIZE, name = SECOND_CARD)
+                value.intValue++
+                val nextPending = awaitItem().sent()
+                device.report(frame = nextPending, size = CARD_SIZE)
+                device.applied(frame = nextPending, shown = false)
+                advanceUntilIdle()
+
+                // Assert
+                assertEquals(expected = 0, actual = observer.layoutNotSettled)
+                assertTrue(actual = expectMostRecentItem().sent().pending)
+            }
+        }
 
     @Test
     fun `given a confirmed frame, when an observed state changes its calculation only, then no frame is sent`() =
@@ -478,6 +513,14 @@ private fun BoundedCard(min: Float = ZERO_SIZE, value: Int = INITIAL_VALUE, name
             name = name,
             values = mapOf(VALUE to DataValue.WholeNumber(value = value.toLong())),
         )
+    }
+}
+
+@Composable
+private fun TwoBoundedCards(value: Int) {
+    Box {
+        BoundedCard(value = value)
+        BoundedCard(value = value, name = SECOND_CARD)
     }
 }
 

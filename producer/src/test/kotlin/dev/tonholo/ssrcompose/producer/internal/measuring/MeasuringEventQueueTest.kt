@@ -292,25 +292,19 @@ class MeasuringEventQueueTest {
     }
 
     @Test
-    fun `given an acknowledgement offered before a report, when drained, then it follows the report`() {
+    fun `given reports before and after an acknowledgement, when drained, then the arrival order is kept`() {
         // Arrange
         val queue = MeasuringEventQueue()
-        queue.offer(event = MeasuringEvent.Applied(revision = REV_1, shown = true))
-        queue.offer(
-            event = MeasuringEvent.Reported(
-                revision = REV_1,
-                components = listOf(Measurement(id = COMPONENT_A, width = WIDTH_DP, height = OLD_HEIGHT_DP)),
-            ),
-        )
+        val before = reportOfA(height = OLD_HEIGHT_DP)
+        val acknowledgement = MeasuringEvent.Applied(revision = REV_1, shown = true)
+        val after = reportOfA(height = NEW_HEIGHT_DP)
 
         // Act
+        listOf(before, acknowledgement, after).forEach { event -> queue.offer(event = event) }
         val drained = queue.takeAll()
 
         // Assert
-        assertEquals(
-            expected = listOf(MeasuringEvent.Reported::class, MeasuringEvent.Applied::class),
-            actual = drained.map { event -> event::class },
-        )
+        assertEquals(expected = listOf(before, acknowledgement, after), actual = drained)
     }
 
     @Test
@@ -368,3 +362,8 @@ class MeasuringEventQueueTest {
         )
     }
 }
+
+private fun reportOfA(height: Float) = MeasuringEvent.Reported(
+    revision = REV_1,
+    components = listOf(Measurement(id = COMPONENT_A, width = WIDTH_DP, height = height)),
+)

@@ -15,8 +15,8 @@ private const val MAX_FOLDED_REVISIONS = 1_000
  * space payload as well as total queued events. Consecutive [MeasuringEvent.ContextChanged] events collapse into one,
  * dropping earlier stale reports. When the bound is exceeded while the scene thread is held, reports coalesce per
  * component id while preserving folded revisions and per-id call counts for round counting and observer warnings.
- * It keeps only the latest [MeasuringEvent.Applied], which comes after the other events and survives every collapse
- * and compaction.
+ * It keeps only the latest [MeasuringEvent.Applied], which stays in its arrival order until a collapse or a compaction
+ * moves it after the events left.
  */
 internal class MeasuringEventQueue(
     private val maxMeasurements: Int = MAX_QUEUED_MEASUREMENTS,
@@ -33,6 +33,7 @@ internal class MeasuringEventQueue(
     private val lock = Any()
     private val events = ArrayDeque<MeasuringEvent>()
     private var latestApplied: MeasuringEvent.Applied? = null
+    private var eventsBeforeApplied: Int = 0
     private val wake = Channel<Unit>(capacity = Channel.CONFLATED)
     private var measurementsCount: Int = 0
     private var slotSpacesCount: Int = 0
@@ -55,6 +56,7 @@ internal class MeasuringEventQueue(
                     measurementsCount = 0
                     slotSpacesCount = 0
                     events.addLast(event)
+                    eventsBeforeApplied = events.size
                 }
                 is MeasuringEvent.Reported -> {
                     events.addLast(event)
@@ -63,7 +65,10 @@ internal class MeasuringEventQueue(
                     if (isOverBound()) compact()
                 }
                 is MeasuringEvent.FoldedRevisions -> events.addLast(event)
-                is MeasuringEvent.Applied -> latestApplied = event
+                is MeasuringEvent.Applied -> {
+                    latestApplied = event
+                    eventsBeforeApplied = events.size
+                }
             }
         }
         wake.trySend(Unit)
@@ -74,7 +79,8 @@ internal class MeasuringEventQueue(
         wake.tryReceive()
         return synchronized(lock) {
             if (events.isEmpty() && latestApplied == null) return emptyList()
-            val drained = events.toList() + listOfNotNull(latestApplied)
+            val drained = events.toMutableList()
+            latestApplied?.let { applied -> drained.add(index = eventsBeforeApplied, element = applied) }
             events.clear()
             latestApplied = null
             measurementsCount = 0
@@ -100,6 +106,7 @@ internal class MeasuringEventQueue(
         if (lastContextIndex >= 0) events.addLast(MeasuringEvent.ContextChanged)
         if (revisions.isNotEmpty()) events.addLast(MeasuringEvent.FoldedRevisions(revisions = revisions.toList()))
         boundedGroups.forEach { report -> events.addLast(report) }
+        eventsBeforeApplied = events.size
         recountPayload()
     }
 
