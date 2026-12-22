@@ -79,6 +79,7 @@ internal class MeasureCollector(
 
     /**
      * Flushes at the start of the next frame, then calls [onFirstFlush] with whether the pending document is confirmed.
+     * [confirmNow] can decide before that frame, and this call is then cancelled.
      * The first flush waits for [awaitSizes], which suspends while the sizes are not ready to be read.
      * After that it waits for measurements and flushes the differing components at the start of the frame after each.
      */
@@ -96,6 +97,14 @@ internal class MeasureCollector(
             withFrameNanos { }
             flushNow()
         }
+    }
+
+    /** Queues the report and returns true when what is measured confirms the document, else changes nothing. */
+    fun confirmNow(): Boolean {
+        if (!isConfirmed()) return false
+        queuePendingFirstFlush()
+        flushNow()
+        return true
     }
 
     private fun isConfirmed(): Boolean {
@@ -177,7 +186,8 @@ internal class MeasureCollector(
         slots: Map<String, Constraints>,
     ): Measurement? {
         val measurement = cappedMeasurement(node = node, size = measured.size, slots = slots, density = density)
-        val differs = differsFromNode(node = node, size = measured.size, slots = slots)
+        val matches = matchesNode(node = node, size = measured.size, slots = slots, density = density)
+        val differs = !node.measured || !matches
         if (differs) unsettled.add(id = node.id) else unsettled.remove(id = node.id)
         val previous = lastSent[node.id]
         val changed = if (previous != null) {
@@ -192,12 +202,6 @@ internal class MeasureCollector(
         lastSent[node.id] = measurement
         return measurement
     }
-
-    private fun differsFromNode(
-        node: DocumentNode.Component,
-        size: IntSize,
-        slots: Map<String, Constraints>,
-    ): Boolean = !node.measured || !matchesNode(node = node, size = size, slots = slots, density = density)
 }
 
 private fun matchesNode(
