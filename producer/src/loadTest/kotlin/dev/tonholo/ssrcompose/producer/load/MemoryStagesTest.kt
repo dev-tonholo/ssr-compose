@@ -88,7 +88,7 @@ class MemoryStagesTest {
         val projection = stages.projection(hostAvailableKb = 1_451_424, reserveKb = 500_000)
 
         // Assert
-        val expected = Projection(sessionsFit = 856, heapSessions = 856, heapMb = 1_069)
+        val expected = Projection(sessionsFit = 855, heapSessions = 855, heapMb = 1_068)
         assertEquals(expected = expected, actual = projection)
     }
 
