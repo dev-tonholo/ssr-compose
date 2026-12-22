@@ -4,6 +4,11 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.IntRect
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
@@ -29,3 +34,20 @@ internal fun PixelMap.inkBounds(): IntRect {
 }
 
 internal fun PixelMap.hasInkAt(x: Int, y: Int): Boolean = this[x, y].alpha > 0f
+
+internal fun ImageComposeScene.semanticsNodes(): List<SemanticsNode> =
+    semanticsOwners.flatMap { owner -> owner.unmergedRootSemanticsNode.withDescendants() }
+
+private fun SemanticsNode.withDescendants(): List<SemanticsNode> =
+    listOf(this) + children.flatMap { child -> child.withDescendants() }
+
+internal fun ImageComposeScene.textNode(text: String): SemanticsNode = semanticsNodes().single { node ->
+    node.config.getOrNull(key = SemanticsProperties.Text).orEmpty().any { shown -> shown.text == text }
+}
+
+internal fun ImageComposeScene.textLayoutOf(text: String): TextLayoutResult {
+    val results = mutableListOf<TextLayoutResult>()
+    val getLayout = textNode(text = text).config[SemanticsActions.GetTextLayoutResult]
+    check(checkNotNull(getLayout.action).invoke(results)) { "The text has no layout" }
+    return results.single()
+}
