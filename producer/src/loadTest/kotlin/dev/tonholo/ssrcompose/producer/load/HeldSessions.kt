@@ -24,13 +24,15 @@ internal class HeldSessions(
     private val producer: Producer,
     private val scope: CoroutineScope,
     private val problems: Problems,
-    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val clientWork: ClientWork = ClientWork(),
 ) {
     private val held = ArrayDeque<Pair<HeldSession, Job>>()
     private var lastNumber = 0
 
     val count: Int get() = held.count { [_, serving] -> serving.isActive }
+
+    val sessions: List<HeldSession> get() = held.map { it.first }
 
     /**
      * Opens up to [count] sessions, each after the one before has its screen. It opens no more after a problem, or

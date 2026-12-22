@@ -12,9 +12,11 @@ import kotlinx.coroutines.withContext
 suspend fun main(arguments: Array<String>) {
     val settings = LoadSettings.parse(arguments = arguments.toList())
     settings.guard.startWatching()
+    val load = LoadProducer()
     val run = LoadRun(
         settings = settings,
-        producer = LoadProducer().producer,
+        producer = load.producer,
+        countUp = load::countUp,
         stages = MemoryStages(),
         host = MachineHost(guard = settings.guard),
         report = LoadReport(print = ::printNow),

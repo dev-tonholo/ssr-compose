@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
 private const val THE_HOLD_STARTS = "with nothing to do"
+private const val WRITES = 3
 
 class LoadRunHeldTest {
     private val fixture = LoadRunFixture()
@@ -43,6 +44,20 @@ class LoadRunHeldTest {
         // Assert
         assertContains(charSequence = fixture.lines.joinToString(), other = "frames were sent during the hold")
         assertEquals(expected = 1, actual = status)
+    }
+
+    @Test
+    fun `given the rows screen, when the run ends, then three writes reached every session held`() = runTest {
+        // Arrange
+        val run = fixture.run(settings = withRows)
+
+        // Act
+        val status = withContext(context = Dispatchers.Default) { run.run() }
+
+        // Assert
+        val reached = fixture.lines.filter { "$SESSIONS of $SESSIONS sessions got the new value" in it }
+        assertEquals(expected = WRITES, actual = reached.size)
+        assertEquals(expected = 0, actual = status)
     }
 
     @Test
