@@ -20,13 +20,15 @@ class LoadRunArrivalTest {
     @Test
     fun `given a machine that is not idle, when a time is printed, then the line says it is not valid`() = runTest {
         // Arrange
-        val run = fixture.run(settings = atARate, loadAverage = BUSY)
+        val run = fixture.run(settings = atARate.copy(screen = LoadScreen.Rows), loadAverage = BUSY)
 
         // Act
         withContext(context = Dispatchers.Default) { run.run() }
 
         // Assert
         assertTimesAreNotValid()
+        val writes = fixture.lines.filter { "got the new value" in it }
+        assertTrue(actual = writes.isNotEmpty(), message = "No write time was printed")
     }
 
     @Test

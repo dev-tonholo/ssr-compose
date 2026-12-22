@@ -18,6 +18,7 @@ private const val FAILED = 1
 internal class LoadRun(
     private val settings: LoadSettings,
     private val producer: Producer,
+    private val countUp: () -> Unit,
     private val stages: MemoryStages,
     private val host: Host,
     private val report: LoadReport,
@@ -28,6 +29,13 @@ internal class LoadRun(
     private val clientWork = ClientWork()
     private val meter = PhaseMeter(clientWork = clientWork, loadAverage = host.loadAverage)
     private val holding = HoldPhase(clientWork = clientWork, meter = meter, report = report, problems = problems)
+    private val writing = StateWritePhase(
+        screen = settings.screen,
+        countUp = countUp,
+        meter = meter,
+        report = report,
+        problems = problems,
+    )
     private val arrivals = settings.rate?.let { rate ->
         ArrivalPhases(
             rate = rate,
@@ -60,6 +68,7 @@ internal class LoadRun(
     private suspend fun timedPhases(held: HeldSessions) {
         holding.hold(held = held.count, duration = settings.hold)
         arrivals?.newScreens(held = held, mayOpenAfter = host.mayOpenAfter)
+        writing.run(held = held)
     }
 
     private suspend fun warmUp(held: HeldSessions) {

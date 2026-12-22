@@ -25,6 +25,7 @@ internal class LoadRunFixture {
     ): LoadRun = LoadRun(
         settings = settings,
         producer = producer,
+        countUp = load::countUp,
         stages = stagesReading(
             memory(heapUsedKb = 50_000),
             memory(heapUsedKb = 60_000),
