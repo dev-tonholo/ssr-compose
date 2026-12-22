@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 
 internal const val HOME = "home"
 internal const val CATALOG = "1"
-private const val APP_VERSION = "1"
-private const val APP_VARIANT = "contract-test"
+internal const val APP_VERSION = "1"
+internal const val APP_VARIANT = "contract-test"
 private const val LANGUAGE = "en"
 private const val FONT_SCALE = 1f
 private const val FONT_SCALE_SAMPLE_SP = 1f
