@@ -1,7 +1,5 @@
 PASS
 
-UNFINISHED: the full check is still running.
-
 # Review: text-rewriter-local-function (#35)
 
 Reviewed head `cbb283072c0ecf913976b7d397045481136c4195` against base `51f0fcbaa4dee6eb6c218308b691a65c9efca235`. Nothing critical, major or medium.
@@ -52,6 +50,7 @@ Each in `TextCallRewriter.kt`, with `./gradlew :compiler-plugin:test`, then rest
 |---|---|
 | `./gradlew :compiler-plugin:test :compiler-plugin:detekt --configuration-cache` on the head | 0 |
 | probes on base and on head (`:compiler-plugin:test --tests '*ProbeTest'`, not committed) | 0 |
+| `./gradlew build -x functionalTest --continue --configuration-cache` on the head | 1, only the known failure |
 | `./gradlew :compiler-plugin:scaleTest --tests '*PluginStepScaleTest' --tests '*LargeModuleScaleTest'` | 1, out of memory |
 | `./gradlew :compiler-plugin:scaleTest --tests '*PluginStepScaleTest'` | 1, out of memory |
 | `python3 .ai/scripts/check-links.py` | 0 |
@@ -59,6 +58,7 @@ Each in `TextCallRewriter.kt`, with `./gradlew :compiler-plugin:test`, then rest
 
 ## Skipped
 
+- The one failure of the full check is `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache". It fails because the run is root.
 - The large measurements of `PluginStepScaleTest` and `LargeModuleScaleTest` did not run. The test process was killed (exit 137): it asks for a 12 GB heap on a 16 GB machine. The untagged tests of both classes ran once in the module tests and passed. So I have no timing of my own for point 4.
 - No device or emulator check. The change is in the compiler and needs none.
 - My first module test run and probe ran on the base by mistake. I ran both again on the head, and the numbers above are from the head.
