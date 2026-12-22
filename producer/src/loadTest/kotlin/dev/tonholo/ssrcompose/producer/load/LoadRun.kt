@@ -28,9 +28,9 @@ internal class LoadRun(
 ) {
     private val problems = Problems()
     private var availableAtBaseKb: Long? = null
-    private val swap = SwapReadings(readKb = host.swappedKb)
+    private val swap = SwapReadings(readKb = host::swappedKb)
     private val clientWork = ClientWork()
-    private val meter = PhaseMeter(clientWork = clientWork, loadAverage = host.loadAverage)
+    private val meter = PhaseMeter(clientWork = clientWork, loadAverage = host::loadAverage)
     private val holding = HoldPhase(clientWork = clientWork, meter = meter, report = report, problems = problems)
     private val writing = StateWritePhase(
         screen = settings.screen,
@@ -70,7 +70,7 @@ internal class LoadRun(
 
     private suspend fun timedPhases(held: HeldSessions) {
         holding.hold(held = held.count, duration = settings.hold)
-        arrivals?.newScreens(held = held, mayOpenAfter = host.mayOpenAfter)
+        arrivals?.newScreens(held = held, mayOpenAfter = host::mayOpenAfter)
         writing.run(held = held)
     }
 
@@ -79,7 +79,7 @@ internal class LoadRun(
         val opened = held.openOneByOne(
             count = WARM_UP_SESSIONS,
             screen = settings.screen,
-            mayOpenAfter = host.mayOpenAfter,
+            mayOpenAfter = host::mayOpenAfter,
         )
         held.closeAll()
         if (opened < WARM_UP_SESSIONS && problems.first == null) return StopReason.MachineMemory
@@ -114,8 +114,8 @@ internal class LoadRun(
             held = held,
             number = stages.count + 1,
             size = size,
-            mayOpenAfter = host.mayOpenAfter,
-        ) ?: held.openOneByOne(count = size, screen = settings.screen, mayOpenAfter = host.mayOpenAfter)
+            mayOpenAfter = host::mayOpenAfter,
+        ) ?: held.openOneByOne(count = size, screen = settings.screen, mayOpenAfter = host::mayOpenAfter)
         val active = held.checkedCount()
         if (problems.first != null) return null
         if (opened > 0) readStage(sessions = active)

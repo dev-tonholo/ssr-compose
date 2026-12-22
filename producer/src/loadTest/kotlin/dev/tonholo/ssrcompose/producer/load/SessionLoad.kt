@@ -18,7 +18,7 @@ suspend fun main(arguments: Array<String>) {
         producer = load.producer,
         countUp = load::countUp,
         stages = MemoryStages(),
-        host = Host.of(guard = settings.guard),
+        host = MachineHost(guard = settings.guard),
         report = LoadReport(print = ::printNow),
     )
     exitProcess(withContext(context = Dispatchers.Default) { run.run() })

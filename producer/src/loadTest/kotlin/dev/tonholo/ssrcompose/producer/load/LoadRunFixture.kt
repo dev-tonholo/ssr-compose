@@ -36,13 +36,11 @@ internal class LoadRunFixture {
             memory(heapUsedKb = 60_000),
             *Array(size = STAGE_READINGS) { memory(heapUsedKb = 63_000) },
         ),
-        host = Host(
-            mayOpenAfter = { held -> if (isWarmedUp) mayOpenAfter(held) else hasRoomInWarmUp(held) },
-            availableKb = { null },
-            swappedKb = swappedKb,
-            residentKb = { 0 },
+        host = FakeHost(
+            mayOpen = { held -> if (isWarmedUp) mayOpenAfter(held) else hasRoomInWarmUp(held) },
+            swapped = swappedKb,
             heapMaxKb = heapMaxKb,
-            loadAverage = { loadAverage },
+            load = loadAverage,
         ),
         report = LoadReport(
             print = { line ->
