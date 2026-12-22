@@ -6,7 +6,7 @@ import dev.tonholo.ssrcompose.compiler.testing.ProducerTestOptions.producerOptio
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class TextRewriteLocalDeclarationsTest {
+class TextRewriteCalleeTest {
     @Test
     fun `given a method of a local class, when called in producer mode, then it compiles and runs`() {
         // Arrange
@@ -34,28 +34,32 @@ class TextRewriteLocalDeclarationsTest {
         val source = """
             package app.local
 
-            import androidx.compose.foundation.text.TextAutoSize
-            import androidx.compose.ui.Modifier
-            import androidx.compose.ui.graphics.ColorProducer
-            import androidx.compose.ui.text.TextLayoutResult
-            import androidx.compose.ui.text.TextStyle
-            import androidx.compose.ui.text.style.TextOverflow
+            $SIGNATURE_IMPORTS
 
             fun screenTitle(): String {
-                fun BasicText(
-                    text: String,
-                    modifier: Modifier = Modifier,
-                    style: TextStyle = TextStyle.Default,
-                    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-                    overflow: TextOverflow = TextOverflow.Clip,
-                    softWrap: Boolean = true,
-                    maxLines: Int = Int.MAX_VALUE,
-                    minLines: Int = 1,
-                    color: ColorProducer? = null,
-                    autoSize: TextAutoSize? = null,
-                ): String = text
+                fun BasicText($BASIC_TEXT_PARAMETERS): String = text
                 return BasicText("Orders")
             }
+        """.trimIndent()
+
+        // Act
+        val actual = screenTitleOf(source = source)
+
+        // Assert
+        assertEquals(expected = "Orders", actual = actual)
+    }
+
+    @Test
+    fun `given the server's own top-level BasicText, when called in producer mode, then the call is left alone`() {
+        // Arrange
+        val source = """
+            package app.local
+
+            $SIGNATURE_IMPORTS
+
+            fun BasicText($BASIC_TEXT_PARAMETERS): String = text
+
+            fun screenTitle(): String = BasicText("Orders")
         """.trimIndent()
 
         // Act
@@ -79,5 +83,25 @@ class TextRewriteLocalDeclarationsTest {
         const val SOURCE_FILE = "ScreenTitle.kt"
         const val SOURCE_CLASS = "app.local.ScreenTitleKt"
         const val FUNCTION = "screenTitle"
+        val SIGNATURE_IMPORTS = listOf(
+            "androidx.compose.foundation.text.TextAutoSize",
+            "androidx.compose.ui.Modifier",
+            "androidx.compose.ui.graphics.ColorProducer",
+            "androidx.compose.ui.text.TextLayoutResult",
+            "androidx.compose.ui.text.TextStyle",
+            "androidx.compose.ui.text.style.TextOverflow",
+        ).joinToString(separator = "\n") { name -> "import $name" }
+        val BASIC_TEXT_PARAMETERS = listOf(
+            "text: String",
+            "modifier: Modifier = Modifier",
+            "style: TextStyle = TextStyle.Default",
+            "onTextLayout: ((TextLayoutResult) -> Unit)? = null",
+            "overflow: TextOverflow = TextOverflow.Clip",
+            "softWrap: Boolean = true",
+            "maxLines: Int = Int.MAX_VALUE",
+            "minLines: Int = 1",
+            "color: ColorProducer? = null",
+            "autoSize: TextAutoSize? = null",
+        ).joinToString()
     }
 }
