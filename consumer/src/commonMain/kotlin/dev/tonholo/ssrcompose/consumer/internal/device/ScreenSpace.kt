@@ -11,6 +11,9 @@ import dev.tonholo.ssrcompose.core.document.Viewport
 internal interface ScreenSpace {
     val current: Viewport?
 
+    /** Snapshot state: the room the app gives the screen now, or null when there is none. */
+    val room: Viewport? get() = current
+
     /** Snapshot state: true once a real loading layout has answered the last [expectLoadingMeasure]. */
     val loadingMeasured: Boolean get() = true
 

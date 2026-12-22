@@ -3,15 +3,13 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 import androidx.annotation.MainThread
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The measurements waiting to be sent, the latest one of each component, and the acknowledgement of the latest handled
- * frame. After [confirmWaiting], the measurements added later form a second group. They live on the main thread, with
- * no locks.
+ * frame. After [confirmWaiting], the measurements added later form a second group. A new [viewport] is sent here too,
+ * since it shares their limit, and dropping the reports leaves it waiting. They live on the main thread, with no locks.
  */
 @MainThread
 internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
@@ -26,6 +24,11 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
     private val pacer = ReportPacer(clock = clock)
     private val progress = QueueProgress()
     private var acknowledgement: QueuedAcknowledgement? = null
+    val viewport = ViewportReports(onDue = { changed.trySend(element = Unit) })
+
+    /** A viewport waits for the acknowledgement queued now, and for the one of a confirmed document. */
+    private val isViewportNext: Boolean
+        get() = viewport.isDue && acknowledgement == null && waiting.confirmedThrough == null
 
     fun add(revision: Long, components: List<Measurement>) {
         this.revision = revision
@@ -82,7 +85,8 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
 
     /**
      * Sends reports under the rolling limit, shown ones 50 ms apart unless an acknowledgement waits behind them.
-     * The acknowledgement goes out after the waiting reports, outside the limit.
+     * The acknowledgement goes out after the waiting reports, outside the limit. A due viewport goes before the
+     * reports, under the same limit and with no spacing.
      */
     suspend fun sendPaced(
         isPending: (Long) -> Boolean,
@@ -90,29 +94,24 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         send: suspend (ConsumerMessage) -> Unit,
     ): Nothing {
         while (true) {
-            while (!waiting.hasNext && acknowledgement == null) changed.receive()
+            while (!waiting.hasNext && acknowledgement == null && !isViewportNext) changed.receive()
             when {
                 acknowledgement != null && !isAcknowledgementHeld() -> sendAcknowledgement(send = send)
-                acknowledgement == null && !isCurrent(revision) -> dropWaiting()
+                acknowledgement == null && waiting.hasNext && !isCurrent(revision) -> dropWaiting()
+                isViewportNext -> pacer.whenAllowed(isSpaced = false, changed = changed) { send(viewport.take()) }
                 else -> sendReport(isPending = isPending(revision), send = send)
             }
         }
     }
 
-    private suspend fun sendReport(isPending: Boolean, send: suspend (ConsumerMessage) -> Unit) {
-        val remaining = pacer.remaining(isSpaced = !isPending && acknowledgement == null)
-        when {
-            remaining > Duration.ZERO -> withTimeoutOrNull(timeout = remaining) { changed.receive() }
-            else -> {
-                val settledNumber = waiting.confirmedThrough
-                    ?: acknowledgement?.let { queued -> queued.sequence - 1 }
-                    ?: progress.queued
-                val report = ConsumerMessage.ComponentMeasured(revision = revision, components = waiting.take())
-                progress.settlingAfter(number = settledNumber) { send(report) }
-                pacer.sent()
-            }
+    private suspend fun sendReport(isPending: Boolean, send: suspend (ConsumerMessage) -> Unit) =
+        pacer.whenAllowed(isSpaced = !isPending && acknowledgement == null, changed = changed) {
+            val settledNumber = waiting.confirmedThrough
+                ?: acknowledgement?.let { queued -> queued.sequence - 1 }
+                ?: progress.queued
+            val report = ConsumerMessage.ComponentMeasured(revision = revision, components = waiting.take())
+            progress.settlingAfter(number = settledNumber) { send(report) }
         }
-    }
 
     private fun isAcknowledgementHeld(): Boolean {
         val queued = acknowledgement ?: return false
