@@ -3,8 +3,10 @@ package dev.tonholo.ssrcompose.consumer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -49,9 +51,9 @@ class HiddenHostDeviceTest {
     private var isMeasured by mutableStateOf(value = true)
 
     @Test
-    fun given_a_hidden_parent__when_a_taller_component_arrives__then_its_size_leaves_and_the_old_screen_waits() {
+    fun given_a_hidden_parent__when_a_component_grows__then_its_size_leaves_and_the_old_screen_waits_for_the_update() {
         // Arrange
-        composeRule.showSsrScreen(connection = connection, bindings = tallCard(), host = { Host(content = it) })
+        composeRule.showSsrScreen(connection = connection, bindings = growingCard(), host = { Host(content = it) })
         awaitApplied(revision = SHOWN_REVISION, shown = true)
         hideParent()
 
@@ -149,6 +151,14 @@ private fun textNode(id: Int, text: String) = DocumentNode.Text(
 )
 
 private fun grownCard(id: Int) = Measurement(id = id, width = WIDTH_DP, height = GROWN_HEIGHT_DP)
+
+private fun growingCard() = ComponentBindings {
+    bind(name = CARD) {
+        var height by remember { mutableStateOf(value = HEIGHT_DP) }
+        LaunchedEffect(Unit) { height = GROWN_HEIGHT_DP }
+        Box { Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp)) }
+    }
+}
 
 private fun tallCard() = ComponentBindings {
     bind(name = CARD) { Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = GROWN_HEIGHT_DP.dp)) }
