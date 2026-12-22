@@ -20,6 +20,7 @@ import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.composeOnce
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
+import dev.tonholo.ssrcompose.consumer.testing.unhosted
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,6 +69,7 @@ class PendingScreenWalkTest {
                         pending = pending,
                         components = AppComponents(bindings = ComponentBindings {}, fonts = DocumentFonts { null }),
                         reports = ScreenReports(),
+                        offScreen = unhosted(pending = pending),
                     )
                 }
             }
@@ -116,6 +118,7 @@ class PendingScreenWalkTest {
                                 reports = ScreenReports(
                                     onMismatch = { revision, name -> mismatches += revision to name },
                                 ),
+                                offScreen = unhosted(pending = pending),
                             )
                         }
                     }

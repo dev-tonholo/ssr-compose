@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
+import dev.tonholo.ssrcompose.consumer.internal.document.settle
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.session.DEVICE
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
@@ -11,6 +12,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.acceptedHarness
 import dev.tonholo.ssrcompose.consumer.internal.session.showing
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.hosted
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.withTraceCount
@@ -19,6 +21,7 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
@@ -57,7 +60,8 @@ class ShownRecompositionCountTest {
     fun `given a shown screen, when a pending update arrives and is confirmed, then ShownScreen recomposes once`() =
         runTest {
             // Arrange
-            val components = rowComponents()
+            val composedLabels = mutableSetOf<String>()
+            val components = rowComponents(onLabel = composedLabels::add)
             val reports = ScreenReports()
             val initialDocument = componentRows(rows = SMALL_ROWS)
             val updatedDocument = componentRows(rows = SMALL_ROWS, updatedRow = CHANGED_ROW_INDEX)
@@ -72,6 +76,7 @@ class ShownRecompositionCountTest {
                             pending = pending.value,
                             components = components,
                             reports = reports,
+                            offScreen = hosted(pending = pending.value),
                         )
                     }
                     scene.render().close()
@@ -79,8 +84,11 @@ class ShownRecompositionCountTest {
                     recompositions.reset()
 
                     // Act
-                    pending.value = pendingFrame(revision = SECOND_REVISION, document = updatedDocument)
-                    scene.render().close()
+                    val asked =
+                        componentRows(rows = SMALL_ROWS, updatedRow = CHANGED_ROW_INDEX, isUpdateMeasured = false)
+                    pending.value = pendingFrame(revision = SECOND_REVISION, document = asked)
+                    scene.settle()
+                    val wasHeldTreeComposed = UPDATED in composedLabels
                     pending.value = null
                     shown.value = shownFrame(
                         revision = SECOND_REVISION,
@@ -90,6 +98,7 @@ class ShownRecompositionCountTest {
                     scene.render().close()
 
                     // Assert
+                    assertTrue(actual = wasHeldTreeComposed)
                     assertEquals(expected = EXPECTED_SHOWN_SCREEN_RECOMPOSITIONS, actual = recompositions.value)
                 }
             }
@@ -127,17 +136,17 @@ private fun isConsumerTrace(info: String) =
 
 private fun isShownScreenTrace(info: String) = info.startsWith(prefix = SHOWN_SCREEN_TRACE)
 
-private fun rowComponents() = AppComponents(
+private fun rowComponents(onLabel: (String) -> Unit = {}) = AppComponents(
     fonts = DocumentFonts { null },
     bindings = ComponentBindings {
         bind(name = ROW) { scope ->
-            scope.text(name = LABEL)
+            onLabel(scope.text(name = LABEL))
             Box(modifier = Modifier)
         }
     },
 )
 
-private fun componentRows(rows: Int, updatedRow: Int? = null) = documentOf(
+private fun componentRows(rows: Int, updatedRow: Int? = null, isUpdateMeasured: Boolean = true) = documentOf(
     *Array<DocumentNode>(rows) { row ->
         val value = if (row == updatedRow) UPDATED else row.toString()
         componentNode(id = FIRST_ROW_ID + row, name = ROW, values = mapOf(LABEL to DataValue.Text(value = value))).copy(
@@ -145,6 +154,7 @@ private fun componentRows(rows: Int, updatedRow: Int? = null) = documentOf(
             y = row * ROW_HEIGHT,
             width = ROW_WIDTH,
             height = ROW_HEIGHT,
+            measured = isUpdateMeasured || row != updatedRow,
         )
     },
 )

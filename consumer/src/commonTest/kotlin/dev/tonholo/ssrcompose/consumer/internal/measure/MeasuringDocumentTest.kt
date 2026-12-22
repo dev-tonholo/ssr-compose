@@ -26,6 +26,7 @@ import dev.tonholo.ssrcompose.consumer.testing.composeOnce
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
+import dev.tonholo.ssrcompose.consumer.testing.unhosted
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import kotlin.test.Test
@@ -86,6 +87,7 @@ class MeasuringDocumentTest {
                         pending = pending,
                         components = AppComponents(bindings = bindings, fonts = DocumentFonts { null }),
                         reports = ScreenReports(onUnreadable = { revision -> unreadableRevisions += revision }),
+                        offScreen = unhosted(pending = pending),
                     )
                 }
             }
@@ -115,6 +117,7 @@ class MeasuringDocumentTest {
                             pending = pending,
                             components = AppComponents(bindings = bindings, fonts = DocumentFonts { null }),
                             reports = ScreenReports(onUnreadable = { revision -> unreadableRevisions += revision }),
+                            offScreen = unhosted(pending = pending),
                         )
                     }
                 }
@@ -150,6 +153,7 @@ class MeasuringDocumentTest {
                         reports = ScreenReports(
                             onMismatch = { revision, component -> mismatches += revision to component },
                         ),
+                        offScreen = unhosted(pending = pending),
                     )
                 }
             },

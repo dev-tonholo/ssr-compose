@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.testing
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,23 +20,29 @@ import kotlinx.coroutines.withTimeoutOrNull
 private val FRAME_INTERVAL = 16.milliseconds
 private val SCREEN_TIMEOUT = 5.seconds
 
-/** Shows a screen that talks over [connection] with [bindings] in a controlled desktop scene at [density]. */
+/**
+ * Shows a screen that talks over [connection] with [bindings] in a controlled desktop scene at [density]. [host]
+ * places the screen in the scene.
+ */
 internal fun runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
     density: Float = 1f,
+    host: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
     block: suspend TestScope.(ImageComposeScene) -> Unit,
 ) = runControlledScene(
     density = density,
     content = {
-        TimedSsrScreen(
-            screen = SCREEN,
-            bindings = bindings,
-            catalogVersion = CATALOG_VERSION,
-            connection = { connection },
-            app = APP,
-            timing = this,
-        )
+        host {
+            TimedSsrScreen(
+                screen = SCREEN,
+                bindings = bindings,
+                catalogVersion = CATALOG_VERSION,
+                connection = { connection },
+                app = APP,
+                timing = this,
+            )
+        }
     },
     block = block,
 )
