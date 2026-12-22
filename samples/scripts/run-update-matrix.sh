@@ -157,10 +157,13 @@ run_still_phase() {
   device shell am start -n "${PACKAGE}/${ACTIVITY}" --es screen "${case_name}" --ez benchmark true \
     --es label "${label}" --ei stillSeconds "${STILL_SECONDS}" --ei scrollSeconds "${SCROLL_SECONDS}" \
     --ez memoryOnly "$([[ "${MEMORY_ONLY}" == 1 ]] && echo true || echo false)" >/dev/null || return 1
-  local cpu_start cpu_end=""
+  local cpu_start cpu_end="" still_frames=""
   if wait_for_phase "${label}" still && cpu_start=$(server_cpu_millis) && wait_for_phase "${label}" still-ended; then
     cpu_end=$(server_cpu_millis) || cpu_end=""
+    device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.still.gfxinfo" && still_frames=saved
   fi
+  [[ -n "${still_frames}" ]] ||
+    { rm -f "${OUT}/${label}.still.gfxinfo"; echo "Could not save the still frame times of ${label}" >&2; }
   wait_for_phase "${label}" scroll || true
   copy_record "${label}" still || return 1
   [[ -z "${cpu_end}" ]] || echo "serverCpuMillis=$((cpu_end - cpu_start))" >"${OUT}/${label}.server" ||
@@ -170,7 +173,6 @@ run_still_phase() {
 run_scroll_phase() {
   local label=$1
   [[ "$(phase_of "${label}")" == scroll ]] || return 1
-  device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.still.gfxinfo" || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
   scripted_swipes "${label}" || return 1
   wait_for_phase "${label}" "done" || return 1
