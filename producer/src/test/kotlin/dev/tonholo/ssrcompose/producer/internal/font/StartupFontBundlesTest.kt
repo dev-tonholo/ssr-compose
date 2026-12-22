@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.producer.internal.font
 import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.core.font.FontBundleException
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
+import dev.tonholo.ssrcompose.core.font.FontBundleReader
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.font.FontBundleWriter
 import dev.tonholo.ssrcompose.core.font.FontEntry
@@ -15,6 +16,7 @@ import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -346,6 +348,91 @@ class StartupFontBundlesTest {
         assertSame(expected = unreadable, actual = failure.cause)
     }
 
+    @Test
+    fun `given a font that reports more than 16 MiB, when checked, then no byte of it is read`() {
+        // Arrange
+        val font = FakeFontResource(reportedSizeBytes = FontBundleReader.FONT_FILE_SIZE_CAP + 1) { ByteArray(size = 0) }
+        val resources = fakeBundle(font = font)
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+        assertEquals(expected = 0, actual = font.askedBytes)
+    }
+
+    @Test
+    fun `given a font of unknown size that never ends, when checked, then at most 16 MiB and one byte is asked for`() {
+        // Arrange
+        val mostBytes = FontBundleReader.FONT_FILE_SIZE_CAP + 1
+        val font = FakeFontResource { limit -> ByteArray(size = minOf(limit.toLong(), mostBytes + 1).toInt()) }
+        val resources = fakeBundle(font = font)
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = "larger than")
+        assertEquals(expected = mostBytes, actual = font.askedBytes)
+    }
+
+    @Test
+    fun `given a font of exactly 16 MiB that is readable, when checked, then it succeeds`() {
+        // Arrange
+        val bytes = ByteArray(size = FontBundleReader.FONT_FILE_SIZE_CAP.toInt())
+        val font = FakeFontResource(reportedSizeBytes = bytes.size.toLong()) { bytes }
+        val resources = fakeBundle(font = font, fontBytes = bytes)
+
+        // Act
+        StartupFontBundles(resources = resources, isReadableFont = { true }).check()
+
+        // Assert
+    }
+
+    @Test
+    fun `given a font check that fails with an error, when checked, then that error escapes`() {
+        // Arrange
+        val error = AssertionError("Broken native library")
+        val resources = fakeBundle(font = FakeFontResource { roboto() })
+        val bundles = StartupFontBundles(resources = resources, isReadableFont = { throw error })
+
+        // Act
+        val failure = assertFailsWith<AssertionError> { bundles.check() }
+
+        // Assert
+        assertSame(expected = error, actual = failure)
+    }
+
+    @Test
+    fun `given an index that reports more than 1 MiB, when checked, then no byte of it is read`() {
+        // Arrange
+        val index = oversizedJson()
+        val resources = FakeFontResources().apply { put(path = FontVersionsIndex.PATH, resource = index) }
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = "larger than")
+        assertEquals(expected = 0, actual = index.askedBytes)
+    }
+
+    @Test
+    fun `given a fonts json that reports more than 1 MiB, when checked, then no byte of it is read`() {
+        // Arrange
+        val manifest = oversizedJson()
+        val resources = fakeBundle(font = FakeFontResource { roboto() })
+        resources.put(path = manifestPath(version = "1"), resource = manifest)
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = "font version 1, file fonts.json")
+        assertEquals(expected = 0, actual = manifest.askedBytes)
+    }
+
     private fun write(server: File, path: String, bytes: ByteArray) {
         val file = server.resolve(path)
         file.parentFile.mkdirs()
@@ -409,6 +496,9 @@ class StartupFontBundlesTest {
         resources.put(path = fontPath(version = "1"), resource = font)
         return resources
     }
+
+    private fun oversizedJson(): FakeFontResource =
+        FakeFontResource(reportedSizeBytes = FontBundleReader.MANIFEST_SIZE_CAP + 1L) { ByteArray(size = 0) }
 
     private fun check(vararg classPath: File) {
         val urls = classPath.map { it.toURI().toURL() }.toTypedArray()
