@@ -3,7 +3,7 @@ package dev.tonholo.ssrcompose.producer
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
-import dev.tonholo.ssrcompose.producer.internal.font.StartupFontBundles
+import dev.tonholo.ssrcompose.producer.internal.font.HeldFontsLoader
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
@@ -46,7 +46,7 @@ public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
     skikoRuntime.check()
     return createProducer(
         textLayout = textEngineRuntime.textLayout(),
-        checkFontBundles = StartupFontBundles()::check,
+        checkFontBundles = HeldFontsLoader()::load,
         configure = configure,
     )
 }
@@ -55,7 +55,7 @@ public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
 internal fun Producer(
     checkSkiko: () -> Unit,
     textLayout: () -> ServerTextLayout = textEngineRuntime::textLayout,
-    checkFontBundles: () -> Unit = StartupFontBundles()::check,
+    checkFontBundles: () -> Unit = HeldFontsLoader()::load,
     configure: ProducerBuilder.() -> Unit,
 ): Producer {
     skikoRuntime.check(load = checkSkiko)
