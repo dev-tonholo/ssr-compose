@@ -2,7 +2,7 @@
 
 Details of [T125](../research.md#t125-app-components-as-holes-194).
 
-Changed on 2026-12-09 by [One frame in flight and a confirmed show](../research.md#one-frame-in-flight-and-a-confirmed-show-344-346): a pending document is shown once it is confirmed, the device acknowledges each frame, and the producer sends within a window of one. Steps 4 and 7 of the data flow and invariants 2 and 3 below are read with that change: a shown box is the device's measurement, sent before the document is shown, where they say "applied report".
+Changed on 2026-12-09 by [One frame in flight and a confirmed show](R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346): a pending document is shown once it is confirmed, the device acknowledges each frame, and the producer sends within a window of one. Steps 4 and 7 of the data flow and invariants 2 and 3 below are read with that change: a shown box is the device's measurement, sent before the document is shown, where they say "applied report".
 
 Written on 2026-11-29 in design mode, against `origin/main` at 69510273, where T124 part B is merged. It applies [ADR 0016](../../../docs/adr/0016-app-components-measured-on-the-device.md) as replaced by [ADR 0031](../../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md), which holds the four cases that broke the earlier rules. The owner accepted it on 2026-11-29 with option 2: an update that changes an app component is shown after one round trip, with the box the device measured.
 

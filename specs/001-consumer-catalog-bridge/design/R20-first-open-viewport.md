@@ -1,0 +1,7 @@
+# #340 slice 1 first-open viewport repair (PR #453)
+
+Details of [R20, the first-open viewport repair](../research.md#340-slice-1-first-open-viewport-repair-pr-453).
+
+The review of PR #453 found three cases that head `d2b22859` got wrong, and each was reproduced on that head in a test that reads only the wire and the host's size. A host sized by `IntrinsicSize.Min` or `IntrinsicSize.Max` made 0 connections. A lookahead pass that planned 400 dp opened the screen at 400 dp while the real height was 0. A new screen, catalog version or app that replaced one at 200 dp in the same place and collapsed opened at the old 200 dp. The repair follows the design in [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340), with the loading size the owner approved on 2026-12-19, and all three now wait for, or open with, the real space. Collapsed parents, the four "intrinsic query, then no room" cases, the retry that keeps the last usable space and a replacement with an unchanged space behave as before. The two cap tests now state 100,000 dp themselves.
+
+Six mutations, one at a time, each failed only the tests that guard it: dropping the real-measure guard (2 failed), sharing one space across sessions (3), removing the intrinsic floor (5), using the window for an actual 0 (13), a cap of 99,999 dp (2), and keeping the floor after something shows (2). The red and green runs, the mutations and the gates are in `.crew/453-viewport-repair/report.md` and its `logs/`.
