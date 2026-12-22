@@ -122,6 +122,29 @@ class LoadRunTest {
     }
 
     @Test
+    fun `given swap that is gone after a stage saw it, when the ramp goes on, then no session is opened`() = runTest {
+        // Arrange
+        var swappedKb = 0L
+        val run = fixture.run(
+            mayOpenAfter = { held ->
+                if (held == STAGE - 1) swappedKb = SWAPPED_KB
+                true
+            },
+            onLine = { line -> if (LAST_LINE_OF_A_STAGE in line) swappedKb = 0L },
+            swappedKb = { swappedKb },
+        )
+
+        // Act
+        withContext(context = Dispatchers.Default) { run.run() }
+
+        // Assert
+        assertContains(
+            charSequence = fixture.lines.joinToString(),
+            other = "held $STAGE of $SESSIONS sessions with the empty screen; the ramp stopped for swap",
+        )
+    }
+
+    @Test
     fun `given swap that cannot be read, when a full run ends, then the verdict says so`() = runTest {
         // Arrange
         val run = fixture.run(

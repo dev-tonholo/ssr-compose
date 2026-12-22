@@ -11,7 +11,8 @@ class StopRuleTest {
         val stages = stagesReading(memory(heapUsedKb = 100_000), memory(heapUsedKb = 200_000))
         stages.readBase()
         stages.readStage(sessions = 100)
-        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swappedKb = { 0 })
+        val swap = SwapReadings(readKb = { 0 })
+        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swap = swap)
 
         // Act
         val reason = rule.stopBefore(nextStage = 100)
@@ -25,7 +26,8 @@ class StopRuleTest {
         // Arrange
         val stages = stagesReading(memory(heapUsedKb = 260_000))
         stages.readBase()
-        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swappedKb = { 0 })
+        val swap = SwapReadings(readKb = { 0 })
+        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swap = swap)
 
         // Act
         val reason = rule.stopBefore(nextStage = 100)
@@ -39,7 +41,8 @@ class StopRuleTest {
         // Arrange
         val stages = stagesReading(memory(heapUsedKb = 100_000))
         stages.readBase()
-        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swappedKb = { 0 })
+        val swap = SwapReadings(readKb = { 0 })
+        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swap = swap)
 
         // Act
         val reason = rule.stopBefore(nextStage = 100)
@@ -59,7 +62,8 @@ class StopRuleTest {
         stages.readBase()
         stages.readStage(sessions = 100)
         stages.readStage(sessions = 200)
-        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swappedKb = { 0 })
+        val swap = SwapReadings(readKb = { 0 })
+        val rule = StopRule(stages = stages, heapMaxKb = 300_000, hasRoom = { true }, swap = swap)
 
         // Act
         val reason = rule.stopBefore(nextStage = 100)

@@ -84,7 +84,7 @@ internal class LoadRun(
             stages = stages,
             heapMaxKb = host.heapMaxKb,
             hasRoom = { host.mayOpenAfter(held.count) },
-            swappedKb = swap::read,
+            swap = swap,
         )
         var stopped: StopReason? = null
         while (stopped == null && held.count < settings.sessions && problems.first == null) {
