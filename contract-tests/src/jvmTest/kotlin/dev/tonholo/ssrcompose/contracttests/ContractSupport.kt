@@ -47,12 +47,13 @@ internal fun producer(content: @Composable () -> Unit) = Producer {
 
 /**
  * Serves [producer] to a real [ConsumerSession] over an in-memory pair, then runs [verify]. [serverSide] wraps the
- * producer's end, and [clock] paces the consumer's reports.
+ * producer's end, [clientSide] wraps the consumer's end, and [clock] paces the consumer's reports.
  */
 internal suspend fun withSession(
     producer: Producer,
     clock: TimeSource = TimeSource.Monotonic,
     serverSide: (Connection) -> Connection = { connection -> connection },
+    clientSide: (Connection) -> Connection = { connection -> connection },
     verify: suspend (ConsumerSession) -> Unit,
 ) = coroutineScope {
     [val server, val client] = InMemoryConnection.pair()
@@ -62,7 +63,7 @@ internal suspend fun withSession(
         app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT),
         deviceValues = FakeDeviceValues(),
         screenSpace = FakeScreenSpace(),
-        openConnection = { client },
+        openConnection = { clientSide(client) },
         codec = MessageCodec.json(),
         decodingContext = EmptyCoroutineContext,
         mainContext = EmptyCoroutineContext,
