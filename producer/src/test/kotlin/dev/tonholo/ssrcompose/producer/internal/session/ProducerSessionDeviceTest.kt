@@ -22,7 +22,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 
-private const val HOME = "home"
 private const val DEVICE_DENSITY = 5f
 private const val ONE_LINE = "text"
 private const val TWO_LINES = "text\ntext"
