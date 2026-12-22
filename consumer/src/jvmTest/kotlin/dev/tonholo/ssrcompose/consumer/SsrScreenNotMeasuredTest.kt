@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
@@ -47,6 +50,7 @@ private const val OLD_TEXT = "Old screen"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
 private const val DIFFERENT_HEIGHT_DP = 41f
+private const val GROWN_HEIGHT_DP = 60f
 private val TAKE_TIMEOUT = 5.seconds
 private val POLL_INTERVAL = 16.milliseconds
 
@@ -179,6 +183,70 @@ class SsrScreenNotMeasuredTest {
             actual = connection.applied().last(),
         )
     }
+
+    @Test
+    fun `given a host that stopped measuring, when a component grows from an effect, then its old size is not used`() {
+        assertOldSizeIsNotUsed(beforeArrival = {})
+    }
+
+    @Test
+    fun `given a live screen a frame behind, when an unmeasured component grows, then its old size is not used`() {
+        assertOldSizeIsNotUsed(
+            beforeArrival = { connection ->
+                connection.deliver(
+                    message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
+                )
+            },
+        )
+    }
+
+    private fun assertOldSizeIsNotUsed(beforeArrival: (FakeConnection) -> Unit) {
+        // Arrange
+        val connection = FakeConnection()
+        val host = GoneHost()
+        deliverShownText(connection = connection)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var height by remember { mutableStateOf(value = HEIGHT_DP) }
+                LaunchedEffect(Unit) { height = GROWN_HEIGHT_DP }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp))
+            }
+        }
+
+        // Act
+        var reportedWhileGone = emptyList<Measurement>()
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = host::Host,
+        ) { scene ->
+            scene.awaitShownAndAnswered(connection = connection)
+            host.measures = false
+            scene.render().close()
+            beforeArrival(connection)
+            deliverPendingCard(connection = connection)
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            reportedWhileGone = connection.measured()
+            host.measures = true
+            scene.renderUntil { connection.measured().isNotEmpty() }
+        }
+
+        // Assert
+        assertEquals(
+            expected = ConsumerMessage.ScreenApplied(revision = SECOND_REVISION, shown = false),
+            actual = connection.applied().last(),
+        )
+        assertEquals(expected = emptyList(), actual = reportedWhileGone)
+        assertEquals(
+            expected = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = GROWN_HEIGHT_DP)),
+            actual = connection.measured(),
+        )
+    }
+
+    private fun FakeConnection.measured() = messagesAfterIntroduction()
+        .filterIsInstance<ConsumerMessage.ComponentMeasured>()
+        .flatMap { report -> report.components }
 
     private fun deliverShownText(connection: FakeConnection) {
         connection.deliver(message = ACCEPTED)

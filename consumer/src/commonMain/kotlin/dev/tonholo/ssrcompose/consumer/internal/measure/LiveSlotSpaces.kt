@@ -14,6 +14,8 @@ internal class LiveSlotSpaces {
     private val selectionChanges = mutableStateMapOf<Int, Any>()
     private val byComponent = HashMap<Int, LinkedHashMap<String, CopySpaces>>()
 
+    fun owns(state: Any): Boolean = state === selectionChanges
+
     fun measured(copy: SlotCopy, constraints: Constraints) {
         val slots = byComponent.getOrPut(key = copy.componentId) { LinkedHashMap() }
         val copies = slots.getOrPut(key = copy.slot) { CopySpaces() }

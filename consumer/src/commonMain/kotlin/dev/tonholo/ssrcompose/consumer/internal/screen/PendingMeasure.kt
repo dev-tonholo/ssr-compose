@@ -11,9 +11,18 @@ import androidx.compose.ui.layout.SubcomposeLayoutState.PrecomposedSlotHandle
 import androidx.compose.ui.unit.Constraints
 import dev.tonholo.ssrcompose.consumer.ScreenRendering
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
+import dev.tonholo.ssrcompose.consumer.internal.measure.statesWrittenWhile
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
+import kotlinx.coroutines.yield
 
 internal const val PENDING_SLOT = "pending"
+
+/** One turn starts the effects of the measured components. The second runs what they handed to a coroutine. */
+private const val EFFECT_TURNS = 2
+
+/** The states of one [MeasuredSizes] that measuring its tree writes. */
+private const val OWN_STATES = 3
 
 /** Holds the pending document for the off-screen tree. */
 @Stable
@@ -26,14 +35,20 @@ internal class PendingMeasure {
 
     private var shown: AppliedDocument? by mutableStateOf(value = null, policy = referentialEqualityPolicy())
     private var rendering: ScreenRendering? by mutableStateOf(value = null, policy = referentialEqualityPolicy())
-    private var slot: PrecomposedSlotHandle? = null
+    private var offScreen: MeasuredSizes? = null
+    private var waiting: PrecomposedSlotHandle? = null
 
     /** The one content object of the slot. */
     val content: @Composable () -> Unit = {
         val pending = held
         val current = rendering
         if (pending != null && current != null) {
-            PendingScreen(pending = pending, shown = shown, rendering = current)
+            PendingScreen(
+                pending = pending,
+                shown = shown,
+                rendering = current,
+                onComposed = { sizes -> offScreen = sizes },
+            )
         }
     }
 
@@ -50,16 +65,31 @@ internal class PendingMeasure {
     }
 
     /** Composes and measures the held document now, so that it does not wait for a measure pass of the host. */
-    fun composeHeld() {
-        if (held == null || slot != null) return
-        val handle = slots.precompose(slotId = PENDING_SLOT, content = content)
-        slot = handle
-        if (handle.placeablesCount > 0) handle.premeasure(index = 0, constraints = Constraints())
+    suspend fun composeHeld() {
+        if (held == null || waiting != null) return
+        val written = measureOnce(onSlot = { slot -> waiting = slot })
+        forgetSizesBefore(written = written, slot = waiting)
+    }
+
+    private suspend fun measureOnce(onSlot: (PrecomposedSlotHandle) -> Unit): List<Any> =
+        statesWrittenWhile(limit = OWN_STATES + 1) {
+            val slot = slots.precompose(slotId = PENDING_SLOT, content = content)
+            onSlot(slot)
+            if (slot.placeablesCount > 0) {
+                slot.premeasure(index = 0, constraints = Constraints())
+                repeat(times = EFFECT_TURNS) { yield() }
+            }
+        }
+
+    /** A size from before a component wrote state may be old, and only a layout of the host can measure it again. */
+    private fun forgetSizesBefore(written: List<Any>, slot: PrecomposedSlotHandle?) {
+        val sizes = offScreen ?: return
+        if (slot != null && slot.placeablesCount > 0 && !written.all(sizes.owns)) sizes.forgetSizes()
     }
 
     /** Disposes a slot that no layout took over. */
     fun release() {
-        slot?.dispose()
-        slot = null
+        waiting?.dispose()
+        waiting = null
     }
 }

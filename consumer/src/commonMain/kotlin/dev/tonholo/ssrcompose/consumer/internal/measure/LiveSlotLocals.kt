@@ -8,6 +8,8 @@ import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 internal class LiveSlotLocals {
     private val contexts = mutableStateMapOf<SlotCopy, CompositionLocalContext>()
 
+    fun owns(state: Any): Boolean = state === contexts
+
     operator fun get(copy: SlotCopy): CompositionLocalContext? = contexts[copy]
 
     fun record(copy: SlotCopy, context: CompositionLocalContext) {

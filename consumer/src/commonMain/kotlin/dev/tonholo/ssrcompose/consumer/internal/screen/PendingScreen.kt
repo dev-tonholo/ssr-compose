@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.screen
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
@@ -24,13 +25,17 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.rememberIsMeasurable
 
-/** Checks and measures the latest pending revision while the live screen stays on its shown document. */
+/**
+ * Checks and measures the latest pending revision while the live screen stays on its shown document.
+ * [onComposed] gets the sizes that this tree records.
+ */
 @Composable
 internal fun PendingScreen(
     pending: PendingDocument,
     shown: AppliedDocument?,
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
+    onComposed: (MeasuredSizes) -> Unit = {},
 ) {
     if (!rememberIsMeasurable(applied = pending.applied)) {
         UnreadableReportEffect(revision = pending.revision, report = rendering.reports.onUnreadable)
@@ -44,6 +49,7 @@ internal fun PendingScreen(
         applied = pending.applied,
         onMismatch = rendering.reports.onMismatch,
     )
+    SideEffect { onComposed(sizes) }
     val latestOwners = rememberUpdatedState(newValue = owners)
     val owns = { id: Int -> latestOwners.value.value.measuresOffScreen(id = id) }
     val tree = rememberMeasuredTree(components = rendering.components, problems = problems, sizes = sizes, owns = owns)
