@@ -2,6 +2,7 @@
 # Runs the update speed matrix of the update pipeline design (section 10) on one device.
 # Needs ANDROID_SERIAL. Builds the sample server and the release-like sample app, installs the app, runs every
 # case three times (still, then scripted swipes) and prints the median of the runs. Removes the app when done.
+# NETWORK_DELAY_MS makes the server hold every message that long in each direction.
 set -euo pipefail
 
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the device serial}"
@@ -17,6 +18,7 @@ readonly SERVER_URL="ws://127.0.0.1:${SERVER_PORT}"
 readonly RUNS="${RUNS:-3}"
 readonly STILL_SECONDS="${STILL_SECONDS:-60}"
 readonly SCROLL_SECONDS="${SCROLL_SECONDS:-30}"
+readonly NETWORK_DELAY_MS="${NETWORK_DELAY_MS:-0}"
 readonly CASES="${CASES:-home-1000 home-100 rows-1000 rows-100 rows-0 nodes-1000 nodes-100}"
 readonly OUT="${OUT:-${ROOT}/samples/build/update-matrix}"
 readonly PHASE_TIMEOUT_SECONDS=$((STILL_SECONDS + SCROLL_SECONDS + 240))
@@ -24,6 +26,9 @@ readonly SWIPE_MILLIS=400
 readonly SWIPE_GAP_SECONDS=1.6
 readonly COLUMN_WIDTH=14
 readonly COLUMNS="frames over16 over33 frameP50 frameP95 frameMax changeP50 changeP95 received shown heapEndMb heapPeakMb gcCount gcMillis bytesReceived"
+readonly ADDED_COLUMNS="nativePeakMb totalPssMb firstScreenMs rssPeakMb"
+readonly SERVER_CPU_COLUMN="serverCpuMs/shown"
+readonly SERVER_CPU_WIDTH=19
 
 server_pid=""
 dead_runs=0
@@ -47,7 +52,8 @@ build_and_install() {
 }
 
 start_server() {
-  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
+  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" \
+    SSRCOMPOSE_SAMPLE_DELAY_MS="${NETWORK_DELAY_MS}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
   server_pid=$!
   device reverse "tcp:${SERVER_PORT}" "tcp:${SERVER_PORT}"
   local waited=0
@@ -164,19 +170,31 @@ server_cpu_per_shown() {
     awk '$1 > 0 { printf "%.0f\n", $2 / $1 }' | median_of
 }
 
+print_figures() {
+  local case_name=$1 phase=$2 columns=$3
+  for column in ${columns}; do printf '%*s' "${COLUMN_WIDTH}" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"; done
+}
+
+print_headings() {
+  for column in $1; do printf '%*s' "${COLUMN_WIDTH}" "${column}"; done
+}
+
 print_table() {
   local phase=$1
   echo
   local seconds=${STILL_SECONDS}
   [[ "${phase}" == still ]] || seconds=${SCROLL_SECONDS}
-  echo "== ${phase}: median of ${RUNS} runs, ${seconds} s =="
+  echo "== ${phase}: median of ${RUNS} runs, ${seconds} s, ${NETWORK_DELAY_MS} ms delay each way =="
   printf '%-12s' case
-  for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "${column}"; done
-  printf '  %s\n' "serverCpuMs/shown (this Mac over adb reverse, not comparable to the laptop number)"
+  print_headings "${COLUMNS}"
+  [[ "${phase}" != still ]] || printf '%*s' "${SERVER_CPU_WIDTH}" "${SERVER_CPU_COLUMN}"
+  print_headings "${ADDED_COLUMNS}"
+  echo
   for case_name in ${CASES}; do
     printf '%-12s' "${case_name}"
-    for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"; done
-    [[ "${phase}" == still ]] && printf '%*s' "${COLUMN_WIDTH}" "$(server_cpu_per_shown "${case_name}")"
+    print_figures "${case_name}" "${phase}" "${COLUMNS}"
+    [[ "${phase}" != still ]] || printf '%*s' "${SERVER_CPU_WIDTH}" "$(server_cpu_per_shown "${case_name}")"
+    print_figures "${case_name}" "${phase}" "${ADDED_COLUMNS}"
     echo
   done
 }
@@ -200,7 +218,9 @@ main() {
   print_table still
   print_table scroll
   echo
-  echo "Frames held, frames waiting and main thread time per update are not measured: main has no window and no hold."
+  echo "${SERVER_CPU_COLUMN} is this computer over adb reverse, not comparable to the laptop number."
+  echo "Not measured here: updates waiting on the device, updates the server holds back, main thread time per update," \
+    "and Wi-Fi (the device reaches the server over adb reverse)."
   [[ "${dead_runs}" -eq 0 ]] || { echo "${dead_runs} run(s) did not finish" >&2; exit 1; }
 }
 
