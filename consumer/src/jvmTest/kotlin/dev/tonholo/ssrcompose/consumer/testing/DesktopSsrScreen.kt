@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.testing
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -10,6 +11,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.APP
 import dev.tonholo.ssrcompose.consumer.internal.session.CATALOG_VERSION
 import dev.tonholo.ssrcompose.consumer.internal.session.FakeConnection
 import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -27,17 +29,21 @@ private val SCREEN_TIMEOUT = 5.seconds
 internal fun <T> runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
+    context: CoroutineContext = Dispatchers.Main.immediate,
+    host: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
     block: suspend (ImageComposeScene) -> T,
-): T = runBlocking(context = Dispatchers.Main.immediate) {
+): T = runBlocking(context = context) {
     withDesktopScene(context = coroutineContext) { scene ->
         scene.setContent {
-            SsrScreen(
-                screen = SCREEN,
-                bindings = bindings,
-                catalogVersion = CATALOG_VERSION,
-                connection = { connection },
-                app = APP,
-            )
+            host {
+                SsrScreen(
+                    screen = SCREEN,
+                    bindings = bindings,
+                    catalogVersion = CATALOG_VERSION,
+                    connection = { connection },
+                    app = APP,
+                )
+            }
         }
         block(scene)
     }
