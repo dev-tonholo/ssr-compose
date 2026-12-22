@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
+import dev.tonholo.ssrcompose.producer.internal.font.HeldFonts
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import dev.tonholo.ssrcompose.producer.testing.LIVE_FONT_SCALE
@@ -84,10 +85,15 @@ internal fun TestScope.createProducer(
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun TestScope.screenEnvironment(codec: MessageCodec = CODEC, virtualScene: Boolean = false): ProducerEnvironment {
+internal fun TestScope.screenEnvironment(
+    codec: MessageCodec = CODEC,
+    virtualScene: Boolean = false,
+    heldFonts: HeldFonts = HeldFonts.Empty,
+): ProducerEnvironment {
     val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
     return ProducerEnvironment(
-        textLayout = testServerTextLayout(),
+        textLayout = testServerTextLayout().withFonts(fonts = heldFonts.engineFonts),
+        heldFonts = heldFonts,
         codecs = mapOf(CONTRACT to codec),
         sessionContext = dispatcher,
         sceneContext = dispatcher.takeIf { virtualScene },

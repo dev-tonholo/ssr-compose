@@ -42,19 +42,22 @@ import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 private const val MISSING = "missing"
 private const val A2 = "A2"
@@ -78,6 +81,7 @@ private const val EXAMPLE_FOOTER_MAX_LINES = 2
 private const val EXAMPLE_CARD_ARGB = 0xFF6200EE
 private const val EXAMPLE_FOOTER_ARGB = 0xDE000000
 private val OTHER_CATALOG = CatalogVersion(value = "2")
+private val SESSION_TIMEOUT = 5.seconds
 
 class ProducerSessionScreenTest {
     @Test
@@ -551,20 +555,26 @@ class ProducerSessionScreenTest {
     }
 
     @Test
-    fun `given held font version, when screen opens, then reports no laid out font version`() = runTest {
+    fun `given an admitted version with no held fonts, when served, then it fails and sends nothing`() = runTest {
         // Arrange
         val fontVersion = FontBundleVersion(value = "held")
-        val introduction = screenIntroduction().copy(fontVersion = fontVersion)
+        val introduce = ConsumerMessage.Introduce(introduction = screenIntroduction().copy(fontVersion = fontVersion))
+        val openScreen = ConsumerMessage.OpenScreen(screen = HOME, viewport = VIEWPORT)
         val producer = screenProducer(HOME to {}, fontVersions = setOf(fontVersion))
-        val openedScreen = CompletableDeferred<ProducerMessage.Screen>()
+        [val server, val client] = InMemoryConnection.pair()
+        client.send(frame = CODEC.encodeFirstFrame(introduce = introduce))
+        client.send(frame = CODEC.encode(message = openScreen))
 
         // Act
-        withClient(producer = producer, introduction = introduction) { client ->
-            openedScreen.complete(client.open(screen = HOME))
+        val failure = assertFailsWith<IllegalStateException> {
+            withTimeout(timeout = SESSION_TIMEOUT) { producer.serve(connection = server) }
         }
+        server.close()
 
         // Assert
-        assertNull(actual = openedScreen.awaitCompleted().fontVersion)
+        val expected = "Font version held was accepted but its fonts were not loaded"
+        assertEquals(expected = expected, actual = failure.message)
+        assertEquals(expected = emptyList(), actual = client.incoming.toList())
     }
 
     @Test
