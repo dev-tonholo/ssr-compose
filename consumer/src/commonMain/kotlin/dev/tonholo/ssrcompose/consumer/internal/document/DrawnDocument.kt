@@ -40,9 +40,16 @@ internal fun DrawnNode(
     component: @Composable (node: DocumentNode.Component) -> Unit,
     modifier: Modifier = Modifier,
     scrollIndexes: ScrollIndexes? = null,
+    insideScroll: Boolean = false,
 ) {
-    val children = remember(fonts, component, scrollIndexes) {
-        DrawnChildren(fonts = fonts, component = component, scrollIndexes = scrollIndexes)
+    val childrenInsideScroll = insideScroll || node is DocumentNode.Scroll
+    val children = remember(fonts, component, scrollIndexes, childrenInsideScroll) {
+        DrawnChildren(
+            fonts = fonts,
+            component = component,
+            scrollIndexes = scrollIndexes,
+            insideScroll = childrenInsideScroll,
+        )
     }
     when (node) {
         is DocumentNode.Box -> PlacedNodes(
@@ -66,6 +73,7 @@ internal fun DrawnNode(
             scrollIndexes = scrollIndexes,
             modifier = modifier,
             drawing = children,
+            insideScroll = insideScroll,
         )
         is DocumentNode.Switcher -> PlacedNodes(
             nodes = node.variants[node.selected],
@@ -82,10 +90,17 @@ private class DrawnChildren(
     private val fonts: DocumentFonts,
     private val component: @Composable (node: DocumentNode.Component) -> Unit,
     private val scrollIndexes: ScrollIndexes?,
+    private val insideScroll: Boolean,
 ) : NodeDrawing {
     @Composable
     override fun Draw(node: DocumentNode) {
-        DrawnNode(node = node, fonts = fonts, component = component, scrollIndexes = scrollIndexes)
+        DrawnNode(
+            node = node,
+            fonts = fonts,
+            component = component,
+            scrollIndexes = scrollIndexes,
+            insideScroll = insideScroll,
+        )
     }
 }
 
@@ -96,15 +111,19 @@ private fun ScrolledNodes(
     scrollIndexes: ScrollIndexes?,
     drawing: NodeDrawing,
     modifier: Modifier,
+    insideScroll: Boolean,
 ) {
     val index = scrollIndexes?.get(id = node.id)
     val state = rememberScrollState()
+    val layers = if (index != null && !insideScroll) rememberRowLayers() else null
     PlacedNodes(
         nodes = node.children,
         width = node.contentWidth,
         height = node.contentHeight,
         modifier = modifier.scrolling(orientation = node.orientation, state = state),
-        window = index?.let { ScrollWindow(state = state, orientation = node.orientation, index = it) },
+        window = index?.let {
+            ScrollWindow(state = state, orientation = node.orientation, index = it, layers = layers)
+        },
         drawing = drawing,
     )
 }
