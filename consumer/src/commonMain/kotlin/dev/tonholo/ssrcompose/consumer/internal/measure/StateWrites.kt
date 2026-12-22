@@ -1,0 +1,32 @@
+package dev.tonholo.ssrcompose.consumer.internal.measure
+
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
+/**
+ * The distinct states written while [block] runs, at most [limit] of them.
+ * It also hears the writes of an off-screen composition, and those of a mutable snapshot when it is applied.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+internal suspend fun statesWrittenWhile(limit: Int, block: suspend () -> Unit): List<Any> {
+    val written = AtomicReference<List<Any>>(value = emptyList())
+    val writes = Snapshot.registerGlobalWriteObserver { state -> written.add(state = state, limit = limit) }
+    val applies = Snapshot.registerApplyObserver { states, _ ->
+        states.forEach { state -> written.add(state = state, limit = limit) }
+    }
+    try {
+        block()
+    } finally {
+        applies.dispose()
+        writes.dispose()
+    }
+    return written.load()
+}
+
+@OptIn(ExperimentalAtomicApi::class)
+private tailrec fun AtomicReference<List<Any>>.add(state: Any, limit: Int) {
+    val current = load()
+    if (current.size >= limit || current.any { it === state }) return
+    if (!compareAndSet(expectedValue = current, newValue = current + state)) add(state = state, limit = limit)
+}
