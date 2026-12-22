@@ -202,6 +202,34 @@ class ReportQueueTest {
         }
 
     @Test
+    fun `given a full window, when an acknowledgement waits behind a report, then both go out as the window opens`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue)
+            repeat(times = WINDOW_CAPACITY) {
+                queue.add(revision = PENDING, components = listOf(FIRST))
+                runCurrent()
+            }
+
+            // Act
+            queue.add(revision = PENDING, components = listOf(SECOND))
+            queue.acknowledge(revision = PENDING, shown = false)
+            advanceTimeBy(delayTimeMillis = WINDOW_MS - 1)
+            val beforeOpening = sent.size
+            advanceTimeBy(delayTimeMillis = 1)
+            runCurrent()
+
+            // Assert
+            assertEquals(expected = WINDOW_CAPACITY, actual = beforeOpening)
+            val expected = listOf(
+                ComponentMeasured(revision = PENDING, components = listOf(SECOND)),
+                ScreenApplied(revision = PENDING, shown = false),
+            )
+            assertEquals(expected = expected, actual = sent.drop(n = WINDOW_CAPACITY))
+        }
+
+    @Test
     fun `given two acknowledgements before one is sent, when it is sent, then only the latest goes out`() = runTest {
         // Arrange
         val queue = ReportQueue(clock = testScheduler.timeSource)

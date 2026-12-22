@@ -1,6 +1,6 @@
 # 0039. One frame in flight per screen, and the device confirms a pending document
 
-- Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/research.md)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md).
+- Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/research.md)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md). Amended on 2026-12-21 for SC-019, with the owner.
 - Date: 2026-12-09
 - Modules: `core`, `producer`, `consumer`
 
@@ -37,6 +37,8 @@ Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/
 - The confirm rule keeps ADR 0031's rule that a shown box is the device's measurement of exactly what the document shows. The device measures first, reports, and only then shows.
 - The producer takes `shown = true` only when it holds an equal report for every component that frame asked about. This check is the system-architect's addition of 2026-12-09, not part of what the owner decided. It closes the case of a device that says shown and reports nothing.
 - Contract version 1 changes in place (ADR 0019). The first release freezes version 1. From then on a breaking change to the contract comes with a new version and a stated period in which the old one is served, as principle IX says.
+
+Amended on 2026-12-21 for SC-019 ([#346](https://github.com/dev-tonholo/ssr-compose/issues/346)). The device shows a confirmed document when its report is queued, not when it has left. The "reported size" of FR-076 is read this way: the report is queued ahead of the acknowledgement, and the producer acts only on the acknowledgement. The cost: if the connection ends in between, the user sees the right document for a moment and then the problem screen.
 
 ## Consequences
 

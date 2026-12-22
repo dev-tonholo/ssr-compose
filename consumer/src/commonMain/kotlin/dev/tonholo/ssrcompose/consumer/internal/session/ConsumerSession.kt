@@ -122,9 +122,9 @@ internal class ConsumerSession(
         documents.handled(revision = revision, shown = shown)
     }
 
-    /** Promotes [revision] from pending to shown once its queued reports have left. */
+    /** Promotes [revision] from pending to shown. Its queued reports still go out before its acknowledgement. */
     @MainThread
-    suspend fun confirmPending(revision: Long) {
+    fun confirmPending(revision: Long) {
         documents.confirm(revision = revision)
     }
 

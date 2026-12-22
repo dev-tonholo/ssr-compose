@@ -11,12 +11,12 @@ private val SHOWN_REPORT_INTERVAL = 50.milliseconds
 private val REPORT_WINDOW = 1.seconds
 private const val MAX_REPORTS_PER_WINDOW = 20
 
-/** Tells how long a report must wait: at most 20 in a rolling second, and shown reports 50 ms apart. */
+/** Tells how long a report must wait: at most 20 in a rolling second, and spaced reports 50 ms apart. */
 @MainThread
 internal class ReportPacer(private val clock: TimeSource) {
     private val sentTimes = ArrayDeque<TimeMark>()
 
-    fun remaining(isPending: Boolean): Duration {
+    fun remaining(isSpaced: Boolean): Duration {
         while (sentTimes.firstOrNull()?.hasExpired() == true) {
             sentTimes.removeFirst()
         }
@@ -27,7 +27,7 @@ internal class ReportPacer(private val clock: TimeSource) {
             else -> Duration.ZERO
         }
         val shownWait = when {
-            latest == null || isPending -> Duration.ZERO
+            latest == null || !isSpaced -> Duration.ZERO
             else -> SHOWN_REPORT_INTERVAL - latest.elapsedNow()
         }
         return maxOf(windowWait, shownWait)

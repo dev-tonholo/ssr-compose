@@ -41,7 +41,7 @@ private const val DIFFERENT_HEIGHT_DP = 41f
 
 class ConfirmedShowUiTest {
     @Test
-    fun `given a matching pending first document, when measured, then its report leaves before it is shown`() {
+    fun `given a matching pending first document, when measured, then it is shown before its report left`() {
         // Arrange
         val connection = FakeConnection()
         val reportGate = CompletableDeferred<Unit>()
@@ -68,7 +68,7 @@ class ConfirmedShowUiTest {
         }
 
         // Assert
-        assertFalse(actual = shownBeforeReportLeft)
+        assertTrue(actual = shownBeforeReportLeft)
         assertTrue(actual = shownAfterReportLeft)
         assertEquals(
             expected = listOf(

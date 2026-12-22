@@ -64,8 +64,8 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         if (since != null) progress.awaitSettled(since = since) else progress.awaitSettled()
 
     /**
-     * Sends pending reports under the rolling limit and spaces shown reports by 50 ms. The acknowledgement goes out
-     * after the waiting reports, outside the limit.
+     * Sends reports under the rolling limit, shown ones 50 ms apart unless an acknowledgement waits behind them.
+     * The acknowledgement goes out after the waiting reports, outside the limit.
      */
     suspend fun sendPaced(
         isPending: (Long) -> Boolean,
@@ -83,7 +83,7 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
     }
 
     private suspend fun sendReport(isPending: Boolean, send: suspend (ConsumerMessage) -> Unit) {
-        val remaining = pacer.remaining(isPending = isPending)
+        val remaining = pacer.remaining(isSpaced = !isPending && acknowledgement == null)
         when {
             remaining > Duration.ZERO -> withTimeoutOrNull(timeout = remaining) { changed.receive() }
             else -> {
