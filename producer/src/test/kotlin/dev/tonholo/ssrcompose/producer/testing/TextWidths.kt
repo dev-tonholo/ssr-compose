@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.testing
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -13,11 +14,11 @@ import androidx.compose.ui.unit.sp
  * beside [family].
  */
 internal fun widthAlone(text: String, family: FontFamily, sizeSp: Int): Int {
-    val ownResolver = createFontFamilyResolver()
     var width: Int? = null
     withRenderedScene(
         spec = SceneSpec(widthPx = WIDE_SCENE_PX),
         content = {
+            val ownResolver = remember { createFontFamilyResolver() }
             CompositionLocalProvider(LocalFontFamilyResolver provides ownResolver) {
                 BasicText(
                     text = text,
