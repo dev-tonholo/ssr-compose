@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 
 private const val WARMUP_SECONDS = 5
 private const val POLL_MILLIS = 200L
-private val HeapSampleInterval = 500.milliseconds
+private val MemorySampleInterval = 500.milliseconds
 
 internal enum class BenchmarkPhase(val key: String) {
     Warming(key = "warming"),
@@ -58,7 +58,7 @@ internal class BenchmarkRun(
         val wireBefore = tools.wire.received()
         val garbageBefore = GarbageCollections.now()
         writeStatus(phase = phase)
-        val heapPeakKilobytes = peakHeapKilobytes(interval = HeapSampleInterval) { delay(seconds.seconds) }
+        val peaks = peakMemory(interval = MemorySampleInterval) { delay(seconds.seconds) }
         return PhaseMeasurement(
             frames = tools.frames.statistics(),
             droppedReports = tools.frames.droppedReports(),
@@ -66,7 +66,9 @@ internal class BenchmarkRun(
             received = tools.wire.received() - wireBefore,
             garbage = GarbageCollections.now() - garbageBefore,
             heapEndKilobytes = usedHeapKilobytes(),
-            heapPeakKilobytes = heapPeakKilobytes,
+            heapPeakKilobytes = peaks.heapKilobytes,
+            nativePeakKilobytes = peaks.nativeKilobytes,
+            totalKilobytes = processTotalKilobytes(),
         )
     }
 
