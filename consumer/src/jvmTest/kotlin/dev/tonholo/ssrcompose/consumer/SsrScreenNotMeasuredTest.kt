@@ -677,7 +677,7 @@ class SsrScreenNotMeasuredTest {
 }
 
 /** Keeps its content composed, and measures it only while [measures] holds, as a view that is gone does. */
-private class GoneHost {
+internal class GoneHost {
     var measures by mutableStateOf(value = true)
 
     @Composable
