@@ -6,10 +6,9 @@ import android.view.FrameMetrics
 import android.view.Window
 
 /** Collects the timing of every frame the window draws, from the platform frame metrics. */
-internal class FrameRecorder(private val window: Window) {
+internal class FrameRecorder(private val window: Window, keepsEach: Boolean) {
     private val thread = HandlerThread("frame-recorder").apply { start() }
-    private val frames = ArrayList<FrameTiming>()
-    private var droppedReports = 0
+    private val log = FrameLog(keepsEach = keepsEach)
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
         record(metrics = metrics, dropped = dropped)
     }
@@ -18,15 +17,12 @@ internal class FrameRecorder(private val window: Window) {
         window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
     }
 
-    fun clear() = synchronized(frames) {
-        frames.clear()
-        droppedReports = 0
-    }
+    fun clear() = synchronized(log) { log.clear() }
 
     /** How many frame reports the platform dropped since [clear]; those frames have no timing. */
-    fun droppedReports(): Int = synchronized(frames) { droppedReports }
+    fun droppedReports(): Int = synchronized(log) { log.droppedReports }
 
-    fun statistics(): FrameStatistics = synchronized(frames) { frameStatistics(frames = frames.toList()) }
+    fun figures(): FrameFigures = synchronized(log) { log.figures() }
 
     fun stop() {
         window.removeOnFrameMetricsAvailableListener(listener)
@@ -46,9 +42,6 @@ internal class FrameRecorder(private val window: Window) {
             uiNanos = uiNanos,
             renderNanos = renderNanos,
         )
-        synchronized(frames) {
-            frames += timing
-            droppedReports += dropped
-        }
+        synchronized(log) { log.add(timing = timing, dropped = dropped) }
     }
 }

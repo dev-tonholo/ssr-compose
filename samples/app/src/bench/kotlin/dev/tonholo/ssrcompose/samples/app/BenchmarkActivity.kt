@@ -32,8 +32,9 @@ private const val HOME_CATALOG_VERSION = "1"
 internal class BenchmarkActivity : ComponentActivity() {
     private val client = HttpClient(OkHttp) { installSampleWebSockets() }
     private val wire = WireCounters()
-    private val ticks = TickLatencies()
-    private val frames by lazy { FrameRecorder(window = window) }
+    private val plan by lazy { BenchmarkPlan.from(extras = IntentExtras.of(intent = intent)) }
+    private val ticks by lazy { TickLatencies(keepsEach = !plan.memoryOnly) }
+    private val frames by lazy { FrameRecorder(window = window, keepsEach = !plan.memoryOnly) }
     private val scope = CoroutineScope(Dispatchers.Default)
     private val bindings = homeBindings(
         tickerModifier = { count ->
@@ -47,7 +48,6 @@ internal class BenchmarkActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val plan = BenchmarkPlan.from(extras = IntentExtras.of(intent = intent))
         setContent {
             SampleScreen(modifier = Modifier.fillMaxSize()) {
                 SsrScreen(
@@ -64,7 +64,7 @@ internal class BenchmarkActivity : ComponentActivity() {
                 )
             }
         }
-        startBenchmark(plan = plan)
+        startBenchmark()
     }
 
     override fun onDestroy() {
@@ -74,7 +74,7 @@ internal class BenchmarkActivity : ComponentActivity() {
         client.close()
     }
 
-    private fun startBenchmark(plan: BenchmarkPlan) {
+    private fun startBenchmark() {
         frames.start()
         val tools = BenchmarkTools(
             frames = frames,
