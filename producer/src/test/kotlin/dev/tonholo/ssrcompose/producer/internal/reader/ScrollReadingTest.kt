@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
@@ -96,6 +97,41 @@ class ScrollReadingTest {
         // Assert
         assertEquals(expected = expected, actual = actual)
     }
+
+    @Test
+    fun `given a short and then a long scroll sharing a state, when read, then each has its own length`() {
+        // Arrange
+        val expected = listOf(120f, 240f)
+
+        // Act
+        val actual = contentHeightsOfSharedScrolls(rows = listOf(ROWS, 2 * ROWS))
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a long and then a short scroll sharing a state, when read, then each has its own length`() {
+        // Arrange
+        val expected = listOf(240f, 120f)
+
+        // Act
+        val actual = contentHeightsOfSharedScrolls(rows = listOf(2 * ROWS, ROWS))
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    private fun contentHeightsOfSharedScrolls(rows: List<Int>): List<Float> = documentOf {
+        val state = rememberScrollState()
+        Row {
+            rows.forEach { count ->
+                Column(Modifier.size(VIEWPORT_DP.dp).verticalScroll(state)) {
+                    repeat(count) { Box(Modifier.size(ROW_DP.dp).background(Color.Red)) }
+                }
+            }
+        }
+    }.root.children.map { (it as DocumentNode.Scroll).contentHeight }
 
     @Composable
     private fun RequiredWidthRows(width: Int, state: ScrollState) {
