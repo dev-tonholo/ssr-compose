@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.internal.reader
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,6 +90,39 @@ class ScrollReadingTest {
                     .size(VIEWPORT_DP.dp)
                     .verticalScroll(rememberScrollState())
                     .requiredHeight(NARROW_DP.dp),
+            ) {
+                Box(Modifier.size(SHORT_DP.dp).background(Color.Red))
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a sideways scroll of content narrower than its viewport, when read, then it stays centered`() {
+        // Arrange
+        val expected = listOf<DocumentNode>(
+            DocumentNode.Scroll(
+                id = 0,
+                x = 0f,
+                y = 0f,
+                width = VIEWPORT_DP.toFloat(),
+                height = VIEWPORT_DP.toFloat(),
+                orientation = DocumentNode.Scroll.Orientation.Horizontal,
+                contentWidth = VIEWPORT_DP.toFloat(),
+                contentHeight = VIEWPORT_DP.toFloat(),
+                children = listOf(row(x = 15f, y = 0f, width = SHORT_DP.toFloat(), height = SHORT_DP.toFloat())),
+            ),
+        )
+
+        // Act
+        val actual = documentOf {
+            Row(
+                Modifier
+                    .size(VIEWPORT_DP.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .requiredWidth(NARROW_DP.dp),
             ) {
                 Box(Modifier.size(SHORT_DP.dp).background(Color.Red))
             }
