@@ -6,9 +6,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.PlacedComponentScope
@@ -29,12 +34,15 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
 private const val REVISION = 1L
+private const val SECOND_REVISION = 2L
+private const val SECOND_CARD = "SecondCard"
 private const val CARD_ID = 2
 private const val CARD = "Card"
 private const val MISSING = "missing"
@@ -87,6 +95,29 @@ class PendingMeasureTest {
     }
 
     @Test
+    fun `given a document replaced while its effects run, when follow goes on, then it is not confirmed`() {
+        // Arrange
+        val life = EffectLife()
+        lateinit var arrival: Arrival
+        arrival = Arrival(
+            card = {
+                life.Track { arrival.pending = false }
+                FittingBox()
+            },
+        )
+
+        // Act
+        arrival.onFollowed = life::snapshot
+        arrival.run()
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = arrival.confirmed)
+        assertEquals(expected = emptyList(), actual = arrival.reported)
+        assertNull(actual = arrival.measure.held)
+        assertEquals(expected = 1, actual = life.disposedAfterFollow)
+    }
+
+    @Test
     fun `given a screen closed while the effects run, when follow is cancelled, then nothing is left`() {
         // Arrange
         val life = EffectLife()
@@ -125,6 +156,64 @@ class PendingMeasureTest {
 
         // Assert
         assertTrue(actual = toldOnReturn)
+    }
+
+    @Test
+    fun `given a later measure that waits, when the document is replaced, then the new one is measured once`() {
+        // Arrange
+        val confirmed = mutableListOf<Long>()
+        var passes = 0
+        var measures by mutableStateOf(value = true)
+        val measure = PendingMeasure(isPending = { true }, onConfirmed = { confirmed += it })
+        val rendering = ScreenRendering(
+            components = AppComponents(
+                bindings = ComponentBindings {
+                    bind(name = CARD) {
+                        var written by remember { mutableStateOf(value = false) }
+                        LaunchedEffect(Unit) { written = true }
+                        FittingBox()
+                    }
+                    bind(name = SECOND_CARD) { CountedBox(onPass = { passes++ }) }
+                },
+                fonts = DocumentFonts { null },
+            ),
+            reports = ScreenReports(onConfirmed = { confirmed += it }),
+            shownSizes = MeasuredSizes(),
+            stateLed = null,
+            unsettled = UnsettledComponents(),
+        )
+
+        // Act
+        runControlledScene(
+            content = {
+                OnlyWhile(measures = { measures }) {
+                    PendingHost(measure = measure, shown = null, rendering = rendering)
+                }
+            },
+        ) { scene ->
+            scene.render().close()
+            measures = false
+            scene.render().close()
+            measure.follow(next = cardDocument(), shown = null)
+            scene.render().close()
+            yield()
+            val replacing = launch {
+                measure.follow(
+                    next = cardDocument(revision = SECOND_REVISION, name = SECOND_CARD),
+                    shown = null,
+                )
+            }
+            yield()
+            replacing.join()
+            repeat(times = LATER_FRAMES) {
+                scene.render().close()
+                yield()
+            }
+        }
+
+        // Assert
+        assertEquals(expected = 1, actual = passes)
+        assertEquals(expected = listOf(SECOND_REVISION), actual = confirmed)
     }
 
     /** Composes the host in a scene on a dispatcher that posts, and hands it one pending document. */
@@ -184,6 +273,29 @@ private fun cardDocument(revision: Long = REVISION, name: String = CARD): Pendin
         componentNode(id = CARD_ID, name = name).copy(width = WIDTH_DP, height = HEIGHT_DP, measured = false),
     ),
 )
+
+@Composable
+private fun CountedBox(onPass: () -> Unit, modifier: Modifier = Modifier) {
+    FittingBox(
+        modifier = modifier.layout { measurable, constraints ->
+            onPass()
+            val placeable = measurable.measure(constraints = constraints)
+            layout(width = placeable.width, height = placeable.height) { placeable.place(x = 0, y = 0) }
+        },
+    )
+}
+
+/** Keeps its content composed, and measures it only while [measures] holds, as a view that is gone does. */
+@Composable
+private fun OnlyWhile(measures: () -> Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        if (!measures()) return@Layout layout(width = 0, height = 0) {}
+        val placeables = measurables.map { measurable -> measurable.measure(constraints = constraints) }
+        layout(width = constraints.maxWidth, height = constraints.maxHeight) {
+            placeables.forEach { placeable -> placeable.place(x = 0, y = 0) }
+        }
+    }
+}
 
 /** Runs an effect when the component starts, and counts how often it was disposed. */
 private class EffectLife {
