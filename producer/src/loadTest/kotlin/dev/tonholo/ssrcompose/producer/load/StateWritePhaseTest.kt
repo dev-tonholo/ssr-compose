@@ -59,6 +59,26 @@ class StateWritePhaseTest {
         }
 
     @Test
+    fun `given a problem during the first write, when the writes run, then no other write follows`() = runTest {
+        holding(producer = load.producer) { held ->
+            // Arrange
+            val phase = phase(
+                countUp = {
+                    load.countUp()
+                    problems.report(problem = "a session ended early")
+                },
+            )
+
+            // Act
+            phase.run(held = held)
+
+            // Assert
+            assertEquals(expected = emptyList(), actual = lines.filter { "write 2" in it })
+            assertContains(charSequence = lines.joinToString(), other = "write 1")
+        }
+    }
+
+    @Test
     fun `given the empty screen, when the state write is due, then it is skipped and says why`() = runTest {
         holding(producer = load.producer) { held ->
             // Arrange
@@ -75,9 +95,9 @@ class StateWritePhaseTest {
         }
     }
 
-    private fun phase(screen: LoadScreen = LoadScreen.Rows) = StateWritePhase(
+    private fun phase(screen: LoadScreen = LoadScreen.Rows, countUp: () -> Unit = load::countUp) = StateWritePhase(
         screen = screen,
-        countUp = load::countUp,
+        countUp = countUp,
         meter = PhaseMeter(clientWork = ClientWork(), loadAverage = { 0.0 }),
         report = LoadReport(print = { lines.add(element = it) }),
         problems = problems,
