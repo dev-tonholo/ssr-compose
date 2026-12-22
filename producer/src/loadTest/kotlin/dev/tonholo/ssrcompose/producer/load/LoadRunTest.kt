@@ -126,6 +126,7 @@ class LoadRunTest {
         // Arrange
         var swappedKb = 0L
         val run = fixture.run(
+            producer = LoadProducer().producer,
             mayOpenAfter = { held ->
                 if (held == STAGE - 1) swappedKb = SWAPPED_KB
                 true
