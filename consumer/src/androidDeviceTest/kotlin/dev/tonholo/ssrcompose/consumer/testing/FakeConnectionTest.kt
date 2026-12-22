@@ -18,7 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 private val UNREADABLE_FRAME = byteArrayOf(1, 2, 3)
@@ -52,7 +52,7 @@ private fun introduceFrame(contractVersion: ContractVersion = codec.contractVers
 class FakeConnectionTest {
     @Test
     fun given_unreadable_first_bytes__when_sent__then_they_are_rejected_and_a_valid_introduction_still_works() =
-        runBlocking<Unit> {
+        runTest {
             // Arrange
             val connection = FakeConnection(document = documentOf(greeting()))
 
@@ -79,7 +79,7 @@ class FakeConnectionTest {
         }
 
     @Test
-    fun given_an_introduction_of_another_contract_version__when_sent__then_it_is_rejected() = runBlocking<Unit> {
+    fun given_an_introduction_of_another_contract_version__when_sent__then_it_is_rejected() = runTest {
         // Arrange
         val connection = FakeConnection(document = documentOf(greeting()))
         val frame = introduceFrame(contractVersion = OTHER_CONTRACT_VERSION)
