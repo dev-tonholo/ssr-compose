@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.SubcomposeLayoutState
 import androidx.compose.ui.layout.SubcomposeLayoutState.PrecomposedSlotHandle
+import androidx.compose.ui.unit.Constraints
 import dev.tonholo.ssrcompose.consumer.ScreenRendering
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
@@ -26,6 +28,9 @@ internal class PendingMeasure {
     private var shown: AppliedDocument? by mutableStateOf(value = null, policy = referentialEqualityPolicy())
     private var rendering: ScreenRendering? by mutableStateOf(value = null, policy = referentialEqualityPolicy())
     private var slot: PrecomposedSlotHandle? = null
+
+    /** Belongs to the layout that owns [slots]. */
+    val host = MeasureHost()
 
     /** The one content object of the slot. */
     val content: @Composable () -> Unit = {
@@ -48,10 +53,27 @@ internal class PendingMeasure {
         held = next
     }
 
-    /** Composes the held document now, so that it does not wait for a measure pass of the host. */
-    fun composeHeld() {
-        if (held == null || slot != null) return
-        slot = slots.precompose(slotId = PENDING_SLOT, content = content)
+    /** Composes and measures the held document now, so that it does not wait for a measure pass of the host. */
+    suspend fun composeHeld() {
+        val target = held ?: return
+        val kept = slot
+        if (kept != null) measureInALaterFrame(target = target, handle = kept) else composeAndMeasure(target = target)
+    }
+
+    private suspend fun composeAndMeasure(target: PendingDocument) {
+        val handle = slots.precompose(slotId = PENDING_SLOT, content = content)
+        slot = handle
+        if (handle.placeablesCount > 0) {
+            handle.premeasure(index = 0, constraints = Constraints())
+        } else {
+            measureInALaterFrame(target = target, handle = handle)
+        }
+    }
+
+    /** For a slot that already exists. Its content takes the held document in the frame that this waits for. */
+    private suspend fun measureInALaterFrame(target: PendingDocument, handle: PrecomposedSlotHandle) {
+        withFrameNanos { }
+        if (held === target && host.measuredByLayout !== target) host.measureAll(slot = handle)
     }
 
     /** Disposes a slot that no layout took over. */
