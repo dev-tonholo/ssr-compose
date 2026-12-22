@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -17,6 +19,7 @@ import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.ScreenRendering
 import dev.tonholo.ssrcompose.consumer.ScreenReports
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.settle
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
@@ -26,6 +29,7 @@ import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,6 +133,61 @@ class PendingHostTest {
     }
 
     @Test
+    fun `given a held document and no measure pass, when the host takes another one, then it is disposed`() {
+        // Arrange
+        val card = ComponentLife()
+        val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) { card.Track() } })
+        val first = PendingMeasure()
+        first.follow(next = cardFrame())
+        val current = mutableStateOf(value = first)
+
+        // Act
+        withDesktopScene { scene ->
+            scene.setContent {
+                Layout(
+                    content = { PendingHost(measure = current.value, shown = null, rendering = rendering) },
+                ) { _, _ -> layout(width = 0, height = 0) {} }
+            }
+            scene.settle()
+            val createdBefore = card.created
+            current.value = PendingMeasure()
+            scene.settle()
+
+            // Assert
+            assertEquals(expected = 1, actual = createdBefore)
+            assertEquals(expected = 1, actual = card.disposed)
+        }
+    }
+
+    @Test
+    fun `given a held document, when the shown one takes its component, then it leaves the off-screen tree`() {
+        // Arrange
+        val card = ComponentLife()
+        val shownSizes = MeasuredSizes().apply { componentComposed(id = CARD_ID) }
+        val rendering = renderingOf(
+            bindings = ComponentBindings { bind(CARD) { card.Track() } },
+            shownSizes = shownSizes,
+        )
+        val measure = PendingMeasure()
+        val shown = mutableStateOf<AppliedDocument?>(value = null)
+        val newer = shownFrame(revision = FIRST_REVISION, document = cardFrame().applied.document).applied
+
+        // Act
+        withDesktopScene { scene ->
+            scene.setContent { PendingHost(measure = measure, shown = shown.value, rendering = rendering) }
+            measure.follow(next = cardFrame())
+            scene.settle()
+            val disposedBefore = card.disposed
+            shown.value = newer
+            scene.settle()
+
+            // Assert
+            assertEquals(expected = 0, actual = disposedBefore)
+            assertEquals(expected = 1, actual = card.disposed)
+        }
+    }
+
+    @Test
     fun `given a held document, when a second one replaces it, then a component in both keeps its state`() {
         // Arrange
         val card = ComponentLife()
@@ -185,10 +244,10 @@ private fun cardFrame() = pendingFrame(
 
 private fun unmeasured(id: Int, name: String) = componentNode(id = id, name = name).copy(measured = false)
 
-private fun renderingOf(bindings: ComponentBindings) = ScreenRendering(
+private fun renderingOf(bindings: ComponentBindings, shownSizes: MeasuredSizes = MeasuredSizes()) = ScreenRendering(
     components = AppComponents(bindings = bindings, fonts = DocumentFonts { null }),
     reports = ScreenReports(),
-    shownSizes = MeasuredSizes(),
+    shownSizes = shownSizes,
     stateLed = null,
     unsettled = UnsettledComponents(),
 )
