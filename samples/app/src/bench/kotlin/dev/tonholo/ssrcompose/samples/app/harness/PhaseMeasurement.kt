@@ -16,6 +16,7 @@ internal data class PhaseMeasurement(
     val heapPeakKilobytes: Long,
     val nativePeakKilobytes: Long,
     val totalKilobytes: Long,
+    val firstScreenMillis: Double,
     val rssPeakKilobytes: Long,
 ) {
     fun toReport(phase: BenchmarkPhase) = PhaseReport(
@@ -44,6 +45,7 @@ internal data class PhaseMeasurement(
             "bytesReceived" to received.bytes.toString(),
             "nativePeakMb" to (nativePeakKilobytes / KILOBYTES_PER_MEGABYTE).oneDecimal(),
             "totalPssMb" to (totalKilobytes / KILOBYTES_PER_MEGABYTE).oneDecimal(),
+            "firstScreenMs" to firstScreenMillis.oneDecimal(),
             "rssPeakMb" to (rssPeakKilobytes / KILOBYTES_PER_MEGABYTE).oneDecimal(),
         ),
     )
