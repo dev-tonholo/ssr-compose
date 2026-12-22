@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import dev.tonholo.ssrcompose.consumer.internal.device.MeasuredScreenSpace
+import dev.tonholo.ssrcompose.consumer.internal.device.ShownContent
 import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
@@ -143,7 +144,11 @@ internal fun TimedSsrScreen(
         modifier = modifier.recordingSpace(
             space = screenSpace,
             windowSize = LocalWindowInfo.current.containerSize,
-            loading = current is SessionState.Connecting,
+            content = when (current) {
+                SessionState.Connecting -> ShownContent.Loading
+                is SessionState.Showing -> ShownContent.Document
+                is SessionState.Problem -> ShownContent.Problem
+            },
         ),
         unavailable = {
             if (current is SessionState.Problem) {

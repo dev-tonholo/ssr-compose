@@ -4,27 +4,47 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.consumer.internal.device.MeasuredScreenSpace
+import dev.tonholo.ssrcompose.consumer.internal.device.ShownContent
+import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
 import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
 import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.Viewport
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.test.TestScope
 
 private const val SIDE = ROOT_SIDE_DP
 private const val SHORT_DP = 70
 private const val CAPPED_PARENT_HEIGHT_DP = 250
 private const val NOT_SAMPLED = -1
+private const val TALL_PANE_DP = 300
+private const val SHORT_PANE_DP = 200
+private const val TALL_WINDOW_PX = 600
+private const val SHORT_WINDOW_PX = 500
+private const val OPENING_REVISION = 1L
+private const val SHRUNK_REVISION = 2L
 private val NEW_HEIGHT_ROOM = Viewport(width = SIDE, height = NEW_HEIGHT_DP.toFloat())
 
 class SsrScreenViewportIntrinsicParentsTest {
@@ -117,9 +137,128 @@ class SsrScreenViewportIntrinsicParentsTest {
         // Assert
         assertEquals(expected = sizes.associateWith { listOf(NEW_HEIGHT_ROOM) }, actual = opened)
     }
+
+    @Test
+    fun `given a shown document, when a parent asks for each intrinsic size, then the answer is the window's side`() {
+        // Arrange
+        val expected = mapOf(
+            IntrinsicQuery.MIN_WIDTH to TALL_WINDOW_PX,
+            IntrinsicQuery.MAX_WIDTH to TALL_WINDOW_PX,
+            IntrinsicQuery.MIN_HEIGHT to SHORT_WINDOW_PX,
+            IntrinsicQuery.MAX_HEIGHT to SHORT_WINDOW_PX,
+        )
+
+        // Act
+        val answers = IntrinsicQuery.entries.associateWith { query -> answerWithDocument(query = query) }
+
+        // Assert
+        assertEquals(expected = expected, actual = answers)
+    }
+
+    @Test
+    fun `given a minimum height screen that shrank, when its parent grows back, then it has the full height`() {
+        // Arrange
+        val screen = ViewportScreenUnderTest()
+        var paneHeight by mutableStateOf(value = TALL_PANE_DP.dp)
+        var screenHeight = NOT_SAMPLED
+
+        // Act
+        runControlledScene(
+            content = {
+                Box(modifier = Modifier.width(width = PARENT_WIDTH_DP.dp).height(height = paneHeight)) {
+                    screen.Content(
+                        modifier = Modifier.height(intrinsicSize = IntrinsicSize.Min)
+                            .onSizeChanged { screenHeight = it.height },
+                    )
+                }
+            },
+        ) { scene ->
+            awaitControlledSent(scene = scene, screen = screen, count = INTRODUCTION_AND_OPEN)
+            show(scene = scene, screen = screen, height = TALL_PANE_DP)
+            paneHeight = SHORT_PANE_DP.dp
+            drawAndRun(scene = scene)
+            show(scene = scene, screen = screen, height = SHORT_PANE_DP, revision = SHRUNK_REVISION)
+            paneHeight = TALL_PANE_DP.dp
+            drawAndRun(scene = scene)
+        }
+
+        // Assert
+        assertEquals(expected = TALL_PANE_DP, actual = screenHeight)
+    }
+
+    @Test
+    fun `given a minimum height screen in a scroll, when the window shortens, then it is as tall as the window`() {
+        // Arrange
+        val screen = ViewportScreenUnderTest()
+        val window = FakeWindowInfo(width = PARENT_WIDTH_DP, height = TALL_WINDOW_PX)
+        var screenHeight = NOT_SAMPLED
+
+        // Act
+        runControlledScene(
+            content = {
+                CompositionLocalProvider(LocalWindowInfo provides window) {
+                    Box(
+                        modifier = Modifier.width(width = PARENT_WIDTH_DP.dp)
+                            .verticalScroll(state = rememberScrollState()),
+                    ) {
+                        screen.Content(
+                            modifier = Modifier.height(intrinsicSize = IntrinsicSize.Min)
+                                .onSizeChanged { screenHeight = it.height },
+                        )
+                    }
+                }
+            },
+        ) { scene ->
+            awaitControlledSent(scene = scene, screen = screen, count = INTRODUCTION_AND_OPEN)
+            show(scene = scene, screen = screen, height = TALL_WINDOW_PX)
+            window.containerSize = IntSize(width = PARENT_WIDTH_DP, height = SHORT_WINDOW_PX)
+            drawAndRun(scene = scene)
+        }
+
+        // Assert
+        assertEquals(expected = SHORT_WINDOW_PX, actual = screenHeight)
+    }
+}
+
+private suspend fun TestScope.show(
+    scene: ImageComposeScene,
+    screen: ViewportScreenUnderTest,
+    height: Int,
+    revision: Long = OPENING_REVISION,
+) {
+    val document = ScreenDocument(root = SHORT_DOCUMENT.root.copy(height = height.toFloat()))
+    screen.deliverDocument(document = document, revision = revision)
+    val connection = screen.deliverIgnoredFrame()
+    check(awaitControlled(scene = scene) { connection.taken >= connection.delivered }) {
+        "The session never handled revision $revision"
+    }
+    drawAndRun(scene = scene)
 }
 
 private enum class IntrinsicQuery { MIN_WIDTH, MAX_WIDTH, MIN_HEIGHT, MAX_HEIGHT }
+
+private fun answerWithDocument(query: IntrinsicQuery): Int {
+    val space = MeasuredScreenSpace()
+    val window = IntSize(width = TALL_WINDOW_PX, height = SHORT_WINDOW_PX)
+    var answer = NOT_SAMPLED
+    runControlledScene(
+        content = {
+            Layout(
+                content = {
+                    Box(
+                        modifier = Modifier
+                            .recordingSpace(space = space, windowSize = window, content = ShownContent.Document)
+                            .size(size = SHORT_DP.dp),
+                    )
+                },
+            ) { measurables, constraints ->
+                answer = query.askIntrinsic(measurable = measurables.single(), constraints = constraints)
+                layout(width = 0, height = 0) { }
+            }
+        },
+    ) { scene -> drawAndRun(scene = scene) }
+    return answer
+}
 
 private fun connectionsWithoutRoom(query: IntrinsicQuery): Int {
     val screen = ViewportScreenUnderTest()
