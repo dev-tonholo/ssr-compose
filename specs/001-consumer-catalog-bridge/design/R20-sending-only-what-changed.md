@@ -21,10 +21,10 @@ SC-020 is about an update that changes one row of a 1,000-row screen, at the med
 | Module and package | Owns | Must not know |
 |---|---|---|
 | `core`, `document` | What a patch is, how it changes a document, which patches do not fit, and the document rules after it. One function applies a patch, and both sides call it. | Sessions, revisions, codecs, who made the patch |
-| `core`, `message` | `ScreenPatch` and `PatchNotApplied`, and their form in the JSON codec | How a patch is made |
+| `core`, `message` | `ScreenPatch` and `PatchNotApplied`, their form in the JSON codec, and the [size rule](#the-size-rule) | How a patch is made |
 | `producer`, `internal/session` | What the device shows, how changes are found, patch or whole screen, the answer to `PatchNotApplied` | How the device applies it |
 | `producer`, scene and measuring | Nothing new. It still gives one whole document per revision. | Patches |
-| `consumer`, `internal/session` | Whether the base is the shown revision, and what to answer | How indexes are built |
+| `consumer`, `internal/session` | Whether the base is the shown revision, whether the patch keeps the size rule, and what to answer | How indexes are built |
 | `consumer`, `internal/document` | The device's indexes after a patch | Sessions and messages |
 
 Finding the changes is in `producer`, not in `core`. The contract says what a patch means, not how a producer finds one, so a better way later is not a contract change.
@@ -66,6 +66,13 @@ public data class ScreenPatch(
 ) : ProducerMessage
 
 public data class PatchNotApplied(val revision: Long) : ConsumerMessage
+
+/** The bytes of the frames a document was built from: its whole `Screen`, and each `ScreenPatch` put on it since. */
+public data class BuiltBytes(val screen: Long, val patches: Long = 0) {
+    public val total: Long get() = screen + patches
+    public val isWithinLimit: Boolean // total is at most 8 MiB, or twice screen when that is more
+    public fun plusPatch(frameBytes: Int): BuiltBytes
+}
 
 // core, dev.tonholo.ssrcompose.core.document
 public data class DocumentPatch(
@@ -176,8 +183,8 @@ Rows in a plain `Column` or `Row` have no box of their own, so each row is sever
 2. The session asks its `HeldDocument` (new) for the base. None: go to step 6.
 3. It compares the base with the new document. When the patch would write more than half of the nodes, it stops there and goes to step 6.
 4. It applies the patch to the base with the function of `core`, and compares the result with the new document. Not equal, or an exception: step 6.
-5. It encodes the patch and sends it, when the size rule and the nesting limit of [Limits](#limits) allow it. Else step 6.
-6. It encodes and sends the whole `Screen`, as today, with today's refusals.
+5. It encodes the patch, and adds the length of the frame to the bytes of the base. It sends the patch when the sum keeps the [size rule](#the-size-rule) and the frame keeps the nesting limit. Else step 6.
+6. It encodes and sends the whole `Screen`, as today, with today's refusals. The bytes of that document are the length of this frame.
 
 The producer checks every patch before it sends it, so a fault in finding changes is never shown. The check costs under 1 ms per update at 1,000 rows on a desktop, which is less than the encoding it saves.
 
@@ -203,12 +210,12 @@ The walk costs one visit per node, and the middle of a list costs k log k for k 
 
 ### Consumer
 
-1. Decode in the decoding context. A message that breaks a rule that needs no base is unreadable, as today.
+1. Decode in the decoding context, and keep the length of the frame next to the message. A message that breaks a rule that needs no base is unreadable, as today.
 2. Wait until the frame before is done, as today (rule 13).
-3. On the main thread, look at the shown state. It must show a document with revision `base`. A document held aside does not matter: it was not shown, and the new one takes its place. If it does not fit, queue `PatchNotApplied` and take the next frame. Nothing else changes: no answer count, no state, no waiting frame.
+3. On the main thread, look at the shown state. It must show a document with revision `base`. A document held aside does not matter: it was not shown, and the new one takes its place. The bytes of the shown document plus the length of this frame must keep the [size rule](#the-size-rule). If one of the two does not hold, queue `PatchNotApplied` and take the next frame. Nothing else changes: no answer count, no state, no waiting frame.
 4. In the decoding context, apply the patch to the indexes of the shown document, and make the confirmed form when the patch is pending. `PatchDoesNotFitException` leads to the answer of step 3.
 5. On the main thread, check that the same document is still shown, as `ConsumerSession.decode` does today with the held one. If it is not, answer `PatchNotApplied`.
-6. Hold it aside or show it, as today.
+6. Hold it aside or show it, as today, with the sum of step 3 as its bytes.
 
 The changes of a document held aside are easy to get wrong. `SessionDocuments` keeps them in `pendingChanges`, and both `holdAside` and `replace` add them to the changes of the next document. That is right for a whole `Screen`, which is compared with the document aside. A patch counts its changes from the shown document, so neither function may add them for a patch. Else a component that only the declined document had left out would lose its state.
 
@@ -236,7 +243,7 @@ When a patch does not fit, the user sees the last correct screen for one round t
 | No base: the first frame after `OpenScreen`, or after `PatchNotApplied` | There is nothing to start from |
 | The font version differs from the base's | Every text can differ, and the patch then needs no `fontVersion` field |
 | The patch would write more than half of the document's nodes | See below |
-| The patch and the last whole screen together are over the size rule | Both sides must bound the document without encoding it whole |
+| The last whole `Screen` the base was built from and every patch since, this one included, are over the [size rule](#the-size-rule) | Both sides must bound the document without encoding it whole |
 | The patch frame is nested deeper than 128 levels | The codec would refuse it. An inserted subtree near the root is up to 2 levels deeper in a patch. |
 | The check before sending fails | It is a fault in the library. The user must not see it. |
 
@@ -304,7 +311,7 @@ A patch does not fit when the base is not shown, a node or a list is not there, 
 | Limit | Value | Checked |
 |---|---|---|
 | Size of a patch frame | `documentBytes` of the producer, 8 MiB by default | Producer, before sending |
-| Size of the document that patches build | The bytes of the last whole `Screen` plus the bytes of every patch after it are at most 8 MiB, or twice that `Screen` if that is more. On the producer also at most `documentBytes`. | Both. The producer sends the whole screen instead. The device answers `PatchNotApplied`. |
+| Size of the document that patches build | The [size rule](#the-size-rule) | Both. The producer sends the whole screen instead. The device answers `PatchNotApplied`. |
 | Nesting | 128 levels for the patch frame, and for the document after it as a whole `Screen` | Both |
 | Components and slots | 10,000 each, as today | Producer, on the whole read |
 | `lists` | One entry per child list, with a splice or a run in it | Decoder |
@@ -312,7 +319,32 @@ A patch does not fit when the base is not shown, a node or a list is not there, 
 | `splices` | Rising, not overlapping, `at` and `remove` not negative, something removed or inserted | Decoder |
 | `places` | `from` not negative, `x` or `y` given, not empty, the same length when both are | Decoder |
 
-The size rule works because whatever a patch adds to a document is in the bytes of that patch. So the sum is never below the size of the whole screen, and nobody has to encode it to know. The formula is one function in `core`, used by both sides. After many patches one whole screen goes out: after about 35,000 patches of 230 bytes, or about 500 of 15.7 KB.
+### The size rule
+
+The bytes of a document are the lengths of the frames it was built from: its last whole `Screen` and every patch put on it since. A patch may be used only when the bytes of the document it gives are at most 8 MiB, or twice that `Screen` if that is more. On the producer they are also at most `documentBytes`.
+
+Whatever a patch adds to a document is in the bytes of that patch. So the bytes are never below the size of the document as a whole `Screen`, and nobody has to encode it to know. After many patches one whole screen goes out: after about 35,000 patches of 230 bytes, or about 500 of 15.7 KB.
+
+Each side keeps the bytes with the document they belong to, as a `BuiltBytes`:
+
+- On the device, `SessionState.Showing` and `PendingDocument` each hold one. `SessionDocuments.confirm` copies it from the pending document to the shown one.
+- On the producer, `HeldDocument` holds one for the base and one for the document it sent last.
+
+There is no sum for the whole session. Such a sum would go wrong when a small whole `Screen` is declined: it would start again from that small frame, while the shown document and the next patch stay large.
+
+| What happens | On the device | On the producer |
+|---|---|---|
+| A whole `Screen` | The new document starts with the length of that frame | The same, for the sent document |
+| A patch | The new document has the bytes of the shown one plus this frame | The sent document has the bytes of the base plus this frame |
+| `shown = true` | The shown document has its bytes, also in its confirmed form | The sent document becomes the base, with its bytes |
+| `shown = false`, a size differs | The bytes aside go away with the document aside when the next one arrives. The shown document keeps its own. | The bytes of the sent document go away. The base keeps its own. |
+| `PatchNotApplied` | The refused frame counts for nothing. The whole `Screen` then starts from its own length. | The base goes away with its bytes. The same. |
+| A problem | The shown document goes away with its bytes | Nothing yet. The next patch is answered with `PatchNotApplied`. |
+| `OpenScreen`, a new session | As above, no document and no bytes | The base goes away with its bytes |
+
+Both sides add up the same frames for the same document, so the device never refuses a patch of a correct producer for its size. A patch starts only from a revision that both sides hold.
+
+Today the device throws the length away. `ConsumerSession.Conversation.receive` gets the frame as a `ByteArray`, and `decodeProducerMessageOrNull` gives back only the message. The `ByteArray` is what the producer gave to `Connection.send`, so `frame.size` is the same number on both sides.
 
 ### A hostile producer
 
@@ -321,7 +353,7 @@ The size rule works because whatever a patch adds to a document is in the bytes 
 | Many entries for one list, to copy it many times | Refused by the decoder. Each list is copied once at most, so the work is bounded by the document plus the frame. |
 | A changed node very deep, many times | Each parent is built again once |
 | Repeated ids, a loop, a node under itself | Inserted parts are trees by their form. A repeated id does not fit. |
-| Growing the document with small patches | The size rule |
+| Growing the document with small patches | The size rule. A whole `Screen` that is not shown does not start the count again. |
 | A patch that never fits | The device answers once per patch and shows the last correct screen. A whole `Screen` costs it more. |
 | A wrong `base` on purpose | Does not fit. If it fits, the picture is the one that producer wants, as with any `Screen`. |
 
@@ -350,6 +382,7 @@ Nothing of another session is reachable: base and patch belong to one conversati
 | 7 | The device's indexes after a patch equal those the reconciler builds from the whole document | Slice 2 test 1 |
 | 8 | The confirmed form after a patch equals that of `core` for the whole document | Slice 2 test 2 |
 | 9 | After each answer both sides hold equal documents | Slice 5 test 8 |
+| 10 | Both sides count the same bytes for a document | Slice 3 tests 13 to 15, slice 5 tests 10 and 12 |
 
 ## Figures
 
@@ -455,7 +488,7 @@ Files: `<consumer>/internal/document/AppliedDocument.kt` (holds the `IndexedDocu
 
 ### Slice 3: the messages and the consumer's session
 
-Files: `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/ProducerWireMessage.kt`; `<consumer>/internal/session/ConsumerSession.kt`, `SessionDocuments.kt` and `ReportQueue.kt` (one [waiting `PatchNotApplied`](#while-patchnotapplied-waits)). `<producer>/internal/session/Conversation.kt` gets one branch that ignores `PatchNotApplied`. Tests: `ScreenPatchMessageTest` in `core`, `ConsumerSessionPatchTest` in `consumer`. The [texts for the contracts](#texts-for-the-contracts) land here, except the sentences about when the producer sends a patch.
+Files: new `<core>/message/BuiltBytes.kt`; `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/ProducerWireMessage.kt`; `<consumer>/internal/session/ConsumerSession.kt` (the length of each frame), `SessionState.kt` and `PendingDocument.kt` (the bytes of each document), `SessionDocuments.kt` and `ReportQueue.kt` (one [waiting `PatchNotApplied`](#while-patchnotapplied-waits)). `<producer>/internal/session/Conversation.kt` gets one branch that ignores `PatchNotApplied`. Tests: `ScreenPatchMessageTest` in `core`, `ConsumerSessionPatchTest` in `consumer`. The [texts for the contracts](#texts-for-the-contracts) land here, except the sentences about when the producer sends a patch.
 
 | Test | Break |
 |---|---|
@@ -471,8 +504,11 @@ Files: `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/P
 | 10. `given a declined screen without a component, when a pending patch is confirmed, then the component keeps its state` | Add `pendingChanges` in `holdAside` |
 | 11. `given a component only a declined screen had, when a patch is shown, then it is in the left ids` | Drop the document aside and `pendingChanges` with nothing kept |
 | 12. `given PatchNotApplied waiting, when the shown screen mismatches, then it is still sent` | Drop it in `clearKeepingAcknowledgement`. The screen then stops for ever. |
+| 13. `given a patch of 5 MiB shown, when another of 5 MiB arrives, then PatchNotApplied is sent` | Count the whole `Screen` and the newest patch only |
+| 14. `given a patch of 5 MiB declined, when another of 5 MiB arrives, then it is held aside` | Keep one sum for the session, to which each patch adds |
+| 15. `given a patch of 5 MiB shown and a small Screen declined, when 5 MiB more arrive, then PatchNotApplied is sent` | Start the sum again at each whole `Screen` that arrives |
 
-Tests 5, 10 and 11 read `leftComponentIds` of the changes in the shown state. In tests 5 and 10 the declined document leaves out a component that the shown one has, and the patch does not touch that component. In test 12 the connection holds the send of a report, so that the answer has to wait.
+Tests 5, 10 and 11 read `leftComponentIds` of the changes in the shown state. In tests 5 and 10 the declined document leaves out a component that the shown one has, and the patch does not touch that component. In test 12 the connection holds the send of a report, so that the answer has to wait. In tests 13 to 15 the first `Screen` is small, and a patch of 5 MiB changes one text to a long one.
 
 ### Slice 4: finding the changes
 
@@ -491,7 +527,7 @@ Files: new `<producer>/internal/session/DocumentDiff.kt` and `ChildListDiff.kt`.
 
 ### Slice 5: the producer sends patches
 
-Files: new `<producer>/internal/session/HeldDocument.kt` and `ScreenEncoding.kt` (patch or whole screen, the check, the size rule); `Conversation.kt` and `Measurements.kt`. Tests: `HeldDocumentTest`, `ProducerSessionPatchTest`, and `ScreenPatchContractTest` in `contract-tests`. With it: the rest of the contract text, `docs/limitations.md`, the ADR and the `system-architecture` skill.
+Files: new `<producer>/internal/session/HeldDocument.kt` (the base and the sent document, each with its `BuiltBytes`) and `ScreenEncoding.kt` (patch or whole screen, the check, the size rule); `Conversation.kt` and `Measurements.kt`. Tests: `HeldDocumentTest`, `ProducerSessionPatchTest`, and `ScreenPatchContractTest` in `contract-tests`. With it: the rest of the contract text, `docs/limitations.md`, the ADR and the `system-architecture` skill.
 
 | Test | Break |
 |---|---|
@@ -506,6 +542,7 @@ Files: new `<producer>/internal/session/HeldDocument.kt` and `ScreenEncoding.kt`
 | 9. `given a resize that changes every row, when sent, then it is whole` | Raise the limit to all nodes |
 | 10. `given patches that add rows, when their bytes pass the size rule, then a whole screen is sent` | Do not add up the bytes |
 | 11. `given a document over the limit reached by patches, when sent, then the screen is unavailable` | Never send whole again |
+| 12. `given a declined patch, when the next fits the size rule without it, then a patch is sent` | Add the bytes when a patch is sent, not when it is shown. The test uses a small `documentBytes`. |
 
 Tests 2, 3, 5, 6, 8 and 9 belong in `contract-tests`, with both libraries. The existing tests that expect a `Screen` for each update (`UpdateWindowContractTest`, `ConfirmedShowContractTest`, `DeclinedUpdateContractTest`, and the session tests that decode frames) must accept a patch where one is right. A helper that turns the frames of a session back into whole documents keeps their assertions.
 
@@ -606,7 +643,7 @@ A row removed, and the two rows after it moved up:
 In rules 3 to 3f, 10, 13 and 14, what is said of a `Screen` also holds for a `ScreenPatch` and the document it gives, except where rules 15 to 18 say otherwise.
 
 15. The producer sends a `ScreenPatch` only from the last revision of the open screen that the consumer answered with `ScreenApplied(shown = true)`, also when it could not match that answer (rule 3f). It never starts from a revision answered with `shown = false`: that answer means either that the consumer holds the document aside or that a problem replaced it, and the producer cannot tell which. The first frame after each `OpenScreen` is a `Screen`, and so is one whose `fontVersion` differs from the base's.
-16. The producer may send a whole `Screen` at any time. It does when a patch would write more than half of the document's nodes. It puts each patch on its own copy of the base and compares the result with the new document before it sends it. The bytes of the last `Screen` and of every `ScreenPatch` after it are together at most 8 MiB, or twice that `Screen` when that is more, and at most the producer's document limit. The document after a patch keeps the limits of rule 3 and, written as a `Screen`, the 128 levels.
+16. The producer may send a whole `Screen` at any time. It does when a patch would write more than half of the document's nodes. It puts each patch on its own copy of the base and compares the result with the new document before it sends it. The frames a document was built from, which are its last whole `Screen` and every `ScreenPatch` put on it since, are together at most 8 MiB, or twice that `Screen` when that is more, and at most the producer's document limit. A frame counts only for the document it gave, so a `Screen` or a patch that was not shown changes no later sum. The document after a patch keeps the limits of rule 3 and, written as a `Screen`, the 128 levels.
 17. The consumer puts a patch only on the document it shows, when that has the revision `base`. When it shows another revision, a problem or nothing, when the patch names a node, a list or a position that is not there, or when the result would break rule 3a, the 128 levels or the sum of rule 16, it changes nothing and sends `PatchNotApplied(revision)`: `{"type":"PatchNotApplied","revision":42}`. That is not an acknowledgement. The producer then sends the document of that revision once as a `Screen` with the same revision, which the consumer handles by rule 13. `PatchNotApplied` is untrusted: one that names anything but the unacknowledged `ScreenPatch`, or comes a second time, is ignored with no report.
 18. A `ScreenPatch` is unreadable (rule 10) when it breaks a rule that needs no base: a node twice in `nodes` or one with children, a child list twice in `lists` or one with nothing to do, splices that overlap or are not in order, a negative position or count, a run of `places` with no axis or with two of different lengths, or a value that rule 3a refuses.
 ````
@@ -635,7 +672,7 @@ In "Session (`producer`)", two rows and one phrase:
 "the last document the app showed", added to what a session holds.
 ````
 
-In "What is public in `core`", the second group gets `DocumentPatch`, `ChildListPatch`, `Splice`, `Places`, `IndexedDocument`, `PatchedDocument` and `PatchDoesNotFitException`.
+In "What is public in `core`", the second group gets `DocumentPatch`, `ChildListPatch`, `Splice`, `Places`, `IndexedDocument`, `PatchedDocument`, `PatchDoesNotFitException` and `BuiltBytes`.
 
 ### `docs/limitations.md`, near "Scroll containers and lazy lists"
 
