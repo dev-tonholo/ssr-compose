@@ -12,14 +12,18 @@ import dev.tonholo.ssrcompose.core.handshake.DeviceContext
  * The connected app of the current session.
  *
  * [device] is state: when the app reports a change, code that reads [device] recomposes and remembered state stays.
+ * [fonts] is state too. It holds the fonts of the version the app introduced, and no session changes it.
  */
 @Stable
 public class Consumer internal constructor(
     device: DeviceContext,
     public val app: AppIdentity,
     public val catalogVersion: CatalogVersion,
-    public val fonts: ConsumerFonts = ConsumerFonts(),
+    fonts: ConsumerFonts = ConsumerFonts(),
 ) {
     public var device: DeviceContext by mutableStateOf(value = device)
+        internal set
+
+    public var fonts: ConsumerFonts by mutableStateOf(value = fonts)
         internal set
 }
