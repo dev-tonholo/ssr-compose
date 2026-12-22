@@ -1,0 +1,41 @@
+diff --git a/consumer/src/jvmTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/ScrolledRowsScene.kt b/consumer/src/jvmTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/ScrolledRowsScene.kt
+index 32f0d24b..f491044d 100644
+--- a/consumer/src/jvmTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/ScrolledRowsScene.kt
++++ b/consumer/src/jvmTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/ScrolledRowsScene.kt
+@@ -8,6 +8,7 @@ import androidx.compose.runtime.Recomposer
+ import androidx.compose.runtime.remember
+ import androidx.compose.ui.ImageComposeScene
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.toComposeImageBitmap
+ import androidx.compose.ui.layout.layout
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalLayoutDirection
+@@ -35,6 +36,7 @@ import kotlin.math.roundToInt
+ import kotlin.test.assertNotNull
+ import kotlin.test.assertTrue
+ import kotlin.time.Duration.Companion.milliseconds
++import org.jetbrains.skia.Image
+ 
+ internal const val ROW = "row"
+ internal const val LABEL = "label"
+@@ -234,9 +236,19 @@ internal fun ImageComposeScene.settle() {
+ 
+ /** Draws one frame, 16 ms after the last one drawn by [scrollBy], so that animated scrolls move. */
+ private fun ImageComposeScene.renderNextFrame() {
++    drawNextFrame().close()
++}
++
++private fun ImageComposeScene.drawNextFrame(): Image {
+     val next = frameClocks.getOrDefault(this, 0L) + FRAME_TIME.inWholeNanoseconds
+     frameClocks[this] = next
+-    render(nanoTime = next).close()
++    return render(nanoTime = next)
++}
++
++/** The pixels of one more frame, as the scene draws them, one ARGB value each, row after row. */
++internal fun ImageComposeScene.pixels(): IntArray = drawNextFrame().use { image ->
++    val bitmap = image.toComposeImageBitmap()
++    IntArray(size = bitmap.width * bitmap.height).also { buffer -> bitmap.readPixels(buffer = buffer) }
+ }
+ 
+ private fun ImageComposeScene.scrollContainer(): SemanticsNode =
