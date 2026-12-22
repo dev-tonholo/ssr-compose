@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -12,6 +13,7 @@ import dev.tonholo.ssrcompose.producer.testing.firstText
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val TEXT = "text"
 private const val TEXT_SIZE_SP = 16
@@ -52,5 +54,17 @@ class TextStyleReadingTest {
 
         // Assert
         assertEquals(expected = TextStyleSpec.Align.End, actual = actual.style.align)
+    }
+
+    @Test
+    fun `given an italic text, when read, then it is sent italic`() {
+        // Arrange
+        val style = robotoStyle(sizeSp = TEXT_SIZE_SP).copy(fontStyle = FontStyle.Italic)
+
+        // Act
+        val actual = documentOf { ScaledBasicText(text = TEXT, style = style) }.root.firstText()
+
+        // Assert
+        assertTrue(actual = actual.style.italic)
     }
 }
