@@ -17,11 +17,11 @@ private const val REPLACE_FONT_ACTION =
     "Replace this font in the app, publish it under a new font version and hold that version on the server."
 
 /** Checks the font bundles the build packed into the server's resources. */
-internal class StartupFontBundles(
+internal class HeldFontsLoader(
     private val resources: FontResources = ClassLoaderFontResources(),
     private val isReadableFont: (ByteArray) -> Boolean = ::isReadableBySkia,
 ) {
-    fun check() {
+    fun load() {
         val index = singleIndex() ?: return
         readVersions(index = index).forEach { version -> checkVersion(version = version, root = index.root) }
     }

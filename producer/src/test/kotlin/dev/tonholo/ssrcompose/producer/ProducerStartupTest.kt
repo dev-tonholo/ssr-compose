@@ -17,7 +17,7 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResource
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResources
-import dev.tonholo.ssrcompose.producer.internal.font.StartupFontBundles
+import dev.tonholo.ssrcompose.producer.internal.font.HeldFontsLoader
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
@@ -121,7 +121,7 @@ class ProducerStartupTest {
 
         // Act
         val failure = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = { fakeServerTextLayout() }, checkFontBundles = bundles::check) {}
+            Producer(checkSkiko = {}, textLayout = { fakeServerTextLayout() }, checkFontBundles = bundles::load) {}
         }
 
         // Assert
@@ -133,13 +133,13 @@ class ProducerStartupTest {
         runTest {
             // Arrange
             val manifest = FontBundleManifest.sortedOf(version = FontBundleVersion(value = "1"), fonts = emptyList())
-            val bundles = StartupFontBundles(
+            val bundles = HeldFontsLoader(
                 resources = packagedBundle(manifest = FontBundleWriter.write(manifest = manifest)),
             )
             val producer = Producer(
                 checkSkiko = {},
                 textLayout = { fakeServerTextLayout() },
-                checkFontBundles = bundles::check,
+                checkFontBundles = bundles::load,
             ) {
                 catalog(version = "1") { screen(name = "home") {} }
             }
@@ -296,8 +296,8 @@ private fun packagedBundle(manifest: ByteArray): FakeFontResources {
     }
 }
 
-private fun brokenBundle(): StartupFontBundles =
-    StartupFontBundles(resources = packagedBundle(manifest = "{}".encodeToByteArray()))
+private fun brokenBundle(): HeldFontsLoader =
+    HeldFontsLoader(resources = packagedBundle(manifest = "{}".encodeToByteArray()))
 
 private const val UNSUPPORTED_JAVA_VERSION = 17
 private const val REQUIRED_JAVA_VERSION = 21

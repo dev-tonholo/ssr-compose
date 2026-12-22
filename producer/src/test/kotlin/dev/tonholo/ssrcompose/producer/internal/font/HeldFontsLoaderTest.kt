@@ -31,29 +31,29 @@ private const val REPLACE_FONT =
     "Replace this font in the app, publish it under a new font version and hold that version on the server."
 private const val BRAND_IN_VERSION_1 = "font version 1, family $FAMILY, file $FILE"
 
-class StartupFontBundlesTest {
+class HeldFontsLoaderTest {
     @TempDir
     lateinit var root: File
 
     @Test
-    fun `given no index, when checked, then it succeeds`() {
+    fun `given no index, when loaded, then it succeeds`() {
         // Arrange
         val server = root.resolve("server").apply { mkdirs() }
 
         // Act
-        check(server)
+        load(server)
 
         // Assert
     }
 
     @Test
-    fun `given an index that is not valid, when checked, then it fails naming the index`() {
+    fun `given an index that is not valid, when loaded, then it fails naming the index`() {
         // Arrange
         val server = root.resolve("server")
         write(server = server, path = FontVersionsIndex.PATH, bytes = "{}".encodeToByteArray())
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = FontVersionsIndex.PATH)
@@ -62,7 +62,7 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given two indexes on the class path, when checked, then it fails naming both`() {
+    fun `given two indexes on the class path, when loaded, then it fails naming both`() {
         // Arrange
         val first = root.resolve("first")
         val second = root.resolve("second")
@@ -70,7 +70,7 @@ class StartupFontBundlesTest {
         writeIndex(server = second)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(first, second) }
+        val failure = assertFailsWith<IllegalStateException> { load(first, second) }
 
         // Assert
         val message = requireNotNull(failure.message)
@@ -80,20 +80,20 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a parent and a child loader over one jar, when checked, then it succeeds`() {
+    fun `given a parent and a child loader over one jar, when loaded, then it succeeds`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server)
         val jar = jarOf(folder = server)
 
         // Act
-        checkParentAndChild(parent = jar, child = jar)
+        loadParentAndChild(parent = jar, child = jar)
 
         // Assert
     }
 
     @Test
-    fun `given a child loader that reaches the parent's jar through a link, when checked, then it succeeds`() {
+    fun `given a child loader that reaches the parent's jar through a link, when loaded, then it succeeds`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server)
@@ -101,26 +101,26 @@ class StartupFontBundlesTest {
         val link = Files.createSymbolicLink(root.resolve("link.jar").toPath(), jar.toPath()).toFile()
 
         // Act
-        checkParentAndChild(parent = jar, child = link)
+        loadParentAndChild(parent = jar, child = link)
 
         // Assert
     }
 
     @Test
-    fun `given one folder reached directly and through a link, when checked, then it succeeds`() {
+    fun `given one folder reached directly and through a link, when loaded, then it succeeds`() {
         // Arrange
         val server = root.resolve("a server")
         writeIndex(server = server)
         val link = Files.createSymbolicLink(root.resolve("link").toPath(), server.toPath()).toFile()
 
         // Act
-        check(server, link)
+        load(server, link)
 
         // Assert
     }
 
     @Test
-    fun `given a child loader with a copy of the parent's jar, when checked, then it fails naming both`() {
+    fun `given a child loader with a copy of the parent's jar, when loaded, then it fails naming both`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server)
@@ -128,7 +128,7 @@ class StartupFontBundlesTest {
         val copy = jar.copyTo(target = root.resolve("copy.jar"))
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { checkParentAndChild(parent = jar, child = copy) }
+        val failure = assertFailsWith<IllegalStateException> { loadParentAndChild(parent = jar, child = copy) }
 
         // Assert
         val message = requireNotNull(failure.message)
@@ -137,13 +137,13 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given an indexed version with no folder, when checked, then it fails naming the version`() {
+    fun `given an indexed version with no folder, when loaded, then it fails naming the version`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "7")
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "font version 7, file fonts.json")
@@ -151,7 +151,7 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a fonts json of an unknown format, when checked, then it fails naming the version`() {
+    fun `given a fonts json of an unknown format, when loaded, then it fails naming the version`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "3")
@@ -159,7 +159,7 @@ class StartupFontBundlesTest {
         write(server = server, path = manifestPath(version = "3"), bytes = manifest.encodeToByteArray())
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "font version 3, file fonts.json")
@@ -167,14 +167,14 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a folder holding another version's fonts json, when checked, then it fails naming the folder`() {
+    fun `given a folder holding another version's fonts json, when loaded, then it fails naming the folder`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
         write(server = server, path = manifestPath(version = "1"), bytes = manifestBytes(version = "2"))
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "font version 1, file fonts.json")
@@ -183,7 +183,7 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a listed font that is missing, when checked, then it fails naming version, family and file`() {
+    fun `given a listed font that is missing, when loaded, then it fails naming version, family and file`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
@@ -191,7 +191,7 @@ class StartupFontBundlesTest {
         server.resolve(fontPath(version = "1")).delete()
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -209,7 +209,7 @@ class StartupFontBundlesTest {
         server.resolve(fontPath(version = "1")).delete()
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(earlier, server) }
+        val failure = assertFailsWith<IllegalStateException> { load(earlier, server) }
 
         // Assert
         val message = requireNotNull(failure.message)
@@ -227,26 +227,26 @@ class StartupFontBundlesTest {
         writeBundle(server = server, version = "1", font = roboto())
 
         // Act
-        check(earlier, server)
+        load(earlier, server)
 
         // Assert
     }
 
     @Test
-    fun `given a family named café in a folder, when checked, then it succeeds`() {
+    fun `given a family named café in a folder, when loaded, then it succeeds`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
         writeBundle(server = server, version = "1", font = roboto(), family = "café")
 
         // Act
-        check(server)
+        load(server)
 
         // Assert
     }
 
     @Test
-    fun `given a family named café in a jar, when checked, then it succeeds`() {
+    fun `given a family named café in a jar, when loaded, then it succeeds`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
@@ -254,13 +254,13 @@ class StartupFontBundlesTest {
         val jar = jarOf(folder = server)
 
         // Act
-        check(jar)
+        load(jar)
 
         // Assert
     }
 
     @Test
-    fun `given a font replaced by another real font, when checked, then it fails naming it`() {
+    fun `given a font replaced by another real font, when loaded, then it fails naming it`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
@@ -268,7 +268,7 @@ class StartupFontBundlesTest {
         write(server = server, path = fontPath(version = "1"), bytes = openSans())
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -277,14 +277,14 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given bytes that are not a font with their fingerprint, when checked, then it fails naming the file`() {
+    fun `given bytes that are not a font with their fingerprint, when loaded, then it fails naming the file`() {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
         writeBundle(server = server, version = "1", font = "not a font".encodeToByteArray())
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -293,25 +293,25 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given two valid versions in a jar with the same file name, when checked, then it succeeds`() {
+    fun `given two valid versions in a jar with the same file name, when loaded, then it succeeds`() {
         // Arrange
         val server = twoVersions()
         val jar = jarOf(folder = server)
 
         // Act
-        check(jar)
+        load(jar)
 
         // Assert
     }
 
     @Test
-    fun `given two versions where only the second is damaged, when checked, then it fails naming the second`() {
+    fun `given two versions where only the second is damaged, when loaded, then it fails naming the second`() {
         // Arrange
         val server = twoVersions()
         write(server = server, path = fontPath(version = "2"), bytes = "damaged".encodeToByteArray())
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { check(server) }
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
 
         // Assert
         assertContains(
@@ -321,13 +321,13 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a font that fails to be read, when checked, then it fails naming the file and keeps the cause`() {
+    fun `given a font that fails to be read, when loaded, then it fails naming the file and keeps the cause`() {
         // Arrange
         val unreadable = IOException("Disk error")
         val resources = fakeBundle(font = FakeFontResource { throw unreadable })
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -335,13 +335,13 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a class path that cannot be searched, when checked, then it fails with that cause`() {
+    fun `given a class path that cannot be searched, when loaded, then it fails with that cause`() {
         // Arrange
         val unreadable = IOException("Broken jar")
         val resources = FakeFontResources().apply { lookupFailure = unreadable }
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = FontVersionsIndex.PATH)
@@ -349,13 +349,13 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a font that reports more than 16 MiB, when checked, then no byte of it is read`() {
+    fun `given a font that reports more than 16 MiB, when loaded, then no byte of it is read`() {
         // Arrange
         val font = FakeFontResource(reportedSizeBytes = FontBundleReader.FONT_FILE_SIZE_CAP + 1) { ByteArray(size = 0) }
         val resources = fakeBundle(font = font)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -363,14 +363,14 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a font of unknown size that never ends, when checked, then at most 16 MiB and one byte is asked for`() {
+    fun `given a font of unknown size that never ends, when loaded, then at most 16 MiB and one byte is asked for`() {
         // Arrange
         val mostBytes = FontBundleReader.FONT_FILE_SIZE_CAP + 1
         val font = FakeFontResource { limit -> ByteArray(size = minOf(limit.toLong(), mostBytes + 1).toInt()) }
         val resources = fakeBundle(font = font)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "larger than")
@@ -378,40 +378,40 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a font of exactly 16 MiB that is readable, when checked, then it succeeds`() {
+    fun `given a font of exactly 16 MiB that is readable, when loaded, then it succeeds`() {
         // Arrange
         val bytes = ByteArray(size = FontBundleReader.FONT_FILE_SIZE_CAP.toInt())
         val font = FakeFontResource(reportedSizeBytes = bytes.size.toLong()) { bytes }
         val resources = fakeBundle(font = font, fontBytes = bytes)
 
         // Act
-        StartupFontBundles(resources = resources, isReadableFont = { true }).check()
+        HeldFontsLoader(resources = resources, isReadableFont = { true }).load()
 
         // Assert
     }
 
     @Test
-    fun `given a font check that fails with an error, when checked, then that error escapes`() {
+    fun `given a font check that fails with an error, when loaded, then that error escapes`() {
         // Arrange
         val error = AssertionError("Broken native library")
         val resources = fakeBundle(font = FakeFontResource { roboto() })
-        val bundles = StartupFontBundles(resources = resources, isReadableFont = { throw error })
+        val bundles = HeldFontsLoader(resources = resources, isReadableFont = { throw error })
 
         // Act
-        val failure = assertFailsWith<AssertionError> { bundles.check() }
+        val failure = assertFailsWith<AssertionError> { bundles.load() }
 
         // Assert
         assertSame(expected = error, actual = failure)
     }
 
     @Test
-    fun `given an index that reports more than 1 MiB, when checked, then no byte of it is read`() {
+    fun `given an index that reports more than 1 MiB, when loaded, then no byte of it is read`() {
         // Arrange
         val index = oversizedJson()
         val resources = FakeFontResources().apply { put(path = FontVersionsIndex.PATH, resource = index) }
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "larger than")
@@ -419,14 +419,14 @@ class StartupFontBundlesTest {
     }
 
     @Test
-    fun `given a fonts json that reports more than 1 MiB, when checked, then no byte of it is read`() {
+    fun `given a fonts json that reports more than 1 MiB, when loaded, then no byte of it is read`() {
         // Arrange
         val manifest = oversizedJson()
         val resources = fakeBundle(font = FakeFontResource { roboto() })
         resources.put(path = manifestPath(version = "1"), resource = manifest)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "font version 1, file fonts.json")
@@ -500,10 +500,10 @@ class StartupFontBundlesTest {
     private fun oversizedJson(): FakeFontResource =
         FakeFontResource(reportedSizeBytes = FontBundleReader.MANIFEST_SIZE_CAP + 1L) { ByteArray(size = 0) }
 
-    private fun check(vararg classPath: File) {
+    private fun load(vararg classPath: File) {
         val urls = classPath.map { it.toURI().toURL() }.toTypedArray()
         URLClassLoader(urls, null).use { loader ->
-            StartupFontBundles(resources = ClassLoaderFontResources(classLoader = loader)).check()
+            HeldFontsLoader(resources = ClassLoaderFontResources(classLoader = loader)).load()
         }
     }
 
@@ -519,10 +519,10 @@ class StartupFontBundlesTest {
         return jar
     }
 
-    private fun checkParentAndChild(parent: File, child: File) {
+    private fun loadParentAndChild(parent: File, child: File) {
         URLClassLoader(arrayOf(parent.toURI().toURL()), null).use { parentLoader ->
             URLClassLoader(arrayOf(child.toURI().toURL()), parentLoader).use { childLoader ->
-                StartupFontBundles(resources = ClassLoaderFontResources(classLoader = childLoader)).check()
+                HeldFontsLoader(resources = ClassLoaderFontResources(classLoader = childLoader)).load()
             }
         }
     }
