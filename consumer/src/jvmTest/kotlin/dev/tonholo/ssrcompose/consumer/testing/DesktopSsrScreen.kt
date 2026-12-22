@@ -12,7 +12,6 @@ import dev.tonholo.ssrcompose.consumer.internal.session.FakeConnection
 import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,7 +27,7 @@ internal fun <T> runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
     block: suspend (ImageComposeScene) -> T,
-): T = runBlocking(context = Dispatchers.Main.immediate) {
+): T = runBlocking(context = desktopMain()) {
     withDesktopScene(context = coroutineContext) { scene ->
         scene.setContent {
             SsrScreen(
