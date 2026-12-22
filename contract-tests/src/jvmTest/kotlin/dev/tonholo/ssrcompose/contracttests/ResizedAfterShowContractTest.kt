@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
@@ -16,6 +17,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
+import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerLimits
@@ -76,13 +78,14 @@ class ResizedAfterShowContractTest {
 
                 // Act
                 scene.whileHeld {
-                    val handledBefore = handled.count.value
                     session.report(pending = confirmed, FOOTER to HEIGHT_DP)
                     session.confirmPending(revision = confirmed.revision)
                     session.reportHandled(revision = confirmed.revision, shown = true)
                     session.report(pending = confirmed, FOOTER to SMALLER_HEIGHT_DP)
-                    handled.count.first { count -> count >= handledBefore + REPORTS_WITH_THE_SHOW }
-                    ticks++
+                    handled.revisions.first { revisions ->
+                        revisions.count { revision -> revision == confirmed.revision } >= REPORTS_WITH_THE_SHOW
+                    }
+                    Snapshot.withMutableSnapshot { ticks++ }
                 }
                 val next = session.awaitPendingAfter(revision = confirmed.revision)
                 session.decline(pending = next, HEADER to HEIGHT_DP)
@@ -165,18 +168,30 @@ private class SceneHold {
 }
 
 /**
- * Counts the messages that the producer has handled. The producer takes a message only after it handled the one before,
- * so a stale acknowledgement, which it ignores, follows each message.
+ * Records the revision of each message that the producer has handled. The producer takes a message only after it
+ * handled the one before, so a stale acknowledgement, which it ignores, follows each message.
  */
 private class HandledConnection(private val delegate: Connection) : Connection by delegate {
-    private val staleAcknowledgement = MessageCodec.json().encode(
+    private val codec = MessageCodec.json()
+    private val staleAcknowledgement = codec.encode(
         message = ConsumerMessage.ScreenApplied(revision = STALE_REVISION, shown = false),
     )
-    val count = MutableStateFlow(value = 0)
+    val revisions = MutableStateFlow(value = emptyList<Long>())
 
     override val incoming: Flow<ByteArray> = delegate.incoming.transform { frame ->
         emit(value = frame)
         emit(value = staleAcknowledgement)
-        count.update { handled -> handled + 1 }
+        val revision = revisionOf(frame = frame) ?: return@transform
+        revisions.update { handled -> handled + revision }
+    }
+
+    private fun revisionOf(frame: ByteArray): Long? = try {
+        when (val message = codec.decodeConsumerMessage(frame = frame)) {
+            is ConsumerMessage.ComponentMeasured -> message.revision
+            is ConsumerMessage.ScreenApplied -> message.revision
+            else -> null
+        }
+    } catch (_: MessageDecodingException) {
+        null
     }
 }
