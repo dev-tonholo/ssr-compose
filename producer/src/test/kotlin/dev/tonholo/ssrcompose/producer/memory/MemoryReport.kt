@@ -8,7 +8,7 @@ internal const val DEFAULT_MARGIN_MB = 500L
 internal const val DEFAULT_RESIDENT_LIMIT_MB = 22000L
 private const val ARGUMENT_COUNT = 2
 
-private val allocatorVariables =
+internal val allocatorVariables =
     listOf("MALLOC_ARENA_MAX", "MALLOC_TRIM_THRESHOLD_", "MALLOC_MMAP_THRESHOLD_", "LD_PRELOAD")
 
 /**
