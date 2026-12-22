@@ -12,9 +12,20 @@ import androidx.compose.ui.layout.SubcomposeLayoutState.PrecomposedSlotHandle
 import androidx.compose.ui.unit.Constraints
 import dev.tonholo.ssrcompose.consumer.ScreenRendering
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
+import dev.tonholo.ssrcompose.consumer.internal.measure.statesWrittenWhile
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.yield
 
 internal const val PENDING_SLOT = "pending"
+
+/** One turn starts the effects of the measured components. The second runs what they handed to a coroutine. */
+private const val EFFECT_TURNS = 2
+
+/** The states of one [MeasuredSizes] that measuring its tree writes. */
+private const val OWN_STATES = 3
 
 /** Holds the pending document for the off-screen tree. */
 @Stable
@@ -27,7 +38,9 @@ internal class PendingMeasure {
 
     private var shown: AppliedDocument? by mutableStateOf(value = null, policy = referentialEqualityPolicy())
     private var rendering: ScreenRendering? by mutableStateOf(value = null, policy = referentialEqualityPolicy())
+    private var offScreen: MeasuredSizes? = null
     private var slot: PrecomposedSlotHandle? = null
+    private val sizesReady = MutableStateFlow(value = true)
 
     /** Belongs to the layout that owns [slots]. */
     val host = MeasureHost()
@@ -37,7 +50,13 @@ internal class PendingMeasure {
         val pending = held
         val current = rendering
         if (pending != null && current != null) {
-            PendingScreen(pending = pending, shown = shown, rendering = current)
+            PendingScreen(
+                pending = pending,
+                shown = shown,
+                rendering = current,
+                awaitSizes = ::awaitSizes,
+                onComposed = { sizes -> offScreen = sizes },
+            )
         }
     }
 
@@ -50,35 +69,62 @@ internal class PendingMeasure {
     /** Takes the latest pending document. One that replaces another goes into the same slot. */
     fun follow(next: PendingDocument?) {
         if (next == null) release()
+        sizesReady.value = slot == null
         held = next
+    }
+
+    /** Suspends while the sizes of the held document are not ready to be read. */
+    suspend fun awaitSizes() {
+        sizesReady.first { ready -> ready }
     }
 
     /** Composes and measures the held document now, so that it does not wait for a measure pass of the host. */
     suspend fun composeHeld() {
         val target = held ?: return
-        val kept = slot
-        if (kept != null) measureInALaterFrame(target = target, handle = kept) else composeAndMeasure(target = target)
+        try {
+            val kept = slot
+            if (kept != null) measureInALaterFrame(target = target, handle = kept) else composeAndMeasure(target)
+        } finally {
+            if (held === target) sizesReady.value = true
+        }
     }
 
     private suspend fun composeAndMeasure(target: PendingDocument) {
+        lateinit var handle: PrecomposedSlotHandle
+        val written = statesWrittenWhile(limit = OWN_STATES + 1) { handle = measureNewSlot() }
+        val dropped = dropSizesOlderThan(written = written, handle = handle)
+        if (dropped || handle.placeablesCount == 0) measureInALaterFrame(target = target, handle = handle)
+    }
+
+    private suspend fun measureNewSlot(): PrecomposedSlotHandle {
         val handle = slots.precompose(slotId = PENDING_SLOT, content = content)
         slot = handle
         if (handle.placeablesCount > 0) {
             handle.premeasure(index = 0, constraints = Constraints())
-        } else {
-            measureInALaterFrame(target = target, handle = handle)
+            repeat(times = EFFECT_TURNS) { yield() }
         }
+        return handle
     }
 
-    /** For a slot that already exists. Its content takes the held document in the frame that this waits for. */
+    /** For a slot that already exists, and for dropped sizes. Writes are not tracked here, as in any later frame. */
     private suspend fun measureInALaterFrame(target: PendingDocument, handle: PrecomposedSlotHandle) {
+        if (host.measuredByLayout === target) return
         withFrameNanos { }
         if (held === target && host.measuredByLayout !== target) host.measureAll(slot = handle)
+    }
+
+    /** A size from before a component wrote state may be old. Only a measure in a later frame records it again. */
+    private fun dropSizesOlderThan(written: List<Any>, handle: PrecomposedSlotHandle): Boolean {
+        val sizes = offScreen?.takeIf { handle.placeablesCount > 0 && !written.all(it.owns) } ?: return false
+        sizesReady.value = false
+        sizes.forgetSizes()
+        return true
     }
 
     /** Disposes a slot that no layout took over. */
     fun release() {
         slot?.dispose()
         slot = null
+        sizesReady.value = true
     }
 }

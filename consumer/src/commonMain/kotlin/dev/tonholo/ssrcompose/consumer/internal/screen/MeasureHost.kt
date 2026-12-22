@@ -23,7 +23,7 @@ internal class MeasureHost {
         }
     }.then(other = HostElement(host = this))
 
-    /** Measures every node again. Call it for a held document that the layout did not measure. */
+    /** Measures every node again. Call it for a held document that a layout pass did not measure. */
     fun measureAll(slot: PrecomposedSlotHandle) {
         node?.takeIf { it.isAttached }?.invalidateMeasurementForSubtree()
         if (slot.placeablesCount > 0) {
