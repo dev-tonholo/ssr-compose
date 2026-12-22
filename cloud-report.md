@@ -199,6 +199,8 @@ The Gradle build of the common rules. The brief says nothing is built, and only 
 - `measurements.md:1276` has "repair below" inside the text of a link to another file. It already leads to the right place.
 - "two-trees" rules and invariants in `R20-working-by-change.md` name a design that has no section in the old `research.md`.
 
+- `LayoutlibTextEngineReplayTest.kt:16` (`producer-text-layoutlib`) cites "Tests that replace T123" in `research.md`. That text is now in `design/R20-text-laid-out-by-layoutlib.md`. Code is out of scope.
+
 ## Open questions
 
 - A quoted heading followed by "below" or "above": I replaced both with the link, so the sentence does not point the wrong way. Keeping the word would be the other reading of "change nothing else".
