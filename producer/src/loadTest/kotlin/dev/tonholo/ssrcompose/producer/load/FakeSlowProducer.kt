@@ -38,17 +38,17 @@ internal class FakeSlowProducer(
             if (index == OPEN_REQUEST && number !in silent) {
                 clock.held += busy
                 delay(duration = pause)
-                connection.send(frame = codec.encode(message = emptyScreen()))
+                connection.send(frame = codec.encode(message = emptyScreenMessage()))
             }
         }
     }
 
     private fun accepted() = ProducerMessage.Answered(answer = Answer.Accepted(codec.contractVersion))
-
-    private fun emptyScreen() = ProducerMessage.Screen(
-        screen = LoadScreen.Empty.label,
-        revision = 1,
-        pending = false,
-        content = ScreenDocument(root = DocumentNode.Box(id = 0, x = 0f, y = 0f, width = 1f, height = 1f)),
-    )
 }
+
+internal fun emptyScreenMessage() = ProducerMessage.Screen(
+    screen = LoadScreen.Empty.label,
+    revision = 1,
+    pending = false,
+    content = ScreenDocument(root = DocumentNode.Box(id = 0, x = 0f, y = 0f, width = 1f, height = 1f)),
+)

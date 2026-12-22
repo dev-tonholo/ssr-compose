@@ -17,10 +17,10 @@ internal class LoadClient(
     val number: Int,
     private val screen: LoadScreen,
     private val listener: ClientListener,
+    private val codec: MessageCodec = MessageCodec.json(),
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val clientWork: ClientWork = ClientWork(),
 ) : Connection {
-    private val codec = MessageCodec.json()
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
 
     override val incoming: Flow<ByteArray> = outgoing.receiveAsFlow()
