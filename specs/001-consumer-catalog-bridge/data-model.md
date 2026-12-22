@@ -170,8 +170,8 @@ Can change during a session.
 | `screenWidthPx`, `screenHeightPx` | 1 to 100,000 |
 | `theme` | light or dark |
 | `language` | a language tag, at most 35 characters |
-| `fontScale` | the user's font scale, above 0, at most 4 ([research.md R20](research.md#r20-server-rendered-content-194)) |
-| `fontScaleCurve` | the device's own sp to dp curve, sampled at `FontScaleCurve.SAMPLED_SIZES`, since Android 14 and later scale text non-linearly ([research.md R20](research.md#r20-server-rendered-content-194)). 1 to 32 points; each sp above 0 and at most 1,000, strictly increasing; each dp above 0, never smaller than the one before, and at most 10 times its sp. A curve that breaks a rule makes the message unreadable. |
+| `fontScale` | the user's font scale, above 0, at most 4 ([research.md R20](design/R20-server-rendered-content.md#server-rendered-content-194)) |
+| `fontScaleCurve` | the device's own sp to dp curve, sampled at `FontScaleCurve.SAMPLED_SIZES`, since Android 14 and later scale text non-linearly ([research.md R20](design/R20-server-rendered-content.md#server-rendered-content-194)). 1 to 32 points; each sp above 0 and at most 1,000, strictly increasing; each dp above 0, never smaller than the one before, and at most 10 times its sp. A curve that breaks a rule makes the message unreadable. |
 | `layoutDirection` | `Ltr` or `Rtl` |
 
 ### AppIdentity
@@ -244,7 +244,7 @@ Rules checked while decoding, so a document that breaks one is unreadable: sizes
 
 ### Hole and reader (`producer`, internal)
 
-The producer no longer builds its own node tree. Each open screen lives in a Compose UI desktop scene that lays out and never draws, behind the producer's internal `SceneHost`, and an internal reader turns its semantics tree into a `ScreenDocument` ([research.md R20](research.md#4-constraints-and-non-functional-requirements)). `ConsumerComponent` is a Compose UI `Layout` with a semantics property that holds:
+The producer no longer builds its own node tree. Each open screen lives in a Compose UI desktop scene that lays out and never draws, behind the producer's internal `SceneHost`, and an internal reader turns its semantics tree into a `ScreenDocument` ([research.md R20](design/R20-server-rendered-content.md#4-constraints-and-non-functional-requirements)). `ConsumerComponent` is a Compose UI `Layout` with a semantics property that holds:
 
 | Field | Meaning |
 |---|---|
@@ -257,7 +257,7 @@ The producer no longer builds its own node tree. Each open screen lives in a Com
 | `constraints` | the constraints of the hole's latest measure, sent as its minimum and maximum size |
 | `intrinsicsAsked` | whether a layout asked the hole for an intrinsic size; such a screen is not sent, a current limitation that [#280](https://github.com/dev-tonholo/ssr-compose/issues/280) lifts |
 
-Each non-null slot given to `ConsumerComponent` is a child `Layout` with a slot semantics property, composed at once and measured in its reported space, or within the hole's own maximum before one. `size` and `slotSpaces` live in the composition and go with the hole. The open screen keeps, per component of its latest document, the component's input and the revision it first appeared in, to decide staleness and pending ([research.md R20, "T125, app components as holes (#194)"](research.md#t125-app-components-as-holes-194)). See [contracts/producer-api.md](contracts/producer-api.md#what-a-bridge-function-is).
+Each non-null slot given to `ConsumerComponent` is a child `Layout` with a slot semantics property, composed at once and measured in its reported space, or within the hole's own maximum before one. `size` and `slotSpaces` live in the composition and go with the hole. The open screen keeps, per component of its latest document, the component's input and the revision it first appeared in, to decide staleness and pending ([research.md R20, "T125, app components as holes (#194)"](design/T125-app-components.md#t125-app-components-as-holes-194)). See [contracts/producer-api.md](contracts/producer-api.md#what-a-bridge-function-is).
 
 ### Callback (`producer`)
 

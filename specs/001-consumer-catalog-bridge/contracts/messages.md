@@ -44,7 +44,7 @@ The consumer's first frame, the one that carries `Introduce`, is a 4-byte big-en
 
 ## Screen content
 
-`content` is a screen document: a tree of nodes that the producer composed, measured and placed with the device's density, font scale, layout direction and the viewport. Its root is the `Box` the producer wraps around every screen. The consumer places each node at the box it was given and decides nothing about order, size or position. The design, the node fields and full examples are in [research.md R20](../research.md#r20-server-rendered-content-194), and the types in [data-model.md](../data-model.md#screen).
+`content` is a screen document: a tree of nodes that the producer composed, measured and placed with the device's density, font scale, layout direction and the viewport. Its root is the `Box` the producer wraps around every screen. The consumer places each node at the box it was given and decides nothing about order, size or position. The design, the node fields and full examples are in [research.md R20](../design/R20-server-rendered-content.md#server-rendered-content-194), and the types in [data-model.md](../data-model.md#screen).
 
 Every node has an `id`, unique in the document, and `x`, `y`, `width` and `height` in dp from the top-left corner of its parent. `x` and `y` can be negative, where Compose placed a node past its parent's top or left edge, for example with an offset or a centered child larger than its parent; the consumer places it there too. `width` and `height` are never negative. The cases:
 

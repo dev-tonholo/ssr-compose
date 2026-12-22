@@ -100,7 +100,7 @@ Rules for `ssrCatalogSync`:
 
 ## Fonts
 
-The app's fonts travel in a font bundle of their own, separate from the catalog, with its own version ([font-bundle.md](font-bundle.md), [research.md R20](../research.md#fonts)).
+The app's fonts travel in a font bundle of their own, separate from the catalog, with its own version ([font-bundle.md](font-bundle.md), [research.md R20](../design/R20-server-rendered-content.md#fonts)).
 
 In the app's project, in the module that sets `catalogVersion`:
 

@@ -6,7 +6,7 @@
 
 ## Context
 
-Under [ADR 0026](0026-producer-measures-text-with-layoutlib.md) (L2b) the producer measures server text with `LayoutlibTextEngine` in `producer-text-layoutlib`. Slice L2b-3 publishes that module and makes `producer` depend on it ([research.md, "L2b-3, server text measured by the layoutlib engine (#194)"](../../specs/001-consumer-catalog-bridge/research.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194)).
+Under [ADR 0026](0026-producer-measures-text-with-layoutlib.md) (L2b) the producer measures server text with `LayoutlibTextEngine` in `producer-text-layoutlib`. Slice L2b-3 publishes that module and makes `producer` depend on it ([research.md, "L2b-3, server text measured by the layoutlib engine (#194)"](../../specs/001-consumer-catalog-bridge/design/R20-text-engine-l2b-3.md#l2b-3-server-text-measured-by-the-layoutlib-engine-194)).
 
 The engine needs layoutlib's native runtime as files on disk: `Bridge.init` takes paths to `build.prop`, the fonts folder, the native libraries, the ICU data and the hyphenation data, and the native libraries can only be loaded from a file. Maven ships the runtime as one jar per OS, `com.android.tools.layoutlib:layoutlib-runtime:<version>:<classifier>` (82 MB for Linux, 80 MB for macOS arm64, about 148 MB unpacked). Today only a Gradle `Sync` task in the module's own test build unpacks it, and the tests pass the folder in the system property `ssrcompose.layoutlib.runtime`. A server has no such task, and a Kotlin toolchain server has no Gradle at all.
 
