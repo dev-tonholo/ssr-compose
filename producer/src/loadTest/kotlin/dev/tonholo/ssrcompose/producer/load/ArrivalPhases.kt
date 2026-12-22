@@ -23,7 +23,11 @@ internal class ArrivalPhases(
             held.openAtRate(count = size, rate = rate, screen = screen, mayOpenAfter = mayOpenAfter)
         }
         if (problems.first == null && arrivals.waits.isNotEmpty()) {
-            report.time(text = "stage $number: first screen at $rate a second, ${arrivals.text()}")
+            val sessions = "${arrivals.opened} of $size sessions"
+            report.time(
+                text = "stage $number: first screen at $rate a second, $sessions, " +
+                    arrivals.text(isCutShort = arrivals.opened < size),
+            )
             report.time(text = "stage $number: arrivals took ${cost.text()}")
         }
         return arrivals.opened
@@ -38,6 +42,12 @@ internal class ArrivalPhases(
             held.openAtOnce(count = leaving, screen = screen, mayOpenAfter = mayOpenAfter)
         }
         if (problems.first != null) return
+        if (arrivals.opened < leaving) {
+            report.line(
+                text = "new screens: no room for ${leaving - arrivals.opened} of $leaving sessions; " +
+                    "the next lines cover ${held.count} sessions",
+            )
+        }
         val last = arrivals.waits.maxOrNull()
         val rateText = last?.let { "%.1f".format(arrivals.opened / it.toDouble(DurationUnit.SECONDS)) } ?: "unknown"
         val perScreen = cost.sceneThread?.takeIf { arrivals.opened > 0 }?.let { it / arrivals.opened }
@@ -48,12 +58,18 @@ internal class ArrivalPhases(
         report.time(text = "new screens: the arrivals took ${cost.text()}")
     }
 
-    private fun Arrivals.text(): String {
+    private fun Arrivals.text(isCutShort: Boolean): String {
         val highest = waits.percentile(share = HIGHEST)
         return "p50 ${waits.percentile(share = MEDIAN).millisecondsText()}, " +
             "p95 ${waits.percentile(share = HIGH).millisecondsText()}, p99 ${highest.millisecondsText()}, " +
             "maximum ${waits.max().millisecondsText()}, most waiting at once $mostWaiting; " +
-            "${firstScreenVerdict(percentile99 = highest)} (the server's share only)"
+            "${verdict(percentile99 = highest, isCutShort = isCutShort)} (the server's share only)"
+    }
+
+    private fun verdict(percentile99: Duration, isCutShort: Boolean): String = if (isCutShort) {
+        "no verdict on SC-005, the stage was cut short"
+    } else {
+        firstScreenVerdict(percentile99 = percentile99)
     }
 
     private fun Duration?.microsecondsText(): String = this?.let { "${it.inWholeMicroseconds} us" } ?: "unknown"

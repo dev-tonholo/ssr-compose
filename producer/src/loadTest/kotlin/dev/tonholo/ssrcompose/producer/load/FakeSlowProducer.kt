@@ -19,13 +19,15 @@ private const val OPEN_REQUEST = 1
 
 /**
  * Sends each client one empty screen after [pause]. Before that it holds the thread for [busy], which it adds to
- * [clock]. The clients in [silent] never get their screen.
+ * [clock]. The clients in [silent] never get their screen, and
+ * the ones in [slow] wait that long in place of [pause].
  */
 internal class FakeSlowProducer(
     private val clock: FakeClock,
     private val pause: Duration = Duration.ZERO,
     private val busy: Duration = Duration.ZERO,
     private val silent: Set<Int> = emptySet(),
+    private val slow: Map<Int, Duration> = emptyMap(),
 ) : Producer {
     private val codec = MessageCodec.json()
 
@@ -37,7 +39,7 @@ internal class FakeSlowProducer(
             if (index == INTRODUCTION) connection.send(frame = codec.encode(message = accepted()))
             if (index == OPEN_REQUEST && number !in silent) {
                 clock.held += busy
-                delay(duration = pause)
+                delay(duration = slow[number] ?: pause)
                 connection.send(frame = codec.encode(message = emptyScreenMessage()))
             }
         }
