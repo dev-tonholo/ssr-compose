@@ -67,7 +67,7 @@ The session wiring is T051's, not a third pull request of T124.
 2. Every node is drawn through one exhaustive `when` over `DocumentNode` (`DrawnNode` in `DrawnDocument.kt`), with no `else` branch.
 3. Nothing on the wire is a list of app components (R20 invariant 2): `git grep -n "ScreenContent" -- '*.kt'` finds nothing, and no message or wire class names `PlacedComponent`.
 4. An app with no `@ConsumerComposable` renders server screens (R20 invariant 4, rule 15): an `SsrScreen` test shows R20 example 1 with `ComponentBindings {}`.
-5. A pending document is never shown (R20 invariant 8, the part that needs no measuring). Since 2026-12-09 invariant 8 lets a confirmed one be shown ([One frame in flight and a confirmed show](../research.md#one-frame-in-flight-and-a-confirmed-show-344-346)).
+5. A pending document is never shown (R20 invariant 8, the part that needs no measuring). Since 2026-12-09 invariant 8 lets a confirmed one be shown ([One frame in flight and a confirmed show](R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346)).
 6. The consumer checks a document while decoding it (R20 invariant 3): `DocumentRulesTest` and the codec tests pass through `JsonMessageCodec`.
 7. The contract version stays 1 (R20 invariant 11, [ADR 0019](../../../docs/adr/0019-contract-version-1-carries-the-document.md)).
 8. No public signature of `consumer`, `producer` or `core-testing` names a marked `core` type (R20 invariant 9): `PublicSignatureMarkerTest` passes.

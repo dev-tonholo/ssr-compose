@@ -6,7 +6,7 @@
 
 ## Context
 
-On the 1,000-row screen every update holds the Moto G6's main thread about 1.5 s, and scrolling the same screen with no update makes most frames janky. Most of that time is spent laying out and drawing all 2,001 children of the root `Scroll` on every update, although about 30 of them are on screen (#343, the device audit of 2026-12-16). Architecture rule 14 says the consumer "places each node where the producer put it", and R20 invariant 1 says "every node is placed by the one internal positioned layout at its `x` and `y`". Both read as "every node is placed". The design and the probes are in [research.md, "Placing only near the viewport (T141, #343)"](../../specs/001-consumer-catalog-bridge/research.md#placing-only-near-the-viewport-t141-343).
+On the 1,000-row screen every update holds the Moto G6's main thread about 1.5 s, and scrolling the same screen with no update makes most frames janky. Most of that time is spent laying out and drawing all 2,001 children of the root `Scroll` on every update, although about 30 of them are on screen (#343, the device audit of 2026-12-16). Architecture rule 14 says the consumer "places each node where the producer put it", and R20 invariant 1 says "every node is placed by the one internal positioned layout at its `x` and `y`". Both read as "every node is placed". The design and the probes are in [research.md, "Placing only near the viewport (T141, #343)"](../../specs/001-consumer-catalog-bridge/design/T141-placing-near-the-viewport.md#placing-only-near-the-viewport-t141-343).
 
 ## Options
 
