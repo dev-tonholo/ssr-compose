@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.reportsFor
 import dev.tonholo.ssrcompose.consumer.testing.showSsrScreen
+import dev.tonholo.ssrcompose.consumer.testing.wholePixels
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
@@ -107,10 +108,9 @@ class ConfirmedShowDeviceTest {
         assertTrue(actual = newTextDisplayedAtTheEnd, message = "The new text is not displayed")
     }
 
-    private fun measuredCard() =
+    private fun measuredCard() = with(composeRule.density) {
         Measurement(id = CARD_ID, width = wholePixels(dp = WIDTH_DP), height = wholePixels(dp = HEIGHT_DP))
-
-    private fun wholePixels(dp: Float): Float = with(composeRule.density) { dp.dp.roundToPx().toDp().value }
+    }
 
     private fun awaitScreenApplied(connection: FakeConnection, revision: Long, shown: Boolean = true) {
         val applied = ConsumerMessage.ScreenApplied(revision = revision, shown = shown)
