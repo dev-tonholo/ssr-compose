@@ -195,16 +195,16 @@ class ConsumerSessionReportTest {
     }
 
     @Test
-    fun `given a rate limited report, when a problem replaces its revision, then it is not sent`() =
+    fun `given a rate limited report kept by a problem, when a newer screen arrives, then it is not sent`() =
         runTest {
             // Arrange
             val harness = holdingPending(revision = PENDING_REVISION)
             repeat(times = RATE_LIMIT_MESSAGES + 1) {
                 harness.report(revision = PENDING_REVISION, MEASUREMENT)
             }
+            harness.session.reportMismatch(revision = PENDING_REVISION, component = COMPONENT)
 
             // Act
-            harness.session.reportMismatch(revision = PENDING_REVISION, component = COMPONENT)
             harness.deliverScreen(revision = NEWER_REVISION)
             advance(milliseconds = RATE_LIMIT_WINDOW_MS)
 

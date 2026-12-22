@@ -22,10 +22,7 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -266,39 +263,28 @@ class ConsumerSessionPreparedConfirmationTest {
         }
 
     @Test
-    fun `given a retry while a confirm waits for its report, when the report leaves, then nothing is shown`() =
-        runTest {
-            // Arrange
-            val harness = acceptedHarness()
-            harness.deliverScreen(
-                document = documentOf(askedComponent(id = COMPONENT_ID)),
-                revision = PENDING_REVISION,
-                pending = true,
-            )
-            val observedStates = mutableListOf<SessionState>()
-            val collector = backgroundScope.launch { harness.session.state.toList(destination = observedStates) }
-            val gate = CompletableDeferred<Unit>()
-            harness.connection.beforeSend = { gate.await() }
-            harness.session.reportMeasurements(revision = PENDING_REVISION, components = listOf(MEASUREMENT))
-            runCurrent()
-            val confirming = launch { harness.session.confirmPending(revision = PENDING_REVISION) }
-            runCurrent()
+    fun `given a pending frame dropped by a retry, when it is confirmed after, then nothing is shown`() = runTest {
+        // Arrange
+        val harness = acceptedHarness()
+        harness.deliverScreen(
+            document = documentOf(askedComponent(id = COMPONENT_ID)),
+            revision = PENDING_REVISION,
+            pending = true,
+        )
+        harness.report(revision = PENDING_REVISION, MEASUREMENT)
+        harness.session.retry()
+        runCurrent()
 
-            // Act
-            harness.session.retry()
-            runCurrent()
-            gate.complete(value = Unit)
-            runCurrent()
-            confirming.join()
-            collector.cancel()
+        // Act
+        harness.session.confirmPending(revision = PENDING_REVISION)
 
-            // Assert
-            assertTrue(actual = observedStates.none { state -> state is SessionState.Showing })
-            assertNull(actual = harness.session.pendingDocument.value)
-        }
+        // Assert
+        assertIs<SessionState.Connecting>(value = harness.session.state.value)
+        assertNull(actual = harness.session.pendingDocument.value)
+    }
 
     @Test
-    fun `given a frame declined during its confirm wait, when the report leaves, then it is not shown`() =
+    fun `given a confirmed frame, when a component mismatches, then a problem replaces it, answered as not shown`() =
         runTest {
             // Arrange
             val harness = acceptedHarness()
@@ -307,81 +293,23 @@ class ConsumerSessionPreparedConfirmationTest {
                 revision = PENDING_REVISION,
                 pending = true,
             )
-            val gate = CompletableDeferred<Unit>()
-            harness.connection.beforeSend = { gate.await() }
-            harness.session.reportMeasurements(revision = PENDING_REVISION, components = listOf(MEASUREMENT))
-            runCurrent()
-            val confirming = launch { harness.session.confirmPending(revision = PENDING_REVISION) }
-            runCurrent()
-
-            // Act
-            harness.handle(revision = PENDING_REVISION, shown = false)
-            gate.complete(value = Unit)
-            runCurrent()
-            confirming.join()
-
-            // Assert
-            assertIs<SessionState.Connecting>(value = harness.session.state.value)
-        }
-
-    @Test
-    fun `given a confirm cancelled while it waits for its report, when the report leaves, then nothing is shown`() =
-        runTest {
-            // Arrange
-            val harness = acceptedHarness()
-            harness.deliverScreen(
-                document = documentOf(askedComponent(id = COMPONENT_ID)),
-                revision = PENDING_REVISION,
-                pending = true,
-            )
-            val gate = CompletableDeferred<Unit>()
-            harness.connection.beforeSend = { gate.await() }
-            harness.session.reportMeasurements(revision = PENDING_REVISION, components = listOf(MEASUREMENT))
-            runCurrent()
-            val confirming = launch { harness.session.confirmPending(revision = PENDING_REVISION) }
-            runCurrent()
-
-            assertTrue(actual = confirming.isActive)
-
-            // Act
-            confirming.cancel()
-            gate.complete(value = Unit)
-            runCurrent()
-            confirming.join()
-
-            // Assert
-            assertIs<SessionState.Connecting>(value = harness.session.state.value)
-            assertNotNull(actual = harness.session.pendingDocument.value)
-        }
-
-    @Test
-    fun `given a mismatch while a confirm waits for its report, when the report leaves, then it is not shown`() =
-        runTest {
-            // Arrange
-            val harness = acceptedHarness()
-            harness.deliverScreen(
-                document = documentOf(askedComponent(id = COMPONENT_ID)),
-                revision = PENDING_REVISION,
-                pending = true,
-            )
-            val gate = CompletableDeferred<Unit>()
-            harness.connection.beforeSend = { gate.await() }
-            harness.session.reportMeasurements(revision = PENDING_REVISION, components = listOf(MEASUREMENT))
-            runCurrent()
-            val confirming = launch { harness.session.confirmPending(revision = PENDING_REVISION) }
-            runCurrent()
-
-            assertTrue(actual = confirming.isActive)
+            harness.report(revision = PENDING_REVISION, MEASUREMENT)
+            harness.session.confirmPending(revision = PENDING_REVISION)
 
             // Act
             harness.session.reportMismatch(revision = PENDING_REVISION, component = COMPONENT)
-            gate.complete(value = Unit)
             runCurrent()
-            confirming.join()
 
             // Assert
             assertEquals(expected = ScreenProblem.Mismatch(component = COMPONENT), actual = harness.problem())
             assertNull(actual = harness.session.pendingDocument.value)
+            val acknowledgements = harness.connection
+                .messagesAfterIntroduction()
+                .filterIsInstance<ConsumerMessage.ScreenApplied>()
+            assertEquals(
+                expected = listOf(ConsumerMessage.ScreenApplied(revision = PENDING_REVISION, shown = false)),
+                actual = acknowledgements,
+            )
         }
 
     @Test

@@ -33,8 +33,9 @@ internal class SessionDocuments(
     private val reports = ReportQueue(clock = clock)
     private val handledFrames = HandledFrames()
     private val queuedGenerations = HashMap<Int, Long>()
+    private val confirmedGenerations = HashMap<Int, Long>()
     private var pendingChanges: DocumentChanges? = null
-    private var pendingQueueMark = 0L
+    private var confirmedRevision: Long? = null
 
     val held: AppliedDocument?
         get() = pending.value?.applied ?: (state.value as? SessionState.Showing)?.applied
@@ -47,8 +48,9 @@ internal class SessionDocuments(
         get() = pending.value?.revision ?: (state.value as? SessionState.Showing)?.revision
 
     /**
-     * Drops the pending document, publishes [next], then drops the waiting reports, and the acknowledgement unless
-     * [keepAcknowledgement]. A shown [next] is the frame to wait for; anything else gives up the wait.
+     * Drops the pending document, publishes [next], then drops the waiting reports and the acknowledgement. With
+     * [keepAcknowledgement], the acknowledgement stays, and so do the reports it waits behind. A shown [next] is the
+     * frame to wait for; anything else gives up the wait.
      */
     fun replace(next: SessionState, keepAcknowledgement: Boolean = false) {
         if (next !is SessionState.Connecting) answers++
@@ -60,6 +62,7 @@ internal class SessionDocuments(
             else -> stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
         }
         pendingChanges = null
+        confirmedRevision = null
         pending.update { null }
         state.update { shown ?: next }
         clearReports(keepAcknowledgement = keepAcknowledgement)
@@ -71,32 +74,31 @@ internal class SessionDocuments(
 
     /**
      * Replaces the documents with [problem] while the conversation goes on. The frame that was still waiting to be
-     * handled is acknowledged as not shown, and an acknowledgement still waiting to be sent is kept.
+     * handled is acknowledged as not shown, and an acknowledgement still waiting to be sent is kept, with the reports
+     * it waits behind.
      */
     fun replaceWithProblem(problem: SessionState.Problem) {
         handledFrames.unansweredRevision?.let { revision -> reports.acknowledge(revision = revision, shown = false) }
         replace(next = problem, keepAcknowledgement = true)
     }
 
-    /** Keeps [document] aside, as the frame to wait for, and drops the waiting reports, leaving the state as it is. */
+    /**
+     * Keeps [document] aside, as the frame to wait for, and drops the waiting reports and acknowledgement, leaving
+     * the state as it is.
+     */
     fun holdAside(document: PendingDocument) {
         answers++
         pendingChanges = pendingChanges?.plus(document.changes) ?: document.changes
+        confirmedRevision = null
         pending.update { document }
         clearReports()
-        pendingQueueMark = reports.position
         handledFrames.expect(revision = document.revision)
     }
 
-    /**
-     * Promotes [revision] from pending to shown after any waiting reports for it have left.
-     * Does nothing if [revision] is no longer the pending document.
-     */
-    suspend fun confirm(revision: Long) {
-        if (pending.value?.revision != revision || handledFrames.unansweredRevision != revision) return
-        val sent = reports.awaitSent(since = pendingQueueMark)
+    /** Promotes [revision] from pending to shown. Does nothing if it is no longer pending or was already answered. */
+    fun confirm(revision: Long) {
         val confirmedPending = pending.value?.takeIf {
-            sent && it.revision == revision && handledFrames.unansweredRevision == revision
+            it.revision == revision && handledFrames.unansweredRevision == revision
         } ?: return
         val shown = SessionState.Showing(
             revision = revision,
@@ -105,9 +107,12 @@ internal class SessionDocuments(
         )
         stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
         pendingChanges = null
+        confirmedRevision = revision
+        reports.confirmWaiting()
+        confirmedGenerations.putAll(from = queuedGenerations)
+        queuedGenerations.clear()
         pending.update { null }
         state.update { shown }
-        clearReports()
     }
 
     /**
@@ -141,7 +146,10 @@ internal class SessionDocuments(
     /** Sends the queued reports and acknowledgements with [send], paced, until cancelled. */
     suspend fun sendReports(send: suspend (ConsumerMessage) -> Unit): Nothing =
         reports.sendPaced(
-            isPending = { revision -> pending.value?.revision == revision },
+            isPending = { revision ->
+                pending.value?.revision == revision ||
+                    (revision == confirmedRevision && revision == handledFrames.unansweredRevision)
+            },
             isCurrent = { revision -> latestRevision == revision },
             send = { message ->
                 if (message is ConsumerMessage.ComponentMeasured) markSent(report = message)
@@ -151,13 +159,16 @@ internal class SessionDocuments(
 
     private fun markSent(report: ConsumerMessage.ComponentMeasured) {
         for (measurement in report.components) {
-            val generation = checkNotNull(queuedGenerations.remove(key = measurement.id))
+            val generation = confirmedGenerations.remove(key = measurement.id)
+                ?: queuedGenerations.remove(key = measurement.id)
+                ?: continue
             stateLed.components.sent(measurement = measurement, generation = generation)
         }
     }
 
     private fun clearReports(keepAcknowledgement: Boolean = false) {
         queuedGenerations.clear()
+        confirmedGenerations.clear()
         if (keepAcknowledgement) reports.clearKeepingAcknowledgement() else reports.clear()
     }
 
