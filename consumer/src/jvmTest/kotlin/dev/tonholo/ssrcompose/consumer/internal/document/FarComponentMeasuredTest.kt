@@ -76,8 +76,9 @@ class FarComponentMeasuredTest {
 
         // Act
         val bindings = farBindings(grown = mutableStateOf(value = false))
-        val shownOnTime = runSsrScreen(connection = connection, bindings = bindings) { scene ->
-            scene.renderUntil { connection.hasShownApplied() }
+        var shownOnTime = false
+        runSsrScreen(connection = connection, bindings = bindings) { scene ->
+            shownOnTime = scene.renderUntil { connection.hasShownApplied() }
         }
 
         // Assert

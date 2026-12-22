@@ -14,9 +14,11 @@ import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.internal.session.ACCEPTED
 import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
+import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.hasText
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
+import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ProducerMessage

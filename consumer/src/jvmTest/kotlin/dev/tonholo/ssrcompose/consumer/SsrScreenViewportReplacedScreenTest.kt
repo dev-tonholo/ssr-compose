@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
-import dev.tonholo.ssrcompose.consumer.testing.renderUntil
+import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
+import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
 import dev.tonholo.ssrcompose.core.document.Viewport
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,10 +20,12 @@ class SsrScreenViewportReplacedScreenTest {
         val screen = ViewportScreenUnderTest()
 
         // Act
-        runScene(content = { screen.Content(modifier = Modifier.height(height = OLD_HEIGHT_DP.dp)) }) { scene ->
-            scene.awaitSent(screen = screen, count = INTRODUCTION_AND_OPEN)
+        runControlledScene(
+            content = { screen.Content(modifier = Modifier.height(height = OLD_HEIGHT_DP.dp)) },
+        ) { scene ->
+            awaitControlledSent(scene = scene, screen = screen, count = INTRODUCTION_AND_OPEN)
             screen.screenName = REPLACEMENT_SCREEN
-            scene.renderUntil { screen.replacementOpenedViewports().isNotEmpty() }
+            awaitControlled(scene = scene) { screen.replacementOpenedViewports().isNotEmpty() }
         }
 
         // Assert

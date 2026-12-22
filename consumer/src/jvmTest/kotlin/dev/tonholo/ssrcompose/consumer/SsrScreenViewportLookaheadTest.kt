@@ -11,7 +11,10 @@ import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.consumer.internal.session.SessionTiming
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
+import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
+import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
 import dev.tonholo.ssrcompose.core.document.Viewport
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +30,9 @@ class SsrScreenViewportLookaheadTest {
         val screen = ViewportScreenUnderTest()
         var height by mutableStateOf(value = 0.dp)
         var connectionsWithoutRealSpace = NOT_SAMPLED
-        val content: @Composable () -> Unit = { ApproachingHeight(height = height) { screen.Content(modifier = it) } }
+        val content: @Composable SessionTiming.() -> Unit = {
+            ApproachingHeight(height = height) { screen.Content(modifier = it) }
+        }
 
         // Act
         runControlledScene(content = content) { scene ->
