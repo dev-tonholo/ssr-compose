@@ -1,7 +1,9 @@
 package dev.tonholo.ssrcompose.producer.internal.reader
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.unit.toSize
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
 private const val STATE_PROPERTY = "state"
@@ -11,13 +13,26 @@ private const val VERTICAL_PROPERTY = "isVertical"
 internal fun InspectedModifier.isVerticalScroll(): Boolean = property(VERTICAL_PROPERTY) as Boolean
 
 /**
- * The box of all the content of this `scroll` modifier of [node], wherever the scroll position and the layout
- * direction have placed it.
+ * The box that the children of this `scroll` modifier of [node] are placed in. A content longer than the viewport
+ * starts at its own start, wherever the scroll position and the layout direction have placed it. On the other
+ * axis, and for a shorter content, it is the viewport.
  */
-internal fun InspectedModifier.contentBox(node: SemanticsNode): NodeBox =
-    generateSequence(node.layoutInfo.coordinates) { inner -> inner.parentCoordinates }
+internal fun InspectedModifier.contentBox(node: SemanticsNode): NodeBox {
+    val content = generateSequence(node.layoutInfo.coordinates) { inner -> inner.parentCoordinates }
         .first { inner -> inner.parentCoordinates === coordinates }
-        .toNodeBox()
+    val vertical = isVerticalScroll()
+    val longer = if (vertical) {
+        content.size.height > coordinates.size.height
+    } else {
+        content.size.width > coordinates.size.width
+    }
+    val start = if (longer) coordinates.localPositionOf(content, Offset.Zero) else Offset.Zero
+    return NodeBox(
+        coordinates = coordinates,
+        origin = if (vertical) Offset(x = 0f, y = start.y) else Offset(x = start.x, y = 0f),
+        size = content.size.toSize(),
+    )
+}
 
 /**
  * Reads a `verticalScroll` or `horizontalScroll` container at [placement], holding [children]. Its content is
