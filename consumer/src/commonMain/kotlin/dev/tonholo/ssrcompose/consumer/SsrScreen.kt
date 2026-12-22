@@ -29,6 +29,8 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberShownCollector
 import dev.tonholo.ssrcompose.consumer.internal.screen.HandledEffect
+import dev.tonholo.ssrcompose.consumer.internal.screen.PendingHost
+import dev.tonholo.ssrcompose.consumer.internal.screen.PendingMeasure
 import dev.tonholo.ssrcompose.consumer.internal.screen.PendingScreen
 import dev.tonholo.ssrcompose.consumer.internal.screen.PlacedProblems
 import dev.tonholo.ssrcompose.consumer.internal.screen.completingOnDraw
@@ -88,7 +90,8 @@ public fun SsrScreen(
     }
     LaunchedEffect(session) { session.run() }
     val state by session.state.collectAsState()
-    val pending by session.pendingDocument.collectAsState()
+    val pendingMeasure = remember(session) { PendingMeasure() }
+    LaunchedEffect(session) { session.pendingDocument.collect { next -> pendingMeasure.follow(next = next) } }
     val fonts = rememberBundledFonts()
     val components = remember(bindings, fonts) { AppComponents(bindings = bindings, fonts = fonts) }
     val reports = remember(session) {
@@ -105,7 +108,7 @@ public fun SsrScreen(
     val current = state
     ScreenContent(
         shown = current as? SessionState.Showing,
-        pending = pending,
+        pending = pendingMeasure.held,
         components = components,
         reports = reports,
         modifier = modifier.recordingSpace(
@@ -113,12 +116,16 @@ public fun SsrScreen(
             windowSize = LocalWindowInfo.current.containerSize,
             loading = current is SessionState.Connecting,
         ),
-    ) {
-        if (current is SessionState.Problem) {
-            val retry = remember(session) { { if (session.offersRetry) session.retry() } }
-            unavailable(current.problem, retry)
-        }
-    }
+        unavailable = {
+            if (current is SessionState.Problem) {
+                val retry = remember(session) { { if (session.offersRetry) session.retry() } }
+                unavailable(current.problem, retry)
+            }
+        },
+        offScreen = { shownApplied, rendering ->
+            PendingHost(measure = pendingMeasure, shown = shownApplied, rendering = rendering)
+        },
+    )
 }
 
 /** Reports from either rendering tree to the screen's session. */
@@ -149,6 +156,9 @@ internal fun ScreenContent(
     reports: ScreenReports,
     modifier: Modifier = Modifier,
     unavailable: @Composable () -> Unit = {},
+    offScreen: @Composable (AppliedDocument?, ScreenRendering) -> Unit = { shownApplied, rendering ->
+        if (pending != null) PendingScreen(pending = pending, shown = shownApplied, rendering = rendering)
+    },
 ) {
     val density = LocalDensity.current
     val stateLed = reports.stateLed.takeIf { LocalStateLedMeasurements.current }
@@ -170,7 +180,7 @@ internal fun ScreenContent(
     Box(modifier = modifier) {
         unavailable()
         if (shown != null) ShownScreen(shown = shown, measurable = measurable, rendering = rendering)
-        if (pending != null) PendingScreen(pending = pending, shown = shown?.applied, rendering = rendering)
+        offScreen(shown?.applied, rendering)
     }
 }
 
