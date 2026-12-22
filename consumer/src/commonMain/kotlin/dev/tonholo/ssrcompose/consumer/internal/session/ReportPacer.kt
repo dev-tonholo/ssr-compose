@@ -6,17 +6,30 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val SPACED_REPORT_INTERVAL = 50.milliseconds
 private val REPORT_WINDOW = 1.seconds
 private const val MAX_REPORTS_PER_WINDOW = 20
 
-/** Tells how long a report must wait: at most 20 in a rolling second, and spaced reports 50 ms apart. */
+/** Paces messages: at most 20 in a rolling second, and a spaced one at least 50 ms after the one before. */
 @MainThread
 internal class ReportPacer(private val clock: TimeSource) {
     private val sentTimes = ArrayDeque<TimeMark>()
 
-    fun remaining(isSpaced: Boolean): Duration {
+    /** Runs [send] when a message may leave now. Else returns at the next change, or when one may leave. */
+    suspend fun whenAllowed(isSpaced: Boolean, changed: ReceiveChannel<Unit>, send: suspend () -> Unit) {
+        val remaining = remaining(isSpaced = isSpaced)
+        if (remaining > Duration.ZERO) {
+            withTimeoutOrNull(timeout = remaining) { changed.receive() }
+            return
+        }
+        send()
+        sent()
+    }
+
+    private fun remaining(isSpaced: Boolean): Duration {
         while (sentTimes.firstOrNull()?.hasExpired() == true) {
             sentTimes.removeFirst()
         }
@@ -33,7 +46,7 @@ internal class ReportPacer(private val clock: TimeSource) {
         return maxOf(windowWait, spacedWait)
     }
 
-    fun sent() {
+    private fun sent() {
         sentTimes.addLast(element = clock.markNow())
     }
 

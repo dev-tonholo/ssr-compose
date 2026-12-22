@@ -9,6 +9,7 @@ import dev.tonholo.ssrcompose.core.document.Viewport
 internal class FakeScreenSpace(initial: Viewport?) : ScreenSpace {
     override var current: Viewport? by mutableStateOf(initial)
     override var loadingMeasured: Boolean by mutableStateOf(true)
+    override var room: Viewport? by mutableStateOf(value = initial)
     var measuresAtOnce = true
 
     override fun expectLoadingMeasure() {

@@ -2,10 +2,13 @@
 
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ScreenApplied
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -27,6 +30,10 @@ private const val WINDOW_MS = 1_000L
 private const val WINDOW_CAPACITY = 20
 private const val SLOW_SEND_MS = 60L
 private const val SETTLE_MS = 300L
+private const val ROOM_SETTLE_MS = 100L
+private const val PLACE_GAP_MS = 10L
+private val SHORTER_ROOM = Viewport(width = 400f, height = 500f)
+private val SHORTEST_ROOM = Viewport(width = 400f, height = 300f)
 private val FIRST = Measurement(id = 1, width = 100f, height = 40f)
 private val SECOND = Measurement(id = 2, width = 80f, height = 20f)
 private val UPDATED = SECOND.copy(height = 24f)
@@ -469,6 +476,196 @@ class ReportQueueTest {
             )
             assertEquals(expected = expected, actual = sent)
         }
+
+    @Test
+    fun `given a waiting viewport, when the reports are cleared, then it still goes out`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val space = followRoom(queue = queue)
+        settle(space = space, room = SHORTER_ROOM)
+        queue.add(revision = PENDING, components = listOf(FIRST))
+
+        // Act
+        queue.clear()
+        val sent = collectReports(queue = queue)
+        runCurrent()
+
+        // Assert
+        assertEquals(expected = listOf(ViewportChanged(viewport = SHORTER_ROOM)), actual = sent)
+    }
+
+    @Test
+    fun `given reports of an old revision, when a viewport waits, then only the viewport goes out`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val space = followRoom(queue = queue)
+        settle(space = space, room = SHORTER_ROOM)
+        queue.add(revision = SHOWN, components = listOf(FIRST))
+
+        // Act
+        val sent = collectReports(queue = queue, isCurrent = { false })
+        runCurrent()
+
+        // Assert
+        assertEquals(expected = listOf(ViewportChanged(viewport = SHORTER_ROOM)), actual = sent)
+    }
+
+    @Test
+    fun `given a full window, when a viewport and a report wait, then the viewport takes the next place`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val space = followRoom(queue = queue)
+        val sent = collectReports(queue = queue)
+        repeat(times = WINDOW_CAPACITY) {
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            advance(milliseconds = PLACE_GAP_MS)
+        }
+
+        // Act
+        queue.add(revision = PENDING, components = listOf(SECOND))
+        settle(space = space, room = SHORTER_ROOM)
+        advance(milliseconds = WINDOW_MS - testScheduler.currentTime - 1)
+        val beforeOpening = sent.size
+        advance(milliseconds = 1)
+        val atTheFirstPlace = sent.drop(n = beforeOpening)
+        advance(milliseconds = PLACE_GAP_MS)
+
+        // Assert
+        assertEquals(expected = WINDOW_CAPACITY, actual = beforeOpening)
+        assertEquals(expected = listOf(ViewportChanged(viewport = SHORTER_ROOM)), actual = atTheFirstPlace)
+        val report = ComponentMeasured(revision = PENDING, components = listOf(SECOND))
+        assertEquals(expected = listOf(report), actual = sent.drop(n = WINDOW_CAPACITY + 1))
+    }
+
+    @Test
+    fun `given a waiting viewport, when it returns to the last one told, then nothing goes out`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val space = followRoom(queue = queue)
+        val sent = collectReports(queue = queue)
+        fillWindow(queue = queue)
+        settle(space = space, room = SHORTER_ROOM)
+
+        // Act
+        settle(space = space, room = SPACE)
+        advance(milliseconds = WINDOW_MS)
+        settle(space = space, room = SHORTEST_ROOM)
+
+        // Assert
+        val viewports = sent.filterIsInstance<ViewportChanged>()
+        assertEquals(expected = listOf(ViewportChanged(viewport = SHORTEST_ROOM)), actual = viewports)
+    }
+
+    @Test
+    fun `given a settled room behind a full window, when the room changes again, then the old one is never sent`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val space = followRoom(queue = queue)
+            val sent = collectReports(queue = queue)
+            fillWindow(queue = queue)
+            settle(space = space, room = SHORTEST_ROOM)
+            advance(milliseconds = WINDOW_MS - testScheduler.currentTime - 1)
+
+            // Act
+            changeRoom(space = space, room = SHORTER_ROOM)
+            advance(milliseconds = WINDOW_MS)
+
+            // Assert
+            val viewports = sent.filterIsInstance<ViewportChanged>()
+            assertEquals(expected = listOf(ViewportChanged(viewport = SHORTER_ROOM)), actual = viewports)
+        }
+
+    @Test
+    fun `given a settled room behind a full window, when the space closes, then it is never sent`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val space = followRoom(queue = queue)
+        val sent = collectReports(queue = queue)
+        fillWindow(queue = queue)
+        settle(space = space, room = SHORTEST_ROOM)
+
+        // Act
+        changeRoom(space = space, room = null)
+        advance(milliseconds = WINDOW_MS)
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = sent.filterIsInstance<ViewportChanged>())
+    }
+
+    @Test
+    fun `given an acknowledgement behind its reports, when a viewport is due, then they leave first`() = runTest {
+        // Arrange
+        val queue = ReportQueue(clock = testScheduler.timeSource)
+        val space = followRoom(queue = queue)
+        queue.add(revision = PENDING, components = listOf(FIRST))
+        queue.acknowledge(revision = PENDING, shown = false)
+        settle(space = space, room = SHORTER_ROOM)
+
+        // Act
+        val sent = collectReports(queue = queue)
+        runCurrent()
+
+        // Assert
+        val expected = listOf(
+            ComponentMeasured(revision = PENDING, components = listOf(FIRST)),
+            ScreenApplied(revision = PENDING, shown = false),
+            ViewportChanged(viewport = SHORTER_ROOM),
+        )
+        assertEquals(expected = expected, actual = sent)
+    }
+
+    @Test
+    fun `given a confirmed group and later reports, when a viewport is due, then it follows the acknowledgement`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val space = followRoom(queue = queue)
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            queue.confirmWaiting(revision = PENDING)
+            queue.add(revision = PENDING, components = listOf(SECOND))
+            settle(space = space, room = SHORTER_ROOM)
+            val sent = collectReports(queue = queue)
+            runCurrent()
+
+            // Act
+            queue.acknowledge(revision = PENDING, shown = true)
+            runCurrent()
+
+            // Assert
+            val expected = listOf(
+                ComponentMeasured(revision = PENDING, components = listOf(FIRST)),
+                ScreenApplied(revision = PENDING, shown = true),
+                ViewportChanged(viewport = SHORTER_ROOM),
+                ComponentMeasured(revision = PENDING, components = listOf(SECOND)),
+            )
+            assertEquals(expected = expected, actual = sent)
+        }
+
+    @Test
+    fun `given sizes sent before their document was confirmed, when a viewport is due, then it waits for the answer`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val space = followRoom(queue = queue)
+            val sent = collectReports(queue = queue)
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            runCurrent()
+            queue.confirmWaiting(revision = PENDING)
+
+            // Act
+            settle(space = space, room = SHORTER_ROOM)
+            queue.acknowledge(revision = PENDING, shown = true)
+            runCurrent()
+
+            // Assert
+            val expected = listOf(
+                ComponentMeasured(revision = PENDING, components = listOf(FIRST)),
+                ScreenApplied(revision = PENDING, shown = true),
+                ViewportChanged(viewport = SHORTER_ROOM),
+            )
+            assertEquals(expected = expected, actual = sent)
+        }
 }
 
 private fun TestScope.collectReports(
@@ -488,6 +685,30 @@ private fun TestScope.collectReports(
         )
     }
     return sent
+}
+
+private suspend fun TestScope.followRoom(queue: ReportQueue): FakeScreenSpace {
+    val space = FakeScreenSpace(initial = SPACE)
+    queue.viewport.opening(viewport = SPACE) {}
+    backgroundScope.launch { queue.viewport.follow(space = space) }
+    runCurrent()
+    return space
+}
+
+private fun TestScope.settle(space: FakeScreenSpace, room: Viewport) {
+    changeRoom(space = space, room = room)
+    advance(milliseconds = ROOM_SETTLE_MS)
+}
+
+private fun TestScope.changeRoom(space: FakeScreenSpace, room: Viewport?) {
+    space.room = room
+    Snapshot.sendApplyNotifications()
+    runCurrent()
+}
+
+private fun TestScope.fillWindow(queue: ReportQueue) = repeat(times = WINDOW_CAPACITY) {
+    queue.add(revision = PENDING, components = listOf(FIRST))
+    runCurrent()
 }
 
 private fun List<ConsumerMessage>.reportedHeights(): List<Float> =
