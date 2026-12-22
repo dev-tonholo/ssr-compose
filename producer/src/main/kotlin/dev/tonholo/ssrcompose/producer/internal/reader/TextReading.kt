@@ -47,7 +47,7 @@ private val SENT_OVERFLOWS = mapOf(
  *
  * @throws NotSendableException for several styles, inline content, an unscaled text, no font
  * family, `FontFamily.Default`, a family that is not the bundled Roboto, a weight or italic it has no file for, a
- * font size that is not in sp, a style or a value the document cannot hold.
+ * font size that is not in sp, font features, its own locale, a style or a value the document cannot hold.
  */
 internal fun SemanticsNode.readText(
     placement: Placement,
@@ -75,7 +75,7 @@ internal fun SemanticsNode.readText(
     val overflow = mark.overflow.toOverflow()
     val maxLines = config.getOrNull(scaledTextMaxLines)?.invoke() ?: mark.maxLines
     val semantics = readSemantics()
-    return documentValue {
+    val text = documentValue {
         DocumentNode.Text(
             id = id,
             x = placement.x,
@@ -89,6 +89,8 @@ internal fun SemanticsNode.readText(
             semantics = semantics,
         )
     }
+    mark.style.refuseDroppedFields()
+    return text
 }
 
 private fun SemanticsNode.isOnCurve(
@@ -144,6 +146,15 @@ private fun TextStyle.hasUnsentParagraphStyle(): Boolean =
         (lineHeightStyle != null && lineHeightStyle != LineHeightStyle.Default) ||
         (lineBreak != LineBreak.Unspecified && lineBreak != LineBreak.Simple) ||
         (hyphens != Hyphens.Unspecified && hyphens != Hyphens.None)
+
+private fun TextStyle.refuseDroppedFields() {
+    val field = when {
+        !fontFeatureSettings.isNullOrEmpty() -> "fontFeatureSettings"
+        !localeList.isNullOrEmpty() -> "localeList"
+        else -> return
+    }
+    refuse(reason = NotSendableReason.UnsupportedTextStyle, detail = field)
+}
 
 private fun TextStyle.hasUnsentDrawing(): Boolean = listOf(
     letterSpacing != TextUnit.Unspecified,
