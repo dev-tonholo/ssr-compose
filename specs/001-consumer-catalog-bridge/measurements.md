@@ -1046,7 +1046,7 @@ ANDROID_SERIAL=<serial> T149_PACKAGE_BASE=dev.tonholo.ssrcompose.samples.app.t14
 
 On December 20, 2026 UTC, the Moto G6 (Android 9, API 28, 60 Hz) ran
 `rows-1000` from main `683103dd2eb2d71dda4dc09155c0a7ba9a1a0b0b`, with
-one row changing each second. QA built `currentRelease` with a local
+the ticker above the rows changing each second. QA built `currentRelease` with a local
 timing patch, verified the signed APKs were non-debuggable, speed-compiled
 them on the device, and connected over loopback TLS.
 
