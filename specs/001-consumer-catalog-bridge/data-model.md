@@ -342,7 +342,7 @@ Connected -> Accepted -> Open(screen) -> Closed
 
 A session holds: its catalog version, the screens registered for it, its contract version, the app identity, the current device context, the scene of the open screen with its last revision, the revisions of the `Screen` messages the app has not acknowledged yet and the reported sizes of its app components, and that screen's actions. Nothing in it is shared with another session.
 
-One coroutine owns all of it and is the only one that sends, and replacing or closing the open screen waits for its scene to close, so a session holds at most one scene ([ADR 0032](../../docs/adr/0032-one-coroutine-owns-each-producer-session.md)). Which task builds each row of the table above is in [research.md R22](research.md#r22-who-builds-each-case).
+One coroutine owns all of it and is the only one that sends, and replacing or closing the open screen waits for its scene to close, so a session holds at most one scene ([ADR 0032](../../docs/adr/0032-one-coroutine-owns-each-producer-session.md)). Which task builds each row of the table above is in [research.md R22](design/T051-producer-and-session.md#r22-who-builds-each-case).
 
 ## The guard
 
