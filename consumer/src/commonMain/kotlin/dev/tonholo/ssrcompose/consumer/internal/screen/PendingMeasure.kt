@@ -139,7 +139,7 @@ internal class PendingMeasure(
         lateinit var handle: PrecomposedSlotHandle
         val written = statesWrittenWhile(limit = OWN_STATES + 1) { handle = measureNewSlot() }
         val dropped = dropSizesOlderThan(written = written, handle = handle)
-        if (dropped || handle.placeablesCount == 0) measureInALaterFrame(target = target, handle = handle)
+        if (dropped || handle.placeablesCount == 0) measureAfterFrame(target = target, handle = handle)
     }
 
     private suspend fun measureNewSlot(): PrecomposedSlotHandle {
@@ -152,11 +152,21 @@ internal class PendingMeasure(
         return handle
     }
 
-    /** For a slot that already exists, and for dropped sizes. Writes are not tracked here, as in any later frame. */
+    /** For a slot that already exists. It measures once more when a component wrote state while it was measured. */
     private suspend fun measureInALaterFrame(target: PendingDocument, handle: PrecomposedSlotHandle) {
-        if (host.measuredByLayout === target) return
+        val written = measureAfterFrame(target = target, handle = handle)
+        if (dropSizesOlderThan(written = written, handle = handle)) measureAfterFrame(target = target, handle = handle)
+    }
+
+    /** Returns the states written while it measured, or none when a layout measures [target]. */
+    private suspend fun measureAfterFrame(target: PendingDocument, handle: PrecomposedSlotHandle): List<Any> {
+        if (host.measuredByLayout === target) return emptyList()
         withFrameNanos { }
-        if (held === target && host.measuredByLayout !== target) host.measureAll(slot = handle)
+        return if (held === target && host.measuredByLayout !== target) {
+            statesWrittenWhile(limit = OWN_STATES + 1) { host.measureAll(slot = handle) }
+        } else {
+            emptyList()
+        }
     }
 
     /** A size from before a component wrote state may be old. Only a measure in a later frame records it again. */
