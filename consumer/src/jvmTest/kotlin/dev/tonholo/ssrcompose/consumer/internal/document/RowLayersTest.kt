@@ -19,6 +19,7 @@ import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
+import dev.tonholo.ssrcompose.consumer.testing.hasText
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
@@ -27,13 +28,16 @@ import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 private const val FIRST_REVISION = 1L
 private const val SECOND_REVISION = 2L
+private const val CHANGED_ROW = 0
 private const val DRAWN = "drawn"
 private const val OVERFLOW = "overflow"
 private const val CHANGED_TEXT = "changed"
+private const val COMPONENT_ROWS = 20
 private const val TEXT_ROWS = 1_000
 private const val OVERFLOW_TOP_DP = 12f
 private const val OVERFLOW_HEIGHT_DP = 6f
@@ -52,6 +56,46 @@ private const val GREEN_SHIFT = 8
 
 class RowLayersTest {
     @Test
+    fun `given rows in a scroll, when one text changes, then the row draws new pixels and no others do`() {
+        // Arrange
+        val draws = mutableListOf<String>()
+        val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = textThenComponents()))
+        val expectedRow = independentlyRenderedRowPixels(text = CHANGED_TEXT)
+
+        withDesktopScene { scene ->
+            scene.setContent {
+                ScreenContent(
+                    shown = shown.value,
+                    pending = null,
+                    components = counting(draws = draws),
+                    reports = ScreenReports(),
+                )
+            }
+            scene.settle()
+            val before = scene.pixels()
+            draws.clear()
+
+            // Act
+            shown.value = shownFrame(
+                revision = SECOND_REVISION,
+                document = textThenComponents(text = CHANGED_TEXT),
+                held = shown.value.applied,
+            )
+            val after = scene.pixels()
+
+            // Assert
+            val actualRow = rowPixels(pixels = after, row = CHANGED_ROW)
+            assertTrue(actual = scene.hasText(text = CHANGED_TEXT))
+            assertNotEquals(
+                illegal = rowPixels(pixels = before, row = CHANGED_ROW),
+                actual = actualRow,
+            )
+            assertEquals(expected = expectedRow, actual = actualRow)
+            assertEquals(expected = emptyList(), actual = draws)
+        }
+    }
+
+    @Test
     fun `given a row that draws below its box, when another row changes, then the overflow still shows`() {
         // Arrange
         val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = overflowThenText()))
@@ -61,7 +105,7 @@ class RowLayersTest {
                 ScreenContent(
                     shown = shown.value,
                     pending = null,
-                    components = counting(mutableListOf()),
+                    components = counting(draws = mutableListOf()),
                     reports = ScreenReports(),
                 )
             }
@@ -96,7 +140,7 @@ class RowLayersTest {
                 ScreenContent(
                     shown = shown.value,
                     pending = null,
-                    components = counting(mutableListOf()),
+                    components = counting(draws = mutableListOf()),
                     reports = ScreenReports(),
                 )
             }
@@ -160,6 +204,27 @@ private fun textRow(text: String) = DocumentNode.Text(
     style = plainStyle(),
 )
 
+private fun independentlyRenderedRowPixels(text: String): List<Int> = withDesktopScene { scene ->
+    scene.setContent {
+        ScreenContent(
+            shown = shownFrame(revision = FIRST_REVISION, document = textThenComponents(text = text)),
+            pending = null,
+            components = counting(draws = mutableListOf()),
+            reports = ScreenReports(),
+        )
+    }
+    scene.settle()
+    rowPixels(pixels = scene.pixels(), row = CHANGED_ROW)
+}
+
+private fun textThenComponents(text: String = "first"): ScreenDocument = scrollOf(
+    children = listOf(textRow(text = text)) + rowsOf(count = COMPONENT_ROWS).drop(n = 1).map { row ->
+        row.copy(name = DRAWN)
+    },
+    orientation = DocumentNode.Scroll.Orientation.Vertical,
+    content = COMPONENT_ROWS * ROW_SIDE,
+)
+
 private fun overflowThenText(text: String = "first"): ScreenDocument = scrollOf(
     children = listOf(
         rowNode(index = 0, x = 0f, y = 0f, width = VIEWPORT_SIDE, height = ROW_SIDE).copy(name = OVERFLOW),
@@ -187,6 +252,12 @@ private fun ImageComposeScene.textTops(): Map<String, Int> {
     }
     semanticsOwners.forEach { owner -> visit(owner.unmergedRootSemanticsNode) }
     return tops
+}
+
+private fun rowPixels(pixels: IntArray, row: Int): List<Int> {
+    val width = ROOT_SIDE_DP.toInt()
+    val first = (row * ROW_SIDE).toInt() * width
+    return pixels.slice(indices = first until first + ROW_SIDE.toInt() * width)
 }
 
 private fun IntArray.isRedAt(x: Int, y: Int): Boolean {
