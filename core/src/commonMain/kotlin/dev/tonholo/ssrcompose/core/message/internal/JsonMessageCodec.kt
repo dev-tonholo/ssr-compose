@@ -2,11 +2,13 @@ package dev.tonholo.ssrcompose.core.message.internal
 
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import dev.tonholo.ssrcompose.core.message.MAX_NESTING_DEPTH
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.MessageFrame
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 
 /**
@@ -14,7 +16,8 @@ import kotlinx.serialization.json.Json
  * the contract version in front of the JSON, see [MessageFrame]. Nesting deeper than [MAX_NESTING_DEPTH] is refused.
  */
 internal class JsonMessageCodec : MessageCodec {
-    private val json = Json
+    @OptIn(ExperimentalSerializationApi::class)
+    private val json = Json { maxNestingDepth = MAX_NESTING_DEPTH }
 
     override val contractVersion: ContractVersion = ContractVersion(value = 1)
 

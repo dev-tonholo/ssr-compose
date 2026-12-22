@@ -14,7 +14,6 @@ import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.handshake.TestDevices
 import dev.tonholo.ssrcompose.core.handshake.Theme
 import dev.tonholo.ssrcompose.core.message.internal.JsonMessageCodec
-import dev.tonholo.ssrcompose.core.message.internal.MAX_NESTING_DEPTH
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
