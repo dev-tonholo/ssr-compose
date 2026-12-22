@@ -1245,6 +1245,41 @@ Limits:
 - No workload adds, removes or moves a row, so keeping state is checked by the JVM tests and not on the phone.
 - SC-017 is still not met: 22.78 ms at the median and 23.99 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
 
+## T151 pooled row layers, Moto G6
+
+Paired check of [T151](design/T151-pooled-row-layers.md#pooled-layers-for-scroll-rows-t151-343) on the Moto G6 (Android 9, night mode on, USB power), run in two parts on 2026-12-22. Every accept limit is met and no reject condition fired. Base is `3a6fc9f2` (T150 and T152, no row layers). Both apps are signed, speed-compiled `currentRelease` apps, non-minified, against one server build (`cb132eee`).
+
+- The update workloads ran with head `1f8be0e1`, the pooled layers of PR #466 before the new [search for near rows](design/T141-placing-near-the-viewport.md). They were not repeated. The search runs only when a scroll places its rows, so not in an update that changes no box, and these three workloads change none.
+- The scroll ran with that search: `1f8be0e1` with `PlacedNodes.kt`, `ReconcileResultAssembly.kt`, `ScrollIndex.kt` and `ScrollWindow.kt` of `ad471fac`. The code after `ad471fac` adds one thing to these files: a lookahead pass uses no layers.
+
+APK SHA-256: base `2ef45d67c043c976aa23e84a6acb2c58d592ad014323d10bb13db34c5e8b9c0a`, head of the update workloads `714def7b73f144c46e885d6fba537129aef27cb537175b8ad1d3f56e10676968`, head of the scroll `488148b7ee59118933a26cbe449c1aa6f9755d8d7f4c2e8184db72244ec6cdee`, one temporary signing key. The plan was fixed before the first scored run. Traces are 60 s windows after a 10 s warmup, three runs per arm and workload in the order base, head, head, base, base, head, and all 18 trace clocks verified. The scroll is 80 swipes down and 80 up on `rows-1000`, untraced, five runs per arm in the order base, head, head, base, base, head, head, base, base, head, and both directions fit in the window of every run. An update runs from the start of one revision's decode to the next; main-thread time is the Running time of the main thread in that span. Draw time is the Running time of the main thread in the `AndroidOwner:draw` slice, without its child slices.
+
+| Workload | Figure | Base | Head | Head minus base | Accept limit |
+|---|---|---|---|---|---|
+| `single-row-1000` | draw time per update, mean of run medians (ms) | 6.10 | 1.17 | -4.93 | at least 4 lower: met |
+| `single-row-1000` | main thread per update, median (ms) | 22.88 | 17.99 | -4.88 | at least 3 lower: met |
+| `single-row-1000` | main thread per update, 95th percentile (ms) | 23.93 | 19.33 | -4.60 | none |
+| `single-row-1000` | recompose per update, mean (ms) | 5.78 | 5.89 | +0.12 | none |
+| `rows-1000` | main thread per update, mean of run medians (ms) | 61.93 | 64.37 | +2.43 | no worse than the base spread of 3.79: met |
+| `home-100` | main thread per update, mean of run medians (ms) | 38.31 | 39.17 | +0.86 | no worse than the base spread of 0.98: met |
+| scroll, back at the top | total PSS (MB) | 115.55 | 112.28 | -3.26 | at most 4 more: met |
+| scroll, back at the top | native heap (MB) | 6.27 | 7.60 | +1.33 | at most 2 more: met |
+| scroll, bottom and back at the top | Views | 13 | 172 | +159 | at most 200 on the head, the same at both points: met |
+| scroll, both directions | frames over 33 ms | 17.70 % | 10.89 % | -6.81 points | no worse than the base spread of 2.78 points: met |
+
+- The 95 % intervals of the scroll differences are -9.45 to +2.92 MB for PSS, +1.02 to +1.64 MB for native heap and -8.58 to -5.05 points for slow frames. The 95th percentile of the swipe frames is 47.08 ms on the base and 40.77 ms on the head, and the medians are 8.80 and 9.29 ms.
+- The same scroll ran earlier that day with the head `1f8be0e1`, before the search: 19.06 % against 17.44 % slow frames, +3.27 MB PSS and +1.68 MB native heap. So the head's slow frames fell from 17.44 % to 10.89 % with only the search changed. In `rows-1000` a row is a text and a component with the same top, and the component ends first. Such a list is not in order for the code before the search, which then looked at every child each time it placed the rows, and twice with layers. That explains the direction of the change. No trace was taken to confirm its size.
+- The first version of T151 ended the same scroll with 2,013 Views and 9.5 MB more PSS.
+- On the three traced workloads every revision was acknowledged with `shown = true`, and at most one frame waited. The scroll runs record no revisions. There was no crash and no ANR, and the screenshots differ only in the changing numbers.
+
+Limits:
+
+- Three tries of the second scroll do not count, all on the head: the swipe tool failed once, and two finished runs started while one of the computers was over its load limit (8.75 against 6, and 31.6 against 12). They were set aside for that load alone and repeated. With the two finished runs in place of their repeats every limit is still met, with 9.73 % slow frames, -3.96 MB PSS and +1.45 MB native heap.
+- On `home-100` every head run is a little above every base run. The limit is met by 0.12 ms, and the 95 % interval of the difference is -0.20 to +1.91 ms. The cause was not looked for.
+- The `rows-1000` medians move a lot between the head runs (58.1 to 74.6 ms), and another project was building on the computer that drove the phone, so that line cannot show a small change.
+- No workload adds, removes or moves a row, and no screen has a scroll inside a scroll. The JVM tests check those.
+- SC-017 is still not met: 17.99 ms at the median and 19.33 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
+
 ## Device checks of server screens
 
 ### Device checkpoint for story 1 (T148, #374)
