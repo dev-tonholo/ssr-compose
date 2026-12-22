@@ -113,7 +113,7 @@ Slice 5 is likely 1,000 to 1,400 lines: about 280 of code, 650 for 14 tests (6 o
 Both were throwaway and are not committed.
 
 - `consumer`, the left ids test above: passed (`failures=0` for the full rule in all four rows).
-- `producer`, `LiveScreen` with one text and one app component: first frame `pending=true measured=false`, then a report and `applied(shown = true)`, then a text change gives `pending=false measured=true`. Two screens sharing no state had root ids 1 and 6.
+- `producer`, `LiveScreen` with one text and one app component: first frame `pending=true measured=false`, then a report and `applied(shown = true)`, then a text change gives `pending=false measured=true`. A second `LiveScreen` of the same content, built after the first, had root id 6 against 1.
 
 ## Commands
 
