@@ -1,0 +1,92 @@
+package dev.tonholo.ssrcompose.consumer.internal.measure
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+
+private const val LIMIT = 2
+private const val WRITTEN = 1
+
+class StateWritesTest {
+    @Test
+    fun `given a write in the block, when it ends, then the state is returned`() = runTest {
+        // Arrange
+        val state = mutableStateOf(value = 0)
+
+        // Act
+        val written = statesWrittenWhile(limit = LIMIT) { state.value = WRITTEN }
+
+        // Assert
+        assertEquals(expected = listOf<Any>(state), actual = written)
+    }
+
+    @Test
+    fun `given a write by another coroutine while the block waits, when it ends, then the state is returned`() =
+        runTest {
+            // Arrange
+            val state = mutableStateOf(value = 0)
+            val waiting = CompletableDeferred<Unit>()
+            val wrote = CompletableDeferred<Unit>()
+            launch {
+                waiting.await()
+                state.value = WRITTEN
+                wrote.complete(value = Unit)
+            }
+
+            // Act
+            val written = statesWrittenWhile(limit = LIMIT) {
+                waiting.complete(value = Unit)
+                wrote.await()
+            }
+
+            // Assert
+            assertEquals(expected = listOf<Any>(state), actual = written)
+        }
+
+    @Test
+    fun `given a write inside a mutable snapshot, when the block ends, then nothing is returned`() = runTest {
+        // Arrange
+        val state = mutableStateOf(value = 0)
+
+        // Act
+        val written = statesWrittenWhile(limit = LIMIT) {
+            Snapshot.withMutableSnapshot { state.value = WRITTEN }
+        }
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = written)
+    }
+
+    @Test
+    fun `given more states written than the limit, when the block ends, then only that many are kept`() = runTest {
+        // Arrange
+        val states = List(size = LIMIT + 1) { mutableStateOf(value = 0) }
+
+        // Act
+        val written = statesWrittenWhile(limit = LIMIT) { states.forEach { state -> state.value = WRITTEN } }
+
+        // Assert
+        assertEquals(expected = states.take(n = LIMIT), actual = written)
+    }
+
+    @Test
+    fun `given one state written twice, when the block ends, then it is returned once`() = runTest {
+        // Arrange
+        val first = mutableStateOf(value = 0)
+        val second = mutableStateOf(value = 0)
+
+        // Act
+        val written = statesWrittenWhile(limit = LIMIT) {
+            first.value = WRITTEN
+            first.value = 0
+            second.value = WRITTEN
+        }
+
+        // Assert
+        assertEquals(expected = listOf<Any>(first, second), actual = written)
+    }
+}
