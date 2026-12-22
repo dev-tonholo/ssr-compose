@@ -9,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlinx.coroutines.test.runTest
 
 private const val NUMBER = 3
@@ -142,6 +144,25 @@ class LoadClientTest {
             // Assert
             assertContains(charSequence = problem, other = "'rows' is unavailable")
         }
+    }
+
+    @Test
+    fun `given a screen a client answers, when the fake apps' time is read, then the answer is in it`() = runTest {
+        // Arrange
+        val screen = codec.encode(message = screenOfItsOwn())
+        val clientTime = ClientTime()
+        val client = LoadClient(
+            number = NUMBER,
+            screen = LoadScreen.Rows,
+            listener = FakeClientListener(),
+            clientTime = clientTime,
+        )
+
+        // Act
+        client.send(frame = screen)
+
+        // Assert
+        assertTrue(actual = clientTime.spent > Duration.ZERO)
     }
 
     private suspend fun screenOfItsOwn(): ProducerMessage.Screen {
