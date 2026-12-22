@@ -42,12 +42,17 @@ class FakeConnection(
     /** Every consumer message decoded from [send], in the order sent. */
     val sentMessages: List<ConsumerMessage> get() = recordedMessages
 
+    /** Runs before each [send] takes its frame, so a test can hold a message back. */
+    @Volatile
+    var beforeSend: suspend () -> Unit = {}
+
     override val incoming: Flow<ByteArray> = inbox.receiveAsFlow().onEach {
         if (Looper.myLooper() != Looper.getMainLooper()) offMainFrames.incrementAndGet()
     }
 
     /** Rejects a frame the codec cannot read by throwing its [MessageDecodingException]. */
     override suspend fun send(frame: ByteArray) {
+        beforeSend()
         if (introduced) {
             val decoded = codec.decodeConsumerMessage(frame = frame)
             recordedMessages += decoded
