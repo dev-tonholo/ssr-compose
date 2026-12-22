@@ -105,7 +105,7 @@ Roles beyond the core crew, each with its own scope and knowledge skill. The eng
 
 | Role | Scope | Knowledge skill | Dispatch when |
 |---|---|---|---|
-| system-architect | `docs/adr/`, `specs/*/plan.md`, `specs/*/research.md`, `specs/*/data-model.md`, `specs/*/contracts/`, `.ai/skills/system-architecture/` | `.ai/skills/system-architecture/` | As the [engineering-manager's System design rules](agents/engineering-manager.md#system-design) say |
+| system-architect | `docs/adr/`, `specs/*/plan.md`, `specs/*/research.md`, `specs/*/design/`, `specs/*/data-model.md`, `specs/*/contracts/`, `.ai/skills/system-architecture/` | `.ai/skills/system-architecture/` | As the [engineering-manager's System design rules](agents/engineering-manager.md#system-design) say |
 
 ## Host and VCS mapping
 
