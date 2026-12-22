@@ -25,6 +25,7 @@ internal class HeldSessions(
     private val scope: CoroutineScope,
     private val problems: Problems,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val clientTime: ClientTime = ClientTime(),
 ) {
     private val held = ArrayDeque<Pair<HeldSession, Job>>()
     private var lastNumber = 0
@@ -68,8 +69,12 @@ internal class HeldSessions(
 
     /** Closes every session and waits until they end. */
     suspend fun closeAll() {
-        val leaving = held.toList()
-        held.clear()
+        close(count = held.size)
+    }
+
+    /** Closes [count] of the sessions held, the last ones first, and waits until they end. */
+    suspend fun close(count: Int) {
+        val leaving = List(size = count) { held.removeLast() }
         leaving.forEach { [session, _] -> session.close() }
         val ended = withTimeoutOrNull(timeout = answerLimit) { leaving.map { it.second }.joinAll() }
         if (ended == null) {
@@ -126,6 +131,7 @@ internal class HeldSessions(
             screen = screen,
             problems = problems,
             timeSource = timeSource,
+            clientTime = clientTime,
         )
         held.addLast(session to session.serveIn(scope = scope, producer = producer))
         return session

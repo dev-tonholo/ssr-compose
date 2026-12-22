@@ -15,8 +15,15 @@ internal class HeldSession(
     screen: LoadScreen,
     private val problems: Problems,
     timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    clientTime: ClientTime = ClientTime(),
 ) : ClientListener {
-    private val client = LoadClient(number = number, screen = screen, listener = this, timeSource = timeSource)
+    private val client = LoadClient(
+        number = number,
+        screen = screen,
+        listener = this,
+        timeSource = timeSource,
+        clientTime = clientTime,
+    )
     private val closing = MutableStateFlow(value = false)
 
     /** Completes with the time the first screen arrived, or with null at a first problem that came before it. */
