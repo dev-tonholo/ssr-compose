@@ -8,7 +8,7 @@
 
 The consumer library hardcodes the four texts it writes for the user (#196). An app may localize into languages the library does not ship. The owner said: "For the text, we must have something that can be changed by the consumer app. The reasoning is because the consumer app may provide localization for other languages that we don't provide."
 
-Two of the four texts are written by the session, which runs outside composition. The library is Kotlin Multiplatform with Android as its only target, and its common code must not need Android. The design and its probes are in [research.md R19](../../specs/001-consumer-catalog-bridge/research.md#r19-text-the-user-reads-and-the-look-of-the-problem-message-196).
+Two of the four texts are written by the session, which runs outside composition. The library is Kotlin Multiplatform with Android as its only target, and its common code must not need Android. The design and its probes are in [research.md R19](../../specs/001-consumer-catalog-bridge/design/R19-problem-message.md#text-the-user-reads-and-the-look-of-the-problem-message-196).
 
 ## Options
 

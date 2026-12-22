@@ -8,7 +8,7 @@
 
 The default problem message fixes its colours, font size, padding and spacing as private constants (#196). An app must be able to match its own look without rewriting the message. The owner said: "For the styling, we should follow the same approach the material components follows: style parameters in the composable, Defaults object with our defaults. We don't need to follow that exact rule, and we can have a better one that fits best with our library, but we must not hardcode these things."
 
-`consumer` has no Material dependency. Its defaults must stay readable in light and dark theme. The design is in [research.md R19](../../specs/001-consumer-catalog-bridge/research.md#r19-text-the-user-reads-and-the-look-of-the-problem-message-196).
+`consumer` has no Material dependency. Its defaults must stay readable in light and dark theme. The design is in [research.md R19](../../specs/001-consumer-catalog-bridge/design/R19-problem-message.md#text-the-user-reads-and-the-look-of-the-problem-message-196).
 
 ## Options
 
