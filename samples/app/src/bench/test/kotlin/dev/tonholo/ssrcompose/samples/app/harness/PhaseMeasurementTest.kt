@@ -108,6 +108,20 @@ class PhaseMeasurementTest {
         assertEquals(expected = "n/a", actual = numbers["firstScreenMs"])
     }
 
+    @Test
+    fun `given no gap, when written, then it is not a number`() {
+        // Arrange
+        val measurement = measurement().copy(
+            ticks = TickFigures(shown = SHOWN_COUNT, latenciesMillis = null, longestGapMillis = null),
+        )
+
+        // Act
+        val numbers = measurement.toReport(phase = BenchmarkPhase.Still).numbers
+
+        // Assert
+        assertEquals(expected = "n/a", actual = numbers["longestGapMs"])
+    }
+
     private fun measurement() = PhaseMeasurement(
         frames = FrameFigures(count = 0, statistics = frameStatistics(frames = emptyList())),
         droppedReports = DROPPED_REPORTS,

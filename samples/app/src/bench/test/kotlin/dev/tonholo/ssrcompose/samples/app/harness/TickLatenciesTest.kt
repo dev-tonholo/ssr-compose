@@ -221,12 +221,24 @@ class TickLatenciesTest {
     }
 
     @Test
-    fun `given no tick in the phase, when reading the longest gap, then it is the whole phase`() {
+    fun `given only fixed counts, when reading the longest gap, then there is none`() {
         // Arrange
-        val draws = emptyList<Draw>()
+        val draws = listOf(Draw(atMillis = 1_000, count = ROW_INDEX), Draw(atMillis = 2_000, count = ROW_INDEX))
 
         // Act
         val gaps = longestGaps(draws = draws, endMillis = 30_000)
+
+        // Assert
+        assertEquals(expected = listOf<Double?>(null, null), actual = gaps)
+    }
+
+    @Test
+    fun `given no tick in the phase, when reading the longest gap, then it is the whole phase`() {
+        // Arrange
+        val before = listOf(tick(atMillis = 1_000))
+
+        // Act
+        val gaps = longestGaps(before = before, startMillis = 60_000, draws = emptyList(), endMillis = 90_000)
 
         // Assert
         assertEquals(expected = listOf(30_000.0, 30_000.0), actual = gaps)

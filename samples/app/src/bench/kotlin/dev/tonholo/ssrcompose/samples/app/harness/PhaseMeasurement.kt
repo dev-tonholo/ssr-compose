@@ -54,7 +54,7 @@ internal data class PhaseMeasurement(
             "rssHighWaterStartKiB" to rssHighWaterStartKilobytes.toString(),
             "rssHighWaterKiB" to rssHighWaterKilobytes.toString(),
             "rssReadGapKiB" to rssReadGapKilobytes.toString(),
-            "longestGapMs" to ticks.longestGapMillis.oneDecimal(),
+            "longestGapMs" to (ticks.longestGapMillis?.oneDecimal() ?: NOT_MEASURED),
         ),
     )
 

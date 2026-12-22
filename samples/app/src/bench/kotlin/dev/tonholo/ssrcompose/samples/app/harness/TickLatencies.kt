@@ -9,9 +9,10 @@ private const val NANOS_PER_MILLI = 1_000_000.0
 
 /**
  * The ticks shown in one phase. [latenciesMillis] is null when the time of each was not kept. [longestGapMillis] is
- * the longest time without a new tick, the start and the end of the phase included.
+ * the longest time without a new tick, the start and the end of the phase included, and null when no tick was drawn
+ * since the app started.
  */
-internal data class TickFigures(val shown: Int, val latenciesMillis: List<Double>?, val longestGapMillis: Double)
+internal data class TickFigures(val shown: Int, val latenciesMillis: List<Double>?, val longestGapMillis: Double?)
 
 private data class TickGaps(val latestChangeNanos: Long, val longestNanos: Long = 0L) {
     fun changedAt(nanos: Long) =
@@ -56,12 +57,12 @@ internal class TickLatencies(
         firstDrawNanos.entries.sortedBy { it.key }.map { [tick, nanos] -> offset.serverMillisAt(nanos = nanos) - tick }
 
     fun figures(offset: ClockOffset): TickFigures {
-        val longestGapMillis = gaps.value.changedAt(nanos = nanoTime()).longestNanos / NANOS_PER_MILLI
+        val longestGap = gaps.value.changedAt(nanos = nanoTime()).longestNanos / NANOS_PER_MILLI
         val latencies = if (keepsEach) latenciesMillis(offset = offset) else null
         return TickFigures(
             shown = latencies?.size ?: (counted - countedAtReset),
             latenciesMillis = latencies,
-            longestGapMillis = longestGapMillis,
+            longestGapMillis = longestGap.takeIf { latestTick != 0L },
         )
     }
 
