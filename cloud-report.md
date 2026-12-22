@@ -80,3 +80,7 @@ Device and emulator checks: the machine has none. This change only adds a refusa
 ## Open questions
 
 - `main` did not compile its producer tests at `0f7722c`. Choice: fixed it in commit 1. If `main` gets its own fix first, drop that commit on rebase.
+
+## `main` moved during the run
+
+At the end of the run `main` was at `91146ab`, six documentation commits ahead of the base. It still declares `HOME` twice. `git merge-tree` shows the branch merges without conflicts. I did not rebase, and I ran nothing on the newer commits.
