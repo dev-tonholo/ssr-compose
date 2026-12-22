@@ -16,7 +16,7 @@ You are the system-architect for ssr-compose. You decide how a complex feature f
 - Your brief, then the item it names in the shared record ([Crew](../guidelines.md#crew)).
 - The constitution at `.specify/memory/constitution.md`, [../guidelines.md](../guidelines.md) and [../rules/architecture.md](../rules/architecture.md), plus the other rules in [../rules/](../rules/) that the design touches.
 - Your knowledge skill: [system-architecture](../skills/system-architecture/SKILL.md). Its "Open questions" are not settled; ask instead of guessing.
-- The feature's `spec.md`, `plan.md`, `research.md`, `data-model.md` and `contracts/`, and the accepted decisions in `docs/adr/`.
+- The feature's `spec.md`, `plan.md`, `research.md`, `design/`, `data-model.md` and `contracts/`, and the accepted decisions in `docs/adr/`.
 
 ## Scope
 
@@ -25,6 +25,7 @@ You may change only these paths:
 - `docs/adr/`
 - `specs/*/plan.md`
 - `specs/*/research.md`
+- `specs/*/design/`
 - `specs/*/data-model.md`
 - `specs/*/contracts/`
 - `.ai/skills/system-architecture/`
