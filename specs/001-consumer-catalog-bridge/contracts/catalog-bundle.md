@@ -54,7 +54,7 @@ A part's name comes from the module's path in the build. The path is made lowerc
 
 The app developer can set another name with `partName`. A name longer than 64 characters fails the app build and asks for a shorter one to be set. A name equal to a Windows device name (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`) is rejected too, since its file could not be made on Windows, and the build asks for another one to be set. Two modules that would give the same name fail the app build, and both are named.
 
-The table shows Gradle module paths. In the Kotlin toolchain, the part name is made by the same rule from the module's folder path relative to the project folder. The separators are characters other than `a` to `z` and `0` to `9` like any other, so `feature/home` gives `feature-home`, and an empty path, the root module, gives `root`. It is never made from the toolchain's module name, which is only the last folder name (`home`, and the project folder's name for the root module). Two toolchain modules whose folders have the same name fail the toolchain build. This was checked in the probe of T030, see [research.md R5](../research.md#the-kotlin-toolchain-probe-t030). Windows path separators were not run.
+The table shows Gradle module paths. In the Kotlin toolchain, the part name is made by the same rule from the module's folder path relative to the project folder. The separators are characters other than `a` to `z` and `0` to `9` like any other, so `feature/home` gives `feature-home`, and an empty path, the root module, gives `root`. It is never made from the toolchain's module name, which is only the last folder name (`home`, and the project folder's name for the root module). Two toolchain modules whose folders have the same name fail the toolchain build. This was checked in the probe of T030, see [research.md R5](../design/R5-build-tool-plugins.md#the-kotlin-toolchain-probe-t030). Windows path separators were not run.
 
 ## Part file names
 
@@ -103,7 +103,7 @@ Each object holds only the keys written in this contract, and each key once. A r
 
 ## Size cap
 
-A reader refuses a manifest or a part larger than its cap, before it parses it. Callers reading from streams use the stream overload of `CatalogBundleReader.read`, which reads each stream through `SizeCap.read` up to the cap and one byte more and refuses a file over the cap before the rest of it is read. The cap is 16 MiB for each file by default, and the build setup can change it. There is no limit on the number of components or parameters other than this. How much heap a read or write needs is recorded in [research.md R16](../research.md#r16-scale-and-build-performance).
+A reader refuses a manifest or a part larger than its cap, before it parses it. Callers reading from streams use the stream overload of `CatalogBundleReader.read`, which reads each stream through `SizeCap.read` up to the cap and one byte more and refuses a file over the cap before the rest of it is read. The cap is 16 MiB for each file by default, and the build setup can change it. There is no limit on the number of components or parameters other than this. How much heap a read or write needs is recorded in [research.md R16](../design/R16-scale-and-build-performance.md#scale-and-build-performance).
 
 ## Stability
 

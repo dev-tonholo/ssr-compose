@@ -140,7 +140,7 @@ public fun ConsumerComponent(
 )
 ```
 
-Until T065 introduces `Callback`, the code has an `actions: Map<String, RemoteAction1<String>?> = emptyMap()` parameter in place of `callbacks` ([research.md R18](../research.md#2-interfaces-and-contracts)). Each map keeps its entries in the order given, so build it with `persistentMapOf` or `toImmutableMap()`, never a hash map. The other maps are `Map` today too; they become `ImmutableMap` with #294, so the call's parameters are stable ([research.md R21](../research.md#r21-immutable-collections-for-ui-inputs-294)).
+Until T065 introduces `Callback`, the code has an `actions: Map<String, RemoteAction1<String>?> = emptyMap()` parameter in place of `callbacks` ([research.md R18](../design/T048-server-bridge-kinds.md#2-interfaces-and-contracts)). Each map keeps its entries in the order given, so build it with `persistentMapOf` or `toImmutableMap()`, never a hash map. The other maps are `Map` today too; they become `ImmutableMap` with #294, so the call's parameters are stable ([research.md R21](../research.md#r21-immutable-collections-for-ui-inputs-294)).
 
 Example bridge function (compiler-generated bridges attach `@OptIn(InternalSsrComposeApi::class)` in FIR so server callers never need their own opt-in; a hand-written bridge writes `@OptIn(InternalSsrComposeApi::class)` itself). It does not compile until T065 is built:
 
@@ -166,7 +166,7 @@ internal fun PaymentSection(
 }
 ```
 
-For list parameters, `producer` provides five list-to-`DataValue.ListValue` helpers (`textListValue`, `wholeListValue`, `decimalListValue`, `flagListValue`, `choiceListValue`) marked with `@InternalSsrComposeApi` for generated and hand-written bridges. Each takes a `List`, so an `ImmutableList` works, and gives a `DataValue.ListValue` whose `items` is a `List` (an `ImmutableList` with #294). The full kind mapping table lives in [research.md R18](../research.md#parameter-kind-mapping).
+For list parameters, `producer` provides five list-to-`DataValue.ListValue` helpers (`textListValue`, `wholeListValue`, `decimalListValue`, `flagListValue`, `choiceListValue`) marked with `@InternalSsrComposeApi` for generated and hand-written bridges. Each takes a `List`, so an `ImmutableList` works, and gives a `DataValue.ListValue` whose `items` is a `List` (an `ImmutableList` with #294). The full kind mapping table lives in [research.md R18](../design/T048-server-bridge-kinds.md#parameter-kind-mapping).
 
 ### What a bridge gives the producer for one callback
 
