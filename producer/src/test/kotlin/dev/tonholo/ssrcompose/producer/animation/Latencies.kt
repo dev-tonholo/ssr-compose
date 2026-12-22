@@ -12,8 +12,11 @@ internal data class Latencies(val median: Duration, val high: Duration, val max:
         "${median.inWholeMilliseconds}/${high.inWholeMilliseconds}/${max.inWholeMilliseconds} ($count)"
 }
 
-internal fun List<Duration>.latencies(): Latencies {
+internal fun List<Duration>.latencies(): Latencies =
+    Latencies(median = percentile(MEDIAN), high = percentile(HIGH), max = max(), count = size)
+
+/** The wait that [share] of these do not exceed, by the nearest rank. */
+internal fun List<Duration>.percentile(share: Double): Duration {
     val sorted = sorted()
-    fun rank(share: Double) = sorted[ceil(share * sorted.size).toInt().coerceAtLeast(1) - 1]
-    return Latencies(median = rank(MEDIAN), high = rank(HIGH), max = sorted.last(), count = sorted.size)
+    return sorted[ceil(share * sorted.size).toInt().coerceAtLeast(1) - 1]
 }
