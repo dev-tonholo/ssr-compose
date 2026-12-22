@@ -1,7 +1,5 @@
 # Load test, slice 1: sessions, stages and memory (#386, T129)
 
-UNFINISHED: the full check is still running.
-
 ## Result
 
 Slice 1 is built on `test/386/load-sessions`. With the `rows` screen a session costs 822 KB of live heap and 296 KB of native memory (300 sessions, slope from stage 1). The design expects 1,105 KB and 1,673 KB, so nothing is over twice the expected cost. This says nothing about SC-011.
@@ -109,7 +107,7 @@ Two more runs checked the ways the program is used:
 | `python3 .ai/scripts/check-links.py` | 0 |
 | `python3 .ai/scripts/sync-agents.py --check` | 0 |
 | `git grep -n "producer.internal" -- producer/src/loadTest` | 1, no match |
-| `./gradlew build -x functionalTest --continue --configuration-cache` | running |
+| `./gradlew build -x functionalTest --continue --configuration-cache`, on the branch tip, 4 min 22 s | 1, only the known root failure below |
 
 ## Tests: red, then red again under a break
 
@@ -181,6 +179,7 @@ SessionsVerdictTest > given a small run that held all it asked, when judged, the
 ## Skipped
 
 - A run with 10,000 sessions, and any claim about SC-011.
+- The one failure of the full check is `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache", which fails because the machine runs as root. It is ignored.
 - Anything that needs a device.
 - No dependency was added, so `add-dependency` was not needed.
 
