@@ -205,9 +205,9 @@ class SsrScreenViewportSidesTest {
     }
 
     @Test
-    fun `given a minimum height screen, when a document or a problem shows, then the screen is as tall as it`() {
+    fun `given a minimum height screen, when a document or a problem shows, then it is the room or the problem`() {
         // Arrange
-        val expected = mapOf(DOCUMENT_CASE to DOCUMENT_HEIGHT_DP.toInt(), PROBLEM_CASE to 0)
+        val expected = mapOf(DOCUMENT_CASE to ROOT_SIDE_DP.toInt(), PROBLEM_CASE to 0)
 
         // Act
         val hostHeights = mapOf(
@@ -246,7 +246,7 @@ class SsrScreenViewportSidesTest {
     }
 }
 
-private class FakeWindowInfo(width: Int, height: Int) : WindowInfo {
+internal class FakeWindowInfo(width: Int, height: Int) : WindowInfo {
     override val isWindowFocused: Boolean = true
     override var containerSize: IntSize by mutableStateOf(value = IntSize(width = width, height = height))
 }

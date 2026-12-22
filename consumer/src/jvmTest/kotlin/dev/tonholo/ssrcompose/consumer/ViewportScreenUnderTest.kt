@@ -75,11 +75,11 @@ internal class ViewportScreenUnderTest(
     fun replacementOpenedViewports(): List<Viewport> =
         connections.values.drop(n = 1).lastOrNull()?.openedViewports().orEmpty()
 
-    fun deliverDocument(document: ScreenDocument, pending: Boolean = false) {
+    fun deliverDocument(document: ScreenDocument, pending: Boolean = false, revision: Long = FIRST_REVISION) {
         latestConnection.deliver(
             message = ProducerMessage.Screen(
                 screen = screenName,
-                revision = FIRST_REVISION,
+                revision = revision,
                 pending = pending,
                 content = document,
             ),

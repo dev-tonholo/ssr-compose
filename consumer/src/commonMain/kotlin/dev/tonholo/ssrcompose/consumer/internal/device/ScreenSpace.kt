@@ -36,9 +36,9 @@ internal class MeasuredScreenSpace : ScreenSpace {
     }
 
     /** Reads [requested] on purpose: the layout that calls this measures again when a new request comes. */
-    fun record(width: Float, height: Float, loading: Boolean) {
+    fun record(width: Float, height: Float, content: ShownContent) {
         val request = requested
-        if (!loading) return
+        if (content != ShownContent.Loading) return
         if (width > 0f && height > 0f) {
             current = Viewport(
                 width = width.coerceAtMost(maximumValue = MAX_MEASUREMENT_DP),
