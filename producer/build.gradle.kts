@@ -5,9 +5,14 @@ plugins {
     alias(libs.plugins.ssrcompose.conventions.scale.test)
 }
 
+val loadTest: SourceSet = sourceSets.create("loadTest")
+
 kotlin {
     compilerOptions {
         optIn.add("dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi")
+    }
+    target.compilations.named("loadTest") {
+        associateWith(target.compilations.getByName("test"))
     }
 }
 
@@ -27,9 +32,18 @@ tasks.named<Test>("scaleTest") {
     }
 }
 
+val layoutlibHome = layout.buildDirectory.dir("test-layoutlib-cache").get().asFile
+
 tasks.withType<Test>().configureEach {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    systemProperty("ssrcompose.layoutlib.home", layout.buildDirectory.dir("test-layoutlib-cache").get().asFile)
+    systemProperty("ssrcompose.layoutlib.home", layoutlibHome)
+}
+
+val loadHarnessTest = tasks.register<Test>("loadHarnessTest") {
+    description = "Runs the tests of the load test program. It opens at most a few sessions."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = loadTest.output.classesDirs
+    classpath = loadTest.runtimeClasspath
 }
 
 val aloneInItsJvmTestClasses = mapOf(
@@ -60,7 +74,7 @@ val aloneInItsJvmTests = aloneInItsJvmTestClasses.map { (taskName, testClass) ->
 }
 
 tasks.check {
-    dependsOn(aloneInItsJvmTests)
+    dependsOn(aloneInItsJvmTests, loadHarnessTest)
 }
 
 dependencies {
