@@ -7,8 +7,6 @@ import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 
 class StaleReadTrackerTest {
     @Test
@@ -464,18 +462,18 @@ class StaleReadTrackerTest {
     }
 
     private class DelayedChanges(private val change: Any) : AbstractSet<Any>() {
-        private val started = CompletableDeferred<Unit>()
+        private val started = CountDownLatch(1)
         private val released = CountDownLatch(1)
 
         override val size: Int get() = 1
 
         override fun iterator(): Iterator<Any> {
-            started.complete(Unit)
+            started.countDown()
             released.await()
             return setOf(change).iterator()
         }
 
-        fun awaitStart() = runBlocking { started.await() }
+        fun awaitStart() = started.await()
 
         fun resume() = released.countDown()
     }
