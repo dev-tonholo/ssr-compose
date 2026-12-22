@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.samples.app.harness
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val NANOS_PER_MILLI = 1_000_000L
@@ -10,6 +11,8 @@ private const val FIRST_TICK = 1_700_000_000_000L
 private const val SECOND_TICK = FIRST_TICK + 1_000L
 private const val ROW_INDEX = 7L
 private const val TOLERANCE_MILLIS = 0.01
+private const val MANY_TICKS = 36_000
+private const val DRAWS_PER_TICK = 2
 
 class TickLatenciesTest {
     private val sameClock = ClockOffset(millis = 0.0)
@@ -88,6 +91,39 @@ class TickLatenciesTest {
 
         // Assert
         assertEquals(expected = emptyList(), actual = ticks.latenciesMillis(offset = sameClock))
+    }
+
+    @Test
+    fun `given a memory only run, when many ticks are drawn, then none is kept and each is counted once`() {
+        // Arrange
+        val ticks = TickLatencies(nanoTime = FakeNanoClock()::now, keepsEach = false)
+
+        // Act
+        repeat(times = MANY_TICKS) { tick ->
+            repeat(times = DRAWS_PER_TICK) { ticks.onDrawn(count = FIRST_TICK + tick) }
+        }
+
+        // Assert
+        val figures = ticks.figures(offset = sameClock)
+        assertTrue(actual = ticks.hasDrawn)
+        assertEquals(expected = 0, actual = ticks.keptCount)
+        assertEquals(expected = MANY_TICKS, actual = figures.shown)
+        assertNull(actual = figures.latenciesMillis)
+    }
+
+    @Test
+    fun `given counted ticks, when reset, then only later ticks are counted`() {
+        // Arrange
+        val ticks = TickLatencies(nanoTime = FakeNanoClock()::now, keepsEach = false)
+        ticks.onDrawn(count = FIRST_TICK)
+
+        // Act
+        ticks.reset()
+        ticks.onDrawn(count = FIRST_TICK)
+        ticks.onDrawn(count = SECOND_TICK)
+
+        // Assert
+        assertEquals(expected = 1, actual = ticks.figures(offset = sameClock).shown)
     }
 }
 

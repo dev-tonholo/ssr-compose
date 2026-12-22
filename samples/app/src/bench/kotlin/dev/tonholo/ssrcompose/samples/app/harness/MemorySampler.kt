@@ -10,19 +10,22 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Runs [block] while reading the used heap every [interval] and returns the highest reading.
- * The sampler has stopped, and its last read is in the result, when this returns.
+ * Runs [block] while reading the used Java and native heaps every [interval] and returns the highest reading of each.
+ * The native heap is read once more when [block] ends. The sampler has stopped, and its last read is in the result,
+ * when this returns.
  */
-internal suspend fun peakHeapKilobytes(
+internal suspend fun peakMemory(
     interval: Duration,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    read: () -> Long = ::usedHeapKilobytes,
+    readers: MemoryReaders,
     block: suspend () -> Unit,
-): Long = coroutineScope {
-    var peak = 0L
+): MemoryPeaks = coroutineScope {
+    var heapPeak = 0L
+    var nativePeak = 0L
     val sampler = launch(dispatcher) {
         while (isActive) {
-            peak = maxOf(peak, read())
+            heapPeak = maxOf(heapPeak, readers.heap())
+            nativePeak = maxOf(nativePeak, readers.native())
             delay(interval)
         }
     }
@@ -31,5 +34,8 @@ internal suspend fun peakHeapKilobytes(
     } finally {
         sampler.cancelAndJoin()
     }
-    peak
+    MemoryPeaks(
+        heapKilobytes = heapPeak,
+        nativeKilobytes = maxOf(nativePeak, readers.native()),
+    )
 }
