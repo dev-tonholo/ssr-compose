@@ -29,7 +29,8 @@ internal fun <T> runProducerScreen(
     block: suspend (ImageComposeScene) -> T,
 ): T = runBlocking(context = Dispatchers.Main) {
     [val server, val client] = InMemoryConnection.pair()
-    val serving = launch(context = Dispatchers.Default) { producer.serve(connection = serverSide(server)) }
+    val producerEnd = serverSide(server)
+    val serving = launch(context = Dispatchers.Default) { producer.serve(connection = producerEnd) }
     try {
         ImageComposeScene(
             width = SCENE_WIDTH_PX,
