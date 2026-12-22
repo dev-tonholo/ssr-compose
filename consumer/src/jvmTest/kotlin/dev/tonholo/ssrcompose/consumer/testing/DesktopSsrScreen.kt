@@ -11,6 +11,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.APP
 import dev.tonholo.ssrcompose.consumer.internal.session.CATALOG_VERSION
 import dev.tonholo.ssrcompose.consumer.internal.session.FakeConnection
 import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -28,9 +29,10 @@ internal fun <T> runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
     density: Float = 1f,
+    context: CoroutineContext = desktopMain(),
     host: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
     block: suspend (ImageComposeScene) -> T,
-): T = runBlocking(context = desktopMain()) {
+): T = runBlocking(context = context) {
     withDesktopScene(context = coroutineContext, density = density) { scene ->
         scene.setContent {
             host {
