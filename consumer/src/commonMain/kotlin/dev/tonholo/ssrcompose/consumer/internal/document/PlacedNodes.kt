@@ -80,6 +80,9 @@ private fun PlacedChild(slot: ChildSlot, drawing: NodeDrawing) {
 /** The node of one child of a [PlacedNodes], in a state that only the scope drawing that child reads. */
 internal class ChildSlot(val id: Int, node: DocumentNode) {
     var node: DocumentNode by mutableStateOf(value = node, policy = referentialEqualityPolicy())
+
+    /** The row layer this child is drawn in, read and written only while placing. */
+    var layer: RowLayer? = null
 }
 
 /** The box of each child in dp, kept apart from the children so that none of their content is held. */
@@ -120,7 +123,9 @@ internal class PlacedGeometry(
         PlacedGeometry(boxes = boxes, width = width, height = height, window = window)
 
     fun hasSameWindowAs(other: ScrollWindow?): Boolean =
-        window?.state === other?.state && window?.orientation == other?.orientation
+        window?.state === other?.state &&
+            window?.orientation == other?.orientation &&
+            window?.layers === other?.layers
 
     companion object {
         fun of(nodes: List<DocumentNode>, width: Float, height: Float, window: ScrollWindow?) =
@@ -182,6 +187,7 @@ internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) 
             constraints = constraints,
             measured = measured.value,
             placed = placed::value,
+            slots = childSlots::value,
         )
 }
 
@@ -195,7 +201,13 @@ internal fun MeasureScope.measurePlacedNodes(
     window: ScrollWindow? = null,
 ): MeasureResult {
     val geometry = PlacedGeometry.of(nodes = nodes, width = width, height = height, window = window)
-    return measureLaidOut(measurables = measurables, constraints = constraints, measured = geometry) { geometry }
+    return measureLaidOut(
+        measurables = measurables,
+        constraints = constraints,
+        measured = geometry,
+        placed = { geometry },
+        slots = { emptyList() },
+    )
 }
 
 private fun MeasureScope.measureLaidOut(
@@ -203,6 +215,7 @@ private fun MeasureScope.measureLaidOut(
     constraints: Constraints,
     measured: PlacedGeometry,
     placed: () -> PlacedGeometry,
+    slots: () -> List<ChildSlot>,
 ): MeasureResult {
     val placeables = measurables.fastMapIndexed { index, measurable ->
         measurable.measure(
@@ -223,13 +236,13 @@ private fun MeasureScope.measureLaidOut(
                 )
             }
         } else {
-            placeNear(
+            val band = NearBand(
                 window = window,
                 measure = this@measureLaidOut,
-                placeables = placeables,
                 boxes = geometry.boxes,
                 contentWidth = size.width,
             )
+            placeNear(band = band, placeables = placeables, slots = slots(), layers = window.layers)
         }
     }
 }
