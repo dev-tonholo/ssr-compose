@@ -1,12 +1,22 @@
 package dev.tonholo.ssrcompose.samples.app.harness
 
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
 import android.view.Window
 
+/** Told when each frame of the window started and ended, from API 26 on, where the platform gives these times. */
+internal fun interface VsyncFrameListener {
+    fun onFrame(vsyncNanos: Long, endNanos: Long)
+}
+
 /** Collects the timing of every frame the window draws, from the platform frame metrics. */
-internal class FrameRecorder(private val window: Window, keepsEach: Boolean) {
+internal class FrameRecorder(
+    private val window: Window,
+    keepsEach: Boolean,
+    private val vsyncFrames: VsyncFrameListener,
+) {
     private val thread = HandlerThread("frame-recorder").apply { start() }
     private val log = FrameLog(keepsEach = keepsEach)
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, dropped ->
@@ -43,5 +53,11 @@ internal class FrameRecorder(private val window: Window, keepsEach: Boolean) {
             renderNanos = renderNanos,
         )
         synchronized(log) { log.add(timing = timing, dropped = dropped) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vsyncFrames.onFrame(
+                vsyncNanos = metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP),
+                endNanos = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) + timing.totalNanos,
+            )
+        }
     }
 }
