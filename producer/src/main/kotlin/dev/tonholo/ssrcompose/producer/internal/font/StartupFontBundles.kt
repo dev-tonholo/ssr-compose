@@ -1,16 +1,25 @@
 package dev.tonholo.ssrcompose.producer.internal.font
 
+import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.core.font.FontBundleException
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
 import dev.tonholo.ssrcompose.core.font.FontBundleReader
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
+import dev.tonholo.ssrcompose.core.font.FontEntry
 import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
 import java.io.IOException
+import org.jetbrains.skia.Data
+import org.jetbrains.skia.FontMgr
 
 private const val REBUILD_ACTION = "Run ssrFontResources again and rebuild the server."
+private const val REPLACE_FONT_ACTION =
+    "Replace this font in the app, publish it under a new font version and hold that version on the server."
 
 /** Checks the font bundles the build packed into the server's resources. */
-internal class StartupFontBundles(private val resources: FontResources = ClassLoaderFontResources()) {
+internal class StartupFontBundles(
+    private val resources: FontResources = ClassLoaderFontResources(),
+    private val isReadableFont: (ByteArray) -> Boolean = ::isReadableBySkia,
+) {
     fun check() {
         val index = singleIndex() ?: return
         readVersions(index = index).forEach { version -> checkVersion(version = version, root = index.root) }
@@ -40,6 +49,21 @@ internal class StartupFontBundles(private val resources: FontResources = ClassLo
         check(manifest.version == version) {
             broken(problem = "$found is for font version ${manifest.version.value}")
         }
+        manifest.fonts.forEach { entry -> checkFont(version = version, entry = entry, root = root) }
+    }
+
+    private fun checkFont(version: FontBundleVersion, entry: FontEntry, root: String) {
+        val subject = "font version ${version.value}, family ${entry.family}, file ${entry.file}"
+        val path = "${FontVersionsIndex.FOLDER}/${version.value}/${entry.file}"
+        val resource = find(path = path, root = root, subject = subject)
+        val found = "$subject at ${resource.location}"
+        val bytes = failingAs(subject = found) { resource.readBytes() }
+        check(Fingerprint.of(bytes = bytes) == entry.fingerprint) {
+            broken(problem = "$found does not match its fingerprint")
+        }
+        check(isReadableFont(bytes)) {
+            broken(problem = "$found cannot be read as a font", action = REPLACE_FONT_ACTION)
+        }
     }
 
     private fun find(path: String, root: String, subject: String): FontResource {
@@ -63,4 +87,8 @@ internal class StartupFontBundles(private val resources: FontResources = ClassLo
         IllegalStateException(broken(problem = "$subject cannot be used. ${cause.message}"), cause)
 }
 
-private fun broken(problem: String): String = "Broken font bundle: $problem. $REBUILD_ACTION"
+private fun isReadableBySkia(bytes: ByteArray): Boolean = Data.makeFromBytes(bytes = bytes).use { data ->
+    FontMgr.default.makeFromData(data = data)?.use { true } == true
+}
+
+private fun broken(problem: String, action: String = REBUILD_ACTION): String = "Broken font bundle: $problem. $action"
