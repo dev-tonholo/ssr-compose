@@ -165,12 +165,14 @@ class MeasureOnArrivalTest {
         }
 
         // Act
+        var answered = false
         runArrival(connection = connection, bindings = bindings) { scene ->
             connection.show(revision = SECOND_REVISION, content = documentOf(card()))
-            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            answered = scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
         }
 
         // Assert
+        assertTrue(actual = answered)
         assertEquals(expected = 1, actual = life.created)
     }
 
@@ -208,16 +210,18 @@ class MeasureOnArrivalTest {
         }
 
         // Act
+        var reported = false
         var created = 0
         var disposed = 0
         runArrival(connection = connection, bindings = bindings) {
             connection.show(revision = SECOND_REVISION, content = documentOf(card()))
-            awaitWithoutFrames { connection.reportsFor(revision = SECOND_REVISION).isNotEmpty() }
+            reported = awaitWithoutFrames { connection.reportsFor(revision = SECOND_REVISION).isNotEmpty() }
             created = life.created
             disposed = life.disposed
         }
 
         // Assert
+        assertTrue(actual = reported)
         assertEquals(expected = 1, actual = created)
         assertEquals(expected = 1, actual = disposed)
     }
@@ -237,8 +241,9 @@ class MeasureOnArrivalTest {
 
         // Act
         var sentBefore = 0
+        var composed = false
+        var livesBefore = emptyList<Int>()
         var disposed = 0
-        var created = 0
         runSsrScreen(
             connection = connection,
             bindings = bindings,
@@ -247,16 +252,18 @@ class MeasureOnArrivalTest {
         ) { scene ->
             scene.awaitApplied(connection = connection, revision = FIRST_REVISION)
             connection.show(revision = SECOND_REVISION, content = documentOf(card()))
-            awaitWithoutFrames { life.created > 0 }
+            composed = awaitWithoutFrames { life.created > 0 }
+            livesBefore = listOf(life.created, life.disposed)
             sentBefore = connection.sent.size
             open = false
             repeat(times = EXTRA_FRAMES) { scene.render().close() }
-            created = life.created
             disposed = life.disposed
         }
 
         // Assert
-        assertEquals(expected = created, actual = disposed)
+        assertTrue(actual = composed)
+        assertEquals(expected = listOf(1, 0), actual = livesBefore)
+        assertEquals(expected = 1, actual = disposed)
         assertEquals(expected = sentBefore, actual = connection.sent.size)
     }
 

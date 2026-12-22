@@ -34,6 +34,7 @@ import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -57,8 +58,10 @@ class PendingMeasureTest {
     @Test
     fun `given a component with an unreadable value, when its box matches, then it is not confirmed`() {
         // Arrange
+        var composed = 0
         val arrival = Arrival(
             card = { scope ->
+                remember { composed++ }
                 FittingBox { BasicText(text = scope.text(name = MISSING)) }
             },
         )
@@ -67,6 +70,7 @@ class PendingMeasureTest {
         arrival.run()
 
         // Assert
+        assertEquals(expected = 1, actual = composed)
         assertEquals(expected = emptyList(), actual = arrival.confirmed)
     }
 
@@ -88,6 +92,7 @@ class PendingMeasureTest {
         arrival.run(sessionShows = sessionShows)
 
         // Assert
+        assertNotNull(actual = arrival.measure.held)
         assertEquals(expected = 0, actual = composedOnArrival)
         assertEquals(expected = emptyList(), actual = arrival.confirmed)
     }
