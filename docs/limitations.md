@@ -165,6 +165,7 @@ Configurable `ProducerLimits` defaults:
 Fixed consumer batching and ignored messages:
 
 - On the consumer, `ConsumerSession` batches component measurement reports at up to 20 messages per second.
+- When the app cannot show a new `Screen` and shows a problem instead, a measurement report that is already waiting still leaves before `ScreenApplied`. With 20 messages sent in the last second, the producer can wait up to one second before it may send the `Screen` that clears the problem ([messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rule 13).
 - On `main`, the producer ignores `Trigger`, `ViewportChanged`, `DeviceChanged`, `FontVersionChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
 
 See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
