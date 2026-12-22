@@ -86,6 +86,19 @@ class LoadRunArrivalTest {
         assertEquals(expected = 0, actual = status)
     }
 
+    @Test
+    fun `given a rate and no room, when the run ends, then SC-005 is named as not checked`() = runTest {
+        // Arrange
+        val run = fixture.run(settings = atARate, hasRoomInWarmUp = { false })
+
+        // Act
+        withContext(context = Dispatchers.Default) { run.run() }
+
+        // Assert
+        val notChecked = fixture.lines.single { "not checked by this run" in it }
+        assertContains(charSequence = notChecked, other = "SC-005")
+    }
+
     private fun assertTimesAreNotValid() {
         val times = listOf("first screen at", "scene thread", "got the new value")
         val timed = fixture.lines.filter { line -> times.any { it in line } }

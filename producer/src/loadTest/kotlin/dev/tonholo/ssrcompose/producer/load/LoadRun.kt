@@ -63,7 +63,7 @@ internal class LoadRun(
         val reached = held.checkedCount()
         timedPhases(held = held)
         val status = conclude(held = held, reached = reached, stopped = stopped)
-        report.notChecked(timedScreens = arrivals != null)
+        report.notChecked(timedScreens = arrivals != null && warmUpStop == null)
         coroutineContext.cancelChildren()
         status
     }
