@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.samples.app
 
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -53,6 +54,7 @@ internal class BenchmarkActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.addFlags(FLAG_KEEP_SCREEN_ON)
         setContent {
             SampleScreen(modifier = Modifier.fillMaxSize()) {
                 SsrScreen(
