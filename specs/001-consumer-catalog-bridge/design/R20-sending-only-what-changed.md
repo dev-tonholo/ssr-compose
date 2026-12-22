@@ -210,9 +210,24 @@ The walk costs one visit per node, and the middle of a list costs k log k for k 
 5. On the main thread, check that the same document is still shown, as `ConsumerSession.decode` does today with the held one. If it is not, answer `PatchNotApplied`.
 6. Hold it aside or show it, as today.
 
-One detail is easy to get wrong. `SessionDocuments.holdAside` adds the changes of a pending document to the ones before it. A patch counts its changes from the shown document. So the changes of the document held aside must be dropped, not added. Else a component that only the declined document had left out would lose its state.
+The changes of a document held aside are easy to get wrong. `SessionDocuments` keeps them in `pendingChanges`, and both `holdAside` and `replace` add them to the changes of the next document. That is right for a whole `Screen`, which is compared with the document aside. A patch counts its changes from the shown document, so neither function may add them for a patch. Else a component that only the declined document had left out would lose its state.
+
+One part is still needed: a component that only a declined document had must be forgotten. So the left component ids of a patch are its own, the ones in `pendingChanges` and the component ids of the document aside, without each id that is a component in the new document.
 
 When a patch does not fit, the user sees the last correct screen for one round trip and one whole decode longer. A problem on screen stays that much longer, and its retry button goes on working.
+
+#### While `PatchNotApplied` waits
+
+`ReportQueue` holds at most one waiting `PatchNotApplied`. It goes out before the waiting reports and the acknowledgement, outside the limit of 20 messages per second. It gets no number in `QueueProgress`, so `awaitSent` does not wait for it. The producer sends nothing for the screen until it arrives, so it may be dropped only when something else opens the window.
+
+| What happens while it waits | The waiting message | Reason |
+|---|---|---|
+| A problem replaces the shown screen: a mismatch or `ScreenUnavailable` (`clearKeepingAcknowledgement`) | Stays | After a mismatch, nothing else opens the window. After `ScreenUnavailable` the producer ignores it. |
+| The waiting reports are dropped because their revision is not current (`dropWaiting`) | Stays | It is not a report |
+| The user retries (`replace` with `Connecting`, then `clear`) | Dropped | `OpenScreen` follows and starts an empty window. A patch refused after the retry queues a new one, and the producer ignores it when `OpenScreen` came first. |
+| The conversation ends or a new one starts (`replace`, then `clear`) | Dropped | The new session knows nothing of that revision |
+| A new document is shown or held aside (`clear`) | Dropped | The producer sends one only after it got the message, or after a new `OpenScreen` |
+| Another patch is refused | The newer one takes its place | Only a producer that breaks rule 14 sends one |
 
 ## When the whole screen is sent
 
@@ -440,19 +455,24 @@ Files: `<consumer>/internal/document/AppliedDocument.kt` (holds the `IndexedDocu
 
 ### Slice 3: the messages and the consumer's session
 
-Files: `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/ProducerWireMessage.kt`; `<consumer>/internal/session/ConsumerSession.kt`, `SessionDocuments.kt` and `ReportQueue.kt` (one waiting `PatchNotApplied`, outside the limit of 20 messages per second, like the acknowledgement). `<producer>/internal/session/Conversation.kt` gets one branch that ignores `PatchNotApplied`. Tests: `ScreenPatchMessageTest` in `core`, `ConsumerSessionPatchTest` in `consumer`. The [texts for the contracts](#texts-for-the-contracts) land here, except the sentences about when the producer sends a patch.
+Files: `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/ProducerWireMessage.kt`; `<consumer>/internal/session/ConsumerSession.kt`, `SessionDocuments.kt` and `ReportQueue.kt` (one [waiting `PatchNotApplied`](#while-patchnotapplied-waits)). `<producer>/internal/session/Conversation.kt` gets one branch that ignores `PatchNotApplied`. Tests: `ScreenPatchMessageTest` in `core`, `ConsumerSessionPatchTest` in `consumer`. The [texts for the contracts](#texts-for-the-contracts) land here, except the sentences about when the producer sends a patch.
 
 | Test | Break |
 |---|---|
 | 1. `given a shown revision, when a patch names it, then the patched screen is shown` | Look up the base in `held` in place of the shown document, with a declined document aside |
 | 2. `given a problem on screen, when a patch arrives, then PatchNotApplied is sent and the problem stays` | Treat a missing base as unreadable |
 | 3. `given another shown revision, when a patch arrives, then PatchNotApplied is sent` | Drop the comparison of revisions |
-| 4. `given a patch that does not fit, when the whole screen follows with its revision, then it is shown and acknowledged once` | Wait for the refused revision |
-| 5. `given a declined pending screen, when a patch from the shown one arrives, then a component only the declined one left out keeps its state` | Add up the changes |
+| 4. `given a patch that does not fit, when the whole screen follows with its revision, then it is shown and acknowledged once` | Wait for the refused revision: set `previousScreenRevision` to it and call `HandledFrames.expect` with it. One of the two alone does not block. |
+| 5. `given a declined screen without a component, when a patch that is not pending arrives, then the component keeps its state` | Add `pendingChanges` in `replace` |
 | 6. `given a problem while a patch is applied, when it is ready, then it is not shown` | Drop step 5 of the consumer's data flow |
 | 7. `given a pending patch, when its component measures its box, then it is shown and acknowledged` | Leave out the confirmed form |
 | 8. `given a retry, when a patch of the old opening arrives, then the loading state stays` | Count the patch as an answer |
 | 9. `given a patch with a child in nodes, when decoded, then it is unreadable` | Drop that check |
+| 10. `given a declined screen without a component, when a pending patch is confirmed, then the component keeps its state` | Add `pendingChanges` in `holdAside` |
+| 11. `given a component only a declined screen had, when a patch is shown, then it is in the left ids` | Drop the document aside and `pendingChanges` with nothing kept |
+| 12. `given PatchNotApplied waiting, when the shown screen mismatches, then it is still sent` | Drop it in `clearKeepingAcknowledgement`. The screen then stops for ever. |
+
+Tests 5, 10 and 11 read `leftComponentIds` of the changes in the shown state. In tests 5 and 10 the declined document leaves out a component that the shown one has, and the patch does not touch that component. In test 12 the connection holds the send of a report, so that the answer has to wait.
 
 ### Slice 4: finding the changes
 
