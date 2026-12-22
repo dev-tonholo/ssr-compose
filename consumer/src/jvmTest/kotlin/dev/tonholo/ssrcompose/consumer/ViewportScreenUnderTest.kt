@@ -21,6 +21,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
 import dev.tonholo.ssrcompose.consumer.internal.session.UNAVAILABLE_REASON
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_ID
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
+import dev.tonholo.ssrcompose.consumer.testing.desktopMain
 import dev.tonholo.ssrcompose.consumer.testing.renderUntil
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
@@ -159,7 +160,7 @@ internal fun runScene(
     density: Float = 1f,
     content: @Composable () -> Unit,
     block: suspend (ImageComposeScene) -> Unit,
-) = runBlocking(context = Dispatchers.Main.immediate) {
+) = runBlocking(context = desktopMain()) {
     withDesktopScene(context = coroutineContext, density = density) { scene ->
         scene.setContent(content = content)
         block(scene)
