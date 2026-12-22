@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -10,10 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.internal.session.ACCEPTED
 import dev.tonholo.ssrcompose.consumer.internal.session.FakeConnection
@@ -54,6 +58,7 @@ private const val OLD_TEXT = "Old screen"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
 private const val DIFFERENT_HEIGHT_DP = 41f
+private const val GROWN_HEIGHT_DP = 60f
 private const val SETTLE_FRAMES = 10
 private val TAKE_TIMEOUT = 5.seconds
 private val POLL_INTERVAL = 16.milliseconds
@@ -253,6 +258,154 @@ class SsrScreenNotMeasuredTest {
     }
 
     @Test
+    fun `given a gone host, when an effect changes only a colour, then its size is sent and it shows later`() {
+        // Arrange
+        val connection = FakeConnection()
+        val host = GoneHost()
+        deliverShownText(connection = connection)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var color by remember { mutableStateOf(value = Color.Red) }
+                LaunchedEffect(Unit) { color = Color.Blue }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = HEIGHT_DP.dp).background(color = color))
+            }
+        }
+
+        // Act
+        var answeredWhileGone = true
+        var sentWhileGone = emptyList<Measurement>()
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = host::Host,
+        ) { scene ->
+            scene.awaitShownAndAnswered(connection = connection)
+            host.measures = false
+            scene.render().close()
+            deliverPendingCard(connection = connection)
+            scene.renderUntil { connection.measured().isNotEmpty() }
+            scene.settle()
+            sentWhileGone = connection.measured()
+            answeredWhileGone = connection.applied().any { it.revision == SECOND_REVISION }
+            host.measures = true
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+        }
+
+        // Assert
+        val size = Measurement(id = CARD_ID, width = WIDTH_DP, height = HEIGHT_DP)
+        assertEquals(expected = listOf(size), actual = sentWhileGone)
+        assertFalse(actual = answeredWhileGone)
+        assertEquals(
+            expected = ConsumerMessage.ScreenApplied(revision = SECOND_REVISION, shown = true),
+            actual = connection.applied().last(),
+        )
+    }
+
+    @Test
+    fun `given a gone host, when a component grows as it is laid out, then the first size sent is the new one`() {
+        // Arrange
+        val connection = FakeConnection()
+        val host = GoneHost()
+        deliverShownText(connection = connection)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var height by remember { mutableStateOf(value = HEIGHT_DP) }
+                Box(
+                    modifier = Modifier
+                        .size(width = WIDTH_DP.dp, height = height.dp)
+                        .onSizeChanged { height = GROWN_HEIGHT_DP },
+                )
+            }
+        }
+
+        // Act
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = host::Host,
+        ) { scene ->
+            scene.awaitShownAndAnswered(connection = connection)
+            host.measures = false
+            scene.render().close()
+            deliverPendingCard(connection = connection)
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            scene.settle()
+        }
+
+        // Assert
+        val first = connection.messagesAfterIntroduction().first { message ->
+            message is ConsumerMessage.ComponentMeasured ||
+                message == ConsumerMessage.ScreenApplied(revision = SECOND_REVISION, shown = false)
+        }
+        assertEquals(
+            expected = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = GROWN_HEIGHT_DP)),
+            actual = (first as? ConsumerMessage.ComponentMeasured)?.components,
+        )
+    }
+
+    @Test
+    fun `given a host that stopped measuring, when a component grows from an effect, then its new size is sent`() {
+        assertGrownSizeIsSent(beforeArrival = {})
+    }
+
+    @Test
+    fun `given a live screen a frame behind, when an unmeasured component grows, then its new size is sent`() {
+        assertGrownSizeIsSent(
+            beforeArrival = { connection ->
+                connection.deliver(
+                    message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
+                )
+            },
+        )
+    }
+
+    @Test
+    fun `given a host that stopped measuring, when a component writes in every frame, then its size is sent`() {
+        // Arrange
+        val connection = FakeConnection()
+        val host = GoneHost()
+        deliverShownText(connection = connection)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var frames by remember { mutableStateOf(value = 0) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        frames++
+                        withFrameNanos {}
+                    }
+                }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = DIFFERENT_HEIGHT_DP.dp)) {
+                    BasicText(text = "$frames")
+                }
+            }
+        }
+
+        // Act
+        var sent = emptyList<Measurement>()
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = host::Host,
+        ) { scene ->
+            scene.awaitShownAndAnswered(connection = connection)
+            host.measures = false
+            scene.render().close()
+            deliverPendingCard(connection = connection)
+            scene.renderUntil { connection.measured().isNotEmpty() }
+            sent = connection.measured()
+        }
+
+        // Assert
+        assertEquals(
+            expected = Measurement(id = CARD_ID, width = WIDTH_DP, height = DIFFERENT_HEIGHT_DP),
+            actual = sent.lastOrNull(),
+        )
+    }
+
+    @Test
     fun `given a visible host, when a rejected document follows a rejected one, then it is measured once`() {
         // Arrange
         val connection = FakeConnection()
@@ -353,6 +506,49 @@ class SsrScreenNotMeasuredTest {
             render().close()
             delay(duration = POLL_INTERVAL)
         }
+    }
+
+    private fun assertGrownSizeIsSent(beforeArrival: (FakeConnection) -> Unit) {
+        // Arrange
+        val connection = FakeConnection()
+        val host = GoneHost()
+        deliverShownText(connection = connection)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var height by remember { mutableStateOf(value = HEIGHT_DP) }
+                LaunchedEffect(Unit) { height = GROWN_HEIGHT_DP }
+                Box { Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp)) }
+            }
+        }
+
+        // Act
+        var reportedWhileGone = emptyList<Measurement>()
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = host::Host,
+        ) { scene ->
+            scene.awaitShownAndAnswered(connection = connection)
+            host.measures = false
+            scene.render().close()
+            beforeArrival(connection)
+            deliverPendingCard(connection = connection)
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            scene.renderUntil { connection.measured().isNotEmpty() }
+            reportedWhileGone = connection.measured()
+            host.measures = true
+            scene.settle()
+        }
+
+        // Assert
+        assertEquals(
+            expected = ConsumerMessage.ScreenApplied(revision = SECOND_REVISION, shown = false),
+            actual = connection.applied().last(),
+        )
+        val grown = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = GROWN_HEIGHT_DP))
+        assertEquals(expected = grown, actual = reportedWhileGone)
+        assertEquals(expected = grown, actual = connection.measured())
     }
 
     private fun FakeConnection.measured() = messagesAfterIntroduction()
