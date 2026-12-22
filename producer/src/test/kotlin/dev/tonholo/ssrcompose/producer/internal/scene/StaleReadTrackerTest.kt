@@ -343,6 +343,116 @@ class StaleReadTrackerTest {
         }
     }
 
+    @Test
+    fun `given one notice with several states in a layout step, when it closes, then one notice names them all`() {
+        // Arrange
+        val states = List(SEVERAL_STATES) { mutableStateOf(INITIAL_VALUE) }
+        val notices = mutableListOf<Set<Any>>()
+        val tracker = StaleReadTracker()
+        val applyHandle = recordNotices(states = states, notices = notices)
+
+        try {
+            // Act
+            tracker.trackLayoutStep {
+                thread { writeInMutableSnapshot { states.forEach { it.value = UPDATED_VALUE } } }.join()
+            }
+
+            // Assert
+            assertEquals(expected = listOf<Set<Any>>(states.toSet(), states.toSet()), actual = notices)
+        } finally {
+            applyHandle.dispose()
+            tracker.close()
+        }
+    }
+
+    @Test
+    fun `given several written states read in a step, when it closes, then one notice names the states read`() {
+        // Arrange
+        val states = List(SEVERAL_STATES) { mutableStateOf(INITIAL_VALUE) }
+        val read = states.drop(1)
+        val notices = mutableListOf<Set<Any>>()
+        val tracker = StaleReadTracker()
+        val applyHandle = recordNotices(states = states, notices = notices)
+
+        try {
+            // Act
+            tracker.trackStep {
+                writeInMutableSnapshot { states.forEach { it.value = UPDATED_VALUE } }
+                read.forEach { it.value }
+            }
+
+            // Assert
+            assertEquals(expected = listOf<Set<Any>>(states.toSet(), read.toSet()), actual = notices)
+        } finally {
+            applyHandle.dispose()
+            tracker.close()
+        }
+    }
+
+    @Test
+    fun `given one state written again before the apply, when the step closes, then the others are announced`() {
+        // Arrange
+        val states = List(SEVERAL_STATES) { mutableStateOf(INITIAL_VALUE) }
+        val conflicting = states.first()
+        val others = states.drop(1)
+        val notices = mutableListOf<Set<Any>>()
+        val tracker = StaleReadTracker(
+            takeMutableSnapshot = {
+                Snapshot.takeMutableSnapshot().also {
+                    thread { writeInMutableSnapshot { conflicting.value = CONFLICTING_VALUE } }.join()
+                }
+            },
+        )
+        val applyHandle = recordNotices(states = states, notices = notices)
+
+        try {
+            // Act
+            tracker.trackLayoutStep {
+                thread { writeInMutableSnapshot { states.forEach { it.value = UPDATED_VALUE } } }.join()
+            }
+
+            // Assert
+            assertEquals(
+                expected = others.map { EXPECTED_WRITE_PLUS_TOUCH },
+                actual = others.map { state -> notices.count { state in it } },
+            )
+            assertEquals(expected = CONFLICTING_VALUE, actual = conflicting.value)
+        } finally {
+            applyHandle.dispose()
+            tracker.close()
+        }
+    }
+
+    @Test
+    fun `given a step with nothing to announce, when it closes, then no snapshot is taken`() {
+        // Arrange
+        val state = mutableStateOf(INITIAL_VALUE)
+        var snapshotsTaken = 0
+        val tracker = StaleReadTracker(
+            takeMutableSnapshot = {
+                snapshotsTaken++
+                Snapshot.takeMutableSnapshot()
+            },
+        )
+
+        try {
+            // Act
+            tracker.trackStep { state.value }
+            tracker.trackLayoutStep { state.value }
+
+            // Assert
+            assertEquals(expected = EXPECTED_NO_SNAPSHOTS, actual = snapshotsTaken)
+        } finally {
+            tracker.close()
+        }
+    }
+
+    private fun recordNotices(states: List<Any>, notices: MutableList<Set<Any>>): ObserverHandle =
+        Snapshot.registerApplyObserver { changed, _ ->
+            val named = states.filter { it in changed }.toSet()
+            if (named.isNotEmpty()) notices += named
+        }
+
     private fun writeInMutableSnapshot(block: () -> Unit) {
         val snapshot = Snapshot.takeMutableSnapshot()
         try {
@@ -374,6 +484,9 @@ class StaleReadTrackerTest {
         const val INITIAL_VALUE = "initial"
         const val UPDATED_VALUE = "updated"
         const val CONFLICT_VALUE_START = 1
+        const val CONFLICTING_VALUE = "conflicting"
+        const val SEVERAL_STATES = 4
+        const val EXPECTED_NO_SNAPSHOTS = 0
         const val EXPECTED_NO_ANNOUNCEMENTS = 0
         const val EXPECTED_WRITE_ONLY = 1
         const val EXPECTED_WRITE_PLUS_TOUCH = 2

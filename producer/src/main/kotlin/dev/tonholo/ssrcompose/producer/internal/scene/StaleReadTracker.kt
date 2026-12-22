@@ -68,7 +68,7 @@ internal class StaleReadTracker(
         step = null
         if (touch && closed != null) {
             val toTouch = if (closed.requireRead) staleReads else closed.written.value
-            toTouch.forEach { state -> touch(state = state) }
+            announce(states = toTouch)
         }
         staleReads.clear()
     }
@@ -86,13 +86,20 @@ internal class StaleReadTracker(
         }
     }
 
-    private fun touch(state: StateObject) {
+    private fun announce(states: Set<StateObject>) {
+        if (states.isEmpty()) return
+        if (!touch(states = states) && states.size > 1) {
+            states.forEach { state -> touch(states = setOf(state)) }
+        }
+    }
+
+    private fun touch(states: Set<StateObject>): Boolean {
         val snapshot = takeMutableSnapshot()
         try {
             snapshot.enter<Unit> {
-                state.firstStateRecord.writable(state) {}
+                states.forEach { state -> state.firstStateRecord.writable(state) {} }
             }
-            snapshot.apply()
+            return snapshot.apply().succeeded
         } finally {
             snapshot.dispose()
         }
