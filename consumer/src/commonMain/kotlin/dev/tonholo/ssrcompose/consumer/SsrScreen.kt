@@ -68,7 +68,8 @@ private val defaultUnavailable: @Composable (problem: ScreenProblem, retry: () -
  * after a retry. Two screens must not share a connection, because the producer refuses a second introduction.
  * @param app who the app says it is.
  * @param fonts the app's own fonts, which draw the server text that names one of their families. Null when the app
- * declares no font. A change draws the screen with the new families and keeps the conversation.
+ * declares no font. A change draws the screen with the new families and keeps the conversation. It does not clear a
+ * [ScreenProblem.Mismatch] for a family that was missing: the next screen of the server or a retry does.
  * @param unavailable shows a [ScreenProblem]. Its `retry` asks for the same screen again, or introduces the app again
  * after [ScreenProblem.Refused], [ScreenProblem.ConnectionEnded] or [ScreenProblem.AnswerUnreadable].
  * Without it, a [ScreenProblemMessage] with the library's texts and look is shown.
@@ -112,6 +113,7 @@ internal fun TimedSsrScreen(
 ) {
     val deviceValues = rememberDeviceValues()
     val latestConnection by rememberUpdatedState(newValue = connection)
+    val latestFonts by rememberUpdatedState(newValue = fonts)
     val (screenSpace, session) = remember(screen, catalogVersion, app) {
         val space = MeasuredScreenSpace()
         space to ConsumerSession(
@@ -124,6 +126,7 @@ internal fun TimedSsrScreen(
             codec = MessageCodec.json(),
             decodingContext = timing.decodingContext,
             clock = timing.clock,
+            fonts = { latestFonts },
         )
     }
     LaunchedEffect(session) { session.run() }

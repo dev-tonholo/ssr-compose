@@ -61,6 +61,7 @@ class ConsumerSessionMainThreadTest {
                 },
                 codec = FakeDocumentReadCodec(documentReads = documentReads),
                 decodingContext = decoding,
+                fonts = { null },
                 mainContext = main,
                 clock = queueClock,
             )
@@ -121,6 +122,7 @@ class ConsumerSessionMainThreadTest {
             openConnection = { connection },
             codec = FakeDocumentReadCodec(documentReads = documentReads),
             decodingContext = decoding,
+            fonts = { null },
             mainContext = main,
         )
         val asked = componentNode(id = COMPONENT_ID, name = COMPONENT).copy(measured = false)
