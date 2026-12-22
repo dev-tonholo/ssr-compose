@@ -1,6 +1,6 @@
 # 0021. The producer runs every scene on one scene thread
 
-- Status: Proposed
+- Status: Accepted on 2026-12-21 by the owner. The scene thread is built. The watchdog and `ProducerLimits.sceneTaskLimit` are not built yet ([#486](https://github.com/dev-tonholo/ssr-compose/issues/486)).
 - Changed part: the watchdog emits `SceneThreadHeld` through `Producer.events` under [ADR 0034](0034-producer-reports-events-through-a-flow.md).
 - Date: 2026-11-21
 - Modules: `producer`
@@ -36,7 +36,7 @@ Throughput is from R20 probe P17: on one thread, a frame of a 50-row screen took
 
 ## Decision
 
-Option 3 with the watchdog of option 2, proposed for the owner's choice:
+Option 3 with the watchdog of option 2, chosen by the owner:
 
 - One scene thread per process, `ssr-compose-scene`, a daemon thread that starts with the first scene. Every scene step runs on it: create, render, read, close, and the scene's effects. The process-wide lock stays as a guard, so a scene driven from another dispatcher by mistake is still safe; on the scene thread it is never contended.
 - A watchdog reports a screen that holds the scene thread longer than `ProducerLimits.sceneTaskLimit` (1 second by default) through `ProducerObserver.onSceneThreadHeld(screen, heldFor)`, once per task. It cannot take the thread back.

@@ -1,6 +1,6 @@
 # 0022. Add generated resources to Android variants through the Android Gradle plugin's variant API
 
-- Status: Proposed
+- Status: Accepted on 2026-12-21 by the owner. The font version resource is built this way. The Android Gradle plugin version is the one in `gradle/libs.versions.toml`, which has moved on from the 9.5.1 named below.
 - Date: 2026-11-21
 - Modules: `gradle-plugin`, `core`, `consumer`
 
