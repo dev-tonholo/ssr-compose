@@ -98,6 +98,12 @@ internal class Harness(
         scope.runCurrent()
     }
 
+    fun changeRoom(room: Viewport?) {
+        screenSpace.room = room
+        Snapshot.sendApplyNotifications()
+        scope.runCurrent()
+    }
+
     fun accept() {
         connection.deliver(message = ACCEPTED)
         scope.runCurrent()

@@ -70,6 +70,10 @@ internal class ViewportScreenUnderTest(
 
     fun openedViewports(): List<Viewport> = connection.openedViewports()
 
+    fun sentViewports(): List<Viewport> = latestConnection.messagesAfterIntroduction()
+        .filterIsInstance<ConsumerMessage.ViewportChanged>()
+        .map { message -> message.viewport }
+
     fun latestOpenedViewports(): List<Viewport> = latestConnection.openedViewports()
 
     fun replacementOpenedViewports(): List<Viewport> =
@@ -207,6 +211,21 @@ internal fun TestScope.retryAfterUnavailable(
     drawAndRun(scene = scene)
     checkNotNull(screen.retry).invoke()
     awaitControlled(scene = scene) { screen.openedViewports().size > 1 }
+}
+
+/** Delivers [document] as [revision] and draws it once the session has handled it. */
+internal suspend fun TestScope.showDocument(
+    scene: ImageComposeScene,
+    screen: ViewportScreenUnderTest,
+    document: ScreenDocument,
+    revision: Long = FIRST_REVISION,
+) {
+    screen.deliverDocument(document = document, revision = revision)
+    val connection = screen.deliverIgnoredFrame()
+    check(awaitControlled(scene = scene) { connection.taken >= connection.delivered }) {
+        "The session never handled revision $revision"
+    }
+    drawAndRun(scene = scene)
 }
 
 /**

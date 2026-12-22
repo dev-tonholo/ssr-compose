@@ -31,6 +31,7 @@ internal class SessionDocuments(
         private set
 
     private val reports = ReportQueue(clock = clock)
+    val viewport: ViewportReports get() = reports.viewport
     private val handledFrames = HandledFrames()
     private val sentSizes = SentSizes(stateLed = stateLed)
     private var pendingChanges: DocumentChanges? = null

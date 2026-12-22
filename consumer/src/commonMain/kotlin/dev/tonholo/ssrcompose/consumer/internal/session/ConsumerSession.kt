@@ -52,8 +52,9 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * One app's conversation with the producer about one screen.
  *
  * [run] waits for a window size and a usable [screenSpace], opens a connection with [openConnection], introduces
- * the app, opens [screen] and publishes what the producer sends in [state]. It runs until its coroutine is cancelled,
- * which closes the connection.
+ * the app, opens [screen] and publishes what the producer sends in [state]. While the screen is open, it sends each
+ * new room of [screenSpace] once it has settled. It runs until its coroutine is cancelled, which closes the
+ * connection.
  * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
@@ -265,12 +266,12 @@ internal class ConsumerSession(
             accepted = true
             retries.tryReceive()
             openScreen()
+            scope.launch { documents.viewport.follow(space = screenSpace) }
             scope.launchSending { followDevice() }
             scope.launchSending { answerRetries() }
             scope.launchSending {
                 documents.sendReports { report ->
-                    val frame = withContext(context = decodingContext) { codec.encode(message = report) }
-                    connection.send(frame = frame)
+                    connection.send(frame = codec.encodeReport(report = report, context = decodingContext))
                 }
             }
         }
@@ -278,7 +279,9 @@ internal class ConsumerSession(
         private suspend fun openScreen() {
             val viewport = checkNotNull(screenSpace.current)
             val openScreen = ConsumerMessage.OpenScreen(screen = screen, viewport = viewport)
-            connection.send(frame = codec.encode(message = openScreen))
+            documents.viewport.opening(viewport = viewport) {
+                connection.send(frame = codec.encode(message = openScreen))
+            }
         }
 
         private suspend fun followDevice() {
@@ -345,6 +348,12 @@ private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): Producer
 } catch (_: MessageDecodingException) {
     null
 }
+
+private suspend fun MessageCodec.encodeReport(report: ConsumerMessage, context: CoroutineContext): ByteArray =
+    when (report) {
+        is ConsumerMessage.ViewportChanged -> encode(message = report)
+        else -> withContext(context = context) { encode(message = report) }
+    }
 
 /** Rethrows only the cancellation of the session itself. Any other failure means the connection ended. */
 private suspend inline fun connectionEndedOnFailure(block: () -> ScreenProblem): ScreenProblem =

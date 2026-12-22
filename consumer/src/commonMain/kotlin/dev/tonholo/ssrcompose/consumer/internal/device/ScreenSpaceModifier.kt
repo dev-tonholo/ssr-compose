@@ -12,9 +12,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 
 /**
- * Records in [space] the space the constraints give what follows it, while [content] is loading. An unbounded side is
- * recorded as the side of [windowSize], which is in pixels. Only the real measure records: a lookahead measure, which
- * plans a target, and an intrinsic query never do.
+ * Records in [space] the space the constraints give what follows it, while [content] is loading or a document. An
+ * unbounded side is recorded as the side of [windowSize], which is in pixels. Only the real measure records: a
+ * lookahead measure, which plans a target, and an intrinsic query never do.
  *
  * While loading, the screen shows nothing, so each intrinsic query is answered with at least the window's size on
  * that axis. A parent that sizes the screen by its intrinsic size then gives it the room it has, which the parent's
