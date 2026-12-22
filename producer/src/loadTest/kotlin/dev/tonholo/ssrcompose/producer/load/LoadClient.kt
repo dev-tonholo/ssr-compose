@@ -18,7 +18,7 @@ internal class LoadClient(
     private val screen: LoadScreen,
     private val listener: ClientListener,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
-    private val clientTime: ClientTime = ClientTime(),
+    private val clientWork: ClientWork = ClientWork(),
 ) : Connection {
     private val codec = MessageCodec.json()
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
@@ -33,7 +33,7 @@ internal class LoadClient(
 
     override suspend fun send(frame: ByteArray) {
         val arrived = timeSource.markNow()
-        clientTime.measured { answer(frame = frame, arrived = arrived) }
+        clientWork.measured { answer(frame = frame, arrived = arrived) }
     }
 
     private fun answer(frame: ByteArray, arrived: ComparableTimeMark) {
