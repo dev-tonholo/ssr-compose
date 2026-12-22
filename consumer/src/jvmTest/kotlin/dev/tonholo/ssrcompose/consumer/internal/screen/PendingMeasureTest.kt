@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -40,6 +42,7 @@ private const val CARD = "Card"
 private const val MISSING = "missing"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
+private const val GROWN_DP = 60f
 
 class PendingMeasureTest {
     @Test
@@ -125,6 +128,25 @@ class PendingMeasureTest {
         assertEquals(expected = 1, actual = life.disposedAfterFollow)
     }
 
+    @Test
+    fun `given a no on arrival, when follow returns, then whoever reads what is held was told`() {
+        // Arrange
+        val arrival = Arrival(card = { Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = GROWN_DP.dp)) })
+        val observer = SnapshotStateObserver(onChangedExecutor = { notify -> notify() })
+        var told = false
+        var toldOnReturn = false
+        observer.start()
+        observer.observeReads(scope = Unit, onValueChangedForScope = { told = true }) { arrival.measure.held }
+        arrival.onReturn = { toldOnReturn = told }
+
+        // Act
+        arrival.run()
+        observer.stop()
+
+        // Assert
+        assertTrue(actual = toldOnReturn)
+    }
+
     /** Composes the host in a scene on a dispatcher that posts, and hands it one pending document. */
     private class Arrival(private val card: @Composable (scope: PlacedComponentScope) -> Unit) {
         val confirmed = mutableListOf<Long>()
@@ -133,12 +155,18 @@ class PendingMeasureTest {
         var following: Job? = null
             private set
         var onFollowed: () -> Unit = {}
+
+        /** Runs as soon as `follow` returns, before anything else runs on the dispatcher. */
+        var onReturn: () -> Unit = {}
         val measure = PendingMeasure(isPending = { pending }, onConfirmed = { confirmed += it })
 
         fun run(sessionShows: AppliedDocument? = null): Unit = runBlocking(context = Dispatchers.Main) {
             withDesktopScene(context = coroutineContext) { scene ->
                 scene.compose()
-                val job = launch { measure.follow(next = cardDocument(), shown = sessionShows) }
+                val job = launch {
+                    measure.follow(next = cardDocument(), shown = sessionShows)
+                    onReturn()
+                }
                 following = job
                 job.join()
                 onFollowed()

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.layout.SubcomposeLayoutState
 import androidx.compose.ui.layout.SubcomposeLayoutState.PrecomposedSlotHandle
 import androidx.compose.ui.unit.Constraints
@@ -99,6 +100,7 @@ internal class PendingMeasure(
         held = next.takeIf { waits }
         document = held
         waiting = arrival.takeIf { waits }
+        if (waits) Snapshot.sendApplyNotifications()
     }
 
     /** Composes and measures the held document now, so that it does not wait for a measure pass of the host. */
