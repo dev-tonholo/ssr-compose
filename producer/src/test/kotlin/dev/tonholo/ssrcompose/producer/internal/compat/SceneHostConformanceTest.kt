@@ -14,6 +14,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +65,13 @@ import kotlinx.coroutines.Dispatchers
 private const val WIDTH_PX = 400
 private const val HEIGHT_PX = 1000
 private const val DENSITY = 2f
+private const val RESIZED_WIDTH_PX = 600
+private const val RESIZED_HEIGHT_PX = 500
+private const val COUNTED = 5
+private const val FILLING_BOX = "filling box"
+private const val SIZED_BOX = "sized box"
+private const val RESIZED_DENSITY = 3f
+private const val RESIZED_WINDOW = "600x500 px, 300.0x250.0 dp"
 
 private const val ROWS = 50
 private const val NAME_WIDTH_DP = 60
@@ -778,6 +787,124 @@ internal abstract class SceneHostConformanceTest(
         assertEquals(expected = 0, actual = bystander.timesTold - toldBefore)
     }
 
+    @Test
+    fun `given a box filling a host and a remembered counter, when resized, then the box grows and the count stays`() {
+        // Arrange
+        var counter: MutableState<Int>? = null
+        val host = open()
+        host.setContentLocked {
+            val count = remember { mutableIntStateOf(value = 0).also { counter = it } }
+            Box(modifier = Modifier.fillMaxSize().semantics { contentDescription = FILLING_BOX }) {
+                BasicText(text = "count ${count.value}")
+            }
+        }
+        host.renderUntilIdle()
+        Snapshot.withMutableSnapshot { checkNotNull(value = counter).value = COUNTED }
+        host.renderUntilIdle()
+
+        // Act
+        host.resizeLocked(setup = setupOf(widthPx = RESIZED_WIDTH_PX, heightPx = RESIZED_HEIGHT_PX))
+        host.renderLocked()
+
+        // Assert
+        val resized = Rect(left = 0f, top = 0f, right = RESIZED_WIDTH_PX.toFloat(), bottom = RESIZED_HEIGHT_PX.toFloat())
+        assertEquals(expected = listOf(resized), actual = host.boundsOf(description = FILLING_BOX))
+        assertEquals(expected = listOf("count $COUNTED"), actual = host.placedTexts().map { it.text })
+    }
+
+    @Test
+    fun `given content that shows its window size, when the host is resized, then it shows the new size`() {
+        // Arrange
+        val host = open()
+        host.setContentLocked {
+            val pixels = LocalWindowInfo.current.containerSize
+            val dp = LocalWindowInfo.current.containerDpSize
+            BasicText(text = "${pixels.width}x${pixels.height} px, ${dp.width.value}x${dp.height.value} dp")
+        }
+        host.renderUntilIdle()
+
+        // Act
+        host.resizeLocked(setup = setupOf(widthPx = RESIZED_WIDTH_PX, heightPx = RESIZED_HEIGHT_PX))
+        host.renderLocked()
+
+        // Assert
+        assertEquals(expected = listOf(RESIZED_WINDOW), actual = host.placedTexts().map { it.text })
+    }
+
+    @Test
+    fun `given a box sized in dp, when the host is resized with another density, then the box takes it`() {
+        // Arrange
+        val host = open()
+        host.setContentLocked {
+            Box(
+                modifier = Modifier
+                    .size(width = NAME_WIDTH_DP.dp, height = ROW_HEIGHT_DP.dp)
+                    .semantics { contentDescription = SIZED_BOX },
+            )
+        }
+        host.renderUntilIdle()
+
+        // Act
+        host.resizeLocked(setup = setupOf(density = RESIZED_DENSITY))
+        host.renderLocked()
+
+        // Assert
+        val resized = Rect(
+            left = 0f,
+            top = 0f,
+            right = NAME_WIDTH_DP * RESIZED_DENSITY,
+            bottom = ROW_HEIGHT_DP * RESIZED_DENSITY,
+        )
+        assertEquals(expected = listOf(resized), actual = host.boundsOf(description = SIZED_BOX))
+    }
+
+    @Test
+    fun `given a left to right host, when resized to right to left, then content at the start moves to the right`() {
+        // Arrange
+        val host = open()
+        host.setContentLocked {
+            Box(modifier = Modifier.fillMaxSize()) { FixedText(text = "moving", widthDp = NAME_WIDTH_DP) }
+        }
+        host.renderUntilIdle()
+
+        // Act
+        host.resizeLocked(setup = setupOf(layoutDirection = LayoutDirection.Rtl))
+        host.renderLocked()
+
+        // Assert
+        assertEquals(expected = listOf(nameAt(left = WIDTH_PX - NAME_WIDTH_PX)), actual = host.placedTexts())
+    }
+
+    @Test
+    fun `given an idle host, when resized to a new size, then it tells with the work already pending`() {
+        // Arrange
+        val told = HostThatNotesEachTell(content = { Box(modifier = Modifier.fillMaxSize()) })
+
+        // Act
+        val pendingEachTimeTold = told.notedDuring {
+            told.host.resizeLocked(setup = setupOf(widthPx = RESIZED_WIDTH_PX))
+        }
+
+        // Assert
+        assertEquals(expected = setOf(true), actual = pendingEachTimeTold.toSet())
+        assertEquals(expected = true, actual = told.host.hasPendingWork())
+    }
+
+    @Test
+    fun `given an idle host, when resized to the setup it has, then it neither tells nor has pending work`() {
+        // Arrange
+        val told = HostThatNotesEachTell(
+            content = { BasicText(text = "${LocalWindowInfo.current.containerSize}") },
+        )
+
+        // Act
+        val pendingEachTimeTold = told.notedDuring { told.host.resizeLocked(setup = setupOf()) }
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = pendingEachTimeTold)
+        assertEquals(expected = false, actual = told.host.hasPendingWork())
+    }
+
     private inner class HostThatNotesEachTell(
         coroutineContext: CoroutineContext = Dispatchers.Unconfined,
         content: @Composable () -> Unit,
@@ -816,18 +943,38 @@ internal abstract class SceneHostConformanceTest(
         assertEquals(expected = 0, actual = older.size, message = "replaced content is still reachable: $older")
     }
 
+    private fun setupOf(
+        widthPx: Int = WIDTH_PX,
+        heightPx: Int = HEIGHT_PX,
+        density: Float = DENSITY,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    ): SceneSetup = SceneSetup(
+        widthPx = widthPx,
+        heightPx = heightPx,
+        density = Density(density = density),
+        layoutDirection = layoutDirection,
+    )
+
     private fun open(
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         coroutineContext: CoroutineContext = Dispatchers.Unconfined,
         onInvalidated: () -> Unit = {},
     ): SceneHost {
-        val setup = SceneSetup(
-            widthPx = WIDTH_PX,
-            heightPx = HEIGHT_PX,
-            density = Density(density = DENSITY),
-            layoutDirection = layoutDirection,
-        )
+        val setup = setupOf(layoutDirection = layoutDirection)
         return withSceneLock { openHost(setup, coroutineContext, onInvalidated) }.also { openHosts += it }
+    }
+
+    private fun SceneHost.resizeLocked(setup: SceneSetup) {
+        withSceneLock { resize(setup = setup) }
+    }
+
+    private fun SceneHost.boundsOf(description: String): List<Rect> = withSceneLock {
+        semanticsRoots()
+            .flatMap { it.selfAndDescendants() }
+            .filter { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription) == listOf(description)
+            }
+            .map { node -> node.boundsInRoot }
     }
 
     private fun SceneHost.setContentLocked(content: @Composable () -> Unit) {

@@ -19,6 +19,9 @@
 package dev.tonholo.ssrcompose.producer.internal.compat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.platform.FrameRecomposer
@@ -44,13 +47,13 @@ internal class SkikoSceneHost(
     onInvalidated: () -> Unit,
     private val staleReadTracker: StaleReadTracker = StaleReadTracker.shared,
 ) : SceneHost {
-    private val sceneSize = IntSize(width = setup.widthPx, height = setup.heightPx)
+    private var currentSetup by mutableStateOf(value = setup)
 
     private val sceneWindowInfo = object : WindowInfo {
         override val isWindowFocused = true
-        override val containerSize = sceneSize
-        override val containerDpSize = with(setup.density) {
-            DpSize(width = sceneSize.width.toDp(), height = sceneSize.height.toDp())
+        override val containerSize: IntSize get() = currentSetup.sizePx
+        override val containerDpSize: DpSize get() = with(currentSetup.density) {
+            DpSize(width = containerSize.width.toDp(), height = containerSize.height.toDp())
         }
     }
 
@@ -94,7 +97,7 @@ internal class SkikoSceneHost(
         frameRecomposer = frameRecomposer,
         density = setup.density,
         layoutDirection = setup.layoutDirection,
-        size = sceneSize,
+        size = setup.sizePx,
         platformContext = platformContext,
         invalidateLayout = onInvalidated,
         invalidateDraw = {
@@ -106,6 +109,15 @@ internal class SkikoSceneHost(
     override fun setContent(content: @Composable () -> Unit) {
         staleReadTracker.trackStep {
             scene.setContent(content = content)
+        }
+    }
+
+    override fun resize(setup: SceneSetup) {
+        Snapshot.withMutableSnapshot {
+            currentSetup = setup
+            scene.density = setup.density
+            scene.layoutDirection = setup.layoutDirection
+            scene.size = setup.sizePx
         }
     }
 
@@ -138,6 +150,8 @@ internal class SkikoSceneHost(
         }
         Snapshot.notifyObjectsInitialized()
     }
+
+    private val SceneSetup.sizePx: IntSize get() = IntSize(width = widthPx, height = heightPx)
 
     private companion object {
         init {
