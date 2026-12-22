@@ -1,7 +1,5 @@
 CHANGES REQUESTED
 
-UNFINISHED: the full check and the 20 reruns of the new consumer tests are still running.
-
 Reviewed `0dbfce46..6d4a512`. Probes were throwaway files in separate worktrees. Nothing on the work branch changed.
 
 ## Findings
@@ -72,10 +70,20 @@ The paragraph "The device also decides sooner" sits between the `Status` and `Da
 1. Item brief: slice 3 and its five extra points are there, and the changed files are in `consumer`, the contract tests and the named documents. The gaps are the worker's "no" points and finding 3.
 2. Callers and readers: followed through `follow`, `composeHeld`, `collect`, `confirmNow` and `confirm`. See findings 1 and 2.
 3. Probes: listed with each finding and point above.
-4. Breaks: 24 one line breaks, run with `./gradlew :consumer:jvmTest --tests '*MeasureOnArrival*' --tests '*PendingMeasure*' --tests '*PendingHost*' --tests '*NotMeasured*' --tests '*StateWrites*' --no-build-cache`. 21 exited 1 with a failure that matches the test name. The problem check, the `DisposableEffect` release and `offScreen = null` exited 0.
+4. Breaks: 24 small breaks, run with `./gradlew :consumer:jvmTest --tests '*MeasureOnArrival*' --tests '*PendingMeasure*' --tests '*PendingHost*' --tests '*NotMeasured*' --tests '*StateWrites*' --no-build-cache`. 21 exited 1 with a failure that matches the test name. The problem check, the `DisposableEffect` release and `offScreen = null` exited 0.
 5. Each commit: `./gradlew :consumer:jvmTest :consumer:testAndroidHostTest :consumer:detekt :contract-tests:jvmTest :contract-tests:detekt --continue --configuration-cache` exited 0 on all seven commits, one run each.
 6. Rules: no `!!`, `java.util.concurrent`, `synchronized` or `@Suppress` added to main code. Commit messages are one line with no trailer.
 7. Documents: finding 3. `messages.md:84` still says "after their reports leave" for the 2026-12-16 state and corrects it later in the same paragraph.
+
+## Commands on the head
+
+| Command | Exit code |
+|---|---|
+| `./gradlew build -x functionalTest --continue --configuration-cache` | 1, only `LayoutlibRuntimeUnpackTest` "given a read-only home with no cache", which fails because the run is root |
+| `python3 .ai/scripts/check-links.py` | 0 |
+| `python3 .ai/scripts/sync-agents.py --check` | 0 |
+| 20 runs of `./gradlew :consumer:jvmTest --tests '*MeasureOnArrival*' --tests '*PendingMeasure*' --tests '*PendingHost*' --tests '*NotMeasured*' --rerun --no-build-cache --configuration-cache` | 0 in all 20 |
+| The contract test, one JVM per run through JUnit with the test classpath of `:contract-tests:jvmTest`, 220 idle and 220 with all cores busy | 1 failure idle, 0 busy |
 
 ## Open questions
 
