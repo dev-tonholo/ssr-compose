@@ -12,6 +12,10 @@ internal class HoldPhase(
 ) {
     suspend fun hold(held: Int, duration: Duration) {
         if (problems.first != null) return
+        if (duration == Duration.ZERO) {
+            report.line(text = "hold: skipped, nothing was watched")
+            return
+        }
         val before = clientWork.frames
         report.line(text = "hold: $held sessions for $duration with nothing to do")
         val cost = meter.metered { delay(duration = duration) }.cost
