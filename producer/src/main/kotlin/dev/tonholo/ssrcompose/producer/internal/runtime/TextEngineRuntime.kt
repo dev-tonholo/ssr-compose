@@ -20,13 +20,15 @@ internal class TextEngineRuntime(
 
     fun engine(): TextEngine = result.getOrThrow().engine
 
+    /** The built-in fonts, which the engine has loaded. */
+    fun fonts(): EngineFonts = result.getOrThrow().fonts
+
     fun textLayout(): ServerTextLayout = result.getOrThrow().textLayout
 
     private fun startEngine(): Result<StartedRuntime> = try {
         checkJavaVersion()
         val engine = start()
-        val textLayout = ServerTextLayout(engine = engine, fonts = EngineFonts.bundledRoboto(engine = engine))
-        Result.success(value = StartedRuntime(engine = engine, textLayout = textLayout))
+        Result.success(value = StartedRuntime(engine = engine, fonts = EngineFonts.bundledRoboto(engine = engine)))
     } catch (failure: IllegalStateException) {
         Result.failure(exception = failure)
     } catch (failure: IllegalArgumentException) {
@@ -53,5 +55,7 @@ internal class TextEngineRuntime(
     private fun startupFailure(cause: Throwable): Result<StartedRuntime> =
         Result.failure(exception = IllegalStateException("Could not start the layoutlib text engine", cause))
 
-    private data class StartedRuntime(val engine: TextEngine, val textLayout: ServerTextLayout)
+    private class StartedRuntime(val engine: TextEngine, val fonts: EngineFonts) {
+        val textLayout = ServerTextLayout(engine = engine, fonts = fonts)
+    }
 }

@@ -29,7 +29,15 @@ internal class FakeFontResource(
     var askedBytes: Long = 0
         private set
 
+    /** How many times it was opened. */
+    var opens: Int = 0
+        private set
+
     override fun open(): OpenedFontResource = object : OpenedFontResource {
+        init {
+            opens++
+        }
+
         override val reportedSizeBytes: Long? = this@FakeFontResource.reportedSizeBytes
 
         override fun readAtMost(limit: Int): ByteArray {

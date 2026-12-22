@@ -1,5 +1,14 @@
 package dev.tonholo.ssrcompose.producer.internal.font
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontListFontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.LoadedFont
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.core.font.FontBundleException
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
@@ -8,10 +17,21 @@ import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.font.FontBundleWriter
 import dev.tonholo.ssrcompose.core.font.FontEntry
 import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
+import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
+import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
+import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
+import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
+import dev.tonholo.ssrcompose.producer.testing.FakeLoadingTextEngine
+import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
+import dev.tonholo.ssrcompose.producer.testing.linearCurve
+import dev.tonholo.ssrcompose.producer.testing.sha256Hex
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
+import dev.tonholo.ssrcompose.producer.text.layoutlib.TextRequest
 import java.io.File
 import java.io.IOException
 import java.net.URLClassLoader
 import java.nio.file.Files
+import java.util.Locale
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import kotlin.test.Test
@@ -19,12 +39,16 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
 private const val FAMILY = "brand"
 private const val WEIGHT = 400
+private const val BOLD = 700
+private const val SAMPLE_TEXT = "The quick brown fox jumps over the lazy dog 0123456789"
 private const val FILE = "brand/400-normal.ttf"
 private const val REBUILD = "Run ssrFontResources again and rebuild the server."
 private const val REPLACE_FONT =
@@ -327,7 +351,7 @@ class HeldFontsLoaderTest {
         val resources = fakeBundle(font = FakeFontResource { throw unreadable })
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
+        val failure = assertFailsWith<IllegalStateException> { loader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -341,7 +365,7 @@ class HeldFontsLoaderTest {
         val resources = FakeFontResources().apply { lookupFailure = unreadable }
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
+        val failure = assertFailsWith<IllegalStateException> { loader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = FontVersionsIndex.PATH)
@@ -355,7 +379,7 @@ class HeldFontsLoaderTest {
         val resources = fakeBundle(font = font)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
+        val failure = assertFailsWith<IllegalStateException> { loader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
@@ -370,7 +394,7 @@ class HeldFontsLoaderTest {
         val resources = fakeBundle(font = font)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
+        val failure = assertFailsWith<IllegalStateException> { loader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "larger than")
@@ -385,7 +409,7 @@ class HeldFontsLoaderTest {
         val resources = fakeBundle(font = font, fontBytes = bytes)
 
         // Act
-        HeldFontsLoader(resources = resources, isReadableFont = { true }).load()
+        HeldFontsLoader(engine = FakeLoadingTextEngine(), resources = resources, isReadableFont = { true }).load()
 
         // Assert
     }
@@ -395,7 +419,11 @@ class HeldFontsLoaderTest {
         // Arrange
         val error = AssertionError("Broken native library")
         val resources = fakeBundle(font = FakeFontResource { roboto() })
-        val bundles = HeldFontsLoader(resources = resources, isReadableFont = { throw error })
+        val bundles = HeldFontsLoader(
+            engine = FakeLoadingTextEngine(),
+            resources = resources,
+            isReadableFont = { throw error },
+        )
 
         // Act
         val failure = assertFailsWith<AssertionError> { bundles.load() }
@@ -411,7 +439,7 @@ class HeldFontsLoaderTest {
         val resources = FakeFontResources().apply { put(path = FontVersionsIndex.PATH, resource = index) }
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
+        val failure = assertFailsWith<IllegalStateException> { loader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "larger than")
@@ -426,12 +454,189 @@ class HeldFontsLoaderTest {
         resources.put(path = manifestPath(version = "1"), resource = manifest)
 
         // Act
-        val failure = assertFailsWith<IllegalStateException> { HeldFontsLoader(resources = resources).load() }
+        val failure = assertFailsWith<IllegalStateException> { loader(resources = resources).load() }
 
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = "font version 1, file fonts.json")
         assertEquals(expected = 0, actual = manifest.askedBytes)
     }
+
+    @Test
+    fun `given a bundle with two weights, when loaded, then each face measures with its own file`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeFamily(server = server, face(bytes = roboto()), face(bytes = openSans(), weight = BOLD))
+        val runtime = TextEngineRuntime()
+        val engine = runtime.engine()
+
+        // Act
+        val held = load(server, engine = engine)
+
+        // Assert
+        val layout = runtime.textLayout().withFonts(fonts = held.engineFonts)
+        val family = brandOf(held = held)
+        val requests = listOf(FontWeight.Normal, FontWeight.Bold).map { weight ->
+            requireNotNull(layout.requestFor(family = family, weight = weight))
+        }
+        val expected = listOf(roboto(), openSans()).zip(requests) { bytes, request ->
+            engine.measure(request = request.copy(font = engine.loadFont(bytes = bytes))).lineRightsPx
+        }
+        assertNotEquals(illegal = expected.first(), actual = expected.last())
+        assertEquals(expected = expected, actual = requests.map { layout.measure(request = it).lineRightsPx })
+    }
+
+    @Test
+    fun `given two versions that share one file, when loaded, then the engine loads it once`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1", "2")
+        writeBundle(server = server, version = "1", font = roboto())
+        writeBundle(server = server, version = "2", font = roboto())
+        val engine = FakeLoadingTextEngine()
+
+        // Act
+        load(server, engine = engine)
+
+        // Assert
+        assertEquals(expected = 1, actual = engine.loadedFiles.size)
+    }
+
+    @Test
+    fun `given a file Skia reads and the engine refuses, when loaded, then it fails naming version, family and file`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto())
+        val engine = FakeLoadingTextEngine(refuses = { true })
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { load(server, engine = engine) }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+        assertNamesLocation(failure = failure, file = server.resolve(fontPath(version = "1")))
+        assertEndsWithAction(failure = failure, action = REPLACE_FONT)
+        assertIs<IllegalArgumentException>(value = failure.cause)
+    }
+
+    @Test
+    fun `given a loaded packaged bundle, when no text uses Compose's resolver, then its file is opened once`() {
+        // Arrange
+        val font = FakeFontResource { roboto() }
+        val resources = fakeBundle(font = font)
+
+        // Act
+        val held = loader(resources = resources).load()
+        val layout = fakeServerTextLayout().withFonts(fonts = held.engineFonts)
+        val request = layout.requestFor(family = brandOf(held = held), weight = FontWeight.Normal)
+
+        // Assert
+        assertNotNull(actual = request)
+        assertEquals(expected = 1, actual = font.opens)
+    }
+
+    @Test
+    fun `given a held family, when a face is read later, then it gives the bytes of its own file`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeFamily(server = server, face(bytes = roboto()), face(bytes = openSans(), weight = BOLD))
+        val held = load(server)
+
+        // Act
+        val actual = facesOf(family = brandOf(held = held)).map { sha256Hex(data = it.data) }
+
+        // Assert
+        assertEquals(expected = listOf(roboto(), openSans()).map { sha256Hex(data = it) }, actual = actual)
+    }
+
+    @Test
+    fun `given two entries of one family, when loaded, then the family keeps the order of fonts json`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeFamily(
+            server = server,
+            face(bytes = roboto()),
+            face(bytes = openSans(), italic = true),
+            face(bytes = roboto(), weight = BOLD),
+        )
+
+        // Act
+        val held = load(server)
+
+        // Assert
+        val expected = listOf(
+            FontWeight.Normal to FontStyle.Normal,
+            FontWeight.Normal to FontStyle.Italic,
+            FontWeight.Bold to FontStyle.Normal,
+        )
+        assertEquals(expected = expected, actual = facesOf(family = brandOf(held = held)).map { it.weight to it.style })
+    }
+
+    @Test
+    fun `given a font that grew past 16 MiB after the start, when read later, then it fails naming it`() {
+        // Arrange
+        var bytes = roboto()
+        val resources = fakeBundle(font = FakeFontResource { bytes })
+        val held = loader(resources = resources).load()
+        val face = facesOf(family = brandOf(held = held)).single()
+        bytes = ByteArray(size = FontBundleReader.FONT_FILE_SIZE_CAP.toInt() + 1)
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { face.data }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+    }
+
+    private fun load(server: File, engine: TextEngine = FakeLoadingTextEngine()): HeldFonts =
+        URLClassLoader(arrayOf(server.toURI().toURL()), null).use { classLoader ->
+            val resources = ClassLoaderFontResources(classLoader = classLoader)
+            loader(resources = resources, engine = engine).load()
+        }
+
+    private fun brandOf(held: HeldFonts): FontFamily {
+        val families = requireNotNull(held.familiesOf(version = FontBundleVersion(value = "1")))
+        return families.getValue(FAMILY)
+    }
+
+    private fun facesOf(family: FontFamily): List<LoadedFont> =
+        assertIs<FontListFontFamily>(value = family).fonts.map { assertIs<LoadedFont>(value = it) }
+
+    private fun ServerTextLayout.requestFor(family: FontFamily, weight: FontWeight): TextRequest? = requestFor(
+        text = SAMPLE_TEXT,
+        mark = ScaledTextMark(
+            style = TextStyle(fontFamily = family, fontWeight = weight),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            softWrap = false,
+        ),
+        scene = ScaledTextScene(curve = linearCurve(scale = 1f), fontScale = 1f, locale = Locale.US),
+        density = 1f,
+        layoutDirection = LayoutDirection.Ltr,
+        constraints = Constraints(),
+    )
+
+    private fun face(bytes: ByteArray, weight: Int = WEIGHT, italic: Boolean = false): Pair<FontEntry, ByteArray> {
+        val file = FontEntry.fileNameOf(family = FAMILY, weight = weight, italic = italic, extension = "ttf")
+        val fingerprint = Fingerprint.of(bytes = bytes)
+        val entry =
+            FontEntry(family = FAMILY, weight = weight, italic = italic, file = file, fingerprint = fingerprint)
+        return entry to bytes
+    }
+
+    private fun writeFamily(server: File, vararg faces: Pair<FontEntry, ByteArray>) {
+        val manifest = manifestBytes(version = "1", fonts = faces.map { it.first })
+        write(server = server, path = manifestPath(version = "1"), bytes = manifest)
+        faces.forEach { (entry, bytes) ->
+            write(server = server, path = fontPath(version = "1", file = entry.file), bytes = bytes)
+        }
+    }
+
+    private fun loader(resources: FontResources, engine: TextEngine = FakeLoadingTextEngine()): HeldFontsLoader =
+        HeldFontsLoader(engine = engine, resources = resources)
 
     private fun write(server: File, path: String, bytes: ByteArray) {
         val file = server.resolve(path)
@@ -503,7 +708,7 @@ class HeldFontsLoaderTest {
     private fun load(vararg classPath: File) {
         val urls = classPath.map { it.toURI().toURL() }.toTypedArray()
         URLClassLoader(urls, null).use { loader ->
-            HeldFontsLoader(resources = ClassLoaderFontResources(classLoader = loader)).load()
+            loader(resources = ClassLoaderFontResources(classLoader = loader)).load()
         }
     }
 
@@ -522,7 +727,7 @@ class HeldFontsLoaderTest {
     private fun loadParentAndChild(parent: File, child: File) {
         URLClassLoader(arrayOf(parent.toURI().toURL()), null).use { parentLoader ->
             URLClassLoader(arrayOf(child.toURI().toURL()), parentLoader).use { childLoader ->
-                HeldFontsLoader(resources = ClassLoaderFontResources(classLoader = childLoader)).load()
+                loader(resources = ClassLoaderFontResources(classLoader = childLoader)).load()
             }
         }
     }

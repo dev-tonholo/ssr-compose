@@ -3,12 +3,11 @@ package dev.tonholo.ssrcompose.producer
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
-import dev.tonholo.ssrcompose.producer.internal.font.HeldFontsLoader
+import dev.tonholo.ssrcompose.producer.internal.font.PackagedFonts
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
 import dev.tonholo.ssrcompose.producer.internal.session.ProducerSession
-import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,7 +15,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 
 private const val EVENT_BUFFER_CAPACITY = 64
 private val skikoRuntime = SkikoRuntime()
-private val textEngineRuntime = TextEngineRuntime()
+private val packagedFonts = PackagedFonts.loadedOn(runtime = TextEngineRuntime())
 
 /**
  * Serves Compose screens to consumer apps over [Connection] sessions.
@@ -44,36 +43,26 @@ public interface Producer {
  */
 public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
     skikoRuntime.check()
-    return createProducer(
-        textLayout = textEngineRuntime.textLayout(),
-        checkFontBundles = HeldFontsLoader()::load,
-        configure = configure,
-    )
+    return createProducer(fonts = packagedFonts, configure = configure)
 }
 
 /** Creates a producer with injected runtime startup checks. */
 internal fun Producer(
     checkSkiko: () -> Unit,
-    textLayout: () -> ServerTextLayout = textEngineRuntime::textLayout,
-    checkFontBundles: () -> Unit = HeldFontsLoader()::load,
+    fonts: PackagedFonts = packagedFonts,
     configure: ProducerBuilder.() -> Unit,
 ): Producer {
     skikoRuntime.check(load = checkSkiko)
-    return createProducer(textLayout = textLayout(), checkFontBundles = checkFontBundles, configure = configure)
+    return createProducer(fonts = fonts, configure = configure)
 }
 
-private fun createProducer(
-    textLayout: ServerTextLayout,
-    checkFontBundles: () -> Unit,
-    configure: ProducerBuilder.() -> Unit,
-): Producer {
+private fun createProducer(fonts: PackagedFonts, configure: ProducerBuilder.() -> Unit): Producer {
     val builder = ProducerBuilder().apply(configure)
     val registration = builder.build()
-    checkFontBundles()
     return DefaultProducer(
         registration = registration,
         limits = builder.limits,
-        environment = ProducerEnvironment(textLayout = textLayout),
+        environment = ProducerEnvironment(textLayout = fonts.textLayout(), heldFonts = fonts.held()),
     )
 }
 
