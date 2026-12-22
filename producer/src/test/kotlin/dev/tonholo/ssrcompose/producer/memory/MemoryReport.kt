@@ -3,9 +3,9 @@ package dev.tonholo.ssrcompose.producer.memory
 import java.lang.management.ManagementFactory
 import kotlin.system.exitProcess
 
-private const val DEFAULT_FLOOR_MB = 6000L
-private const val DEFAULT_MARGIN_MB = 500L
-private const val DEFAULT_RESIDENT_LIMIT_MB = 22000L
+internal const val DEFAULT_FLOOR_MB = 6000L
+internal const val DEFAULT_MARGIN_MB = 500L
+internal const val DEFAULT_RESIDENT_LIMIT_MB = 22000L
 private const val ARGUMENT_COUNT = 2
 
 private val allocatorVariables =
