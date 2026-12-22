@@ -50,7 +50,7 @@ private const val SLOT_WIDTH_DP = 100f
 private const val SLOT_STEP_DP = 10f
 private const val SLOT_HEIGHT_DP = 50f
 private const val SLOT_BOX_HEIGHT_DP = 10
-private const val UNKNOWN_ID_OFFSET = 1_000
+private const val FIRST_UNKNOWN_ID = -1
 private val NEAR_HOLD_END = 900.milliseconds
 private val REMAINING_HOLD = 200.milliseconds
 private val CATALOG = CatalogVersion(value = "1.0.0")
@@ -220,6 +220,6 @@ class LiveScreenReportQueueTest {
         }
 
     private fun fillerMeasurements(): List<Measurement> = List(size = MAX_MEASUREMENTS_PER_MESSAGE) { index ->
-        Measurement(id = index + UNKNOWN_ID_OFFSET, width = CARD_WIDTH_DP, height = BASE_HEIGHT_DP)
+        Measurement(id = FIRST_UNKNOWN_ID - index, width = CARD_WIDTH_DP, height = BASE_HEIGHT_DP)
     }
 }
