@@ -22,6 +22,11 @@ internal data class GarbageCollections(val count: Long, val blockingCount: Long,
     }
 }
 
+internal fun usedNativeHeapKilobytes(): Long = Debug.getNativeHeapAllocatedSize() / BYTES_PER_KILOBYTE
+
+/** The memory the whole process holds, as the platform counts it. Slow on old phones. */
+internal fun processTotalKilobytes(): Long = Debug.MemoryInfo().also(Debug::getMemoryInfo).totalPss.toLong()
+
 internal fun usedHeapKilobytes(): Long {
     val runtime = Runtime.getRuntime()
     return (runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_KILOBYTE
