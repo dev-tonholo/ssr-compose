@@ -17,7 +17,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
-private const val HOME = "home"
 private const val STATE_WRITES = 10
 private const val OTHER_REVISION_OFFSET = 99L
 private const val FRAMES_TO_ACKNOWLEDGE = 3

@@ -3,8 +3,10 @@ package dev.tonholo.ssrcompose.producer.internal.session
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import dev.tonholo.ssrcompose.core.message.MAX_NESTING_DEPTH
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.core.message.isNestedTooDeeply
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
@@ -191,19 +193,13 @@ internal class Conversation(
             content = frame.document,
         )
         val encoded = codec.encode(message = message)
-        when {
-            encoded.size > documentBytes -> reject(
-                screen = screen,
-                event = ProducerEvent.ScreenNotSendable(
-                    screen = screen.name,
-                    reason = "a document larger than $documentBytes bytes",
-                ),
-            )
-            else -> {
-                measurements.sending(frame = frame)
-                send(frame = encoded)
-            }
+        val refusal = refusalFor(encoded = encoded, documentBytes = documentBytes)
+        if (refusal != null) {
+            reject(screen = screen, event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = refusal))
+            return
         }
+        measurements.sending(frame = frame)
+        send(frame = encoded)
     }
 
     private suspend fun CoroutineScope.reject(screen: OpenedScreen, event: ProducerEvent) {
@@ -232,6 +228,13 @@ internal data class ConversationSetup(
 
 private fun ScreenFrame.NotSendable.fullReason(): String =
     listOfNotNull(reason.description, detail).joinToString(separator = DETAIL_SEPARATOR)
+
+private fun refusalFor(encoded: ByteArray, documentBytes: Int): String? = when {
+    encoded.size > documentBytes -> "a document larger than $documentBytes bytes"
+    isNestedTooDeeply(frame = encoded) ->
+        "a document nested deeper than $MAX_NESTING_DEPTH levels; boxes, slots and list values all add levels"
+    else -> null
+}
 
 private fun screenUnavailable(screen: String) =
     ProducerMessage.ScreenUnavailable(screen = screen, reason = ReasonTexts.screenUnavailable())

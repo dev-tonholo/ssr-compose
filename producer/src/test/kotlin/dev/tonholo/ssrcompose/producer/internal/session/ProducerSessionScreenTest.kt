@@ -55,10 +55,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
-private const val HOME = "home"
-private const val SCREEN_UNAVAILABLE_REASON = "This screen cannot be shown right now."
 private const val MISSING = "missing"
-private const val DETAILS = "details"
 private const val A2 = "A2"
 private const val A3 = "A3"
 private const val COMPONENT = "Card"
@@ -794,33 +791,13 @@ private class FakeThreadRecordingCodec : MessageCodec by CODEC {
     }
 }
 
-private fun assertUnavailable(actual: ProducerMessage) {
-    assertEquals(
-        expected = ProducerMessage.ScreenUnavailable(screen = HOME, reason = SCREEN_UNAVAILABLE_REASON),
-        actual = actual,
-    )
-}
-
 private fun assertStopped(event: ProducerEvent, failure: IllegalStateException) {
     val stopped = assertIs<ProducerEvent.ScreenStopped>(value = event)
     assertEquals(expected = HOME, actual = stopped.screen)
     assertEquals(expected = failure.message, actual = assertIs<IllegalStateException>(value = stopped.cause).message)
 }
 
-private fun assertNotSendable(event: ProducerEvent, detail: String) {
-    val refusal = assertIs<ProducerEvent.ScreenNotSendable>(value = event)
-    assertEquals(expected = HOME, actual = refusal.screen)
-    assertTrue(actual = detail in refusal.reason, message = refusal.reason)
-}
-
 private fun DocumentNode.asText(): String = assertIs<DocumentNode.Text>(value = this).text
-
-@Composable
-private fun DisposeInto(disposed: CompletableDeferred<Unit>) {
-    DisposableEffect(Unit) {
-        onDispose { disposed.complete(Unit) }
-    }
-}
 
 @Composable
 private fun CatalogText(modifier: Modifier = Modifier, label: String) {

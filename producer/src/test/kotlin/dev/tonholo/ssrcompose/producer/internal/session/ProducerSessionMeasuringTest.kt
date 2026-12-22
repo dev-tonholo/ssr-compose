@@ -34,7 +34,6 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
-private const val HOME = "home"
 private const val REPLACEMENT = "replacement"
 private const val CARD = "Card"
 private const val FOOTER = "Footer"
