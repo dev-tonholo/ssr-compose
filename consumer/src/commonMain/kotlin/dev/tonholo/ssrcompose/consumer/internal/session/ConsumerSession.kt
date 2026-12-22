@@ -109,7 +109,8 @@ internal class ConsumerSession(
 
     /**
      * Sends the measured [components] of [revision], merged with others waiting, in at most 20 messages per second.
-     * Only the pending revision, else the shown one, is reported. What still waits when that changes is dropped.
+     * Only the pending revision, else the shown one, is reported. What still waits when that changes is dropped, unless
+     * an acknowledgement waits behind it and a problem caused the change.
      */
     @MainThread
     fun reportMeasurements(revision: Long, components: List<Measurement>) {
@@ -122,9 +123,12 @@ internal class ConsumerSession(
         documents.handled(revision = revision, shown = shown)
     }
 
-    /** Promotes [revision] from pending to shown once its queued reports have left. */
+    /**
+     * Promotes [revision] from pending to shown. Its queued reports still go out before its acknowledgement, unchanged,
+     * and what is reported after this goes out after it.
+     */
     @MainThread
-    suspend fun confirmPending(revision: Long) {
+    fun confirmPending(revision: Long) {
         documents.confirm(revision = revision)
     }
 

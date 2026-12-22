@@ -10,21 +10,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The measurements waiting to be sent, the latest one of each component, and the acknowledgement of the latest handled
- * frame. They live on the main thread, with no locks.
+ * frame. After [confirmWaiting], the measurements added later form a second group. They live on the main thread, with
+ * no locks.
  */
 @MainThread
 internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
+    /** The revision the waiting measurements belong to. A new one drops them. */
     private var revision = 0L
-    private val waiting = LinkedHashMap<Int, Measurement>()
+        set(value) {
+            if (value != field) dropWaiting()
+            field = value
+        }
+    private val waiting = WaitingMeasurements()
     private val changed = Channel<Unit>(capacity = Channel.CONFLATED)
     private val pacer = ReportPacer(clock = clock)
     private val progress = QueueProgress()
     private var acknowledgement: QueuedAcknowledgement? = null
 
     fun add(revision: Long, components: List<Measurement>) {
-        if (revision != this.revision) dropWaiting()
         this.revision = revision
-        components.forEach { measurement -> waiting[measurement.id] = measurement }
+        waiting.put(components = components)
         progress.enqueue()
         changed.trySend(element = Unit)
     }
@@ -37,8 +42,18 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         acknowledgement = QueuedAcknowledgement(
             message = ConsumerMessage.ScreenApplied(revision = revision, shown = shown),
             sequence = progress.enqueue(),
+            settlesAheadOfLater = waiting.confirmedThrough?.takeIf { waiting.hasLater },
         )
         changed.trySend(element = Unit)
+    }
+
+    /**
+     * Makes the measurements of [revision] waiting now go out as they are, before the next acknowledgement, and returns
+     * them. Measurements added from now on go out after it, also when nothing waits now.
+     */
+    fun confirmWaiting(revision: Long): List<Measurement> {
+        this.revision = revision
+        return waiting.confirm(through = progress.queued)
     }
 
     /** Drops the waiting reports and the acknowledgement, and ends every wait for them. */
@@ -47,25 +62,27 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         clearKeepingAcknowledgement()
     }
 
-    /** Drops the waiting reports and ends every wait for them. The acknowledgement still goes out. */
+    /**
+     * Drops the waiting reports and ends every wait for them. When the acknowledgement waits behind them, they are
+     * kept, and go out before it. Measurements added after [confirmWaiting] are dropped in both cases.
+     */
     fun clearKeepingAcknowledgement() {
-        dropWaiting()
+        when {
+            waiting.confirmedThrough != null && acknowledgement != null -> waiting.dropLater()
+            !isAcknowledgementHeld() -> dropWaiting()
+        }
         changed.trySend(element = Unit)
     }
 
-    /** Current queue sequence number, used to check whether anything added after it failed or was dropped. */
-    val position: Long get() = progress.queued
-
     /**
-     * Waits until the reports waiting or being sent now, and the acknowledgement, are sent or dropped, and returns
-     * whether every waited item after [since] was sent. Reports added later are not waited for.
+     * Waits until the reports waiting or being sent now, and the acknowledgement, are sent or dropped.
+     * Reports added later are not waited for.
      */
-    suspend fun awaitSent(since: Long? = null): Boolean =
-        if (since != null) progress.awaitSettled(since = since) else progress.awaitSettled()
+    suspend fun awaitSent() = progress.awaitSettled()
 
     /**
-     * Sends pending reports under the rolling limit and spaces shown reports by 50 ms. The acknowledgement goes out
-     * after the waiting reports, outside the limit.
+     * Sends reports under the rolling limit, shown ones 50 ms apart unless an acknowledgement waits behind them.
+     * The acknowledgement goes out after the waiting reports, outside the limit.
      */
     suspend fun sendPaced(
         isPending: (Long) -> Boolean,
@@ -73,49 +90,104 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         send: suspend (ConsumerMessage) -> Unit,
     ): Nothing {
         while (true) {
-            while (waiting.isEmpty() && acknowledgement == null) changed.receive()
+            while (!waiting.hasNext && acknowledgement == null) changed.receive()
             when {
-                isAcknowledgementDue() -> sendAcknowledgement(send = send)
-                !isCurrent(revision) -> dropWaiting()
+                acknowledgement != null && !isAcknowledgementHeld() -> sendAcknowledgement(send = send)
+                acknowledgement == null && !isCurrent(revision) -> dropWaiting()
                 else -> sendReport(isPending = isPending(revision), send = send)
             }
         }
     }
 
     private suspend fun sendReport(isPending: Boolean, send: suspend (ConsumerMessage) -> Unit) {
-        val remaining = pacer.remaining(isPending = isPending)
+        val remaining = pacer.remaining(isSpaced = !isPending && acknowledgement == null)
         when {
             remaining > Duration.ZERO -> withTimeoutOrNull(timeout = remaining) { changed.receive() }
             else -> {
-                val settledNumber = acknowledgement?.let { queued -> queued.sequence - 1 } ?: progress.queued
-                progress.settlingAfter(number = settledNumber) { send(takeReport()) }
+                val settledNumber = waiting.confirmedThrough
+                    ?: acknowledgement?.let { queued -> queued.sequence - 1 }
+                    ?: progress.queued
+                val report = ConsumerMessage.ComponentMeasured(revision = revision, components = waiting.take())
+                progress.settlingAfter(number = settledNumber) { send(report) }
                 pacer.sent()
             }
         }
     }
 
-    private fun isAcknowledgementDue(): Boolean {
+    private fun isAcknowledgementHeld(): Boolean {
         val queued = acknowledgement ?: return false
-        return waiting.isEmpty() || progress.settledThrough >= queued.sequence - 1
+        return waiting.hasNext && progress.settledThrough < queued.sequence - 1
     }
 
     private suspend fun sendAcknowledgement(send: suspend (ConsumerMessage) -> Unit) {
         val queued = checkNotNull(acknowledgement)
         acknowledgement = null
-        val settledNumber = if (waiting.isEmpty()) progress.queued else queued.sequence
+        waiting.release()
+        val settledNumber = when {
+            waiting.hasLater -> queued.settlesAheadOfLater ?: queued.sequence
+            else -> progress.queued
+        }
         progress.settlingAfter(number = settledNumber) { send(queued.message) }
     }
 
     private fun dropWaiting() {
         waiting.clear()
-        progress.drop(number = progress.queued)
-    }
-
-    private fun takeReport(): ConsumerMessage.ComponentMeasured {
-        val message = ConsumerMessage.ComponentMeasured(revision = revision, components = waiting.values.toList())
-        waiting.clear()
-        return message
+        progress.settle(number = progress.queued)
     }
 }
 
-private class QueuedAcknowledgement(val message: ConsumerMessage.ScreenApplied, val sequence: Long)
+/**
+ * The latest measurement of each component. A confirmed group goes first, as it was, and holds back the later ones
+ * until it is released.
+ */
+private class WaitingMeasurements {
+    private val later = LinkedHashMap<Int, Measurement>()
+    private var confirmed = emptyList<Measurement>()
+
+    /** The queue number the confirmed group goes up to, or null when there is no group. It stays after it was taken. */
+    var confirmedThrough: Long? = null
+        private set
+
+    val hasLater: Boolean get() = later.isNotEmpty()
+
+    /** Whether there are measurements that may leave now. */
+    val hasNext: Boolean get() = if (confirmedThrough == null) hasLater else confirmed.isNotEmpty()
+
+    fun put(components: List<Measurement>) {
+        components.forEach { measurement -> later[measurement.id] = measurement }
+    }
+
+    /** Starts the confirmed group with what waits now, and returns it. */
+    fun confirm(through: Long): List<Measurement> {
+        confirmed = later.values.toList()
+        confirmedThrough = through
+        later.clear()
+        return confirmed
+    }
+
+    /** The measurements that leave next. Ask [hasNext] first. */
+    fun take(): List<Measurement> {
+        if (confirmedThrough == null) return later.values.toList().also { later.clear() }
+        return confirmed.also { confirmed = emptyList() }
+    }
+
+    fun release() {
+        confirmed = emptyList()
+        confirmedThrough = null
+    }
+
+    fun dropLater() {
+        later.clear()
+    }
+
+    fun clear() {
+        dropLater()
+        release()
+    }
+}
+
+private class QueuedAcknowledgement(
+    val message: ConsumerMessage.ScreenApplied,
+    val sequence: Long,
+    val settlesAheadOfLater: Long?,
+)
