@@ -35,6 +35,32 @@ class FingerprintedFontTest {
         assertEquals(expected = expected, actual = actual)
     }
 
+    @Test
+    fun `given two files read on demand at one weight and style, when both are shown, then each measures as its own`() {
+        // Arrange
+        val files = listOf(RobotoFace.Regular, RobotoFace.Bold)
+        val expected = files.map { file ->
+            widthAlone(text = SAMPLE_TEXT, sizeSp = SIZE_SP, family = familyOfRegularWeight(file = file))
+        }
+        assertNotEquals(illegal = expected.first(), actual = expected.last())
+        val families = files.map { file ->
+            FontFamily(
+                fingerprintedFont(
+                    fingerprint = sha256Hex(data = file.readBytes()),
+                    weight = FontWeight.Normal,
+                    style = FontStyle.Normal,
+                    getData = file::readBytes,
+                ),
+            )
+        }
+
+        // Act
+        val actual = widthsOnOneScreen(families = families)
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
     /** [file] declared as the app's weight 400, as a new version of a bundle may do with any file. */
     private fun familyOfRegularWeight(file: RobotoFace): FontFamily {
         val data = file.readBytes()

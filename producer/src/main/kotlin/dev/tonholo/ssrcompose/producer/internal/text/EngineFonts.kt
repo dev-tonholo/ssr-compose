@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.PlatformFont
 import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
+import dev.tonholo.ssrcompose.producer.internal.font.fontIdentity
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextFont
 
@@ -34,7 +35,7 @@ internal class EngineFonts private constructor(
         fun bundledRoboto(engine: TextEngine): EngineFonts {
             val loaded = RobotoFace.entries.associate { face ->
                 val bytes = face.readBytes()
-                val identity = "sha256:${Fingerprint.of(bytes = bytes)}"
+                val identity = fontIdentity(fingerprint = Fingerprint.of(bytes = bytes))
                 identity to engine.loadFont(bytes = bytes)
             }
             return EngineFonts(fontsByIdentity = loaded)
