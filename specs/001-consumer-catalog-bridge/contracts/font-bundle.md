@@ -46,10 +46,12 @@ ssr/fonts/1/
 - `fonts` is sorted by family, weight and italic. Two entries with the same family, weight and italic are rejected, and so are two families that differ only by case.
 - `fonts.json` and each font file are refused, before they are read, when they are larger than their cap: 1 MiB for `fonts.json` and 16 MiB for a font file by default.
 - The bundle's fingerprint is the SHA-256 of `fonts.json`, which holds every file's fingerprint, so it covers the whole bundle. A changed font file needs a new font version: the app's `ssrFontCheck` fails otherwise.
-- A font file is untrusted input on the server. It is pinned by its fingerprint and by the lock file, reviewed when it is first saved like a catalog, and parsed only by the producer, with Skia, when it starts. The producer checks each file's fingerprint again and that Skia reads it as a font; a file that fails stops `Producer { }` at start and names the version, the family and the file.
+- A font file is untrusted input on the server. It is pinned by its fingerprint and by the lock file, reviewed when it is first saved like a catalog, and parsed only by the producer, with Skia, when it starts. The producer checks each file's fingerprint again and that Skia reads it as a font; a file that fails stops `Producer { }` at start and names the version, the family and the file. The producer's loading and these checks at start are not built yet (T128).
 - The library's own default font, Roboto, is not in a font bundle. The producer and the consumer each carry it ([ADR 0020](../../../docs/adr/0020-bundle-roboto-as-the-default-font.md)). Server code reaches the producer's copy through `LocalConsumer.current.fonts`, the default family.
 
 ## How the two sides agree at run time
+
+The messages carry font versions today: both sides can read and write `Introduce.fontVersion`, `Screen.fontVersion` and `FontVersionChanged`, and the producer refuses an app whose font version it does not hold. Not built yet (T128): loading a bundle in the producer, `ConsumerFonts` on `SsrScreen`, sending the app's font version, acting on `FontVersionChanged` and the mismatch for a family. So the only server font is the bundled Roboto.
 
 - The app sends its font version in `Introduce` (`fontVersion`, absent when the app declares no font). The build writes it into a generated resource, or the app gives it to `SsrScreen` by hand with its `ConsumerFonts`.
 - The producer serves the font versions it loaded. An app whose font version it does not hold is refused with the kind "font version not supported". An app with no font version gets only the default font.
