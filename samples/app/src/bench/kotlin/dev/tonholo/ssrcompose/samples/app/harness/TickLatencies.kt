@@ -47,9 +47,9 @@ internal class TickLatencies(
 
     fun onDrawn(count: Long) {
         hasDrawn = true
-        if (count < EPOCH_MILLIS_FLOOR) return
+        if (count < EPOCH_MILLIS_FLOOR || count == latestTick) return
         if (keepsEach) firstDrawNanos.putIfAbsent(count, nanoTime())
-        if (count != latestTick) onChange(tick = count)
+        onChange(tick = count)
     }
 
     fun latenciesMillis(offset: ClockOffset): List<Double> =

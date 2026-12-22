@@ -94,6 +94,38 @@ class TickLatenciesTest {
     }
 
     @Test
+    fun `given a kept tick drawn before the reset, when drawn again, then it is not counted and has no latency`() {
+        // Arrange
+        val ticks = TickLatencies(nanoTime = FakeNanoClock()::now)
+        ticks.onDrawn(count = FIRST_TICK)
+        ticks.reset()
+
+        // Act
+        ticks.onDrawn(count = FIRST_TICK)
+
+        // Assert
+        val figures = ticks.figures(offset = sameClock)
+        assertEquals(expected = 0, actual = figures.shown)
+        assertEquals(expected = emptyList(), actual = figures.latenciesMillis)
+    }
+
+    @Test
+    fun `given a counted tick drawn before the reset, when drawn again, then it is not counted and has no latency`() {
+        // Arrange
+        val ticks = TickLatencies(nanoTime = FakeNanoClock()::now, keepsEach = false)
+        ticks.onDrawn(count = FIRST_TICK)
+        ticks.reset()
+
+        // Act
+        ticks.onDrawn(count = FIRST_TICK)
+
+        // Assert
+        val figures = ticks.figures(offset = sameClock)
+        assertEquals(expected = 0, actual = figures.shown)
+        assertNull(actual = figures.latenciesMillis)
+    }
+
+    @Test
     fun `given a memory only run, when many ticks are drawn, then none is kept and each is counted once`() {
         // Arrange
         val ticks = TickLatencies(nanoTime = FakeNanoClock()::now, keepsEach = false)
