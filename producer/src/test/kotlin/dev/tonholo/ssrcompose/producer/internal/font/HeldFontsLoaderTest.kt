@@ -38,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -49,6 +50,8 @@ private const val FAMILY = "brand"
 private const val WEIGHT = 400
 private const val BOLD = 700
 private const val SAMPLE_TEXT = "The quick brown fox jumps over the lazy dog 0123456789"
+private const val HEADER_SIZE = 12
+private const val TABLE_RECORD_SIZE = 16
 private const val FILE = "brand/400-normal.ttf"
 private const val REBUILD = "Run ssrFontResources again and rebuild the server."
 private const val REPLACE_FONT =
@@ -305,7 +308,7 @@ class HeldFontsLoaderTest {
         // Arrange
         val server = root.resolve("server")
         writeIndex(server = server, "1")
-        writeBundle(server = server, version = "1", font = "not a font".encodeToByteArray())
+        writeBundle(server = server, version = "1", font = fontWithNoTables())
 
         // Act
         val failure = assertFailsWith<IllegalStateException> { load(server) }
@@ -313,6 +316,26 @@ class HeldFontsLoaderTest {
         // Assert
         assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
         assertNamesLocation(failure = failure, file = server.resolve(fontPath(version = "1")))
+        assertEndsWithAction(failure = failure, action = REPLACE_FONT)
+    }
+
+    @Test
+    fun `given a packaged variable font, when loaded, then it fails naming version, family and file`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = variableFont())
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { load(server) }
+
+        // Assert
+        val message = requireNotNull(failure.message)
+        assertContains(charSequence = message, other = BRAND_IN_VERSION_1)
+        assertContains(charSequence = message, other = "variable font")
+        assertFalse(actual = ".." in message, message = message)
+        assertNamesLocation(failure = failure, file = server.resolve(fontPath(version = "1")))
+        assertIs<FontBundleException>(value = failure.cause)
         assertEndsWithAction(failure = failure, action = REPLACE_FONT)
     }
 
@@ -404,7 +427,7 @@ class HeldFontsLoaderTest {
     @Test
     fun `given a font of exactly 16 MiB that is readable, when loaded, then it succeeds`() {
         // Arrange
-        val bytes = ByteArray(size = FontBundleReader.FONT_FILE_SIZE_CAP.toInt())
+        val bytes = fontWithNoTables().copyOf(newSize = FontBundleReader.FONT_FILE_SIZE_CAP.toInt())
         val font = FakeFontResource(reportedSizeBytes = bytes.size.toLong()) { bytes }
         val resources = fakeBundle(font = font, fontBytes = bytes)
 
@@ -674,6 +697,13 @@ class HeldFontsLoaderTest {
 
     private fun fontPath(version: String, file: String = FILE): String =
         "${FontVersionsIndex.FOLDER}/$version/$file"
+
+    private fun fontWithNoTables(): ByteArray = byteArrayOf(0, 1, 0, 0).copyOf(newSize = HEADER_SIZE)
+
+    private fun variableFont(): ByteArray {
+        val header = byteArrayOf(0, 1, 0, 0, 0, 1).copyOf(newSize = HEADER_SIZE)
+        return header + "fvar".encodeToByteArray().copyOf(newSize = TABLE_RECORD_SIZE)
+    }
 
     private fun roboto(): ByteArray = fontResource(name = "fonts/ttf/Roboto/Roboto-Regular.ttf")
 

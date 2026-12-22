@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
+import dev.tonholo.ssrcompose.core.font.FontBundleException
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
 import dev.tonholo.ssrcompose.core.font.FontBundleReader
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
@@ -91,6 +92,12 @@ internal class HeldFontsLoader(
         val bytes = resource.readFontBytes(subject = found)
         check(Fingerprint.of(bytes = bytes) == entry.fingerprint) {
             broken(problem = "$found does not match its fingerprint")
+        }
+        try {
+            FontBundleReader.requireStaticFont(bytes = bytes)
+        } catch (cause: FontBundleException) {
+            val problem = "$found cannot be used. ${cause.message?.removeSuffix(".")}"
+            throw IllegalStateException(broken(problem = problem, action = REPLACE_FONT_ACTION), cause)
         }
         check(isReadableFont(bytes)) {
             broken(problem = "$found cannot be read as a font", action = REPLACE_FONT_ACTION)
