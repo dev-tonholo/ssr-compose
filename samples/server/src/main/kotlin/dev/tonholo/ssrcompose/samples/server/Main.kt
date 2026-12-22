@@ -11,6 +11,7 @@ import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
@@ -26,15 +27,14 @@ fun main() {
     @OptIn(InternalSsrComposeApi::class)
     startSampleTextEngine()
     val address = sampleServerAddress(System::getenv)
+    val networkDelay = sampleNetworkDelay(System::getenv)
     val limits = ProducerLimits()
     val producer = sampleProducer(limits = limits)
     val server = embeddedServer(factory = Netty, host = address.host, port = address.port) {
         install(WebSockets) { maxFrameSize = limits.documentBytes.toLong() }
         printProducerEvents(producer = producer)
         routing {
-            webSocket(path = "/") {
-                producer.serveSampleConnection(connection = WebSocketConnection(session = this))
-            }
+            sampleSessions(producer = producer, networkDelay = networkDelay)
             clockWebSocket()
         }
     }
@@ -42,6 +42,14 @@ fun main() {
         println("Sample server listening on ${address.host}:${address.port}")
     }
     server.start(wait = true)
+}
+
+internal fun Route.sampleSessions(producer: Producer, networkDelay: Duration) {
+    webSocket(path = "/") {
+        serveOverDelayedNetwork(connection = WebSocketConnection(session = this), delay = networkDelay) { connection ->
+            producer.serveSampleConnection(connection = connection)
+        }
+    }
 }
 
 internal fun sampleProducer(
