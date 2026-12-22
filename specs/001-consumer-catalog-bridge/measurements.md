@@ -1,6 +1,6 @@
 # Update pipeline measurements
 
-This file holds the experiment details for the as-shipped check of #444 and for the SC-017 and SC-019 release checkpoints. The compact outcomes, and what is still open, are in [research.md](research.md#as-shipped-benchmark-t145-open) and [research.md](research.md#release-checkpoints-sc-017-and-sc-019). The raw files are in the ignored `.crew/` folder. The #444 raw file list is in its own section near the end.
+This file holds the experiment details for the as-shipped check of #444 and for the SC-017 and SC-019 release checkpoints. The compact outcomes, and what is still open, are in [research.md](design/R20-child-lambda-drawing.md#as-shipped-benchmark-t145-open) and [research.md](design/T141-placing-near-the-viewport.md#release-checkpoints-sc-017-and-sc-019). The raw files are in the ignored `.crew/` folder. The #444 raw file list is in its own section near the end.
 
 ## Revisions and set-up
 
@@ -835,7 +835,7 @@ All these paths are in the ignored `.crew/` folder. Large binaries are not commi
 
 ## T149 confirmed form off the main thread, Moto G6 (#459)
 
-This section records the paired device check and the garbage collection check of [T149](research.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread). research.md links here and repeats no figure. The runs compare T149 with its own base on three workloads. They do not qualify SC-017 to SC-021, which stay open under T145, and no figure here is set against a limit of the spec.
+This section records the paired device check and the garbage collection check of [T149](design/R20-working-by-change.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread). research.md links here and repeats no figure. The runs compare T149 with its own base on three workloads. They do not qualify SC-017 to SC-021, which stay open under T145, and no figure here is set against a limit of the spec.
 
 A figure read from the in-app recorder is measured. A statement marked inferred is a reading that no capture proves. The runs' QA reports, raw legs and traces are not in the repository; every figure below comes from those reports.
 
@@ -1195,7 +1195,7 @@ measured tool versions (`adb`, `android`, `trace_processor_shell`,
 
 ## T150 release checkpoint, Moto G6
 
-Paired check of [T150](research.md#stable-layout-when-nothing-moves-t150-343) on the Moto G6 (Android 9, night mode on, USB power), result GO. Base is main `3c9e1204`, head is `3a21616d` (PR #464 on top of it), both built as signed, speed-compiled `currentRelease` apps, non-minified in both arms, against one server build. Traces are 60 s windows after a 10 s warmup.
+Paired check of [T150](design/T150-stable-layout.md#stable-layout-when-nothing-moves-t150-343) on the Moto G6 (Android 9, night mode on, USB power), result GO. Base is main `3c9e1204`, head is `3a21616d` (PR #464 on top of it), both built as signed, speed-compiled `currentRelease` apps, non-minified in both arms, against one server build. Traces are 60 s windows after a 10 s warmup.
 
 Builds. Base APK SHA-256 `5fc66d869045bda6befbddd37f662ca337dcc97011ecacd567a51caf98614a8a`, head APK SHA-256 `d3b2c95347bf06ed74b3c5d2f4e4a4a6586d59027805f1c89829a52464bf43eb`, both signed with a temporary key. Server revision `cb132eee5043be1d3b2cb3ba8146307429ad805e`, which is main plus the #462 screen (now merged), one build for both arms. The T149 harness patches 01 to 03 (recorder, app overlay, session hooks) and 05 (server loopback TLS) were applied unchanged to both arms; they are the bundle from #463. Twelve scored legs ran in ABBA blocks: two legs per arm for each of `single-row-1000`, `rows-1000` and `home-100`. An update runs from the start of one revision's decode to the next; main-thread time is the Running time of the main thread in that span, and `measureAndLayout` is the self time of its slices.
 

@@ -1,12 +1,12 @@
 # 0039. One frame in flight per screen, and the device confirms a pending document
 
-- Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/research.md)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md).
+- Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/design/R20-working-by-change.md#device-check-after-t136)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md).
 - Date: 2026-12-09
 - Modules: `core`, `producer`, `consumer`
 
 ## Context
 
-Two problems were measured on 2026-12-08 on a Moto G6 (Android 9) against a Linux laptop, and the first again on 2026-12-09 ([research.md R20, "One frame in flight and a confirmed show"](../../specs/001-consumer-catalog-bridge/research.md#one-frame-in-flight-and-a-confirmed-show-344-346), probe P62).
+Two problems were measured on 2026-12-08 on a Moto G6 (Android 9) against a Linux laptop, and the first again on 2026-12-09 ([research.md R20, "One frame in flight and a confirmed show"](../../specs/001-consumer-catalog-bridge/design/R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346), probe P62).
 
 Nothing slows the producer when the device falls behind ([#344](https://github.com/dev-tonholo/ssr-compose/issues/344)). Its send returns as soon as the transport takes the frame. The consumer takes a frame, applies it and at once takes the next, and a pending document replaces the one before it and drops that one's report. On a screen of 1,000 rows that changes every 100 ms, the phone received 363 to 378 documents, all pending, showed none, and died of `OutOfMemoryError` after about 100 seconds, in three runs of three. On the small home screen at the same rate, with 150 ms of delay added each way, no update was drawn in 300 seconds, in three runs of three.
 
@@ -44,7 +44,7 @@ Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/
 - Good: a slow network no longer stops a screen. The home screen at 100 ms with 150 ms added each way went from no update shown to 1.55 shown per second.
 - Good: no acknowledgement was lost. The probe had safety timeouts of 30 and 60 seconds, and none fired in any run. The rule has no timeout.
 - Good: the producer does no work for a screen whose device is behind or in the background, which helps FR-083.
-- Good: a change that changes no size is shown with one document and no round trip. Checked on a device on 2026-12-16: one message per shown update on `home-1000` and `rows-1000` ([research.md](../../specs/001-consumer-catalog-bridge/research.md)).
+- Good: a change that changes no size is shown with one document and no round trip. Checked on a device on 2026-12-16: one message per shown update on `home-1000` and `rows-1000` ([research.md](../../specs/001-consumer-catalog-bridge/design/R20-working-by-change.md#device-check-after-t136)).
 - Bad: the update rate is capped at one per round trip plus the device's time. On good Wi-Fi the home screen at 100 ms went from 7.22 to 6.18 shown updates per second, the median from change to drawn from 87 ms to 158 ms, and the server changes never shown from 27.5% to 37.9%. The 1,000-row screen at 1 second went from 0.49 to 0.33 shown per second, and its median from 3,053 ms to 3,809 ms.
 - Bad: those two groups of runs were not interleaved. They ran about an hour apart on one phone, and the delay came from a TCP proxy, so part of a difference of that size can be drift.
 - Bad: the window alone does not make a large screen fast. With it, the 1,000-row screen at 100 ms showed 0.33 updates per second at a median of 4.1 seconds, since one update still holds the main thread 0.7 to 0.8 seconds ([#343](https://github.com/dev-tonholo/ssr-compose/issues/343)).
@@ -52,6 +52,6 @@ Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/
 - Bad: a device that never acknowledges gets no further update. A dead connection is found by the later connection feature, not here.
 - Bad: a development build of either side from before this change stops after its first `Screen`.
 - Amends ADR 0031: its consequence "an update that changes an app component waits one round trip before it is shown" now holds only when a size or a slot space differs from what the document gives. A report whose measurements all equal what the producer laid out with is not a round. The rest of ADR 0031 stays.
-- Checked on a device on 2026-12-16: the confirm rule, `shown = true` and the producer's check of it, with one message per shown update on `home-1000` and `rows-1000` ([research.md](../../specs/001-consumer-catalog-bridge/research.md)). Both sides of the confirm rule are also verified in unit, desktop UI, and contract tests.
+- Checked on a device on 2026-12-16: the confirm rule, `shown = true` and the producer's check of it, with one message per shown update on `home-1000` and `rows-1000` ([research.md](../../specs/001-consumer-catalog-bridge/design/R20-working-by-change.md#device-check-after-t136)). Both sides of the confirm rule are also verified in unit, desktop UI, and contract tests.
 - Not run: a window above 1.
 - Follow-up: the slices for [#344](https://github.com/dev-tonholo/ssr-compose/issues/344) and [#346](https://github.com/dev-tonholo/ssr-compose/issues/346) build it. spec.md gets success criteria for update rate and memory, which is the owner's text.
