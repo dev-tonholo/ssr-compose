@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 /** Provides what a layout node reads, so UI composables compose without a UI. */
 @Composable
 fun InHeadlessUi(content: @Composable () -> Unit) {
+    prepareHeadlessGraphics()
     CompositionLocalProvider(
         LocalDensity provides Density(density = 1f),
         LocalLayoutDirection provides LayoutDirection.Ltr,
