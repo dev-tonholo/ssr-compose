@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -85,6 +86,27 @@ class StateWritesTest {
         assertEquals(expected = states.size, actual = written.size)
         assertEquals(expected = states.toSet<Any>(), actual = written.toSet())
     }
+
+    @Test
+    fun `given another thread that writes during a composition, when nobody read the state, then it is returned`() =
+        runTest {
+            // Arrange
+            val composed = mutableStateOf(value = 0)
+            val foreign = mutableStateOf(value = 0)
+            val other = CoroutineScope(context = Dispatchers.Default)
+
+            // Act
+            val written = statesWrittenWhile(limit = LIMIT) {
+                composing(isRead = { false }) {
+                    composed.value = WRITTEN
+                    val writing = other.launch { foreign.value = WRITTEN }
+                    while (!writing.isCompleted) Unit
+                }
+            }
+
+            // Assert
+            assertEquals(expected = listOf<Any>(foreign), actual = written)
+        }
 
     @Test
     fun `given more states written than the limit, when the block ends, then only that many are kept`() = runTest {

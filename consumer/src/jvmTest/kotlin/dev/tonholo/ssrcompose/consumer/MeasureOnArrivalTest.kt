@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.consumer
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +23,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -364,6 +368,20 @@ class MeasureOnArrivalTest {
     }
 
     @Test
+    fun `given components that write state while composed, when none had read it, then they are shown on arrival`() {
+        val icon = ImageVector.Builder(
+            defaultWidth = WIDTH_DP.dp,
+            defaultHeight = HEIGHT_DP.dp,
+            viewportWidth = WIDTH_DP,
+            viewportHeight = HEIGHT_DP,
+        ).build()
+        listOf<@Composable () -> Unit>(
+            { BoxWithConstraints { FixedCard(label = NEW_LABEL) } },
+            { Image(painter = rememberVectorPainter(image = icon), contentDescription = null) },
+        ).forEach { content -> assertShownOnArrival(content = content) }
+    }
+
+    @Test
     fun `given a state written while composed, when an effect writes it again, then the old screen stays`() {
         // Arrange
         val connection = shown(text(value = OLD_TEXT))
@@ -526,6 +544,23 @@ private fun assertWaitsForGrownCard(heightOf: @Composable (grown: Flow<Float>) -
     )
     assertEquals(expected = GROWN_DP, actual = cardBounds?.height)
     assertEquals(expected = cardBounds?.bottom, actual = textBounds?.top)
+}
+
+/** Offers a card that fits its box, and checks that it is reported before a frame is drawn. */
+private fun assertShownOnArrival(content: @Composable () -> Unit) {
+    // Arrange
+    val connection = shown(text(value = OLD_TEXT))
+    val bindings = ComponentBindings { bind(CARD) { content() } }
+
+    // Act
+    var reported = false
+    runArrival(connection = connection, bindings = bindings) {
+        connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+        reported = awaitWithoutFrames { connection.reportsFor(revision = SECOND_REVISION).isNotEmpty() }
+    }
+
+    // Assert
+    assertTrue(actual = reported)
 }
 
 private fun CoroutineScope.launchInTurn(depth: Int, last: () -> Unit) {
