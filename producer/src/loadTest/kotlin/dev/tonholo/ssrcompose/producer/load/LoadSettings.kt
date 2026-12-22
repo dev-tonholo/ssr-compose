@@ -14,6 +14,8 @@ internal data class LoadSettings(
     val sessions: Int = DEFAULT_SESSIONS,
     val stage: Int = DEFAULT_STAGE,
     val screen: LoadScreen = LoadScreen.Rows,
+    /** How many sessions arrive each second, or null to open them one by one and time nothing. */
+    val rate: Int? = null,
     val guard: HostGuard = HostGuard(
         floorMb = DEFAULT_FLOOR_MB,
         marginMb = DEFAULT_MARGIN_MB,
@@ -22,8 +24,8 @@ internal data class LoadSettings(
 ) {
     companion object {
         /**
-         * Reads `sessions`, `stage`, `screen`, `floor`, `margin` and `resident`. The last three are the limits of
-         * [HostGuard], in MB.
+         * Reads `sessions`, `stage`, `rate`, `screen`, `floor`, `margin` and `resident`. The last three are the
+         * limits of [HostGuard], in MB.
          *
          * @throws IllegalArgumentException for another key, or a value the key cannot take.
          */
@@ -37,6 +39,7 @@ internal data class LoadSettings(
             return when (key) {
                 "sessions" -> copy(sessions = count(argument = argument, value = value))
                 "stage" -> copy(stage = count(argument = argument, value = value))
+                "rate" -> copy(rate = count(argument = argument, value = value))
                 "screen" -> copy(screen = screen(argument = argument, label = value))
                 "floor" -> copy(guard = guard.copy(floorMb = megabytes(argument = argument, value = value)))
                 "margin" -> copy(guard = guard.copy(marginMb = megabytes(argument = argument, value = value)))
