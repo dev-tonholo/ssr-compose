@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Run report: 519 drawn frames
 
 ## Result
@@ -48,6 +46,14 @@ All with `LANG=C.UTF-8 LC_ALL=C.UTF-8`.
 | same | narrow, break | 1 |
 | `./gradlew :contract-tests:jvmTest :contract-tests:detekt --continue` | strict, clean | 1 (13 tests, 1 failed) |
 | same | narrow, clean | 0 |
+
+On the last code commit, `9ec60287`, with a clean tree:
+
+| Command | Exit |
+|---|---|
+| `./gradlew build -x functionalTest --continue --configuration-cache` | 1. The only failed test is `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache", which the run rules allow |
+| `python3 .ai/scripts/check-links.py` | 0 |
+| `python3 .ai/scripts/sync-agents.py --check` | 0 |
 
 20 separate JVMs, three at a time, with `org.junit.runner.JUnitCore` on the Gradle test classpath and JVM arguments:
 
