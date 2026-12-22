@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.core.font
 
 /**
- * A font bundle file could not be read or written: it is over its size cap, or it is not a valid `fonts.json`.
+ * A file of a font bundle was refused: it is over its size cap, it does not hold what its name says, or it is a font
+ * file that a bundle cannot have, such as a variable font.
  */
 public class FontBundleException(message: String, cause: Throwable? = null) : Exception(message, cause)
