@@ -162,7 +162,8 @@ run_still_phase() {
   fi
   wait_for_phase "${label}" scroll || true
   copy_record "${label}" still || return 1
-  [[ -z "${cpu_end}" ]] || echo "serverCpuMillis=$((cpu_end - cpu_start))" >"${OUT}/${label}.server"
+  [[ -z "${cpu_end}" ]] || echo "serverCpuMillis=$((cpu_end - cpu_start))" >"${OUT}/${label}.server" ||
+    { rm -f "${OUT}/${label}.server"; echo "Could not save the server CPU of ${label}" >&2; }
 }
 
 run_scroll_phase() {
