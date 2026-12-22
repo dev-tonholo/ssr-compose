@@ -4380,6 +4380,29 @@ The Moto G5 is an extra low-end target only. Its results would add to the G6 res
 
 The Moto G6 ran the locally signed `currentRelease` build from `683103dd` with scratch-only timing on December 20, 2026 UTC. SC-020 failed its timing limit, and the measured work stayed off the main thread. Decode dominated the cost. See [the release measurements and evidence](measurements.md#sc-020-release-checkpoint-moto-g6). T145 stays open for the remaining criteria, including SC-017 and SC-019 before the ScreenPatch decision.
 
+### Load test (T129)
+
+The load test serves real sessions through `Producer.serve` in one JVM. Each app is faked by an object that is its own `Connection`: it introduces itself, opens the 50-row screen, decodes each `Screen`, checks that it carries its own number, and acknowledges it. It uses no coroutine of its own. Its own share of the memory is about 1.5 KB for each session, measured with 4,000 clients, which is 0.2% of a `rows` session and 3% of an `empty` one.
+
+Sessions open in stages. After each stage, arrivals stop, garbage is collected, and heap, native memory and swap are read. The figure per session is the slope between the first and the last stage, so one-off costs are not in it. The ramp stops when the machine has less memory left than the run keeps free (3 GB in the full run), when the process has memory in swap, or when the next stage would fill the heap past 85%.
+
+Time to first screen is not measured yet. It will count from when a session was due to arrive until the producer hands the first `Screen` to the connection. It has no network, decoding on the device or drawing in it. It can show that SC-005 cannot hold at an arrival rate, and never that it holds.
+
+Each stage also prints the memory in use after a collection for each session, from the base, beside the budget of 2,867 KB. That line is for the eye and is not a check.
+
+The load test covers SC-011 for one catalog version, and only with the `rows` screen. T103 adds the ten versions and the hostile session. A run that asked for 10,000 sessions and did not meet SC-011 ends with status 1.
+
+The full run needs the machine alone and Java 21 or later:
+
+```sh
+./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :producer:loadTestArgs
+set -o pipefail
+java -Xms<heap>m -Xmx<heap>m @producer/build/load-test/java.args \
+  sessions=10000 stage=1000 floor=1500 margin=1500 resident=40000 | tee load-report.txt
+```
+
+Results: the full run has not happened yet.
+
 ### Probes
 
 Run on 2026-11-20. P1 to P3 in a throwaway worktree of c352229a with a test in `core/src/jvmTest` (`./gradlew :core:jvmTest --tests dev.tonholo.ssrcompose.core.probe.ProbeTest --configuration-cache`, exit 0), and a producer probe (`./gradlew :producer:test --tests dev.tonholo.ssrcompose.producer.probe.ProbeTest --configuration-cache`, exit 0). P4 to P9 and P11 in a throwaway Gradle project outside the repository: Kotlin 2.4.21, Compose Multiplatform 1.12.2 desktop (`ui-desktop`, `foundation-desktop`), `skiko-awt-runtime-macos-arm64` 0.150.2, JVM 17 with `-Djava.awt.headless=true`, on macOS arm64, run by `./gradlew -p <probe> test` (exit 0). Both were removed afterwards.

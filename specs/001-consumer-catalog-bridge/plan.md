@@ -145,7 +145,7 @@ producer/                            # Kotlin JVM
     │   ├── ListValues.kt, LocalSwitcher.kt, ConsumerFonts.kt   # list helpers for bridges, the local switcher and the session's font bundle (research.md R18, R20)
     │   └── internal/                # the screen scene and its document reader, holes and measuring rounds, font loading, snapshot notifier, session, screen registry, actions, guard, validation
     ├── test/
-    └── loadTest/
+    └── loadTest/                  # fake apps, phases and report of the load test (research.md R20)
 
 compiler-plugin/                     # Kotlin JVM, K2
 └── src/
