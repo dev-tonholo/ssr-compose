@@ -1,6 +1,4 @@
 PASS
-UNFINISHED: the full check is still running.
-
 # Review of 346-confirmed-size
 
 Head `3d439bb861d3b17ed677f19cd4d39f80388a91b1`, base `8cc24efba374f674a23462d8fe6ca5203e241a6f`, one commit. No critical, major or medium finding. Two minor findings and one older behaviour.
@@ -52,7 +50,9 @@ Two more breaks: deleting the `unconfirmed` removal turns six tests red, also th
 - `./gradlew --no-daemon :producer:test --tests '*ZzProbeTest' -i` on the head, and with `producer/src/main` from the base: exit 0 for the final runs.
 - `./gradlew --no-daemon :producer:test --tests '*LiveScreenConfirmedShowTest'` for the base code and four breaks: exit 1 each, as expected.
 - `python3 .ai/scripts/check-links.py`: exit 0. `python3 .ai/scripts/sync-agents.py --check`: exit 0.
-- `./gradlew build -x functionalTest --continue --configuration-cache`: running.
+- `./gradlew build -x functionalTest --continue --configuration-cache`: exit 1, two failing tests.
+  - `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache": the known failure when run as root.
+  - `SsrScreenViewportTest`, "given a later error with the same reason, when retried, then it opens again", in `:consumer`: `IllegalStateException` at `TestMainDispatcher.kt:72`. The delivery does not change `consumer` or `core`. `./gradlew :consumer:jvmTest --rerun --tests '*SsrScreenViewportTest'` passed 3 times of 3 (exit 0). It looks flaky and may deserve an item.
 
 ## Skipped and open
 
