@@ -69,6 +69,8 @@ If the old line limit does not reproduce the failure on that device, the test sk
 
 ## 2. Story 2: a server screen places an app composable
 
+Not built yet (T047): `ssrCatalogDump` fails, so there is no catalog to copy, and `ssrCatalogSync` only logs. The sample server uses hand-written bridges, and the other commands that need no device run. No producer event reports an accepted introduction.
+
 The two samples are separate builds that share none of their own code: each uses only the root build, its version catalog and the shared folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
 
 ```sh
@@ -123,6 +125,8 @@ android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes u
 
 ## 3. Story 3: a tap runs a lambda on the server
 
+Not built yet (T067 to T070): no tap reaches the server.
+
 ```sh
 android input --device=<serial> tap 'text=Add one'
 android screen capture --device=<serial> -o story-2.png
@@ -132,6 +136,8 @@ Expected: the count on screen goes up, and the server's output shows the lambda 
 
 ## 4. Story 4: server content inside an app composable
 
+Not built yet (T075, T079, T080): the sample home screen fills one slot with one text.
+
 Open the sample screen that fills a container's slot with two other composables.
 
 Expected: both appear inside the container, where the app places its slot, in the order the server wrote them.
@@ -139,6 +145,8 @@ Expected: both appear inside the container, where the app places its slot, in th
 Then try to fill a slot that passes arguments in the sample server. Expected: a compile error that names the component and the slot, and says that slots with arguments are not supported yet.
 
 ## 5. Story 5: apps that did not update keep working
+
+Not built yet (T093, T094): both flavors send catalog version 1, and the sample server has no catalog of version 2 or 3.
 
 Build the sample app's `catalogV1` flavor, which is built from an older set of marked composables and has catalog version 1, and the `current` flavor, which has catalog version 3. Run both against one server that holds the catalogs of versions 1, 2 and 3, each with its own bridge, and registers a `home` screen for version 1 and for version 3.
 
@@ -151,6 +159,8 @@ On the older app, open a screen name that is registered only for version 3. Expe
 Restart the server without the version 1 registration and reopen the older app. Expected: a refusal with a reason and what to do.
 
 ## 6. Story 6: a screen follows the device
+
+Not built yet (T097, T099, T100): the producer ignores a device change, and there is no adaptive sample screen.
 
 With the adaptive sample screen open and its counter above zero:
 
@@ -169,9 +179,11 @@ While the network is still up, write the layoutlib publication that `samples/ser
 ./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
 ```
 
-Then disconnect the machine from the network and run `./gradlew -p samples/server build`. The build needs the saved catalogs and the `build/layoutlib-publication/` folder, so a clean checkout must have both. Expected: it builds from the saved catalogs, and the output is the same as with a network.
+Then disconnect the machine from the network and run `./gradlew -p samples/server build`. The build needs the saved catalogs (not built yet, T047) and the `build/layoutlib-publication/` folder, so a clean checkout must have both. Run that build once with the network first, so that its dependencies are cached. Expected: it builds from the saved catalogs, and the output is the same as with a network.
 
 ## 8. Limits and load
+
+Not built yet (T103): there is no `loadTest` task.
 
 ```sh
 ./gradlew :producer:loadTest
@@ -180,6 +192,8 @@ Then disconnect the machine from the network and run `./gradlew -p samples/serve
 Expected: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
 
 ## 9. The Kotlin toolchain
+
+Not built yet (T101, T102): `samples/toolchain-server` does not exist.
 
 In `samples/toolchain-server`, a copy of the sample server set up for the Kotlin toolchain. The Gradle samples use the root build as an included build; the Kotlin toolchain cannot, so it reads the published artifacts. Maven local `0.1.0-SNAPSHOT` resolution with `repositories: [mavenLocal]` and `-Dmaven.repo.local=<disposable-m2>` is verified on the `samples/toolchain-probe/` probe ([research.md R2](research.md#r2-the-order-of-the-two-compiler-plugins-is-a-correctness-matter) and [R5](research.md#the-kotlin-toolchain-probe-t030)). The end-to-end `samples/toolchain-server/` sample (T101/T102), `ssrCatalogSync`, and automatic injection of `-Xcompiler-plugin-order` by a toolchain plugin are not verified yet; today the probe sets `-Xcompiler-plugin-order` in `module.yaml`.
 
@@ -192,6 +206,8 @@ kotlin build
 Expected: the same saved catalogs and the same bridges as the Gradle sample. Until T101 and T102 run, the end-to-end Kotlin toolchain sample path is not verified.
 
 ## 10. Build performance
+
+Not built yet (T047, T114): there is no `CatalogBuildCacheTest`, so the first command fails, and there is no catalog step. The two sample builds pass.
 
 ```sh
 ./gradlew :gradle-plugin:functionalTest --tests '*CatalogBuildCacheTest*'
