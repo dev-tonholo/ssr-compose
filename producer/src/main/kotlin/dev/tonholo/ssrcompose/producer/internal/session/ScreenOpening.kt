@@ -41,6 +41,7 @@ internal class ScreenOpening(
                 )
             },
             catalogVersion = consumer.catalogVersion,
+            fonts = { consumer.fonts },
             dispatcher = environment.sceneContext ?: sceneDispatcher,
             revisions = revisions,
             measuringObserver = measuring.observer(screen = request.screen),

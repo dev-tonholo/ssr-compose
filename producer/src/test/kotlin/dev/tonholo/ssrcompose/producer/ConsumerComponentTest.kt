@@ -289,6 +289,7 @@ class ConsumerComponentTest {
             var deviceReaderCompositions = 0
             val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
             val screen = LiveScreen(
+                fonts = { ConsumerFonts() },
                 window = unboundedWindow(),
                 catalogVersion = FIRST_CATALOG_VERSION,
                 textLayout = fakeServerTextLayout(),

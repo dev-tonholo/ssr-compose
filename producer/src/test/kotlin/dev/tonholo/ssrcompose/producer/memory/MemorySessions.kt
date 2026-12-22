@@ -12,6 +12,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.compat.SceneHost
@@ -90,6 +91,7 @@ internal fun liveSessions(screen: @Composable (seed: Int) -> Unit): MemorySessio
         val scope = CoroutineScope(context = Dispatchers.Default + SupervisorJob())
         val firstFrame = CompletableDeferred<ScreenFrame>()
         val liveScreen = LiveScreen(
+            fonts = { ConsumerFonts() },
             catalogVersion = SESSION_CATALOG,
             content = { screen(seed) },
             setup = memoryScreenSetup,
@@ -183,6 +185,7 @@ private fun readMemoryScreen(roots: List<SemanticsNode>): ScreenRead {
         fontScaleCurve = liveScaledTextScene()().curve,
         measuringContext = FIRST_MEASURING_CONTEXT,
         isMeasured = noReports,
+        fonts = ConsumerFonts(),
     ).outcome
     check(read is ScreenRead.Document) { "The memory screen cannot be sent: $read" }
     return read

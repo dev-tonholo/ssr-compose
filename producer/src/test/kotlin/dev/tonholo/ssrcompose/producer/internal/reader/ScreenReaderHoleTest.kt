@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
@@ -94,6 +95,7 @@ class ScreenReaderHoleTest {
                         fontScaleCurve = scene.fontScaleCurve,
                         measuringContext = MEASURING_CONTEXT,
                         isMeasured = { _, _ -> true },
+                        fonts = ConsumerFonts(),
                     ).outcome
                 }
             },

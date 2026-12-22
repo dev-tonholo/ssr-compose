@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
@@ -25,13 +26,17 @@ internal val noReports: (id: Int, input: ComponentInput) -> Boolean = { _, _ -> 
 
 internal fun readSceneOf(
     spec: SceneSpec = SceneSpec(density = Density(density = READ_DENSITY)),
+    fonts: ConsumerFonts = ConsumerFonts(),
     content: @Composable () -> Unit,
 ): ScreenRead = withRenderedScene(spec = spec, content = content) { scene ->
-    scene.readWithNoReports()
+    scene.readWithNoReports(fonts = fonts)
 }
 
 /** Reads the rendered screen as a live screen reads one it has no report for. */
-internal fun ScreenScene.readWithNoReports(measuringContext: Long = FIRST_MEASURING_CONTEXT): ScreenRead =
+internal fun ScreenScene.readWithNoReports(
+    measuringContext: Long = FIRST_MEASURING_CONTEXT,
+    fonts: ConsumerFonts = ConsumerFonts(),
+): ScreenRead =
     read { roots ->
         readScreen(
             roots = roots,
@@ -39,6 +44,7 @@ internal fun ScreenScene.readWithNoReports(measuringContext: Long = FIRST_MEASUR
             fontScaleCurve = fontScaleCurve,
             catalogVersion = SESSION_CATALOG,
             measuringContext = measuringContext,
+            fonts = fonts,
             isMeasured = noReports,
         ).outcome
     }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import app.cash.turbine.test
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.testing.FakeFrameTimeSource
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownFrame
@@ -155,6 +156,7 @@ class LiveScreenFrameTest {
         frameTime: FakeFrameTimeSource = FakeFrameTimeSource(),
         content: @Composable () -> Unit,
     ) = LiveScreen(
+        fonts = { ConsumerFonts() },
         window = unboundedWindow(),
         catalogVersion = SESSION_CATALOG,
         content = content,

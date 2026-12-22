@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.testing.LayoutWritingScreen
@@ -88,6 +89,7 @@ class SceneThreadTest {
             val texts = List(SCREEN_PAIR) { mutableStateOf(FIRST_TEXT) }
             val screens = List(SCREEN_PAIR) { index ->
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -134,6 +136,7 @@ class SceneThreadTest {
             val watchedShown = MutableStateFlow<List<String>?>(null)
             val blocking = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -256,6 +259,7 @@ class SceneThreadTest {
             }
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -312,6 +316,7 @@ class SceneThreadTest {
             }
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -351,6 +356,7 @@ class SceneThreadTest {
             var applyHandle: ObserverHandle? = null
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -397,6 +403,7 @@ class SceneThreadTest {
             var applyHandle: ObserverHandle? = null
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -449,6 +456,7 @@ class SceneThreadTest {
             var applyHandle: ObserverHandle? = null
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -504,6 +512,7 @@ class SceneThreadTest {
             var applyHandle: ObserverHandle? = null
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -551,6 +560,7 @@ class SceneThreadTest {
             var applyHandle: ObserverHandle? = null
             val collector = launch {
                 LiveScreen(
+                    fonts = { ConsumerFonts() },
                     window = unboundedWindow(),
                     catalogVersion = SESSION_CATALOG,
                     textLayout = fakeServerTextLayout(),
@@ -673,6 +683,7 @@ class SceneThreadTest {
         release: CountDownLatch,
     ) =
         LiveScreen(
+            fonts = { ConsumerFonts() },
             window = unboundedWindow(),
             catalogVersion = SESSION_CATALOG,
             textLayout = fakeServerTextLayout(),
@@ -690,6 +701,7 @@ class SceneThreadTest {
     private fun CoroutineScope.collectShown(state: MutableState<String>, into: MutableStateFlow<List<String>?>): Job =
         launch {
             LiveScreen(
+                fonts = { ConsumerFonts() },
                 window = unboundedWindow(),
                 catalogVersion = SESSION_CATALOG,
                 content = { ShownText(text = state.value) },

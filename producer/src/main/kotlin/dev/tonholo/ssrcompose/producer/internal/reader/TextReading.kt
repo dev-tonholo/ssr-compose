@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
@@ -24,8 +25,7 @@ import androidx.compose.ui.unit.TextUnit
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
 import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
-import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
-import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextColor
 import dev.tonholo.ssrcompose.producer.internal.text.scaledTextMark
@@ -43,16 +43,19 @@ private val SENT_OVERFLOWS = mapOf(
 
 /**
  * Reads a text node at [placement]. The text must carry the mark of `ScaledBasicText` and be laid out at the size
- * [fontScaleCurve] gives for it at the scene's [density].
+ * [fontScaleCurve] gives for it at the scene's [density]. The bundled Roboto of [fonts] is written as no family, which
+ * the consumer draws with its own Roboto. A family of the session's font bundle is written by its name.
  *
- * @throws NotSendableException for several styles, inline content, an unscaled text, no font
- * family, `FontFamily.Default`, a family that is not the bundled Roboto, a weight or italic it has no file for, a
- * font size that is not in sp, font features, its own locale, a style or a value the document cannot hold.
+ * @throws NotSendableException for several styles, inline content, an unscaled text, no font family,
+ * `FontFamily.Default`, a family that is neither the bundled Roboto nor in [fonts], a weight or italic the family has
+ * no file for, a font size that is not in sp, font features, its own locale, a style or a value the document cannot
+ * hold.
  */
 internal fun SemanticsNode.readText(
     placement: Placement,
     fontScaleCurve: FontScaleCurve,
     density: Density,
+    fonts: ConsumerFonts,
 ): DocumentNode.Text {
     val texts = config[SemanticsProperties.Text]
     if (textLayoutCallbackMark in config) refuse(reason = NotSendableReason.TextLayoutCallback)
@@ -70,6 +73,7 @@ internal fun SemanticsNode.readText(
     val style = mark.style.toSpec(
         alignment = mark.style.textAlign.toAlign(direction = layoutInfo.layoutDirection),
         mark = mark,
+        fonts = fonts,
         overrideColor = color?.invoke() ?: Color.Unspecified,
     )
     val overflow = mark.overflow.toOverflow()
@@ -108,10 +112,10 @@ private fun SemanticsNode.isOnCurve(
 private fun TextStyle.toSpec(
     alignment: TextStyleSpec.Align,
     mark: ScaledTextMark,
+    fonts: ConsumerFonts,
     overrideColor: Color,
 ): TextStyleSpec {
-    val family = fontFamily.toFamilyName()
-    refuseUnavailableFace()
+    val family = toSentFamily(fonts = fonts)
     val textColor = overrideColor.takeOrElse { color }.takeOrElse { Color.Black }.toDocumentColor()
     return documentValue {
         TextStyleSpec(
@@ -126,14 +130,27 @@ private fun TextStyle.toSpec(
     }
 }
 
-private fun TextStyle.refuseUnavailableFace() {
+private fun TextStyle.toSentFamily(fonts: ConsumerFonts): String? {
+    val family = fontFamily
+    if (family == null || family == FontFamily.Default) refuse(reason = NotSendableReason.NoFontFamily)
+    val name = if (family == fonts.default) {
+        null
+    } else {
+        fonts.nameOf(family = family) ?: refuse(reason = NotSendableReason.UnknownFontFamily)
+    }
+    refuseUnavailableFace(family = family, familyName = name ?: BUNDLED_FAMILY_NAME)
+    return name
+}
+
+private fun TextStyle.refuseUnavailableFace(family: FontFamily, familyName: String) {
     val weight = fontWeight ?: FontWeight.Normal
     val style = fontStyle ?: FontStyle.Normal
-    if (RobotoFace.entries.none { it.weight == weight && it.style == style }) {
+    val faces = (family as? FontListFontFamily)?.fonts.orEmpty()
+    if (faces.none { it.weight == weight && it.style == style }) {
         val italic = if (style == FontStyle.Italic) " italic" else ""
         refuse(
             reason = NotSendableReason.UnavailableFontFace,
-            detail = "$BUNDLED_FAMILY_NAME, weight ${weight.weight}$italic",
+            detail = "$familyName, weight ${weight.weight}$italic",
         )
     }
 }
@@ -169,10 +186,3 @@ private fun TextStyle.hasUnsentDrawing(): Boolean = listOf(
 ).any { it }
 
 private fun Color.takeOrElse(fallback: () -> Color): Color = if (this == Color.Unspecified) fallback() else this
-
-/** The bundled Roboto is written as no family, which the consumer draws with its own Roboto. */
-private fun FontFamily?.toFamilyName(): String? = when (this) {
-    null, FontFamily.Default -> refuse(reason = NotSendableReason.NoFontFamily)
-    bundledRobotoFamily() -> null
-    else -> refuse(reason = NotSendableReason.UnknownFontFamily)
-}

@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.SnapshotNotifier
@@ -38,6 +39,7 @@ class LiveScreenReportThreadTest {
             val hole = ComponentHole()
             var latest: ScreenFrame? = null
             val screen = LiveScreen(
+                fonts = { ConsumerFonts() },
                 window = unboundedWindow(),
                 content = { HoleLayout(catalogVersion = CATALOG, name = CARD, hole = hole) },
                 setup = liveSetup(),

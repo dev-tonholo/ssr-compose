@@ -32,6 +32,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
@@ -108,6 +109,7 @@ class ScreenReaderTest {
                     catalogVersion = SESSION_CATALOG,
                     measuringContext = FIRST_MEASURING_CONTEXT,
                     isMeasured = noReports,
+                    fonts = ConsumerFonts(),
                 ).outcome
                 val document = assertIs<ScreenRead.Document>(value = read)
                 val root = roots.single()
