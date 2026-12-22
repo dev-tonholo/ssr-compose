@@ -28,6 +28,7 @@ kotlin {
 
     sourceSets.commonMain.dependencies {
         api(projects.core)
+        api(libs.kotlinx.collections.immutable)
         implementation(libs.androidx.annotation)
         implementation(libs.compose.runtime)
         implementation(libs.compose.foundation)
