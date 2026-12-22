@@ -1,8 +1,9 @@
 package dev.tonholo.ssrcompose.consumer.internal.screen
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -18,8 +19,6 @@ import androidx.compose.ui.util.fastMap
 import dev.tonholo.ssrcompose.consumer.ScreenRendering
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 
-private const val PENDING_SLOT = "pending"
-
 /** Gives the pending screen a slot of its own, off screen and with no size. */
 @Composable
 internal fun PendingHost(
@@ -28,37 +27,26 @@ internal fun PendingHost(
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
 ) {
-    val content = rememberSlotContent(measure = measure, shown = shown, rendering = rendering)
+    SideEffect { measure.composedWith(shown = shown, rendering = rendering) }
     Layout(
         content = {
-            SubcomposeLayout(state = measure.slots) {
-                val held = measure.held != null
+            SubcomposeLayout(state = measure.slots, modifier = measure.host.modifier) {
+                val held = measure.held
+                measure.host.measuredByLayout = held
                 placedWithNoSize(
-                    measurables = if (held) subcompose(slotId = PENDING_SLOT, content = content) else emptyList(),
+                    measurables = if (held != null) {
+                        subcompose(slotId = PENDING_SLOT, content = measure.content)
+                    } else {
+                        emptyList()
+                    },
                 )
             }
         },
         modifier = modifier,
         measurePolicy = NoSizeMeasurePolicy,
     )
-}
-
-/** The one content object of the slot, kept as long as [measure] is. */
-@Composable
-private fun rememberSlotContent(
-    measure: PendingMeasure,
-    shown: AppliedDocument?,
-    rendering: ScreenRendering,
-): @Composable () -> Unit {
-    val latestShown = rememberUpdatedState(newValue = shown)
-    val latestRendering = rememberUpdatedState(newValue = rendering)
-    return remember<@Composable () -> Unit>(measure) {
-        {
-            measure.held?.let { pending ->
-                PendingScreen(pending = pending, shown = latestShown.value, rendering = latestRendering.value)
-            }
-        }
-    }
+    LaunchedEffect(measure, measure.held) { measure.composeHeld() }
+    DisposableEffect(measure) { onDispose { measure.release() } }
 }
 
 private fun MeasureScope.placedWithNoSize(measurables: List<Measurable>): MeasureResult {
