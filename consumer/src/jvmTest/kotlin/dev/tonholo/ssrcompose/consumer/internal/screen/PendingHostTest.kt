@@ -33,6 +33,7 @@ import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 
 private const val FIRST_REVISION = 1L
 private const val SECOND_REVISION = 2L
@@ -44,181 +45,195 @@ private const val BANNER = "Banner"
 class PendingHostTest {
     @Test
     fun `given a pending document in the host, when a frame is drawn, then it is measured and not on screen`() {
-        // Arrange
-        val measuredWith = mutableListOf<Constraints>()
-        var placements = 0
-        val rendering = renderingOf(
-            bindings = ComponentBindings {
-                bind(CARD) {
-                    Box(
-                        modifier = Modifier
-                            .layout { measurable, constraints ->
-                                measuredWith += constraints
-                                val placeable = measurable.measure(constraints = constraints)
-                                layout(width = placeable.width, height = placeable.height) {
-                                    placeable.place(x = 0, y = 0)
+        runBlocking {
+            // Arrange
+            val measuredWith = mutableListOf<Constraints>()
+            var placements = 0
+            val rendering = renderingOf(
+                bindings = ComponentBindings {
+                    bind(CARD) {
+                        Box(
+                            modifier = Modifier
+                                .layout { measurable, constraints ->
+                                    measuredWith += constraints
+                                    val placeable = measurable.measure(constraints = constraints)
+                                    layout(width = placeable.width, height = placeable.height) {
+                                        placeable.place(x = 0, y = 0)
+                                    }
                                 }
-                            }
-                            .onPlaced { placements++ },
-                    )
-                }
-            },
-        )
-        val measure = PendingMeasure()
-        measure.follow(next = cardFrame())
+                                .onPlaced { placements++ },
+                        )
+                    }
+                },
+            )
+            val measure = heldMeasure()
+            measure.follow(next = cardFrame(), shown = null)
 
-        // Act
-        withDesktopScene { scene ->
-            scene.setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
-            scene.render().close()
+            // Act
+            withDesktopScene { scene ->
+                scene.setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
+                scene.render().close()
+            }
+
+            // Assert
+            val documentConstraints = Constraints(maxWidth = ROOT_SIDE_DP.toInt())
+            assertEquals(expected = listOf(documentConstraints), actual = measuredWith.distinct())
+            assertEquals(expected = 0, actual = placements)
         }
-
-        // Assert
-        val documentConstraints = Constraints(maxWidth = ROOT_SIDE_DP.toInt())
-        assertEquals(expected = listOf(documentConstraints), actual = measuredWith.distinct())
-        assertEquals(expected = 0, actual = placements)
     }
 
     @Test
     fun `given a host in a row sized by intrinsics, when it is laid out, then it answers zero and does not throw`() {
-        // Arrange
-        val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) {} })
-        val measure = PendingMeasure()
-        measure.follow(next = cardFrame())
-        val rowSizes = mutableMapOf<IntrinsicSize, IntSize>()
+        runBlocking {
+            // Arrange
+            val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) {} })
+            val measure = heldMeasure()
+            measure.follow(next = cardFrame(), shown = null)
+            val rowSizes = mutableMapOf<IntrinsicSize, IntSize>()
 
-        // Act
-        IntrinsicSize.entries.forEach { size ->
-            withDesktopScene { scene ->
-                scene.setContent {
-                    Row(
-                        modifier = Modifier
-                            .width(intrinsicSize = size)
-                            .height(intrinsicSize = size)
-                            .onSizeChanged { rowSizes[size] = it },
-                    ) {
-                        PendingHost(measure = measure, shown = null, rendering = rendering)
+            // Act
+            IntrinsicSize.entries.forEach { size ->
+                withDesktopScene { scene ->
+                    scene.setContent {
+                        Row(
+                            modifier = Modifier
+                                .width(intrinsicSize = size)
+                                .height(intrinsicSize = size)
+                                .onSizeChanged { rowSizes[size] = it },
+                        ) {
+                            PendingHost(measure = measure, shown = null, rendering = rendering)
+                        }
                     }
+                    scene.render().close()
                 }
-                scene.render().close()
             }
-        }
 
-        // Assert
-        assertEquals(expected = IntrinsicSize.entries.associateWith { IntSize.Zero }, actual = rowSizes)
+            // Assert
+            assertEquals(expected = IntrinsicSize.entries.associateWith { IntSize.Zero }, actual = rowSizes)
+        }
     }
 
     @Test
     fun `given a held document, when it is no longer held, then its components are disposed`() {
-        // Arrange
-        val card = ComponentLife()
-        val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) { card.Track() } })
-        val measure = PendingMeasure()
-        measure.follow(next = cardFrame())
-        var disposedWhileHeld = 0
+        runBlocking {
+            // Arrange
+            val card = ComponentLife()
+            val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) { card.Track() } })
+            val measure = heldMeasure()
+            measure.follow(next = cardFrame(), shown = null)
+            var disposedWhileHeld = 0
 
-        // Act
-        withDesktopScene { scene ->
-            scene.setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
-            scene.settle()
-            disposedWhileHeld = card.disposed
-            measure.follow(next = null)
-            scene.settle()
+            // Act
+            withDesktopScene { scene ->
+                scene.setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
+                scene.settle()
+                disposedWhileHeld = card.disposed
+                measure.follow(next = null, shown = null)
+                scene.settle()
 
-            // Assert
-            assertEquals(expected = 0, actual = disposedWhileHeld)
-            assertEquals(expected = 1, actual = card.created)
-            assertEquals(expected = 1, actual = card.disposed)
+                // Assert
+                assertEquals(expected = 0, actual = disposedWhileHeld)
+                assertEquals(expected = 1, actual = card.created)
+                assertEquals(expected = 1, actual = card.disposed)
+            }
         }
     }
 
     @Test
     fun `given a held document and no measure pass, when the host takes another one, then it is disposed`() {
-        // Arrange
-        val card = ComponentLife()
-        val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) { card.Track() } })
-        val first = PendingMeasure()
-        first.follow(next = cardFrame())
-        val current = mutableStateOf(value = first)
+        runBlocking {
+            // Arrange
+            val card = ComponentLife()
+            val rendering = renderingOf(bindings = ComponentBindings { bind(CARD) { card.Track() } })
+            val first = heldMeasure()
+            first.follow(next = cardFrame(), shown = null)
+            val current = mutableStateOf(value = first)
 
-        // Act
-        withDesktopScene { scene ->
-            scene.setContent {
-                Layout(
-                    content = { PendingHost(measure = current.value, shown = null, rendering = rendering) },
-                ) { _, _ -> layout(width = 0, height = 0) {} }
+            // Act
+            withDesktopScene { scene ->
+                scene.setContent {
+                    Layout(
+                        content = {
+                            PendingHost(measure = current.value, shown = null, rendering = rendering)
+                        },
+                    ) { _, _ -> layout(width = 0, height = 0) {} }
+                }
+                scene.settle()
+                val createdBefore = card.created
+                current.value = heldMeasure()
+                scene.settle()
+
+                // Assert
+                assertEquals(expected = 1, actual = createdBefore)
+                assertEquals(expected = 1, actual = card.disposed)
             }
-            scene.settle()
-            val createdBefore = card.created
-            current.value = PendingMeasure()
-            scene.settle()
-
-            // Assert
-            assertEquals(expected = 1, actual = createdBefore)
-            assertEquals(expected = 1, actual = card.disposed)
         }
     }
 
     @Test
     fun `given a held document, when the shown one takes its component, then it leaves the off-screen tree`() {
-        // Arrange
-        val card = ComponentLife()
-        val shownSizes = MeasuredSizes().apply { componentComposed(id = CARD_ID) }
-        val rendering = renderingOf(
-            bindings = ComponentBindings { bind(CARD) { card.Track() } },
-            shownSizes = shownSizes,
-        )
-        val measure = PendingMeasure()
-        val shown = mutableStateOf<AppliedDocument?>(value = null)
-        val newer = shownFrame(revision = FIRST_REVISION, document = cardFrame().applied.document).applied
+        runBlocking {
+            // Arrange
+            val card = ComponentLife()
+            val shownSizes = MeasuredSizes().apply { componentComposed(id = CARD_ID) }
+            val rendering = renderingOf(
+                bindings = ComponentBindings { bind(CARD) { card.Track() } },
+                shownSizes = shownSizes,
+            )
+            val measure = heldMeasure()
+            val shown = mutableStateOf<AppliedDocument?>(value = null)
+            val newer = shownFrame(revision = FIRST_REVISION, document = cardFrame().applied.document).applied
 
-        // Act
-        withDesktopScene { scene ->
-            scene.setContent { PendingHost(measure = measure, shown = shown.value, rendering = rendering) }
-            measure.follow(next = cardFrame())
-            scene.settle()
-            val disposedBefore = card.disposed
-            shown.value = newer
-            scene.settle()
+            // Act
+            withDesktopScene { scene ->
+                scene.setContent { PendingHost(measure = measure, shown = shown.value, rendering = rendering) }
+                measure.follow(next = cardFrame(), shown = null)
+                scene.settle()
+                val disposedBefore = card.disposed
+                shown.value = newer
+                scene.settle()
 
-            // Assert
-            assertEquals(expected = 0, actual = disposedBefore)
-            assertEquals(expected = 1, actual = card.disposed)
+                // Assert
+                assertEquals(expected = 0, actual = disposedBefore)
+                assertEquals(expected = 1, actual = card.disposed)
+            }
         }
     }
 
     @Test
     fun `given a held document, when a second one replaces it, then a component in both keeps its state`() {
-        // Arrange
-        val card = ComponentLife()
-        val banner = ComponentLife()
-        val rendering = renderingOf(
-            bindings = ComponentBindings {
-                bind(CARD) { card.Track() }
-                bind(BANNER) { banner.Track() }
-            },
-        )
-        val measure = PendingMeasure()
-        measure.follow(next = cardFrame())
-        val second = pendingFrame(
-            revision = SECOND_REVISION,
-            document = documentOf(
-                unmeasured(id = CARD_ID, name = CARD),
-                unmeasured(id = BANNER_ID, name = BANNER),
-            ),
-        )
+        runBlocking {
+            // Arrange
+            val card = ComponentLife()
+            val banner = ComponentLife()
+            val rendering = renderingOf(
+                bindings = ComponentBindings {
+                    bind(CARD) { card.Track() }
+                    bind(BANNER) { banner.Track() }
+                },
+            )
+            val measure = heldMeasure()
+            measure.follow(next = cardFrame(), shown = null)
+            val second = pendingFrame(
+                revision = SECOND_REVISION,
+                document = documentOf(
+                    unmeasured(id = CARD_ID, name = CARD),
+                    unmeasured(id = BANNER_ID, name = BANNER),
+                ),
+            )
 
-        // Act
-        withDesktopScene { scene ->
-            scene.setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
-            scene.settle()
-            measure.follow(next = second)
-            scene.settle()
+            // Act
+            withDesktopScene { scene ->
+                scene.setContent { PendingHost(measure = measure, shown = null, rendering = rendering) }
+                scene.settle()
+                measure.follow(next = second, shown = null)
+                scene.settle()
 
-            // Assert
-            assertEquals(expected = 1, actual = card.created)
-            assertEquals(expected = 0, actual = card.disposed)
-            assertEquals(expected = 1, actual = banner.created)
+                // Assert
+                assertEquals(expected = 1, actual = card.created)
+                assertEquals(expected = 0, actual = card.disposed)
+                assertEquals(expected = 1, actual = banner.created)
+            }
         }
     }
 }
@@ -236,6 +251,8 @@ private class ComponentLife {
         DisposableEffect(Unit) { onDispose { disposed++ } }
     }
 }
+
+private fun heldMeasure() = PendingMeasure(isPending = { true }, onConfirmed = {})
 
 private fun cardFrame() = pendingFrame(
     revision = FIRST_REVISION,

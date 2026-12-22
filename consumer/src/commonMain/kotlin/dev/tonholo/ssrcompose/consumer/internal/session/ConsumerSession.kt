@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshotFlow
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.ScreenSpace
+import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
 import dev.tonholo.ssrcompose.consumer.internal.document.ReconcileResult
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
@@ -78,6 +79,10 @@ internal class ConsumerSession(
 
     /** The latest pending screen, or null once a screen that is not pending, a problem or a new request replaces it. */
     val pendingDocument: StateFlow<PendingDocument?> get() = documents.pending
+
+    /** The document on screen, or null while none is shown. */
+    val shownDocument: AppliedDocument?
+        get() = (documents.state.value as? SessionState.Showing)?.applied
 
     /** Each request carries the answer count of the problem it was made for. */
     private val retries = Channel<Long>(capacity = Channel.CONFLATED)
