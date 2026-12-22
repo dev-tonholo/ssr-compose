@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.testIn
 import app.cash.turbine.turbineScope
@@ -18,6 +19,7 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.DefaultProducer
 import dev.tonholo.ssrcompose.producer.Producer
+import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
@@ -27,6 +29,7 @@ import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.testing.testServerTextLayout
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +51,9 @@ internal val VIEWPORT = Viewport(width = EXAMPLE_WIDTH_DP, height = EXAMPLE_HEIG
 private val CONTRACT = ContractVersion(value = 1)
 internal val CATALOG = CatalogVersion(value = "1")
 internal val CODEC = MessageCodec.json()
+internal const val HOME = "home"
+internal const val DETAILS = "details"
+internal const val SCREEN_UNAVAILABLE_REASON = "This screen cannot be shown right now."
 
 internal fun TestScope.screenProducer(
     vararg screens: Pair<String, @Composable () -> Unit>,
@@ -201,3 +207,23 @@ internal fun screenIntroduction(catalog: CatalogVersion = CATALOG): Introduction
     app = AppIdentity(version = "1.0.0", variant = "release"),
     device = testDevice(density = EXAMPLE_DENSITY, fontScale = LIVE_FONT_SCALE),
 )
+
+internal fun assertUnavailable(actual: ProducerMessage) {
+    assertEquals(
+        expected = ProducerMessage.ScreenUnavailable(screen = HOME, reason = SCREEN_UNAVAILABLE_REASON),
+        actual = actual,
+    )
+}
+
+internal fun assertNotSendable(event: ProducerEvent, detail: String) {
+    val refusal = assertIs<ProducerEvent.ScreenNotSendable>(value = event)
+    assertEquals(expected = HOME, actual = refusal.screen)
+    assertTrue(actual = detail in refusal.reason, message = refusal.reason)
+}
+
+@Composable
+internal fun DisposeInto(disposed: CompletableDeferred<Unit>) {
+    DisposableEffect(Unit) {
+        onDispose { disposed.complete(Unit) }
+    }
+}
