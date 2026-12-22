@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Run report: report-queue-flake (item #35)
 
 ## Result
@@ -64,6 +62,12 @@ All Gradle commands ran with `--configuration-cache` and `LANG` and `LC_ALL` set
 | the filter, 8 times | 0 each |
 | the class with the break | 1 (the expected red) |
 | `./gradlew :producer:check :contract-tests:check` | 0 |
+| `./gradlew build -x functionalTest --continue` | 1, only the known failure below |
+| the same, earlier tries | 1, Maven Central answered 429 |
+| `python3 .ai/scripts/check-links.py` | 0 |
+| `python3 .ai/scripts/sync-agents.py --check` | 0 |
+
+The only failure of the full check is `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache", which fails because the run is root.
 
 ## Other tests with the same weakness
 
@@ -79,4 +83,4 @@ Nothing that needs a device applies to this change.
 
 ## Open questions
 
-None so far.
+None.
