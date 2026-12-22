@@ -692,6 +692,14 @@ Why: Compose tracked the lambda and searched its list of callers once per row, s
 
 Details: [Drawing interface for the child lambda (#444)](design/R20-child-lambda-drawing.md#drawing-interface-for-the-child-lambda-444).
 
+### Load test (T129)
+
+Decision: The load test serves real sessions through `Producer.serve` in one JVM, with fake apps that use no coroutine of their own. Sessions open in stages, and the memory for each session is the slope between the first and the last stage.
+
+Why: Nothing measured SC-011. On 2026-12-22 a Linux laptop held 10,000 sessions of the 50-row screen twice, with 10 GB of heap and about 1.1 MB for each session. That result holds for the producer at revision `28e8be35` and for one catalog version. A later producer was not measured with 10,000 sessions, so the run is to be repeated. T103 adds the ten versions and the hostile session.
+
+Details: [Load test (T129)](design/T129-load-test.md#load-test-t129).
+
 ### Probes
 
 The numbers P1, P2 and so on name probes, which are throwaway experiments, source reads and measurement runs that check what the design assumes, each recorded with what was run or read.
