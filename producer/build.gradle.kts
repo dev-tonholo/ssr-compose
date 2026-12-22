@@ -11,8 +11,20 @@ kotlin {
     }
 }
 
+val animationParameters = mapOf(
+    "animationCounts" to "ssrcompose.animation.counts",
+    "animationRows" to "ssrcompose.animation.rows",
+    "animationAckMillis" to "ssrcompose.animation.ackMillis",
+    "animationWarmupSeconds" to "ssrcompose.animation.warmupSeconds",
+    "animationSeconds" to "ssrcompose.animation.seconds",
+    "animationRuns" to "ssrcompose.animation.runs",
+)
+
 tasks.named<Test>("scaleTest") {
     providers.gradleProperty("memoryScreens").orNull?.let { systemProperty("ssrcompose.memory.screens", it) }
+    animationParameters.forEach { (property, systemName) ->
+        providers.gradleProperty(property).orNull?.let { systemProperty(systemName, it) }
+    }
 }
 
 tasks.withType<Test>().configureEach {
