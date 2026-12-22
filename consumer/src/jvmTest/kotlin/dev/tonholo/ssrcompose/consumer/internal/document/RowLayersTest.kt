@@ -99,14 +99,16 @@ class RowLayersTest {
     fun `given a row that draws below its box, when another row changes, then the overflow still shows`() {
         // Arrange
         val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = overflowThenText()))
+        val components = counting(draws = mutableListOf())
+        val reports = ScreenReports()
 
         withDesktopScene { scene ->
             scene.setContent {
                 ScreenContent(
                     shown = shown.value,
                     pending = null,
-                    components = counting(draws = mutableListOf()),
-                    reports = ScreenReports(),
+                    components = components,
+                    reports = reports,
                 )
             }
             scene.settle()
@@ -132,16 +134,16 @@ class RowLayersTest {
         // Arrange
         val first = textRowsDocument(rows = TEXT_ROWS)
         val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = first))
-        val indexes = ScrollIndexes()
+        val components = counting(draws = mutableListOf())
+        val reports = ScreenReports()
 
         withDesktopScene { scene ->
             scene.setContent {
-                indexes.update(indexes = shown.value.applied.scrollIndexes)
                 ScreenContent(
                     shown = shown.value,
                     pending = null,
-                    components = counting(draws = mutableListOf()),
-                    reports = ScreenReports(),
+                    components = components,
+                    reports = reports,
                 )
             }
             scene.settle()
