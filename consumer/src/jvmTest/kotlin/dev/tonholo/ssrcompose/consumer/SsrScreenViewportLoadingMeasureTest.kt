@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.internal.device.MeasuredScreenSpace
 import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
+import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
+import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
 import dev.tonholo.ssrcompose.core.document.Viewport
 import kotlin.test.Test
 import kotlin.test.assertEquals

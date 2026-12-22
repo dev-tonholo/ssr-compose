@@ -15,6 +15,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
+import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
+import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
 import dev.tonholo.ssrcompose.core.document.Viewport
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -48,7 +48,8 @@ class DesktopSsrScreenTest {
         )
 
         // Act
-        val shown = runSsrScreen(connection = connection) { scene -> scene.awaitText(text = DOCUMENT_TEXT) }
+        var shown = false
+        runSsrScreen(connection = connection) { scene -> shown = scene.awaitText(text = DOCUMENT_TEXT) }
 
         // Assert
         assertTrue(actual = shown, message = "The desktop scene never showed the document text")
@@ -71,7 +72,8 @@ class DesktopSsrScreenTest {
         }
 
         // Act
-        val shown = runSsrScreen(connection = connection) { scene -> scene.awaitText(text = UPDATED_TEXT) }
+        var shown = false
+        runSsrScreen(connection = connection) { scene -> shown = scene.awaitText(text = UPDATED_TEXT) }
 
         // Assert
         assertTrue(actual = shown, message = "The desktop scene never showed the second document")
