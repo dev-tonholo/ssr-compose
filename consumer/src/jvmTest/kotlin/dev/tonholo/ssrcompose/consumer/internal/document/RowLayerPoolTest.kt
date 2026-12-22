@@ -344,22 +344,22 @@ class RowLayerPoolTest {
     }
 
     @Test
-    fun `given a baseline host, when a row is inserted above, then the rows that stay near are not drawn again`() {
+    fun `given a host that asks for a baseline later, when a row is inserted, then near rows are not drawn again`() {
         // Arrange
         val draws = mutableListOf<String>()
         val rows = drawnRows(indexes = 0 until INSERTED_ROWS)
         val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = stacked(rows = rows)))
         val inserted = drawnRows(indexes = INSERTED_ROWS..INSERTED_ROWS)
-        val query = BaselineQuery()
+        val query = BaselineQuery(asksAtFirst = false)
 
         withDesktopScene { scene ->
             scene.showCounted(shown = shown, components = drawing(draws = draws)) { content ->
                 BaselineHost(query = query, places = true, content = content)
             }
-            val asked = query.count
             draws.clear()
 
             // Act
+            query.asks.value = true
             shown.value = shownFrame(
                 revision = SECOND_REVISION,
                 document = stacked(rows = inserted + rows),
@@ -368,7 +368,7 @@ class RowLayerPoolTest {
             scene.settle()
 
             // Assert
-            assertTrue(actual = query.count > asked, message = "the baseline was not asked again")
+            assertTrue(actual = query.count > 0, message = "the baseline was not asked")
             assertEquals(expected = listOf(rowLabel(index = INSERTED_ROWS)), actual = draws)
         }
     }
@@ -390,19 +390,20 @@ private fun ImageComposeScene.showCounted(
     return counts
 }
 
-/** Asks [content] for its first baseline while measuring, when [query] is given, and places it when [places]. */
+/** Asks [content] for its first baseline while measuring, when [query] asks, and places it when [places]. */
 @Composable
 private fun BaselineHost(query: BaselineQuery?, places: Boolean, content: @Composable () -> Unit) {
     Layout(content = { Box { content() } }) { measurables, constraints ->
         val placeable = measurables.single().measure(constraints = constraints)
-        query?.record(value = placeable[FirstBaseline])
+        if (query?.asks?.value == true) query.record(value = placeable[FirstBaseline])
         layout(width = placeable.width, height = placeable.height) {
             if (places) placeable.place(x = 0, y = 0)
         }
     }
 }
 
-private class BaselineQuery {
+private class BaselineQuery(asksAtFirst: Boolean = true) {
+    val asks = mutableStateOf(value = asksAtFirst)
     var count = 0
         private set
     var baseline = AlignmentLine.Unspecified
