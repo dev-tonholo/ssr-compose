@@ -2,6 +2,11 @@
 # Runs the update speed matrix of the update pipeline design (section 10) on one device.
 # Needs ANDROID_SERIAL. Builds the sample server and the release-like sample app, installs the app, runs every
 # case three times (still, then scripted swipes) and prints the median of the runs. Removes the app when done.
+# NETWORK_DELAY_MS makes the server hold every message that long in each direction.
+# MEMORY_ONLY=1 keeps nothing per frame or tick, so frame times and latencies print as n/a.
+# SC-018: CASES="rows-16 rows-1000" STILL_SECONDS=600 MEMORY_ONLY=1 (rows-16 needs pull request #479). In the still
+# table, rows-16 rssHighWaterMb minus rows-1000 rssHighWaterMb must be at most 16. If the rows-1000
+# rssHighWaterStartMb equals its rssHighWaterMb, its peak is only bounded from above: a pass is not proven.
 set -euo pipefail
 
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the device serial}"
@@ -17,6 +22,8 @@ readonly SERVER_URL="ws://127.0.0.1:${SERVER_PORT}"
 readonly RUNS="${RUNS:-3}"
 readonly STILL_SECONDS="${STILL_SECONDS:-60}"
 readonly SCROLL_SECONDS="${SCROLL_SECONDS:-30}"
+readonly NETWORK_DELAY_MS="${NETWORK_DELAY_MS:-0}"
+readonly MEMORY_ONLY="${MEMORY_ONLY:-0}"
 readonly CASES="${CASES:-home-1000 home-100 rows-1000 rows-100 rows-0 nodes-1000 nodes-100}"
 readonly OUT="${OUT:-${ROOT}/samples/build/update-matrix}"
 readonly PHASE_TIMEOUT_SECONDS=$((STILL_SECONDS + SCROLL_SECONDS + 240))
@@ -24,6 +31,9 @@ readonly SWIPE_MILLIS=400
 readonly SWIPE_GAP_SECONDS=1.6
 readonly COLUMN_WIDTH=14
 readonly COLUMNS="frames over16 over33 frameP50 frameP95 frameMax changeP50 changeP95 received shown heapEndMb heapPeakMb gcCount gcMillis bytesReceived"
+readonly ADDED_COLUMNS="nativePeakMb totalPssMb firstScreenMs rssHighWaterStartMb rssHighWaterMb"
+readonly SERVER_CPU_COLUMN="serverCpuMs/shown"
+readonly SERVER_CPU_WIDTH=19
 
 server_pid=""
 dead_runs=0
@@ -47,7 +57,8 @@ build_and_install() {
 }
 
 start_server() {
-  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
+  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" \
+    SSRCOMPOSE_SAMPLE_DELAY_MS="${NETWORK_DELAY_MS}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
   server_pid=$!
   device reverse "tcp:${SERVER_PORT}" "tcp:${SERVER_PORT}"
   local waited=0
@@ -77,6 +88,10 @@ cpu_time_millis() {
 
 server_cpu_millis() {
   ps -o cputime= -p "${server_pid}" | cpu_time_millis
+}
+
+memory_only_extra() {
+  if [[ "${MEMORY_ONLY}" == 1 ]]; then echo true; else echo false; fi
 }
 
 phase_of() { device shell cat "${FILES_DIR}/$1.status" 2>/dev/null | tr -d '\r' || true; }
@@ -131,8 +146,8 @@ run_phases() {
   device shell input keyevent KEYCODE_WAKEUP || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
   device shell am start -n "${PACKAGE}/${ACTIVITY}" --es screen "${case_name}" --ez benchmark true \
-    --es label "${label}" --ei stillSeconds "${STILL_SECONDS}" --ei scrollSeconds "${SCROLL_SECONDS}" >/dev/null ||
-    return 1
+    --es label "${label}" --ei stillSeconds "${STILL_SECONDS}" --ei scrollSeconds "${SCROLL_SECONDS}" \
+    --ez memoryOnly "$(memory_only_extra)" >/dev/null || return 1
   wait_for_phase "${label}" still || return 1
   local cpu_start cpu_end
   cpu_start=$(server_cpu_millis) || return 1
@@ -155,7 +170,12 @@ values_of() {
   done
 }
 
-median_of() { sort -g | awk '{ v[NR] = $1 } END { if (NR) print v[int((NR + 1) / 2)]; else print "died" }'; }
+median_of() {
+  sort -g | awk '
+    $1 == "n/a" { missing = 1 }
+    { v[NR] = $1 }
+    END { if (missing) print "n/a"; else if (NR) print v[int((NR + 1) / 2)]; else print "died" }'
+}
 
 server_cpu_per_shown() {
   local case_name=$1
@@ -164,19 +184,40 @@ server_cpu_per_shown() {
     awk '$1 > 0 { printf "%.0f\n", $2 / $1 }' | median_of
 }
 
+print_figures() {
+  local case_name=$1 phase=$2 columns=$3
+  for column in ${columns}; do
+    printf '%*s' "$(width_of "${column}")" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"
+  done
+}
+
+print_headings() {
+  for column in $1; do printf '%*s' "$(width_of "${column}")" "${column}"; done
+}
+
+width_of() {
+  local column=$1
+  echo $((${#column} < COLUMN_WIDTH ? COLUMN_WIDTH : ${#column} + 1))
+}
+
 print_table() {
   local phase=$1
   echo
   local seconds=${STILL_SECONDS}
   [[ "${phase}" == still ]] || seconds=${SCROLL_SECONDS}
-  echo "== ${phase}: median of ${RUNS} runs, ${seconds} s =="
+  local mode=""
+  [[ "${MEMORY_ONLY}" != 1 ]] || mode=", memory only"
+  echo "== ${phase}: median of ${RUNS} runs, ${seconds} s, ${NETWORK_DELAY_MS} ms delay each way${mode} =="
   printf '%-12s' case
-  for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "${column}"; done
-  printf '  %s\n' "serverCpuMs/shown (this Mac over adb reverse, not comparable to the laptop number)"
+  print_headings "${COLUMNS}"
+  [[ "${phase}" != still ]] || printf '%*s' "${SERVER_CPU_WIDTH}" "${SERVER_CPU_COLUMN}"
+  print_headings "${ADDED_COLUMNS}"
+  echo
   for case_name in ${CASES}; do
     printf '%-12s' "${case_name}"
-    for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"; done
-    [[ "${phase}" == still ]] && printf '%*s' "${COLUMN_WIDTH}" "$(server_cpu_per_shown "${case_name}")"
+    print_figures "${case_name}" "${phase}" "${COLUMNS}"
+    [[ "${phase}" != still ]] || printf '%*s' "${SERVER_CPU_WIDTH}" "$(server_cpu_per_shown "${case_name}")"
+    print_figures "${case_name}" "${phase}" "${ADDED_COLUMNS}"
     echo
   done
 }
@@ -186,7 +227,12 @@ require_device() {
     { echo "Device ${ANDROID_SERIAL} is not connected and ready" >&2; exit 1; }
 }
 
+require_memory_only_flag() {
+  [[ "${MEMORY_ONLY}" == 0 || "${MEMORY_ONLY}" == 1 ]] || { echo "MEMORY_ONLY must be 0 or 1" >&2; exit 1; }
+}
+
 main() {
+  require_memory_only_flag
   require_device
   mkdir -p "${OUT}"
   rm -f "${OUT}"/*.result "${OUT}"/*.server "${OUT}"/*.gfxinfo
@@ -200,7 +246,12 @@ main() {
   print_table still
   print_table scroll
   echo
-  echo "Frames held, frames waiting and main thread time per update are not measured: main has no window and no hold."
+  echo "heapPeakMb and nativePeakMb are sampled every half second, so they can miss a shorter peak."
+  echo "rssHighWaterMb is the most resident memory since the app started, read when the phase ends."
+  echo "n/a means that at least one run did not measure the figure."
+  echo "${SERVER_CPU_COLUMN} is this computer over adb reverse, not comparable to the laptop number."
+  echo "Not measured here: updates waiting on the device, updates the server holds back, main thread time per update," \
+    "and Wi-Fi (the device reaches the server over adb reverse)."
   [[ "${dead_runs}" -eq 0 ]] || { echo "${dead_runs} run(s) did not finish" >&2; exit 1; }
 }
 
