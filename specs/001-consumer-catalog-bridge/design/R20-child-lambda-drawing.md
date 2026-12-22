@@ -2,7 +2,7 @@
 
 Details of [R20, the child lambda](../research.md#drawing-interface-for-the-child-lambda-444).
 
-[#444](https://github.com/dev-tonholo/ssr-compose/issues/444) found that the composable lambda which draws each child is tracked by Compose's `ComposableLambda`. On every update, Compose searches the list of tracked callers once per row, and the list is emptied on each update, so one update costs a search that grows with the square of the row count. The owner chose option (d) of decision 4 on 2026-12-19. The approved fix replaces that lambda with an internal drawing interface in both render paths. Only `consumer` internals change: no public API, wire format, producer change or ADR.
+[#444](https://github.com/dev-tonholo/ssr-compose/issues/444) found that the composable lambda which draws each child is tracked by Compose's `ComposableLambda`. On every update, Compose searches the list of tracked callers once per row, and the list is emptied on each update, so one update costs a search that grows with the square of the row count. The owner chose option (d) of [decision 4](T141-placing-near-the-viewport.md#owner-decisions) on 2026-12-19. The approved fix replaces that lambda with an internal drawing interface in both render paths. Only `consumer` internals change: no public API, wire format, producer change or ADR.
 
 ## The approved interface
 

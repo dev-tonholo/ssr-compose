@@ -132,7 +132,7 @@ Every parameter and query of `ScaledBasicText` under L2b-3:
 | Min and max intrinsic height | The height measured at the given width, raised to the `minLines` height |
 | Right-to-left text or layout | Measured with `TextDirectionHeuristics.LTR` or `RTL` from the layout direction (finding 4, before slice E after probing what it changes); no recording covers it (risks) |
 
-S4 in "Waking and fonts for live sessions" (`ScaledBasicText` for a `String` through the `AnnotatedString` node) is replaced by this: neither node lays out server text in a producer screen any more.
+S4 in [Waking and fonts for live sessions](R20-waking-and-fonts.md#waking-and-fonts-for-live-sessions-241-242) (`ScaledBasicText` for a `String` through the `AnnotatedString` node) is replaced by this: neither node lays out server text in a producer screen any more.
 
 ## 3. Data flow
 
@@ -156,7 +156,7 @@ Failures:
 
 ## 4. Constraints and numbers
 
-- Scale: SC-011's 10,000 sessions on the reference laptop, at most about 2.8 MB per live 50-row session ("First slices of L2b").
+- Scale: SC-011's 10,000 sessions on the reference laptop, at most about 2.8 MB per live 50-row session ([First slices of L2b](R20-text-engine-on-foundation.md#first-slices-of-l2b)).
 - Once per process: layoutlib's text classes, at most about 0.4 GB (measured with the whole bridge, so an upper bound); about 100 MB more jars (layoutlib 63 MB, resources 36 MB) plus the server's runtime jar (82 MB for Linux, 80 MB for macOS arm64); the unpacked runtime on disk, about 148 MB for macOS arm64 (from the jar's listing). The four Roboto files sit in direct buffers once.
 - Per live session: one kept request and measurement per text node, estimated at 0.2 to 0.3 KB, so about 25 KB for the 100 texts of a 50-row screen and about 250 MB at 10,000 sessions, about 1% of the budget. Not measured. In return the scene no longer builds a Skia paragraph for server text, which should cut part of C1's 2.3 MB of native memory per scene; not measured either. T129 measures both.
 - Time: P36's 0.12 to 0.19 ms median per new text (0.38 to 0.51 ms at p90, on the Mac) puts 12 to 19 ms of engine time on the scene thread for a new 50-row screen of 100 texts, less the Skia paragraph layout it replaces (C1 built a whole new screen in 7.9 ms on the laptop). The net cost is unproven; T129 settles it on the laptop. An update measures only the texts whose request changed.
@@ -305,7 +305,7 @@ Build changes for the worker (no build edit was made in this design):
 | ADR 0038 accepted | Done: accepted on 2026-12-08 |
 | Slice G | Implemented on main (ADR 0038) |
 
-The amendment, word for word from this file's proposal ("Text laid out by layoutlib (#194)"), for the owner's go after L2b-4 passes. In principle III, replacing "A document MUST be producible on a plain JVM with no Android classes, stubs or emulators":
+The amendment, word for word from the [Text laid out by layoutlib (#194)](R20-text-laid-out-by-layoutlib.md#text-laid-out-by-layoutlib-194) proposal, for the owner's go after L2b-4 passes. In principle III, replacing "A document MUST be producible on a plain JVM with no Android classes, stubs or emulators":
 
 "A document MUST be produced on a server JVM. The producer MAY run layoutlib, the Android rendering library Android Studio uses for previews, inside its own process, at one pinned version, only while tests that replay layouts recorded on real devices pass for that version. The producer MUST NOT need a real device, an emulator, an Android system image or an Android SDK installation."
 
@@ -313,7 +313,7 @@ And in "Technology and Platform Constraints", replacing "Producer library: runs 
 
 "Producer library: runs on a JVM server. It MUST NOT need a device, an emulator or an Android SDK installation; it may embed layoutlib as principle III allows."
 
-The governance rules make this a MINOR change, since it widens a principle: version 1.3.0 becomes 1.4.0, with "Last Amended" set to the day it is applied and a short reason. The owner's agreement recorded in "An engine of our own on Compose foundation (#194)" quotes only the second and third sentences of the first replacement; the first sentence, "A document MUST be produced on a server JVM.", was proposed with them, so the owner's go should name the whole text.
+The governance rules make this a MINOR change, since it widens a principle: version 1.3.0 becomes 1.4.0, with "Last Amended" set to the day it is applied and a short reason. The owner's agreement recorded in [An engine of our own on Compose foundation (#194)](R20-text-engine-on-foundation.md#an-engine-of-our-own-on-compose-foundation-194) quotes only the second and third sentences of the first replacement; the first sentence, "A document MUST be produced on a server JVM.", was proposed with them, so the owner's go should name the whole text.
 
 ## Decisions by the owner (2026-12-08)
 

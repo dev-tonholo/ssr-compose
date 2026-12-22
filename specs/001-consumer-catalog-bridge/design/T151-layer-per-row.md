@@ -42,7 +42,7 @@ Numbers continue after T150's 32.
 35. Every shown revision completes its first draw once and is reported handled once, also when its only change is inside a row's layer. T150's invariant 31, now with layers. Tests: T150's tests 7 and 8, which keep passing unchanged.
 36. A far child that was never placed has no layer. Not tested on JVM (Compose gives no public count of layers); checked by the memory limit of the phone check.
 
-Invariants 1, 10, 16 to 21 and 28 to 32 and rules 3b, 3f, 13 and 14 do not change. The layer is a drawing detail; it moves and sizes nothing.
+Invariants [1](R20-server-rendered-content.md#5-invariants), [10](R20-working-by-change.md#invariants-continued), [16 to 21](T141-placing-near-the-viewport.md#invariants) and [28 to 32](T150-stable-layout.md#invariants) and rules 3b, 3f, 13 and 14 do not change. The layer is a drawing detail; it moves and sizes nothing.
 
 ## Tests first, for the worker
 

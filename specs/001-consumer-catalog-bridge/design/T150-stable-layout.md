@@ -35,7 +35,7 @@ Option 1 is recommended. It is the only one where a move places and measures not
 
 The window's `ScrollIndex` is not compared: it is built from the children's boxes in the scroll's orientation, so it differs only when a box does, and then the new one is written with them. A new `ScrollWindow` object per recomposition, as `ScrolledNodes` builds today, therefore costs nothing, and `DrawnDocument.kt` does not change.
 
-`measure` reads `measured` for the child constraints and the layout size. The placement block reads `placed` for each child's position and the window, and `placeNear` keeps reading the scroll offset and viewport there (ADR 0041, invariant 18). A read in the measure part makes a write measure again; a read in the placement block makes a write place again only. This is how Compose observes reads in layout, known from the code: the scroll offset already relies on it. The states use `neverEqualPolicy`, since `update` decides what changed. The states hold no node, so the content and subtrees of an earlier document are not kept alive by a same-size update.
+`measure` reads `measured` for the child constraints and the layout size. The placement block reads `placed` for each child's position and the window, and `placeNear` keeps reading the scroll offset and viewport there (ADR 0041, [invariant 18](T141-placing-near-the-viewport.md#invariants)). A read in the measure part makes a write measure again; a read in the placement block makes a write place again only. This is how Compose observes reads in layout, known from the code: the scroll offset already relies on it. The states use `neverEqualPolicy`, since `update` decides what changed. The states hold no node, so the content and subtrees of an earlier document are not kept alive by a same-size update.
 
 Children that are reordered at the same geometry write nothing: the node is measured again because Compose does it itself, `LayoutNode.move` calls `invalidateMeasurements` (Compose UI 1.13.0). The policy relies on that and does not compare ids.
 
@@ -85,7 +85,7 @@ The second frame shows 0 for all of them. So a draw-only modifier changed per re
 
 ## Invariants
 
-Numbers continue those of T149 (#459, invariants 22 to 27); if T149 is not merged first, they still follow T141's 21 with a gap.
+Numbers continue those of T149 (#459, [invariants 22 to 27](R20-working-by-change.md#invariants-of-t149)); if T149 is not merged first, they still follow T141's 21 with a gap.
 
 28. A revision that moves and resizes nothing measures and places no `PlacedNodes` and does not measure the root. Test: tests 1 and 9.
 29. Every geometry change reaches the screen in the frame that composes it: a moved node is at its new position, a resized node has its new size, an added, removed or reordered child is where the document puts it. Test: tests 2 to 5.
@@ -93,7 +93,7 @@ Numbers continue those of T149 (#459, invariants 22 to 27); if T149 is not merge
 31. Every shown revision completes its first draw exactly once and is reported handled exactly once, also when the change is inside a scroll or outside the near window. Test: tests 7 and 8.
 32. A component with a problem keeps the document off the screen in the frame that composed it, and the next revision without a problem is placed again. Test: test 6.
 
-Invariants 1, 10, 16 to 21 and rules 3b, 3f and 13 do not change. Rule 14 holds: the policy places only what the document says.
+Invariants [1](R20-server-rendered-content.md#5-invariants), [10](R20-working-by-change.md#invariants-continued), [16 to 21](T141-placing-near-the-viewport.md#invariants) and rules 3b, 3f and 13 do not change. Rule 14 holds: the policy places only what the document says.
 
 ## Tests first, for the worker
 
@@ -105,7 +105,7 @@ JVM behaviour tests in `consumer/src/jvmTest`, given, when, then, with the exist
 2. Given a box of three children, when the middle one moves by 10 dp, then it is at its new position, and the box is placed once and measured 0 times. Break: drop the `placed` write (the throwaway's bug, the child stays put), or read positions in the measure part (measured once).
 3. Given the same, when the middle one grows by 10 dp, then it has its new size and position. Break: compare positions only, or drop the `measured` write.
 4. Given the same, when a child is added in the middle, one is removed, and two of the same size swap places and ids, then each is at its document box. No break a test can catch: a swap keeps every slot's geometry, and Compose measures a node whose children are added, removed or moved on its own.
-5. Given a 1,000-row scroll, when a new document moves rows, with the content size changed (rows shifted down and back up) and with it fixed (rows rotated across the near band), then the rows near the viewport are placed at their new boxes, and the band follows the new `ScrollIndex`. When it then scrolls, the band still follows (invariants 17 and 18 hold). Break: keep the old window after a geometry change, or in the placement-only branch.
+5. Given a 1,000-row scroll, when a new document moves rows, with the content size changed (rows shifted down and back up) and with it fixed (rows rotated across the near band), then the rows near the viewport are placed at their new boxes, and the band follows the new `ScrollIndex`. When it then scrolls, the band still follows ([invariants 17 and 18](T141-placing-near-the-viewport.md#invariants) hold). Break: keep the old window after a geometry change, or in the placement-only branch.
 6. Given a shown document with a component whose binding reports a problem, then the document is not placed in that frame; when the next revision drops that component, then the document is placed again in the frame that composes it, and the root was measured 0 times for it. Break: an element that does not place again when `applied` changes (stays hidden), or one that keeps the layout lambda per revision (measured once).
 7. Given a shown screen, when three revisions arrive one at a time, each changing only one text inside the scroll, then `onHandled` is called once per revision with `shown = true` and never twice. The order after the first draw is `HandledEffectTest`'s. Break: make `completingOnDraw` stable, as the throwaway's first version did (the second revision never reports).
 8. Given a shown 1,000-row scroll at the top, when a revision changes only row 900's text, outside the near window, then it is reported handled once. Break: the same as test 7; this one fails even when the text's own draw would complete a signal.
@@ -136,7 +136,7 @@ Result: GO on 2026-12-20, recorded in [measurements.md](../measurements.md#t150-
 No source file: T149 changes the reconciler, `ConsumerSession`, `PendingDocument` and `SessionDocuments`, and this design changes `PlacedNodes.kt` and `PlacedOnlyWithoutProblems.kt`. They meet at three points:
 
 - T149's confirmed show publishes the pending revision's prepared `applied`, whose geometry equals what the pending document said. It is that revision's first show, so `completingOnDraw` is renewed and its first draw completes it, as today. With this design the show measures nothing that did not change size (test 9), and the acknowledgement path T149 checked does not change.
-- Both rely on invariant 10 and on T149's invariant 27: unchanged subtrees and unchanged scrolls' `ScrollIndex` stay the held objects.
+- Both rely on [invariant 10](R20-working-by-change.md#invariants-continued) and on T149's [invariant 27](R20-working-by-change.md#invariants-of-t149): unchanged subtrees and unchanged scrolls' `ScrollIndex` stay the held objects.
 - The docs: both add a line after T145 in `tasks.md` and continue the invariant numbers, so whichever merges second resolves one line. T149's device runs measured `rows-1000` before this design; the paired run here must pair against the main that holds T149, if it is merged by then.
 
 ## Left open for the next designs

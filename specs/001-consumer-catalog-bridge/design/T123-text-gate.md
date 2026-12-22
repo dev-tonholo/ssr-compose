@@ -2,7 +2,7 @@
 
 Details of [T123](../research.md#text-gate-t123).
 
-Dropped on 2026-11-26, not built. After the first result below, the owner chose that the device measures server text and reports its sizes ([ADR 0025](../../../docs/adr/0025-device-measures-server-text.md), "Text measured on the device (#194)" below). Nothing under "Boundaries" to "Validation checklist" of this section is to be built; [ADR 0024](../../../docs/adr/0024-text-gate-producer-half-in-contract-tests-jvm.md) is rejected. "First result" and "Results" stay as the record of probes P21 and P22.
+Dropped on 2026-11-26, not built. After the first result below, the owner chose that the device measures server text and reports its sizes ([ADR 0025](../../../docs/adr/0025-device-measures-server-text.md), [Text measured on the device (#194)](R20-text-measured-on-the-device.md#text-measured-on-the-device-194)). Nothing under "Boundaries" to "Validation checklist" of this section is to be built; [ADR 0024](../../../docs/adr/0024-text-gate-producer-half-in-contract-tests-jvm.md) is rejected. "First result" and "Results" stay as the record of probes P21 and P22.
 
 Designed on 2026-11-26 for the part of T123 that PR #212 did not build: the producer half, the cases T123 still lacks, and the comparison. Where the producer half lives is [ADR 0024](../../../docs/adr/0024-text-gate-producer-half-in-contract-tests-jvm.md).
 
@@ -72,7 +72,7 @@ The comparison is a pure function, `TextGateComparison` in `src/jvmTest`, from r
 
 ## When a case fails
 
-The gate test fails and lists every failing row with both line counts, both heights in px and dp, and the difference. It also writes the whole table, failing or not, to `contract-tests/build/reports/text-gate/<device key>.md`. The worker stops there: no change to the tolerance, the case list, the fonts, the producer or the plugin, and no retry on another device to find one that passes. It reports the table to the engineering-manager, who reports to the owner. R20 says what comes next if the gate fails: measuring on the producer then needs text size reports from the device, a new design.
+The gate test fails and lists every failing row with both line counts, both heights in px and dp, and the difference. It also writes the whole table, failing or not, to `contract-tests/build/reports/text-gate/<device key>.md`. The worker stops there: no change to the tolerance, the case list, the fonts, the producer or the plugin, and no retry on another device to find one that passes. It reports the table to the engineering-manager, who reports to the owner. [R20](R20-server-rendered-content.md#8-slices) says what comes next if the gate fails: measuring on the producer then needs text size reports from the device, a new design.
 
 ## Where it runs
 
@@ -103,7 +103,7 @@ The gate test fails and lists every failing row with both line counts, both heig
 
 - The producer owns the arrangement. The gate changes no wire type, no reader rule and no producer code. The producer still lays out every text in its scene with `ScaledBasicText` and sends the box; the device draws in it (rule 14 of the architecture rules).
 - A screen with no app component renders. The gate's screen is server text only, compiled in `producer` mode with no catalog, the zero-catalog path of rule 15 and T130 item 3.
-- Nothing makes the catalog the only content. The gate holds no app component and no catalog. If it fails, the fallback R20 names keeps the producer measuring and adds a size report from the device, as app components do (ADR 0016); it gives the consumer no layout decision.
+- Nothing makes the catalog the only content. The gate holds no app component and no catalog. If it fails, the fallback [R20](R20-server-rendered-content.md#8-slices) names keeps the producer measuring and adds a size report from the device, as app components do (ADR 0016); it gives the consumer no layout decision.
 
 ## Slices
 

@@ -8,7 +8,7 @@ Skills used: as T151.
 
 ## Why
 
-Cause E of the #372 diagnosis. Every `PlacedNodes` whose child list is a new list recomposes and runs `nodes.fastForEach { node -> key(node.id) { drawing.Draw(node = node) } }` over all its children. Each step opens a key group and skips `Draw`, since the node is the held object (invariant 10). On `single-row-1000` that is 2,001 steps to change one text, and it grows with the rows (8,001 at 4,000 rows) while the change stays at one row. This breaks rule 3 of [Reconciling and working by change](R20-working-by-change.md#reconciling-and-working-by-change-343), "every main-thread step that runs once per document touches only changed, left, asked and unsettled ids", for composition.
+Cause E of the #372 diagnosis. Every `PlacedNodes` whose child list is a new list recomposes and runs `nodes.fastForEach { node -> key(node.id) { drawing.Draw(node = node) } }` over all its children. Each step opens a key group and skips `Draw`, since the node is the held object ([invariant 10](R20-working-by-change.md#invariants-continued)). On `single-row-1000` that is 2,001 steps to change one text, and it grows with the rows (8,001 at 4,000 rows) while the change stays at one row. This breaks rule 3 of [Reconciling and working by change](R20-working-by-change.md#reconciling-and-working-by-change-343), "every main-thread step that runs once per document touches only changed, left, asked and unsettled ids", for composition.
 
 Experiment E9 composed the children in chunks of 64 that skip as a whole and took the loop to 65 steps. The Moto G6 arm took the median from 21.4 to 13.1 ms (8.3 ms). The throwaway's chunks were keyed by position, so an insert or a removal in the middle shifts every later child into another chunk's group, and Compose cannot move a group to another parent: those rows would lose their remembered state. It is not a design.
 
@@ -61,7 +61,7 @@ Numbers continue after T151's 36.
 40. Each child is drawn by the current `drawing`; a new `drawing` reaches every child in the frame that composes it. Test: test 4 and the #444 bindings test.
 41. The children are composed, measured and placed in document order, at their document boxes, after any change of ids. Test: test 3 and T150's test 4.
 
-Invariants 1, 10, 16 to 21 and 28 to 36 and rules 3b, 3f, 13 and 14 do not change. Every child is still composed and measured (ADR 0041, FR-076), so every app component is still measured and reported.
+Invariants [1](R20-server-rendered-content.md#5-invariants), [10](R20-working-by-change.md#invariants-continued), [16 to 21](T141-placing-near-the-viewport.md#invariants) and [28](T150-stable-layout.md#invariants) to [36](T151-layer-per-row.md#invariants) and rules 3b, 3f, 13 and 14 do not change. Every child is still composed and measured (ADR 0041, FR-076), so every app component is still measured and reported.
 
 ## Tests first, for the worker
 

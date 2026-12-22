@@ -650,7 +650,7 @@ Details: [Reconciling and working by change (#343)](design/R20-working-by-change
 
 Decision: The reconciler builds the confirmed form in the decoding context, only for a pending `Screen` with asked components, and `PendingDocument` holds it until `confirm` publishes it. This replaced building it on the main thread inside `SessionDocuments.confirm`.
 
-Why: That build walked the whole tree on the main thread, took up to 41.85 ms in the captured spans on `nodes-1000`, and broke invariant 12.
+Why: That build walked the whole tree on the main thread, took up to 41.85 ms in the captured spans on `nodes-1000`, and broke [invariant 12](design/R20-working-by-change.md#invariants-continued).
 
 Details: [T149 (#459): the confirmed form is prepared off the main thread](design/R20-working-by-change.md#t149-459-the-confirmed-form-is-prepared-off-the-main-thread).
 

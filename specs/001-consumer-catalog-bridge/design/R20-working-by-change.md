@@ -6,7 +6,7 @@ Recorded from the 2026-12-09 update pipeline design for [#343](https://github.co
 
 ## Terms
 
-Frame, handled, and confirmed are defined in [contracts/messages.md](../contracts/messages.md#rules) (rules 3f, 13 and 14) and in [One frame in flight and a confirmed show](R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346) above.
+Frame, handled, and confirmed are defined in [contracts/messages.md](../contracts/messages.md#rules) (rules 3f, 13 and 14) and in [One frame in flight and a confirmed show](R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346).
 
 - Held document: the latest document the consumer received for the open screen, shown or held aside.
 - Asked component: a `Component` node with `measured = false`.
