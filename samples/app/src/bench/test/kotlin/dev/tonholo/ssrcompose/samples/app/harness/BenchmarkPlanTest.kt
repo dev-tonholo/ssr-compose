@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.samples.app.harness
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 private const val EXPECTED_STILL_SECONDS = 60
 private const val EXPECTED_SCROLL_SECONDS = 30
@@ -22,6 +23,7 @@ class BenchmarkPlanTest {
         assertEquals(expected = "run", actual = plan.label)
         assertEquals(expected = EXPECTED_STILL_SECONDS, actual = plan.stillSeconds)
         assertEquals(expected = EXPECTED_SCROLL_SECONDS, actual = plan.scrollSeconds)
+        assertFalse(actual = plan.memoryOnly)
     }
 
     @Test
@@ -33,6 +35,7 @@ class BenchmarkPlanTest {
                 BenchmarkPlan.EXTRA_LABEL to "rows-1000-r2",
             ),
             ints = mapOf(BenchmarkPlan.EXTRA_STILL_SECONDS to CUSTOM_STILL_SECONDS, BenchmarkPlan.EXTRA_SCROLL_SECONDS to CUSTOM_SCROLL_SECONDS),
+            booleans = mapOf(BenchmarkPlan.EXTRA_MEMORY_ONLY to true),
         )
 
         // Act
@@ -40,7 +43,13 @@ class BenchmarkPlanTest {
 
         // Assert
         assertEquals(
-            expected = BenchmarkPlan(screen = "rows-1000", label = "rows-1000-r2", stillSeconds = CUSTOM_STILL_SECONDS, scrollSeconds = CUSTOM_SCROLL_SECONDS),
+            expected = BenchmarkPlan(
+                screen = "rows-1000",
+                label = "rows-1000-r2",
+                stillSeconds = CUSTOM_STILL_SECONDS,
+                scrollSeconds = CUSTOM_SCROLL_SECONDS,
+                memoryOnly = true,
+            ),
             actual = plan,
         )
     }
@@ -49,8 +58,11 @@ class BenchmarkPlanTest {
 private class FakeExtras(
     private val strings: Map<String, String> = emptyMap(),
     private val ints: Map<String, Int> = emptyMap(),
+    private val booleans: Map<String, Boolean> = emptyMap(),
 ) : IntentExtras {
     override fun string(key: String) = strings[key]
 
     override fun int(key: String, default: Int) = ints[key] ?: default
+
+    override fun boolean(key: String, default: Boolean) = booleans[key] ?: default
 }
