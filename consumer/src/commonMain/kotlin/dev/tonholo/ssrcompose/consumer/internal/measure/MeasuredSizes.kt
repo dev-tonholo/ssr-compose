@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -20,6 +21,7 @@ internal class MeasuredSizes(
     private val stateLed: State<StateLedMeasurementState?>? = null,
 ) : SlotSpaceReporter {
     private val sizes = HashMap<Int, ComponentSize>()
+    private val measureRound = mutableIntStateOf(value = 0)
     private val slotSpaces = LiveSlotSpaces()
     val slotLocals = LiveSlotLocals()
     private val composedCounts = mutableStateMapOf<Int, Int>()
@@ -28,6 +30,17 @@ internal class MeasuredSizes(
     val changes: ReceiveChannel<Unit> get() = changed
 
     val composedIds: Set<Int> get() = composedCounts.keys
+
+    /** Tells whether a state is one of the three states this class writes. */
+    val owns: (state: Any) -> Boolean = { state ->
+        state === composedCounts || slotSpaces.owns(state) || slotLocals.owns(state)
+    }
+
+    /** Drops every size, and has the next layout that reaches the components record them again. */
+    val forgetSizes: () -> Unit = {
+        sizes.clear()
+        measureRound.intValue++
+    }
 
     /** The ids that currently have a recorded size in this tree. */
     val measuredIds: Set<Int>
@@ -76,8 +89,9 @@ internal class MeasuredSizes(
     fun localsOf(componentId: Int, slot: String, matches: (Constraints) -> Boolean) =
         slotSpaces.copyOf(componentId = componentId, slot = slot, matches = matches)?.let(slotLocals::get)
 
-    /** Records that [node] measured [size] in pixels at [density]. */
+    /** Records that [node] measured [size] in pixels at [density]. The measure block that calls it reads the round. */
     fun componentMeasured(node: DocumentNode.Component, size: IntSize, density: Float) {
+        measureRound.intValue
         sizes[node.id] = ComponentSize(
             node = node,
             size = size,
