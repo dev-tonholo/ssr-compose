@@ -79,15 +79,22 @@ internal class MeasureCollector(
 
     /**
      * Flushes at the start of the next frame, then calls [onFirstFlush] with whether the pending document is confirmed.
+     * The first flush waits for [awaitSizes], which suspends while the sizes are not ready to be read.
      * After that it waits for measurements and flushes the differing components at the start of the frame after each.
      */
-    suspend fun collect(onFirstFlush: suspend (Boolean) -> Unit = {}): Nothing {
+    suspend fun collect(
+        awaitSizes: suspend () -> Unit = {},
+        onFirstFlush: suspend (Boolean) -> Unit = {},
+    ): Nothing {
         if (flushPendingOnStart) queuePendingFirstFlush()
-        flushOnNextFrame()
+        withFrameNanos { }
+        awaitSizes()
+        flushNow()
         onFirstFlush(isConfirmed())
         while (true) {
             sources.awaitChange(shownChanges = shownChanges)
-            flushOnNextFrame()
+            withFrameNanos { }
+            flushNow()
         }
     }
 
@@ -131,8 +138,7 @@ internal class MeasureCollector(
         queued.addAll(elements = unsettled.snapshot())
     }
 
-    private suspend fun flushOnNextFrame() {
-        withFrameNanos { }
+    private fun flushNow() {
         shownChanges.tryReceive()
         val changedIds = sources.takeChangedIds()
         if (queued.isEmpty()) {

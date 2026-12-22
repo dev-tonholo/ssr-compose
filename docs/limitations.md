@@ -133,6 +133,8 @@ Workaround: size app components using explicit constraints or let them measure n
 
 When an app component changes its size because of its own state, the server content below it may not move and can overlap it. The sample's `ExpandablePanel` shows this when you open it, and later server updates do not fix it.
 
+A size change right after a component gets a new value is measured again before the update is shown. When the component changes its size a second time while that happens, the second change can show in the old box until the server answers, one round trip later. After the screen is shown, the same holds for every change, though for some components, such as `ExpandablePanel`, the answer does not fix it. Rule 3f of [the message contract](../specs/001-consumer-catalog-bridge/contracts/messages.md) has the details.
+
 The sample app has a "State-led measurements" switch that makes the content move. It sets `LocalStateLedMeasurements`, which is an internal API and is off by default. The showcase sample always turns it on. See [LocalStateLedMeasurements.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/LocalStateLedMeasurements.kt) and [SampleScreen.kt](../samples/app/src/main/kotlin/dev/tonholo/ssrcompose/samples/app/SampleScreen.kt).
 
 ### Catalog and bridge limits
