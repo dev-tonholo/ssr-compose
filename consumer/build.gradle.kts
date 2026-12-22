@@ -57,6 +57,7 @@ kotlin {
         implementation(libs.androidx.test.runner)
         implementation(libs.androidx.test.espresso.core)
         implementation(libs.kotlin.test)
+        implementation(libs.kotlinx.coroutines.test)
         implementation(libs.kotlinx.serialization.json)
     }
 }
