@@ -1217,3 +1217,30 @@ Limits:
 - `home-100` ran at about 5.5 updates per second, not the 10 its name suggests. The cause was not found. Both arms got the same range.
 - The sample server ran on another machine behind a tunnel, unlike the earlier single-row run, the same for both arms; one `home-100` trace clock was lost and that leg was repeated.
 - SC-017 is still not met: the median of 27 ms per update is far above its 8 ms target. T145 keeps SC-017.
+
+## T152 release checkpoint, Moto G6
+
+Paired check of [T152](research.md#a-short-child-loop-t152-343) on the Moto G6 (Android 9, night mode on, USB power), run on 2026-12-22. One accept limit is missed by 0.25 ms, the other limits are met, and no reject condition fired, so the design leaves the decision to the owner. The owner accepted the result on 2026-12-22. Base is main `411afd4e`, head is `3a6fc9f2` (PR #468 on top of it; later versions of the PR change only documents), both signed, speed-compiled `currentRelease` apps, non-minified, against one server build (`cb132eee`).
+
+Builds. Base APK SHA-256 `5770376e5a94611c0501c6723bb531f5693cd0a5c6e85d1249ce25c5a4af9552`, head APK SHA-256 `2ef45d67c043c976aa23e84a6acb2c58d592ad014323d10bb13db34c5e8b9c0a`, one temporary signing key. The plan was fixed before the first scored run. Traces are 60 s windows after a 10 s warmup, three runs per arm and workload in the order base, head, head, base, base, head, and all 18 trace clocks verified. The scroll is 80 swipes down and 80 up in one 360 s window, untraced, with three runs per arm in the same order and its own plan, fixed before its first run. Its figure is the share of frames over 33 ms from the first swipe down to the end of the last swipe up. An update runs from the start of one revision's decode to the next; main-thread time is the Running time of the main thread in that span, and recompose is the self time of `Compose:recompose`.
+
+| Workload | Figure | Base | Head | Head minus base | Accept limit |
+|---|---|---|---|---|---|
+| `single-row-1000` | recompose per update, mean (ms) | 11.37 | 5.75 | -5.62 | at least 5 lower: met |
+| `single-row-1000` | main thread per update, median (ms) | 27.53 | 22.78 | -4.75 | at least 5 lower: missed by 0.25 |
+| `single-row-1000` | main thread per update, 95th percentile (ms) | 28.49 | 23.99 | -4.50 | none |
+| `rows-1000` | main thread per update, mean of run medians (ms) | 71.39 | 63.71 | -7.68 | no worse than the base spread of 4.30: met |
+| `home-100` | main thread per update, mean of run medians (ms) | 39.04 | 38.14 | -0.89 | no worse than the base spread of 0.78: met |
+| scroll of `rows-1000`, down and up | frames over 33 ms, mean of runs | 17.32 % | 17.02 % | -0.29 points | no worse than the base spread of 1.98 points: met |
+
+- On the three traced workloads every revision was acknowledged with `shown = true` after its new text was measured, and at most one frame waited. The scroll runs record no revisions. There was no crash and no ANR, and the screenshots differ only in the changing numbers.
+- On `single-row-1000` recompose falls by 5.62 ms, but the whole update by 4.75 ms, mostly because time outside every trace slice rose from 5.75 to 6.67 ms per update. On `rows-1000` it rose from 22.42 to 25.43 ms, and on `home-100` it did not rise (12.07 and 11.90 ms). The cause was not looked for. The design assumes that the 2,000 reference checks in `update` cost well under 1 ms, and this check does not prove or rule that out.
+- In the scroll, native heap and the number of Views show no gap between the arms. Total PSS is 6.3 MB higher on the head at the bottom of the list (117.1 against 110.9 MB, base spread 5.2 MB) and 6.2 MB higher after 30 s idle (base spread 14.4 MB), and 2.0 MB lower back at the top. The T152 design sets no memory limit, and runs of one app differ by about as much, so this check does not tell whether the gap at the bottom is real.
+
+Limits:
+
+- The scroll runs are noisy. The base runs are 17.04, 16.46 and 18.44 %, and the head runs 16.72, 15.42 and 18.94 %, so the check shows no rise beyond the spread and not an improvement. On the way down alone the head is 0.67 points lower, and on the way up 0.19 points higher. The last head run took 123 s for the way up, against 109 to 110 s in the other five, and the cause is not known.
+- This scroll check replaces a first one of two runs per arm, whose window closed before the swipes up finished in all four runs. That one gave 22.31 % on the base and 22.85 % on the head, with the base runs 5.00 points apart. On its swipes down alone the head was 2.25 points higher against a base spread of 1.35 points, which the three runs per arm do not repeat. The levels of the two checks do not compare.
+- Single frames of 501 to 553 ms show up in both arms: in all three base runs of this scroll check, before or after the swipes, and in one head run of the first check, in the pause at the bottom. They fall where the memory readings are taken. The runs were untraced and the cause is not known.
+- No workload adds, removes or moves a row, so keeping state is checked by the JVM tests and not on the phone.
+- SC-017 is still not met: 22.78 ms at the median and 23.99 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
