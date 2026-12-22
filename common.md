@@ -51,6 +51,8 @@ Nobody can answer you while you run. If a fact in the brief does not match the c
 
 ## Report
 
+A run can stop without warning. Push the report branch as soon as you have a first result, and again after each finding or each finished part, with a line at the top that says `UNFINISHED`. Take that line out in the last push. Do the same when you only review.
+
 Your own branch holds only the work. When the work is pushed, make a second branch from its last commit, `crew/report-<the name of your brief file without .md>`, add one file there, `cloud-report.md` at the root, with the commit message `chore: add the run report`, and push it. Nobody merges that branch. A reviewer has only this second branch. Write in the report:
 
 - what you did, the commits, and the branch's last code commit
