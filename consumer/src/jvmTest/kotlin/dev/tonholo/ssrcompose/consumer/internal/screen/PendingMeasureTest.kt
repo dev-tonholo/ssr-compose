@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -28,6 +29,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.pendingFrame
+import dev.tonholo.ssrcompose.consumer.testing.renderUntil
 import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -140,6 +142,34 @@ class PendingMeasureTest {
     }
 
     @Test
+    fun `given a frame drawn during an arrival, when the component then grows, then no old size is reported`() {
+        // Arrange
+        lateinit var arrival: Arrival
+        arrival = Arrival(
+            card = {
+                var height by remember { mutableStateOf(value = HEIGHT_DP) }
+                LaunchedEffect(Unit) {
+                    arrival.drawFrame()
+                    height = GROWN_DP
+                }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp))
+            },
+        )
+
+        // Act
+        var grownReported = false
+        arrival.afterFollow = { scene ->
+            grownReported = scene.renderUntil { arrival.reported.any { it.height == GROWN_DP } }
+        }
+        arrival.run()
+
+        // Assert
+        assertTrue(actual = arrival.drawnWhileFollowing)
+        assertTrue(actual = grownReported)
+        assertEquals(expected = emptyList(), actual = arrival.reported.takeWhile { it.height != GROWN_DP })
+    }
+
+    @Test
     fun `given a no on arrival, when follow returns, then whoever reads what is held was told`() {
         // Arrange
         val arrival = Arrival(card = { Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = GROWN_DP.dp)) })
@@ -218,6 +248,11 @@ class PendingMeasureTest {
 
     /** Composes the host in a scene on a dispatcher that posts, and hands it one pending document. */
     private class Arrival(private val card: @Composable (scope: PlacedComponentScope) -> Unit) {
+        /** Draws a frame, and returns once it is drawn. */
+        var drawFrame: suspend () -> Unit = {}
+        var drawnWhileFollowing = false
+            private set
+        var afterFollow: suspend (ImageComposeScene) -> Unit = {}
         val confirmed = mutableListOf<Long>()
         val reported = mutableListOf<Measurement>()
         var pending = true
@@ -234,6 +269,13 @@ class PendingMeasureTest {
             runControlledScene(
                 content = { PendingHost(measure = measure, shown = null, rendering = rendering) },
             ) { scene ->
+                drawFrame = {
+                    val drawing = launch {
+                        scene.render().close()
+                        drawnWhileFollowing = following?.isActive == true
+                    }
+                    drawing.join()
+                }
                 scene.render().close()
                 val job = launch {
                     measure.follow(next = cardDocument(), shown = sessionShows)
@@ -246,6 +288,7 @@ class PendingMeasureTest {
                     scene.render().close()
                     yield()
                 }
+                afterFollow(scene)
             }
         }
 
