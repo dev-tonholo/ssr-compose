@@ -155,7 +155,7 @@ Configurable default:
 
 Invalid measurement frames (such as measurements for an unknown component or measurements too large for the layout) are ignored by the producer and reported through `ProducerEvent.MessageRefused`.
 
-See [ProducerLimits.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/ProducerLimits.kt), [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [DocumentChecks.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/internal/DocumentChecks.kt), [MeasureChecks.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/internal/MeasureChecks.kt), [MeasurableDocument.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/MeasurableDocument.kt), and [NestingDepth.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/message/internal/NestingDepth.kt).
+See [ProducerLimits.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/ProducerLimits.kt), [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [DocumentChecks.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/internal/DocumentChecks.kt), [MeasureChecks.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/internal/MeasureChecks.kt), [MeasurableDocument.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/MeasurableDocument.kt), and [NestingDepth.kt](../core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/message/NestingDepth.kt).
 
 ### Measuring rounds, rate limits, and ignored messages
 

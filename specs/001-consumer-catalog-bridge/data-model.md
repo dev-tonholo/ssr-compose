@@ -294,7 +294,7 @@ Public only because other modules of this repo use it across the module boundary
 
 - `Answer` (with `Accepted` and `Refused`)
 - `ConsumerMessage` and `ProducerMessage`, with their cases
-- `MessageFrame`, `MessageCodec`, `MessageDecodingException`
+- `MessageFrame`, `MessageCodec`, `MessageDecodingException`, `MAX_NESTING_DEPTH`, `isNestedTooDeeply`
 - `ScreenDocument`, `DocumentNode` with its cases, `SlotContent`, and the document values above (`DocumentColor`, `Decoration`, `Click`, `NodeSemantics` with `NodeRole`, `TextStyleSpec`, `Viewport`, `Measurement` with `SlotSpace`)
 - `Fingerprint`, which `catalog-model`, `tooling` and `producer` call ([research.md R17](research.md#r17-the-catalog-is-build-time-only))
 
