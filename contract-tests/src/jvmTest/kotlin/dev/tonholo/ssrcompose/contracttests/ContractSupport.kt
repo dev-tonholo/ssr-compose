@@ -1,6 +1,9 @@
 package dev.tonholo.ssrcompose.contracttests
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.ScreenSpace
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
@@ -56,6 +59,7 @@ internal suspend fun withSession(
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     serverSide: (Connection) -> Connection = { connection -> connection },
     clientSide: (Connection) -> Connection = { connection -> connection },
+    screenSpace: ScreenSpace = FakeScreenSpace(),
     verify: suspend (ConsumerSession) -> Unit,
 ) = coroutineScope {
     [val server, val client] = InMemoryConnection.pair()
@@ -64,7 +68,7 @@ internal suspend fun withSession(
         catalogVersion = CatalogVersion(value = CATALOG),
         app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT),
         deviceValues = FakeDeviceValues(layoutDirection = layoutDirection),
-        screenSpace = FakeScreenSpace(),
+        screenSpace = screenSpace,
         openConnection = { clientSide(client) },
         codec = MessageCodec.json(),
         decodingContext = EmptyCoroutineContext,
@@ -99,8 +103,9 @@ internal suspend fun ConsumerSession.awaitPending(): PendingDocument =
             assertNotNull(actual = pending)
         }
 
-private class FakeScreenSpace : ScreenSpace {
+internal class FakeScreenSpace : ScreenSpace {
     override val current = Viewport(width = VIEWPORT_WIDTH_PX / DENSITY, height = VIEWPORT_HEIGHT_PX / DENSITY)
+    override var room: Viewport by mutableStateOf(value = current)
 }
 
 private class FakeDeviceValues(layoutDirection: LayoutDirection) : DeviceValues {
