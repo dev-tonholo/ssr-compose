@@ -109,7 +109,11 @@ internal class PendingMeasure(
             val written = statesWrittenWhile(limit = OWN_STATES + 1) { handle = measureNewSlot() }
             if (isPending(next)) {
                 waits = offScreen?.confirms(next = next, slot = handle, written = written) != true
-                if (!waits) onConfirmed(next.revision) else dropped = dropSizesOlderThan(written, handle)
+                if (waits) {
+                    dropped = handle.placeablesCount > 0 && forgetSizesOlderThan(written = written)
+                } else {
+                    onConfirmed(next.revision)
+                }
                 measureAgain = dropped || handle.placeablesCount == 0
             }
         } finally {
@@ -138,7 +142,7 @@ internal class PendingMeasure(
     private suspend fun composeAndMeasure(target: PendingDocument) {
         lateinit var handle: PrecomposedSlotHandle
         val written = statesWrittenWhile(limit = OWN_STATES + 1) { handle = measureNewSlot() }
-        val dropped = dropSizesOlderThan(written = written, handle = handle)
+        val dropped = handle.placeablesCount > 0 && forgetSizesOlderThan(written = written)
         if (dropped || handle.placeablesCount == 0) measureAfterFrame(target = target, handle = handle)
     }
 
@@ -172,17 +176,12 @@ internal class PendingMeasure(
         }
     }
 
-    /** Also for a slot that a layout took over, whose handle counts no placeables. */
+    /**
+     * A size from before a component wrote state may be old. Only a measure in a later frame records it again.
+     * It asks nothing of a handle, since the handle of a slot that a layout took over counts no placeables.
+     */
     private fun forgetSizesOlderThan(written: List<Any>): Boolean {
-        val sizes = offScreen?.takeIf { !written.all(it.owns) } ?: return false
-        sizesReady.value = false
-        sizes.forgetSizes()
-        return true
-    }
-
-    /** A size from before a component wrote state may be old. Only a measure in a later frame records it again. */
-    private fun dropSizesOlderThan(written: List<Any>, handle: PrecomposedSlotHandle): Boolean {
-        val sizes = offScreen?.sizes?.takeIf { handle.placeablesCount > 0 && !written.all(it.owns) } ?: return false
+        val sizes = offScreen?.sizes?.takeIf { !written.all(it.owns) } ?: return false
         sizesReady.value = false
         sizes.forgetSizes()
         return true
