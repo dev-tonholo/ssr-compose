@@ -13,9 +13,9 @@ import kotlinx.collections.immutable.persistentSetOf
  */
 internal suspend fun statesWrittenWhile(limit: Int, block: suspend StateWrites.() -> Unit): List<Any> {
     val written = StateWrites(limit = limit)
-    val writes = Snapshot.registerGlobalWriteObserver { state -> written.heard(state = state) }
+    val writes = Snapshot.registerGlobalWriteObserver { state -> written.heardWrite(state = state) }
     val applies = Snapshot.registerApplyObserver { states, _ ->
-        states.forEach { state -> written.heard(state = state) }
+        states.forEach { state -> written.heardApply(state = state) }
     }
     try {
         written.block()
@@ -33,22 +33,30 @@ internal class StateWrites(private val limit: Int) {
 
     val states: List<Any> get() = written.load()
 
-    fun heard(state: Any) {
-        if (state !in writtenByComposition.load()) written.add(state = state, limit = limit)
+    fun heardWrite(state: Any) {
+        if (state !in writtenByComposition.load()) heardApply(state = state)
     }
 
+    fun heardApply(state: Any) = written.add(state = state, limit = limit)
+
     /**
-     * Runs a first composition, and drops each state that [compose] itself writes and that nobody [isRead].
+     * Runs a first composition, and drops each state it both creates and writes, unless the composition [isRead] it.
      * No size can be older than such a write. A later write of the same state counts.
+     * When a snapshot is applied, it announces the states it changed, but not those it created.
      */
     fun <T> composing(isRead: (state: Any) -> Boolean, compose: () -> T): T {
+        lateinit var outside: Snapshot
         val result = Snapshot.observe(
-            writeObserver = { state -> writtenByComposition.add(state = state) },
-            block = compose,
-        )
+            writeObserver = { state ->
+                if (Snapshot.current !== outside) writtenByComposition.add(state = state)
+            },
+        ) {
+            outside = Snapshot.current
+            compose()
+        }
         writtenByComposition.exchange(newValue = persistentSetOf())
             .filter(predicate = isRead)
-            .forEach { state -> written.add(state = state, limit = limit) }
+            .forEach(action = ::heardApply)
         return result
     }
 }

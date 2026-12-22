@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -383,24 +384,29 @@ class MeasureOnArrivalTest {
 
     @Test
     fun `given a state written while composed, when an effect writes it again, then the old screen stays`() {
-        // Arrange
-        val connection = shown(text(value = OLD_TEXT))
-        val bindings = ComponentBindings {
-            bind(CARD) {
-                val height = remember { mutableStateOf(value = 0f).also { state -> state.value = HEIGHT_DP } }
-                LaunchedEffect(Unit) { Snapshot.withMutableSnapshot { height.value = GROWN_DP } }
-                MeasuredHeightBox(heightDp = { height.value })
+        listOf<(MutableState<Float>) -> Unit>(
+            { height -> height.value = GROWN_DP },
+            { height -> Snapshot.withMutableSnapshot { height.value = GROWN_DP } },
+        ).forEach { grow ->
+            // Arrange
+            val connection = shown(text(value = OLD_TEXT))
+            val bindings = ComponentBindings {
+                bind(CARD) {
+                    val height = remember { mutableStateOf(value = 0f).also { state -> state.value = HEIGHT_DP } }
+                    LaunchedEffect(Unit) { grow(height) }
+                    MeasuredHeightBox(heightDp = { height.value })
+                }
             }
-        }
 
-        // Act
-        runArrival(connection = connection, bindings = bindings) { scene ->
-            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
-            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
-        }
+            // Act
+            runArrival(connection = connection, bindings = bindings) { scene ->
+                connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+                scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            }
 
-        // Assert
-        assertNotShown(connection = connection, revision = SECOND_REVISION)
+            // Assert
+            assertNotShown(connection = connection, revision = SECOND_REVISION)
+        }
     }
 
     @Test

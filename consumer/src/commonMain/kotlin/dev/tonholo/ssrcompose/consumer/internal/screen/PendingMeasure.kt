@@ -53,7 +53,6 @@ internal class PendingMeasure(
     private var density: Density? = null
     private var offScreen: OffScreenTree? = null
     private var slot: PrecomposedSlotHandle? = null
-    private var hostComposition: ControlledComposition? = null
     private var slotComposition: ControlledComposition? = null
     private var measureAgain = false
     private val sizesReady = MutableStateFlow(value = true)
@@ -84,13 +83,7 @@ internal class PendingMeasure(
     }
 
     /** Takes what the host was last composed with. */
-    fun composedWith(
-        shown: AppliedDocument?,
-        rendering: ScreenRendering,
-        density: Density,
-        composition: ControlledComposition,
-    ) {
-        hostComposition = composition
+    fun composedWith(shown: AppliedDocument?, rendering: ScreenRendering, density: Density) {
         this.shown = shown
         this.rendering = rendering
         this.density = density
@@ -158,9 +151,10 @@ internal class PendingMeasure(
 
     private suspend fun measureNewSlot(writes: StateWrites): PrecomposedSlotHandle {
         slotComposition = null
-        val handle = writes.composing(isRead = ::isReadByComposition) {
-            slots.precompose(slotId = PENDING_SLOT, content = content)
-        }
+        val handle = writes.composing(
+            isRead = { state -> slotComposition?.observesAnyOf(values = setOf(state)) != false },
+            compose = { slots.precompose(slotId = PENDING_SLOT, content = content) },
+        )
         slot = handle
         if (handle.placeablesCount > 0) {
             handle.premeasure(index = 0, constraints = Constraints())
@@ -168,9 +162,6 @@ internal class PendingMeasure(
         }
         return handle
     }
-
-    private fun isReadByComposition(state: Any): Boolean =
-        listOf(hostComposition, slotComposition).any { composition -> composition?.hasNotRead(state = state) != true }
 
     /** For a slot that already exists, and for dropped sizes. Writes are not tracked here, as in any later frame. */
     private suspend fun measureInALaterFrame(target: PendingDocument, handle: PrecomposedSlotHandle) {
@@ -197,10 +188,6 @@ internal class PendingMeasure(
     private fun canMeasure(next: PendingDocument, shown: AppliedDocument?): Boolean =
         shown === this.shown && density?.let { current -> next.applied.isMeasurableAt(density = current) } == true
 }
-
-/** A composition that waits to run again no longer says what it read. */
-private fun ControlledComposition.hasNotRead(state: Any): Boolean =
-    !hasInvalidations && !observesAnyOf(values = setOf(state))
 
 private class OffScreenTree(
     val collector: MeasureCollector,

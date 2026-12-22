@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.currentComposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -30,10 +29,7 @@ internal fun PendingHost(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val composition = currentComposer.composition
-    SideEffect {
-        measure.composedWith(shown = shown, rendering = rendering, density = density, composition = composition)
-    }
+    SideEffect { measure.composedWith(shown = shown, rendering = rendering, density = density) }
     Layout(
         content = {
             SubcomposeLayout(state = measure.slots, modifier = measure.host.modifier) {

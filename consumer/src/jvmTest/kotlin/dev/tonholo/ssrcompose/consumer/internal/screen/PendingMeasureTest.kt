@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.consumer.internal.screen
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -216,6 +217,33 @@ class PendingMeasureTest {
 
         // Assert
         assertEquals(expected = emptyList(), actual = arrival.confirmed)
+    }
+
+    @Test
+    fun `given an app state read in an outer composition, when a component writes it, then it is not confirmed`() {
+        listOf<@Composable (write: () -> Unit) -> Unit>(
+            { write -> SideEffect(effect = write) },
+            { write -> write() },
+        ).forEach { writing ->
+            // Arrange
+            var appHeight by mutableStateOf(value = HEIGHT_DP)
+            val arrival = Arrival(
+                host = { content ->
+                    CompositionLocalProvider(LocalHeight provides appHeight) { BoxWithConstraints { content() } }
+                },
+                card = {
+                    val height = LocalHeight.current
+                    writing { appHeight = GROWN_DP }
+                    Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = height.dp))
+                },
+            )
+
+            // Act
+            arrival.run()
+
+            // Assert
+            assertEquals(expected = emptyList(), actual = arrival.confirmed)
+        }
     }
 
     @Test
