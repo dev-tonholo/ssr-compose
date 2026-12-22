@@ -26,7 +26,7 @@ import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,52 +46,58 @@ class ShowcaseContractTest {
     val compose = createComposeRule()
 
     @Test
-    fun given_recorded_delivery__when_open_card_and_server_ticks__then_lines_stay_and_status_updates() {
-        // Arrange
-        val connection = FakeReplayConnection(frames = recordedDeliveryFrames())
-        val first = connection.recorded.first()
-        val cardOpened = connection.recorded.first { it.orderCardTexts().isNotEmpty() }
-        val last = connection.recorded.last()
-        var problem: ScreenProblem? = null
-        fun awaitOrProblem(condition: () -> Boolean) {
-            compose.waitUntil(timeoutMillis = SCREEN_TIMEOUT_MILLIS) { problem != null || condition() }
-            assertNull(actual = problem)
-        }
-        compose.setContent {
-            ShowcaseScreen {
-                SsrScreen(
-                    screen = first.screen,
-                    bindings = ShowcaseBindings,
-                    catalogVersion = CatalogVersion(value = SHOWCASE),
-                    connection = { connection },
-                    app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT, flavor = SHOWCASE),
-                    modifier = Modifier.fillMaxSize(),
-                    unavailable = { reported, _ ->
-                        BasicText(text = reported.toString())
-                        SideEffect { problem = reported }
-                    },
-                )
+    fun given_recorded_delivery__when_open_card_and_server_ticks__then_lines_stay_and_status_updates() =
+        runTest {
+            // Arrange
+            val connection = FakeReplayConnection(frames = recordedDeliveryFrames())
+            val first = connection.recorded.first()
+            val cardOpened = connection.recorded.first { it.orderCardTexts().isNotEmpty() }
+            val last = connection.recorded.last()
+            var problem: ScreenProblem? = null
+            fun awaitOrProblem(condition: () -> Boolean) {
+                compose.waitUntil(timeoutMillis = SCREEN_TIMEOUT_MILLIS) { problem != null || condition() }
+                assertNull(actual = problem)
             }
+            compose.setContent {
+                ShowcaseScreen {
+                    SsrScreen(
+                        screen = first.screen,
+                        bindings = ShowcaseBindings,
+                        catalogVersion = CatalogVersion(value = SHOWCASE),
+                        connection = { connection },
+                        app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT, flavor = SHOWCASE),
+                        modifier = Modifier.fillMaxSize(),
+                        unavailable = { reported, _ ->
+                            BasicText(text = reported.toString())
+                            SideEffect { problem = reported }
+                        },
+                    )
+                }
+            }
+            awaitOrProblem { compose.shows(CARD_TITLE) }
+            compose.onNodeWithText(CARD_TITLE).performClick()
+            val orderLine = cardOpened.orderCardTexts().first()
+            awaitOrProblem { compose.shows(orderLine) }
+            compose.stageNode(label = PREPARING).assertIsSelected()
+            compose.stageNode(label = PICKED_UP).assertIsNotSelected()
+            val statusTexts = last.serverTexts() - cardOpened.serverTexts().toSet()
+
+            // Act
+            connection.releaseTicks()
+            awaitOrProblem { statusTexts.all { compose.shows(it) } }
+
+            // Assert
+            compose.stageNode(label = PICKED_UP).assertIsSelected()
+            compose.stageNode(label = PREPARING).assertIsNotSelected()
+            last.orderCardTexts().forEach { line ->
+                assertTrue(actual = compose.shows(line), message = "$line is gone")
+            }
+            val expanded = SemanticsMatcher.expectValue(
+                key = SemanticsProperties.StateDescription,
+                expectedValue = EXPANDED,
+            )
+            compose.onNodeWithText(CARD_TITLE).assert(expanded)
         }
-        awaitOrProblem { compose.shows(CARD_TITLE) }
-        compose.onNodeWithText(CARD_TITLE).performClick()
-        val orderLine = cardOpened.orderCardTexts().first()
-        awaitOrProblem { compose.shows(orderLine) }
-        compose.stageNode(label = PREPARING).assertIsSelected()
-        compose.stageNode(label = PICKED_UP).assertIsNotSelected()
-        val statusTexts = last.serverTexts() - cardOpened.serverTexts().toSet()
-
-        // Act
-        runBlocking { connection.releaseTicks() }
-        awaitOrProblem { statusTexts.all { compose.shows(it) } }
-
-        // Assert
-        compose.stageNode(label = PICKED_UP).assertIsSelected()
-        compose.stageNode(label = PREPARING).assertIsNotSelected()
-        last.orderCardTexts().forEach { line -> assertTrue(actual = compose.shows(line), message = "$line is gone") }
-        compose.onNodeWithText(CARD_TITLE)
-            .assert(SemanticsMatcher.expectValue(key = SemanticsProperties.StateDescription, expectedValue = EXPANDED))
-    }
 }
 
 private fun ComposeContentTestRule.shows(text: String): Boolean =
