@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.samples.app.harness.BenchmarkPlan
 import dev.tonholo.ssrcompose.samples.app.harness.BenchmarkRun
 import dev.tonholo.ssrcompose.samples.app.harness.BenchmarkTools
 import dev.tonholo.ssrcompose.samples.app.harness.CountingConnection
+import dev.tonholo.ssrcompose.samples.app.harness.FirstScreenTimer
 import dev.tonholo.ssrcompose.samples.app.harness.FrameRecorder
 import dev.tonholo.ssrcompose.samples.app.harness.IntentExtras
 import dev.tonholo.ssrcompose.samples.app.harness.TickLatencies
@@ -34,13 +35,17 @@ internal class BenchmarkActivity : ComponentActivity() {
     private val wire = WireCounters()
     private val plan by lazy { BenchmarkPlan.from(extras = IntentExtras.of(intent = intent)) }
     private val ticks by lazy { TickLatencies(keepsEach = !plan.memoryOnly) }
-    private val frames by lazy { FrameRecorder(window = window, keepsEach = !plan.memoryOnly) }
+    private val firstScreen = FirstScreenTimer()
+    private val frames by lazy {
+        FrameRecorder(window = window, keepsEach = !plan.memoryOnly, vsyncFrames = firstScreen::onFrame)
+    }
     private val scope = CoroutineScope(Dispatchers.Default)
     private val bindings = homeBindings(
         tickerModifier = { count ->
             Modifier.drawWithContent {
                 drawContent()
                 ticks.onDrawn(count = count)
+                firstScreen.onDrawn()
             }
         },
     )
@@ -54,7 +59,10 @@ internal class BenchmarkActivity : ComponentActivity() {
                     screen = plan.screen,
                     bindings = bindings,
                     catalogVersion = CatalogVersion(value = HOME_CATALOG_VERSION),
-                    connection = { CountingConnection(delegate = client.openSampleConnection(), counters = wire) },
+                    connection = {
+                        firstScreen.onConnecting()
+                        CountingConnection(delegate = client.openSampleConnection(), counters = wire)
+                    },
                     app = AppIdentity(
                         version = BuildConfig.VERSION_NAME,
                         variant = BuildConfig.BUILD_TYPE,
@@ -79,6 +87,7 @@ internal class BenchmarkActivity : ComponentActivity() {
         val tools = BenchmarkTools(
             frames = frames,
             ticks = ticks,
+            firstScreen = firstScreen,
             wire = wire,
             clockSamples = { client.pingServerClock(serverUrl = BuildConfig.SAMPLE_SERVER_URL) },
         )

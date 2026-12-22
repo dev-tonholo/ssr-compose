@@ -10,6 +10,7 @@ private const val KILOBYTES_PER_FIVE_MEGABYTES = 5_120L
 private const val KILOBYTES_PER_SIX_MEGABYTES = 6_144L
 private const val FRAME_COUNT = 7
 private const val SHOWN_COUNT = 3
+private const val FIRST_SCREEN_MILLIS = 250.0
 private const val DROPPED_REPORTS = 4
 private const val RECEIVED_FRAMES = 6L
 private const val RECEIVED_BYTES = 900L
@@ -59,7 +60,7 @@ class PhaseMeasurementTest {
     }
 
     @Test
-    fun `given memory numbers, when written as a line, then they follow the unchanged old figures`() {
+    fun `given new numbers, when written as a line, then they follow the unchanged old figures`() {
         // Arrange
         val measurement = measurement()
 
@@ -67,7 +68,7 @@ class PhaseMeasurementTest {
         val line = measurement.toReport(phase = BenchmarkPhase.Still).toLine()
 
         // Assert
-        val expected = "$OLD_LINE nativePeakMb=3.0 totalPssMb=4.0 " +
+        val expected = "$OLD_LINE nativePeakMb=3.0 totalPssMb=4.0 firstScreenMs=250.0 " +
             "rssHighWaterStartMb=5.0 rssHighWaterMb=6.0"
         assertEquals(expected = expected, actual = line)
     }
@@ -93,6 +94,18 @@ class PhaseMeasurementTest {
         assertEquals(expected = SHOWN_COUNT.toString(), actual = numbers["shown"])
     }
 
+    @Test
+    fun `given no first screen time, when written, then it is not a number`() {
+        // Arrange
+        val measurement = measurement().copy(firstScreenMillis = null)
+
+        // Act
+        val numbers = measurement.toReport(phase = BenchmarkPhase.Still).numbers
+
+        // Assert
+        assertEquals(expected = "n/a", actual = numbers["firstScreenMs"])
+    }
+
     private fun measurement() = PhaseMeasurement(
         frames = FrameFigures(count = 0, statistics = frameStatistics(frames = emptyList())),
         droppedReports = DROPPED_REPORTS,
@@ -103,6 +116,7 @@ class PhaseMeasurementTest {
         heapPeakKilobytes = KILOBYTES_PER_TWO_MEGABYTES,
         nativePeakKilobytes = KILOBYTES_PER_THREE_MEGABYTES,
         totalKilobytes = KILOBYTES_PER_FOUR_MEGABYTES,
+        firstScreenMillis = FIRST_SCREEN_MILLIS,
         rssHighWaterStartKilobytes = KILOBYTES_PER_FIVE_MEGABYTES,
         rssHighWaterKilobytes = KILOBYTES_PER_SIX_MEGABYTES,
     )
