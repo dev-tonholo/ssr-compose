@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-22T03:13:02" hostname="localhost">
+  <testsuite name="dev.tonholo.ssrcompose.consumer.ConfirmedShowDeviceTest" tests="1" failures="0" errors="0" skipped="0" time="2.552" timestamp="2026-12-22T03:13:02" hostname="localhost">
+    <properties>
+      <property name="device" value="Galaxy S8" />
+    </properties>
+    <testcase name="given_a_matching_pending_document__when_its_report_is_held__then_it_is_shown_before_the_report_leaves" classname="dev.tonholo.ssrcompose.consumer.ConfirmedShowDeviceTest" time="2.552" />
+  </testsuite>
+</testsuites>

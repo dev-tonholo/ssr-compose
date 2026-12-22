@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-12-22T03:03:34" hostname="localhost">
+  <testsuite name="dev.tonholo.ssrcompose.consumer.ConfirmedShowDeviceTest" tests="1" failures="1" errors="0" skipped="0" time="2.869" timestamp="2026-12-22T03:03:34" hostname="localhost">
+    <properties>
+      <property name="device" value="Galaxy S8" />
+    </properties>
+    <testcase name="given_a_matching_pending_document__when_its_report_is_held__then_it_is_shown_before_the_report_leaves" classname="dev.tonholo.ssrcompose.consumer.ConfirmedShowDeviceTest" time="2.869">
+      <failure>java.lang.AssertionError: The new text is not displayed while the report waits
+	at org.junit.Assert.fail(Assert.java:89)
+	at kotlin.test.junit.JUnitAsserter.fail(JUnitSupport.kt:56)
+	at kotlin.test.Asserter$-CC.$default$assertTrue(Assertions.kt:1558)
+	at kotlin.test.junit.JUnitAsserter.assertTrue(Unknown Source:0)
+	at kotlin.test.Asserter$-CC.$default$assertTrue(Assertions.kt:1568)
+	at kotlin.test.junit.JUnitAsserter.assertTrue(Unknown Source:0)
+	at kotlin.test.AssertionsKt__AssertionsKt.assertTrue(Assertions.kt:44)
+	at kotlin.test.AssertionsKt.assertTrue(Unknown Source:1)
+	at dev.tonholo.ssrcompose.consumer.ConfirmedShowDeviceTest.given_a_matching_pending_document__when_its_report_is_held__then_it_is_shown_before_the_report_leaves(ConfirmedShowDeviceTest.kt:69)
+</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

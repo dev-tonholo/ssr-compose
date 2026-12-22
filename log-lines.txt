@@ -1,0 +1,7 @@
+--------- beginning of main
+12-21 23:08:07.609 I/SsrShow483( 5132): document is delivered at 2113257416953057 ns
+12-21 23:08:07.709 I/SsrShow483( 5132): report reaches the held send at 2113257516368981 ns
+12-21 23:08:07.768 I/SsrShow483( 5132): first draw of the new screen at 2113257575526904 ns
+12-21 23:08:08.044 I/SsrShow483( 5132): screenshot is captured at 2113257851788826 ns
+12-21 23:08:08.711 I/SsrShow483( 5132): hold ends at 2113258518550057 ns
+12-21 23:08:08.727 I/SsrShow483( 5132): report has left at 2113258534091787 ns
