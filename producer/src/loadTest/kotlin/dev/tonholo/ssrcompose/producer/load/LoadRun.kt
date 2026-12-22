@@ -14,7 +14,10 @@ private const val KB_PER_MB = 1024L
 private const val PASSED = 0
 private const val FAILED = 1
 
-/** One run: a warm up, then sessions opened in stages with the memory read after each, and then timed phases. */
+/**
+ * One run: a warm up, then sessions opened in stages with the memory read after each, and then timed phases. A host
+ * that has no room during the warm up ends the run with no session held, and no reading.
+ */
 internal class LoadRun(
     private val settings: LoadSettings,
     private val producer: Producer,
@@ -55,8 +58,8 @@ internal class LoadRun(
         report.startedAt(loadAverage = loadAtStart)
         report.environment(availableKb = host.availableKb(), swappedKb = swap.read(), loadAverage = loadAtStart)
         val held = HeldSessions(producer = producer, scope = this, problems = problems, clientWork = clientWork)
-        warmUp(held = held)
-        val stopped = ramp(held = held)
+        val warmUpStop = warmUp(held = held)
+        val stopped = warmUpStop ?: ramp(held = held)
         val reached = held.checkedCount()
         timedPhases(held = held)
         val status = conclude(held = held, reached = reached, stopped = stopped)
@@ -71,11 +74,18 @@ internal class LoadRun(
         writing.run(held = held)
     }
 
-    private suspend fun warmUp(held: HeldSessions) {
-        held.openOneByOne(count = WARM_UP_SESSIONS, screen = settings.screen, mayOpenAfter = { true })
+    /** Returns why the run stops before its ramp, or null when it goes on. The base is read only when it does. */
+    private suspend fun warmUp(held: HeldSessions): StopReason? {
+        val opened = held.openOneByOne(
+            count = WARM_UP_SESSIONS,
+            screen = settings.screen,
+            mayOpenAfter = host.mayOpenAfter,
+        )
         held.closeAll()
+        if (opened < WARM_UP_SESSIONS && problems.first == null) return StopReason.MachineMemory
         availableAtBaseKb = host.availableKb()
         report.base(memory = stages.readBase(), availableKb = availableAtBaseKb)
+        return null
     }
 
     /** Returns why the ramp stopped short, or null when it did not. */
