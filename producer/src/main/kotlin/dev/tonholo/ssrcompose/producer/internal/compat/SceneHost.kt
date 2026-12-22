@@ -18,6 +18,12 @@ internal interface SceneHost : AutoCloseable {
     fun setContent(content: @Composable () -> Unit)
 
     /**
+     * Gives the screen the size, density and layout direction of [setup], and keeps its state. The next frame composes
+     * and lays it out with them.
+     */
+    fun resize(setup: SceneSetup)
+
+    /**
      * Runs one frame at [nanoTime], which `withFrameNanos` reads, then measures and places what changed. Nothing is
      * drawn.
      */
