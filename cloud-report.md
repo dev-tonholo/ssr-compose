@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Run report: text-rewriter-local-function (#35)
 
 ## Result
@@ -82,9 +80,22 @@ I read the rest of `compiler-plugin/src/main`. No other code asks an IR callee f
 | the same under each of breaks A to D | 1 |
 | `./gradlew :compiler-plugin:test --configuration-cache` under break D, before the new test | 0 |
 | `./gradlew :compiler-plugin:test :compiler-plugin:detekt --configuration-cache` | 0, 286 tests |
+| the same on `bb78308` alone, in a separate worktree | 0 |
+| `./gradlew build -x functionalTest --continue --configuration-cache` on `906356e` | 1, only the known failure below |
 | `python3 .ai/scripts/check-links.py` | 0 |
 | `python3 .ai/scripts/sync-agents.py --check` | 0 |
 
 ## Skipped
 
-No device or emulator checks. The change is in the compiler and needs none.
+No device or emulator checks. The change is in the compiler and needs none. Functional tests are left out of the full check, as the rules say.
+
+The one failure of the full check is `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache". It fails because the run is root.
+
+## Noticed and not changed
+
+- In Kotlin 2.5.0, `isTopLevelInPackage` compares the parent's qualified name with the package. It does not check that the parent is a file. A local or member `BasicText` whose parent's qualified name is exactly `androidx.compose.foundation.text` would still match. That needs server code inside the `androidx.compose.foundation` package, so I left the library function as the brief asks.
+- `main` has moved to `51f0fcb` since the base. None of the new commits touches `compiler-plugin`.
+
+## Open questions
+
+None.
