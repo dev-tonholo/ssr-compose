@@ -92,6 +92,7 @@ private fun ScreenNamed(screen: String) {
         "insideLambda" -> InsideLambda()
         "insideInlineFunction" -> InsideInlineFunction()
         "functionReference" -> FunctionReference()
+        "insideLocalComposable" -> InsideLocalComposable()
         else -> error("No screen named $screen")
     }
 }
@@ -171,4 +172,16 @@ private fun InsideInlineFunction() {
 private fun FunctionReference() {
     val draw: @Composable (String) -> Unit = ::BasicText
     draw(SAMPLE)
+}
+
+@Composable
+private fun InsideLocalComposable() {
+    @Composable
+    fun LocalLabel(sizeSp: Int) {
+        BasicText(text = SAMPLE, style = style(sizeSp))
+    }
+    Column {
+        LocalLabel(SMALL_SP)
+        LocalLabel(LARGE_SP)
+    }
 }
