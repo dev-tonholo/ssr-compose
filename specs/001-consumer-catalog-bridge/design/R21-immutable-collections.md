@@ -51,7 +51,7 @@ These stay plain:
   - test code.
 - The input of the `*ListValue` helpers. They are plain functions, and an `ImmutableList` is a `List`.
 
-Core's `PlacedComponent` is left as it is. R20 slice 10 deletes it, and in slice 10 part B's workspace no code outside `core` uses it any more. If it is still there when slice C starts, slice C deletes it, so the rule's check does not find its maps.
+Core's `PlacedComponent` is left as it is. [R20 slice 10](T125-app-components.md#t125-8-slices) deletes it, and in slice 10 part B's workspace no code outside `core` uses it any more. If it is still there when slice C starts, slice C deletes it, so the rule's check does not find its maps.
 
 ## The dependency
 

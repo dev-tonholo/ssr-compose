@@ -48,7 +48,7 @@ The fix does not try to invalidate scopes itself. It hands the dropped change to
 3. After the step, still on the scene thread and with no composition open, the host closes the step. When there is something to touch, it takes one `Snapshot.takeMutableSnapshot()` for all the states of the step, calls `state.firstStateRecord.writable(state) {}` for each inside it, applies it and disposes it. `writable` copies the current record into the new snapshot and records the object as modified (`Snapshot.kt` 2454 to 2490, 2594), so one `apply()` tells every apply observer in one notice that those objects changed, with the same values. The flag is now set, so the `Recomposer` keeps the change, and the composition that read the old value is invalidated and composes once more with the new value.
 4. If `apply()` fails, another write to one of the objects landed after the snapshot was taken, and nothing in the snapshot is applied (`Snapshot.kt` 856 to 900, 1058 to 1134). Disposing it abandons its records (958 to 963, 1025 to 1052). The tracker then touches each state in a snapshot of its own, so one conflict does not lose the others. If a touch of one state fails, the failure is ignored: the `Recomposer` keeps the other write's own notification because the flag is set.
 5. The snapshot id check from the work in progress is no longer needed: an empty stale set says the same thing, per object.
-6. The tracker lets go of a step's written set when the step closes. A notification that is still running then holds that set until it returns. A composition that blocks (the invariant 13 case) keeps every object written meanwhile until it is released; the bound is the objects written during the longest step, which the watchdog already reports past `sceneTaskLimit`.
+6. The tracker lets go of a step's written set when the step closes. A notification that is still running then holds that set until it returns. A composition that blocks (the [invariant 13](R20-server-rendered-content.md#5-invariants) case) keeps every object written meanwhile until it is released; the bound is the objects written during the longest step, which the watchdog already reports past `sceneTaskLimit`.
 
 ### Why it is correct
 
@@ -68,7 +68,7 @@ The fix does not try to invalidate scopes itself. It hands the dropped change to
 ### ADR 0028 and invariant 13
 
 - ADR 0028 holds: the touch is an ordinary change of the object, so only the sessions whose scenes read it wake, as for any write; the cost above is extra waking of those readers, not of other sessions. The tracker does not wake or render a session, so it is not the "process-wide apply observer that filters by what each scene read" that [Waking and fonts](R20-waking-and-fonts.md#waking-and-fonts-for-live-sessions-241-242) rejects as a wake rule.
-- Invariant 13 holds: `SnapshotNotifier` is unchanged and never waits for the scene thread. The tracker's observer adds to a persistent set held in a `MutableStateFlow` and never waits for a step.
+- [Invariant 13](R20-server-rendered-content.md#5-invariants) holds: `SnapshotNotifier` is unchanged and never waits for the scene thread. The tracker's observer adds to a persistent set held in a `MutableStateFlow` and never waits for a step.
 
 ### APIs it relies on
 
@@ -91,7 +91,7 @@ All public, non-experimental, the same in 1.13.0 and 1.13.1: `Snapshot.registerA
 - `Recomposer.invalidate`, `invalidateGroupsWithKey` or another invalidate-all: internal, and the scene's composition is private.
 - Candidate a as given, recording every read and invalidating scopes directly: there is no public way to invalidate another scope. Its read recording is kept, cut to reads of written objects.
 - Candidate b as given, calling the apply observers with an old set: there is no public call for it. The no-op `writable` in point 3 is the public way to do it.
-- Candidate c, sending notifications only between steps: `SnapshotNotifier` stays off the scene thread so that other coroutines keep getting changes while a composition blocks (invariant 13). Pausing it is the issue's rejected option 3. A `withMutableSnapshot` applied on another thread also notifies inline, so moving the notifier would not close the gap anyway.
+- Candidate c, sending notifications only between steps: `SnapshotNotifier` stays off the scene thread so that other coroutines keep getting changes while a composition blocks ([invariant 13](R20-server-rendered-content.md#5-invariants)). Pausing it is the issue's rejected option 3. A `withMutableSnapshot` applied on another thread also notifies inline, so moving the notifier would not close the gap anyway.
 - Candidate d, a `CompositionLocal` read at the root of each node composable: it recomposes node composables, not the lambda that read the state (in both tests the content lambda reads it), and it recomposes the whole screen.
 - Touching every object written during a step, with no read check: correct, but it repeats almost every write while the scene thread is busy.
 

@@ -2,7 +2,7 @@
 
 Details of [R2](../research.md#r2-the-order-of-the-two-compiler-plugins-is-a-correctness-matter).
 
-Decision: the bridge plugin's IR step must run before the Compose compiler's. The build-tool plugins pass `-Xcompiler-plugin-order=<bridge>><compose>` themselves, and the bridge plugin keeps a guard that stops the build with a clear message if it runs second.
+Decision: the bridge plugin's IR step must run before the Compose compiler's. The Gradle plugin passes `-Xcompiler-plugin-order=<bridge>><compose>` itself, and the bridge plugin keeps a guard that stops the build with a clear message if it runs second. Whether the Kotlin toolchain plugin can add the flag itself is still open (T101); in the probe below, the module sets it by hand.
 
 Checked by experiment:
 
