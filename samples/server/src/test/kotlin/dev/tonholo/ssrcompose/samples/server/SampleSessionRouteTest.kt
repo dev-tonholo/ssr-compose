@@ -101,6 +101,7 @@ class SampleSessionRouteTest {
             // Arrange
             val clock = FakeCountingClock()
             val answered = CompletableDeferred<Unit>()
+            val closing = CompletableDeferred<Unit>()
             val mayGoOut = CompletableDeferred<Unit>()
             val time = NetworkTime(clock = clock, wait = { if (answered.isCompleted) mayGoOut.await() })
             application {
@@ -110,6 +111,8 @@ class SampleSessionRouteTest {
                         connection.incoming.first()
                         answered.complete(value = Unit)
                         connection.send(frame = byteArrayOf(2))
+                        connection.close()
+                        closing.complete(value = Unit)
                     }
                 }
             }
@@ -120,7 +123,7 @@ class SampleSessionRouteTest {
             withTimeout(TEST_TIMEOUT) {
                 client.webSocket(urlString = "/") {
                     outgoing.send(Frame.Binary(fin = true, data = byteArrayOf(1)))
-                    answered.await()
+                    closing.await()
                     outgoing.send(Frame.Binary(fin = true, data = byteArrayOf(3)))
                     select {
                         async { clock.marks.first { it == STAMPS_WITH_LATE_MESSAGE } }.onAwait { }
