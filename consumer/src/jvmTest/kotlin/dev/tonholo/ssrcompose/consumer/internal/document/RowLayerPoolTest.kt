@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.text.font.FontFamily
@@ -35,6 +38,7 @@ import dev.tonholo.ssrcompose.core.document.SlotContent
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 private const val FIRST_REVISION = 1L
@@ -286,6 +290,88 @@ class RowLayerPoolTest {
             assertTrue(actual = rowLabel(index = 0) in draws, message = "the inner rows are not drawn")
         }
     }
+
+    @Test
+    fun `given a host that asks for a baseline and does not place, when shown, then no layer is made`() {
+        // Arrange
+        val shown = mutableStateOf(
+            value = shownFrame(revision = FIRST_REVISION, document = textRowsDocument(rows = TEXT_ROWS)),
+        )
+        val query = BaselineQuery()
+
+        withDesktopScene { scene ->
+            // Act
+            val counts = scene.showCounted(shown = shown) { content ->
+                BaselineHost(query = query, places = false, content = content)
+            }
+
+            // Assert
+            assertNotEquals(illegal = AlignmentLine.Unspecified, actual = query.baseline)
+            assertEquals(expected = 0, actual = counts.created)
+        }
+    }
+
+    @Test
+    fun `given a host that asks for a baseline and places, when scrolled, then near rows have layers`() {
+        // Arrange
+        val shown = mutableStateOf(
+            value = shownFrame(revision = FIRST_REVISION, document = textRowsDocument(rows = TEXT_ROWS)),
+        )
+        val (expectedLayers, expectedPixels) = withDesktopScene { scene ->
+            val counts = scene.showCounted(shown = shown) { content ->
+                BaselineHost(query = null, places = true, content = content)
+            }
+            scene.scrollBy(delta = OFFSET)
+            counts.live to scene.pixels()
+        }
+        val query = BaselineQuery()
+
+        withDesktopScene { scene ->
+            val counts = scene.showCounted(shown = shown) { content ->
+                BaselineHost(query = query, places = true, content = content)
+            }
+
+            // Act
+            scene.scrollBy(delta = OFFSET)
+
+            // Assert
+            assertNotEquals(illegal = AlignmentLine.Unspecified, actual = query.baseline)
+            assertTrue(actual = expectedLayers > 0, message = "no layer was made without the query")
+            assertEquals(expected = expectedLayers, actual = counts.live)
+            assertTrue(actual = expectedPixels.any { color -> color != 0 })
+            assertContentEquals(expected = expectedPixels, actual = scene.pixels())
+        }
+    }
+
+    @Test
+    fun `given a baseline host, when a row is inserted above, then the rows that stay near are not drawn again`() {
+        // Arrange
+        val draws = mutableListOf<String>()
+        val rows = drawnRows(indexes = 0 until INSERTED_ROWS)
+        val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = stacked(rows = rows)))
+        val inserted = drawnRows(indexes = INSERTED_ROWS..INSERTED_ROWS)
+        val query = BaselineQuery()
+
+        withDesktopScene { scene ->
+            scene.showCounted(shown = shown, components = drawing(draws = draws)) { content ->
+                BaselineHost(query = query, places = true, content = content)
+            }
+            val asked = query.count
+            draws.clear()
+
+            // Act
+            shown.value = shownFrame(
+                revision = SECOND_REVISION,
+                document = stacked(rows = inserted + rows),
+                held = shown.value.applied,
+            )
+            scene.settle()
+
+            // Assert
+            assertTrue(actual = query.count > asked, message = "the baseline was not asked again")
+            assertEquals(expected = listOf(rowLabel(index = INSERTED_ROWS)), actual = draws)
+        }
+    }
 }
 
 private fun ImageComposeScene.showCounted(
@@ -302,6 +388,30 @@ private fun ImageComposeScene.showCounted(
     }
     settle()
     return counts
+}
+
+/** Asks [content] for its first baseline while measuring, when [query] is given, and places it when [places]. */
+@Composable
+private fun BaselineHost(query: BaselineQuery?, places: Boolean, content: @Composable () -> Unit) {
+    Layout(content = { Box { content() } }) { measurables, constraints ->
+        val placeable = measurables.single().measure(constraints = constraints)
+        query?.record(value = placeable[FirstBaseline])
+        layout(width = placeable.width, height = placeable.height) {
+            if (places) placeable.place(x = 0, y = 0)
+        }
+    }
+}
+
+private class BaselineQuery {
+    var count = 0
+        private set
+    var baseline = AlignmentLine.Unspecified
+        private set
+
+    fun record(value: Int) {
+        count += 1
+        baseline = value
+    }
 }
 
 /** Places [content] in the lookahead pass of a [LookaheadScope] and never in the pass that draws. */
