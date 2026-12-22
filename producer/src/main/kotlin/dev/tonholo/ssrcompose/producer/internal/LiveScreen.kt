@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
@@ -199,8 +200,8 @@ internal class LiveScreen(
             }
             scene.render()
             val context = measuringContext.get()
-            val reading = reads.readWatched(scene = scene, records = records, context = context)
-            numbering.frameToSend(read = reading.outcome)?.let { frame ->
+            val [reading, fontVersion] = reads.readWatched(scene = scene, records = records, context = context)
+            numbering.frameToSend(read = reading.outcome, fontVersion = fontVersion)?.let { frame ->
                 if (frame is ScreenFrame.Sent) applier.sent(frame = frame, measuringContext = context)
                 send(element = frame)
             }
@@ -227,7 +228,8 @@ internal class LiveScreen(
         scene: ScreenScene,
         records: ComponentRecords,
         context: Long,
-    ): ScreenReading = read {
+    ): Pair<ScreenReading, FontBundleVersion?> = read {
+        val held = fonts()
         scene.read { roots ->
             readScreen(
                 roots = roots,
@@ -235,10 +237,10 @@ internal class LiveScreen(
                 fontScaleCurve = scene.fontScaleCurve,
                 catalogVersion = catalogVersion,
                 measuringContext = context,
-                fonts = fonts(),
+                fonts = held,
                 isMeasured = records::isMeasured,
             )
-        }
+        } to held.version
     }
 
     private fun List<ComponentHole>.requestMeasure() {
