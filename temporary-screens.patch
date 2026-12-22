@@ -1,0 +1,140 @@
+diff --git a/samples/app/src/bench/kotlin/dev/tonholo/ssrcompose/samples/app/BenchmarkActivity.kt b/samples/app/src/bench/kotlin/dev/tonholo/ssrcompose/samples/app/BenchmarkActivity.kt
+index b99b8603..248828e5 100644
+--- a/samples/app/src/bench/kotlin/dev/tonholo/ssrcompose/samples/app/BenchmarkActivity.kt
++++ b/samples/app/src/bench/kotlin/dev/tonholo/ssrcompose/samples/app/BenchmarkActivity.kt
+@@ -5,8 +5,11 @@ import androidx.activity.ComponentActivity
+ import androidx.activity.compose.setContent
+ import androidx.activity.enableEdgeToEdge
+ import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.runtime.CompositionLocalProvider
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.platform.LocalLayoutDirection
++import androidx.compose.ui.unit.LayoutDirection
+ import dev.tonholo.ssrcompose.consumer.SsrScreen
+ import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+ import dev.tonholo.ssrcompose.core.handshake.AppIdentity
+@@ -50,18 +53,21 @@ internal class BenchmarkActivity : ComponentActivity() {
+         val plan = BenchmarkPlan.from(extras = IntentExtras.of(intent = intent))
+         setContent {
+             SampleScreen(modifier = Modifier.fillMaxSize()) {
+-                SsrScreen(
+-                    screen = plan.screen,
+-                    bindings = bindings,
+-                    catalogVersion = CatalogVersion(value = HOME_CATALOG_VERSION),
+-                    connection = { CountingConnection(delegate = client.openSampleConnection(), counters = wire) },
+-                    app = AppIdentity(
+-                        version = BuildConfig.VERSION_NAME,
+-                        variant = BuildConfig.BUILD_TYPE,
+-                        flavor = BuildConfig.FLAVOR,
+-                    ),
+-                    modifier = Modifier.fillMaxSize(),
+-                )
++                val direction = if (plan.screen.endsWith("-rtl")) LayoutDirection.Rtl else LocalLayoutDirection.current
++                CompositionLocalProvider(LocalLayoutDirection provides direction) {
++                    SsrScreen(
++                        screen = plan.screen,
++                        bindings = bindings,
++                        catalogVersion = CatalogVersion(value = HOME_CATALOG_VERSION),
++                        connection = { CountingConnection(delegate = client.openSampleConnection(), counters = wire) },
++                        app = AppIdentity(
++                            version = BuildConfig.VERSION_NAME,
++                            variant = BuildConfig.BUILD_TYPE,
++                            flavor = BuildConfig.FLAVOR,
++                        ),
++                        modifier = Modifier.fillMaxSize(),
++                    )
++                }
+             }
+         }
+         startBenchmark(plan = plan)
+diff --git a/samples/server/src/main/kotlin/dev/tonholo/ssrcompose/samples/server/ProbeScreens.kt b/samples/server/src/main/kotlin/dev/tonholo/ssrcompose/samples/server/ProbeScreens.kt
+index cb16ecd5..7416f91d 100644
+--- a/samples/server/src/main/kotlin/dev/tonholo/ssrcompose/samples/server/ProbeScreens.kt
++++ b/samples/server/src/main/kotlin/dev/tonholo/ssrcompose/samples/server/ProbeScreens.kt
+@@ -1,9 +1,14 @@
+ package dev.tonholo.ssrcompose.samples.server
+ 
++import androidx.compose.foundation.ScrollState
++import androidx.compose.foundation.background
++import androidx.compose.foundation.horizontalScroll
+ import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.text.BasicText
+ import androidx.compose.foundation.verticalScroll
+@@ -11,7 +16,9 @@ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LongState
+ import androidx.compose.runtime.mutableLongStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.text.TextStyle
+ import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.unit.dp
+@@ -93,6 +100,60 @@ internal val ProbeScreens = listOf(
+ 
+ internal fun CatalogScope.probeScreens() {
+     ProbeScreens.forEach { probe -> screen(name = probe.name) { probe.Content() } }
++    qaScrollScreens()
++}
++
++private const val QA_BOX_COUNT = 12
++private const val QA_MOVED_SCROLL = 600
++private val QaBoxLength = 120.dp
++private val QaBoxBreadth = 100.dp
++private val QaTextSize = 40.sp
++private val QaColors = listOf(Color(color = 0xFFFFCC80), Color(color = 0xFF90CAF9))
++
++private fun CatalogScope.qaScrollScreens() {
++    screen(name = "scroll-moved") {
++        QaColumn(state = rememberScrollState(initial = QA_MOVED_SCROLL), reverseScrolling = false)
++    }
++    screen(name = "scroll-reversed") {
++        QaColumn(state = rememberScrollState(), reverseScrolling = true)
++    }
++    screen(name = "scroll-sideways-moved") {
++        QaRow(state = rememberScrollState(initial = QA_MOVED_SCROLL))
++    }
++    screen(name = "scroll-sideways-moved-rtl") {
++        QaRow(state = rememberScrollState(initial = QA_MOVED_SCROLL))
++    }
++}
++
++@Composable
++private fun QaColumn(state: ScrollState, reverseScrolling: Boolean) {
++    Column(modifier = Modifier.verticalScroll(state = state, reverseScrolling = reverseScrolling)) {
++        for (number in 1..QA_BOX_COUNT) {
++            QaBox(number = number, modifier = Modifier.size(width = QaBoxBreadth, height = QaBoxLength))
++        }
++    }
++}
++
++@Composable
++private fun QaRow(state: ScrollState) {
++    Row(modifier = Modifier.horizontalScroll(state = state)) {
++        for (number in 1..QA_BOX_COUNT) {
++            QaBox(number = number, modifier = Modifier.size(width = QaBoxLength, height = QaBoxBreadth))
++        }
++    }
++}
++
++@Composable
++private fun QaBox(number: Int, modifier: Modifier = Modifier) {
++    Box(
++        modifier = modifier.background(color = QaColors[number % QaColors.size]),
++        contentAlignment = Alignment.Center,
++    ) {
++        BasicText(
++            text = "$number",
++            style = TextStyle(fontFamily = LocalConsumer.current.fonts.default, fontSize = QaTextSize),
++        )
++    }
+ }
+ 
+ internal fun serverClockMillis(): Long = System.currentTimeMillis()
