@@ -29,6 +29,9 @@ internal class MeasuredSizes(
 
     val composedIds: Set<Int> get() = composedCounts.keys
 
+    /** Drops every slot space. A slot has one again once it is measured again. */
+    val forgetSlotSpaces: () -> Unit = { slotSpaces.forget() }
+
     /** The ids that currently have a recorded size in this tree. */
     val measuredIds: Set<Int>
         get() = sizes.keys.toSet()

@@ -30,10 +30,11 @@ private fun KeyedPendingHost(
     SideEffect { measure.composedWith(shown = shown, rendering = rendering) }
     Layout(
         content = {
-            SubcomposeLayout(state = measure.slots) {
-                val held = measure.held != null
+            SubcomposeLayout(state = measure.slots, modifier = measure.host.modifier) {
+                val held = measure.held
+                measure.host.measuredByLayout = held?.measureKey
                 placedWithNoSize(
-                    measurables = if (held) {
+                    measurables = if (held != null) {
                         subcompose(slotId = PENDING_SLOT, content = measure.content)
                     } else {
                         emptyList()
