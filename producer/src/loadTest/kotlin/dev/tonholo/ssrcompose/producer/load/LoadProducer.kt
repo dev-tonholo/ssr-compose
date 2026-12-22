@@ -12,7 +12,7 @@ internal class LoadProducer {
 
     val producer: Producer = Producer {
         catalog(version = LOAD_CATALOG) {
-            screen(name = LoadScreen.Rows.label) { RowsScreen(counter = counter) }
+            screen(name = LoadScreen.Rows.label) { RowsScreen(counter = { CounterText(count = counter.intValue) }) }
             screen(name = LoadScreen.Empty.label) {}
         }
     }

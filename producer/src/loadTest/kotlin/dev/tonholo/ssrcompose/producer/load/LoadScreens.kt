@@ -3,7 +3,6 @@ package dev.tonholo.ssrcompose.producer.load
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.IntState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.producer.LocalConsumer
@@ -37,16 +36,22 @@ internal fun rowsScreenTexts(number: Int, count: Int): List<String> = List(size 
  * The 50-row screen of the cost runs, with the texts of each session its own. The first row also shows [counter].
  */
 @Composable
-internal fun RowsScreen(counter: IntState) {
+internal fun RowsScreen(counter: @Composable () -> Unit) {
     val number = LocalConsumer.current.app.flavor.toInt()
     val style = robotoStyle(sizeSp = TEXT_SIZE_SP)
     FiftyRows { row ->
         ScaledBasicText(text = rowText(row = row, number = number), style = style)
         Spacer(modifier = Modifier.width(GAP_DP.dp))
         if (row == 0) {
-            ScaledBasicText(text = countText(count = counter.intValue), style = style)
+            counter()
         } else {
             ScaledBasicText(text = valueText(row = row, number = number), style = style)
         }
     }
+}
+
+/** The text of the counter of the rows screen. */
+@Composable
+internal fun CounterText(count: Int) {
+    ScaledBasicText(text = countText(count = count), style = robotoStyle(sizeSp = TEXT_SIZE_SP))
 }
