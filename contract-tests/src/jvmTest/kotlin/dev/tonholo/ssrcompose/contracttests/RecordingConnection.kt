@@ -22,14 +22,22 @@ internal sealed interface Exchange {
     data class AppliedReceived(override val revision: Long) : Exchange
 }
 
-/** Wraps the producer's end of a connection and records each screen it sends and each reply it receives. */
+/**
+ * Wraps the producer's end of a connection and records each screen it sends and each reply it receives. A screen is
+ * recorded and sent once [beforeSend] returns.
+ */
 internal class RecordingConnection(
     private val delegate: Connection,
     private val codec: MessageCodec = MessageCodec.json(),
+    private val beforeSend: suspend (ProducerMessage.Screen) -> Unit = {},
 ) : Connection by delegate {
     private val recorded = MutableStateFlow(value = emptyList<Exchange>())
+    private val sentScreens = MutableStateFlow(value = emptyList<ProducerMessage.Screen>())
+    private val receivedApplied = MutableStateFlow(value = emptyList<ConsumerMessage.ScreenApplied>())
 
     val exchanges: List<Exchange> get() = recorded.value
+    val screens: List<ProducerMessage.Screen> get() = sentScreens.value
+    val applied: List<ConsumerMessage.ScreenApplied> get() = receivedApplied.value
 
     /** Suspends until [exchange] is recorded. The producer records on its own threads. */
     suspend fun awaitRecorded(exchange: Exchange) {
@@ -40,14 +48,21 @@ internal class RecordingConnection(
         when (val message = decodeOrNull(frame = frame)) {
             is ConsumerMessage.ComponentMeasured ->
                 record(exchange = Exchange.MeasuredReceived(revision = message.revision))
-            is ConsumerMessage.ScreenApplied -> record(exchange = Exchange.AppliedReceived(revision = message.revision))
+            is ConsumerMessage.ScreenApplied -> {
+                record(exchange = Exchange.AppliedReceived(revision = message.revision))
+                receivedApplied.update { applied -> applied + message }
+            }
             else -> Unit
         }
     }
 
     override suspend fun send(frame: ByteArray) {
         val message = codec.decodeProducerMessage(frame = frame)
-        if (message is ProducerMessage.Screen) record(exchange = Exchange.ScreenSent(revision = message.revision))
+        if (message is ProducerMessage.Screen) {
+            beforeSend(message)
+            record(exchange = Exchange.ScreenSent(revision = message.revision))
+            sentScreens.update { screens -> screens + message }
+        }
         delegate.send(frame = frame)
     }
 
