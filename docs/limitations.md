@@ -2,7 +2,7 @@
 
 `ssr-compose` is an experimental server-side rendering library for Jetpack Compose. A JVM producer runs your composable logic and sends a positioned document, and an Android or Compose Desktop consumer renders it with your app's own components.
 
-Last reviewed: 2026-12-13.
+Last reviewed: 2026-12-21.
 
 ## How screen refusals work
 
@@ -12,7 +12,7 @@ When the producer cannot provide a screen, it sends `ScreenUnavailable` and the 
 
 ### Fonts and faces
 
-You cannot omit `fontFamily`, pass `FontFamily.Default`, or use a custom font family in server text. On `main`, the producer accepts only the bundled Roboto family in four faces: weights 400, 500, and 700 upright, and 400 italic. Custom font families are refused even if their font bundle version passes admission.
+You cannot omit `fontFamily`, pass `FontFamily.Default`, or use a custom font family in server text. On `main`, the producer accepts only the bundled Roboto family in four faces: weights 400, 500, and 700 upright, and 400 italic. Custom font families are refused. The producer loads no font bundle yet, so it also refuses an app that sends a font version ([issue #385](https://github.com/dev-tonholo/ssr-compose/issues/385)).
 
 Workaround: specify the bundled Roboto family and stick to weights 400, 500, 700, or 400 italic. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt), [ADR 0017](adr/0017-app-fonts-travel-in-a-pinned-font-bundle.md), and [ADR 0020](adr/0020-bundle-roboto-as-the-default-font.md).
 
@@ -122,10 +122,6 @@ When an app component changes its size because of its own state, the server cont
 
 The sample app has a "State-led measurements" switch that makes the content move. It sets `LocalStateLedMeasurements`, which is an internal API and is off by default. The showcase sample always turns it on. See [LocalStateLedMeasurements.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/LocalStateLedMeasurements.kt) and [SampleScreen.kt](../samples/app/src/main/kotlin/dev/tonholo/ssrcompose/samples/app/SampleScreen.kt).
 
-### Unplaced measured children
-
-A server child that is measured by a custom layout but never placed can still appear in the document ([issue #268](https://github.com/dev-tonholo/ssr-compose/issues/268)). See [ScreenReader.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScreenReader.kt).
-
 ### Catalog and bridge limits
 
 The Gradle and compiler plugins enforce structural rules on app components and fail the build when any rule is violated:
@@ -136,7 +132,7 @@ The Gradle and compiler plugins enforce structural rules on app components and f
 
 See [BridgeLimits.kt](../compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/BridgeLimits.kt) and [CatalogLimits.kt](../catalog-model/src/main/kotlin/dev/tonholo/ssrcompose/catalog/validation/CatalogLimits.kt).
 
-In consumer mode, the build rejects `choice` and `choiceOrNull` calls when the enum is known at the call site to have no entries ([issue #188](https://github.com/dev-tonholo/ssr-compose/issues/188)). See the [consumer API contract](../specs/001-consumer-catalog-bridge/contracts/consumer-api.md#reading-values) for the type-parameter limitation and runtime behavior. If a screen places a component without a binding or a text with an unknown font family, `SsrScreen` displays `ScreenProblem.Mismatch`, but does not report the mismatch back to the producer ([issue #186](https://github.com/dev-tonholo/ssr-compose/issues/186)).
+In consumer mode, the build rejects `choice` and `choiceOrNull` calls when the enum is known at the call site to have no entries ([issue #188](https://github.com/dev-tonholo/ssr-compose/issues/188)). See the [consumer API contract](../specs/001-consumer-catalog-bridge/contracts/consumer-api.md#reading-values) for the type-parameter limitation and runtime behavior. A text with an unknown font family is not drawn; the mismatch for it is not built yet ([issue #385](https://github.com/dev-tonholo/ssr-compose/issues/385)). If a screen places a component without a binding, `SsrScreen` displays `ScreenProblem.Mismatch`, but does not report the mismatch back to the producer ([issue #186](https://github.com/dev-tonholo/ssr-compose/issues/186)).
 
 ## Screens and sessions
 
@@ -220,6 +216,6 @@ The producer measures supported server text with the pinned Layoutlib engine.
 
 The project is experimental. No artifacts are published to Maven yet, and APIs will change without notice.
 
-Current toolchain versions on `main`: Kotlin 2.4.21, Compose Multiplatform 1.13.0, Android Gradle Plugin 9.5.3, JVM target 17, and Android `minSdk` 23. See [libs.versions.toml](../gradle/libs.versions.toml).
+Current toolchain versions on `main`: Kotlin 2.5.0, Compose Multiplatform 1.13.0, Android Gradle Plugin 9.5.3, JVM target 17, and Android `minSdk` 23. See [libs.versions.toml](../gradle/libs.versions.toml).
 
 Only contract version 1 and the JSON codec (`MessageCodec.json()`) are supported today. During the handshake, the producer refuses mismatched clients with `RefusalKind.ContractVersionTooOld`, `RefusalKind.ContractVersionTooNew`, `RefusalKind.CatalogVersionNotSupported`, `RefusalKind.FontVersionNotSupported`, or `RefusalKind.IntroductionNotValid`. If a screen places an app component from a different catalog version's bridge, the producer sends `ScreenUnavailable` (`ScreenProblem.Unavailable` on the device). See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt).
