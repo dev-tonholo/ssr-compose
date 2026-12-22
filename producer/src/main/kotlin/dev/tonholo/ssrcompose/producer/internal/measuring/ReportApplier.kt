@@ -208,11 +208,10 @@ internal class ReportApplier(
                 matchesFrame = matchesFrame,
             )
         }
-        if (node != null && latest.frame.pending && latest.shown == null) {
-            if (outcome == MeasurementOutcome.Confirmed) latest.unconfirmed.remove(element = id)
-            else latest.unconfirmed.add(element = id)
+        if (outcome == MeasurementOutcome.Confirmed && record != null) {
+            latest?.unconfirmed?.remove(element = id)
+            pendingCacheWrites.add(element = record)
         }
-        if (outcome == MeasurementOutcome.Confirmed && record != null) pendingCacheWrites.add(element = record)
         return outcome
     }
 
