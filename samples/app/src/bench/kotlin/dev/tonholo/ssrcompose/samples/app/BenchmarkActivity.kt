@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.samples.app
 
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,8 +25,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val HOME_CATALOG_VERSION = "1"
 
@@ -53,6 +56,7 @@ internal class BenchmarkActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.addFlags(FLAG_KEEP_SCREEN_ON)
         setContent {
             SampleScreen(modifier = Modifier.fillMaxSize()) {
                 SsrScreen(
@@ -92,6 +96,12 @@ internal class BenchmarkActivity : ComponentActivity() {
             clockSamples = { client.pingServerClock(serverUrl = BuildConfig.SAMPLE_SERVER_URL) },
         )
         val directory = checkNotNull(getExternalFilesDir(null)) { "The app has no external files folder" }
-        scope.launch { BenchmarkRun(plan = plan, tools = tools, directory = directory).run() }
+        scope.launch {
+            try {
+                BenchmarkRun(plan = plan, tools = tools, directory = directory).run()
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main) { window.clearFlags(FLAG_KEEP_SCREEN_ON) }
+            }
+        }
     }
 }
