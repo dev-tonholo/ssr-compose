@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MAX_NESTING_DEPTH
@@ -8,11 +9,13 @@ import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.message.isNestedTooDeeply
 import dev.tonholo.ssrcompose.producer.Consumer
+import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
+import dev.tonholo.ssrcompose.producer.internal.font.HeldFonts
 import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +45,7 @@ internal class Conversation(
         device = setup.admitted.introduction.device,
         app = setup.admitted.introduction.app,
         catalogVersion = setup.admitted.introduction.catalogVersion,
+        fonts = environment.heldFonts.consumerFonts(version = setup.admitted.introduction.fontVersion),
     )
     private val opening = ScreenOpening(
         screens = setup.screens,
@@ -233,6 +237,14 @@ internal data class ConversationSetup(
     val screens: ScreenRegistry,
     val limits: ProducerLimits,
 )
+
+private fun HeldFonts.consumerFonts(version: FontBundleVersion?): ConsumerFonts {
+    if (version == null) return ConsumerFonts()
+    val families = checkNotNull(familiesOf(version = version)) {
+        "Font version ${version.value} was accepted but its fonts were not loaded"
+    }
+    return ConsumerFonts(version = version, families = families)
+}
 
 private fun ScreenFrame.NotSendable.fullReason(): String =
     listOfNotNull(reason.description, detail).joinToString(separator = DETAIL_SEPARATOR)

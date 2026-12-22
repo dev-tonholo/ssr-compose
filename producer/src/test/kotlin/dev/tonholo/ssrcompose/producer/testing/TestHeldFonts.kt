@@ -9,7 +9,6 @@ import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.font.HeldFonts
 import dev.tonholo.ssrcompose.producer.internal.font.fingerprintedFont
 import dev.tonholo.ssrcompose.producer.internal.font.fontIdentity
-import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
 
 internal const val ROBOTO_REGULAR_FILE = "fonts/ttf/Roboto/Roboto-Regular.ttf"
 internal const val OPEN_SANS_FILE = "fonts/ttf/OpenSans/OpenSans-Regular.ttf"
@@ -34,7 +33,7 @@ internal fun testConsumerFonts(version: String, vararg families: Pair<String, Fo
 
 /** Held fonts of [versions], with every file of [files] loaded into a real text engine. */
 internal fun testHeldFonts(versions: Map<String, Map<String, FontFamily>>, files: List<String>): HeldFonts {
-    val engine = TextEngineRuntime().engine()
+    val engine = testTextEngine()
     return HeldFonts(
         familiesByVersion = versions.mapKeys { [version, _] -> FontBundleVersion(value = version) },
         engineFonts = files.map(::fontBytes).associate { data ->

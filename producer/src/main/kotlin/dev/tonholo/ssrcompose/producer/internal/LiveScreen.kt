@@ -101,7 +101,7 @@ internal class LiveScreen(
      * changes, an effect asks for a frame, a report from [measured] is applied to a component, [resize] gives another
      * setup, or [contextChanged] is called, but only while the window has room: after a frame is emitted, it waits for
      * [applied] to name that frame, takes reports meanwhile, and then renders once with the latest state. It emits a
-     * frame when the document, or whether it is pending, differs from the last one, or a component it shows changed
+     * frame when the document, whether it is pending or its font version differs, or a component it shows changed
      * in a way no frame has shown, as after [contextChanged]. Another screen's change renders this one only if this
      * one reads it. While an effect keeps asking for frames, such as an animation, the scene renders at most one frame
      * per 16 ms. By default, a collector that falls behind gets the latest frame only.
