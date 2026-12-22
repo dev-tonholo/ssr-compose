@@ -93,7 +93,7 @@ private fun indexNodes(
 }
 
 private fun AppliedDocument.reusableScrollIndex(node: DocumentNode.Scroll): ScrollIndex? =
-    if (nodesById[node.id] === node) scrollIndexes[node.id] else null
+    scrollIndexes[node.id]?.takeIf { index -> nodesById[node.id] === node || index.matches(scroll = node) }
 
 private fun selectDocument(
     held: AppliedDocument?,
