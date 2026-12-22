@@ -2,6 +2,12 @@
 # Runs the update speed matrix of the update pipeline design (section 10) on one device.
 # Needs ANDROID_SERIAL. Builds the sample server and the release-like sample app, installs the app, runs every
 # case three times (still, then scripted swipes) and prints the median of the runs. Removes the app when done.
+# NETWORK_DELAY_MS makes the server hold every message that long in each direction. Without it, the script takes
+# SSRCOMPOSE_SAMPLE_DELAY_MS, the setting of the server.
+# MEMORY_ONLY=1 keeps nothing per frame or tick, so frame times and latencies print as n/a.
+# SC-018: CASES="rows-16 rows-1000" STILL_SECONDS=600 MEMORY_ONLY=1. The script prints the memory of each run and no
+# verdict: it runs the bench build, and the kernel's count of the peak can be off.
+# The server does not register rows-16 yet, so add that screen before this run.
 set -euo pipefail
 
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the device serial}"
@@ -17,19 +23,28 @@ readonly SERVER_URL="ws://127.0.0.1:${SERVER_PORT}"
 readonly RUNS="${RUNS:-3}"
 readonly STILL_SECONDS="${STILL_SECONDS:-60}"
 readonly SCROLL_SECONDS="${SCROLL_SECONDS:-30}"
+readonly NETWORK_DELAY_MS="${NETWORK_DELAY_MS:-${SSRCOMPOSE_SAMPLE_DELAY_MS:-0}}"
+readonly MEMORY_ONLY="${MEMORY_ONLY:-0}"
+[[ "${MEMORY_ONLY}" == [01] ]] || { echo "MEMORY_ONLY must be 0 or 1" >&2; exit 1; }
 readonly CASES="${CASES:-home-1000 home-100 rows-1000 rows-100 rows-0 nodes-1000 nodes-100}"
 readonly OUT="${OUT:-${ROOT}/samples/build/update-matrix}"
 readonly PHASE_TIMEOUT_SECONDS=$((STILL_SECONDS + SCROLL_SECONDS + 240))
+readonly PHASES=" warming still still-ended scroll scroll-ended done "
 readonly SWIPE_MILLIS=400
 readonly SWIPE_GAP_SECONDS=1.6
 readonly COLUMN_WIDTH=14
 readonly COLUMNS="frames over16 over33 frameP50 frameP95 frameMax changeP50 changeP95 received shown heapEndMb heapPeakMb gcCount gcMillis bytesReceived"
+readonly ADDED_COLUMNS="nativePeakMb totalPssMb firstScreenMs rssHighWaterStartMb rssHighWaterMb longestGapMs"
+readonly SERVER_CPU_COLUMN="serverCpuMs/shown"
+readonly MEMORY_COLUMNS="rssHighWaterStartKiB rssHighWaterKiB rssReadGapKiB longestGapMs"
 
 server_pid=""
 dead_runs=0
 readonly SERVER_START_TIMEOUT_SECONDS=120
 
 device() { adb -s "${ANDROID_SERIAL}" "$@"; }
+
+device_property() { device shell getprop "$1" | tr -d '\r'; }
 
 cleanup() {
   [[ -n "${server_pid}" ]] && kill "${server_pid}" 2>/dev/null || true
@@ -47,7 +62,8 @@ build_and_install() {
 }
 
 start_server() {
-  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
+  SSRCOMPOSE_SAMPLE_HOST=127.0.0.1 SSRCOMPOSE_SAMPLE_PORT="${SERVER_PORT}" \
+    SSRCOMPOSE_SAMPLE_DELAY_MS="${NETWORK_DELAY_MS}" "${SERVER_BIN}" >"${OUT}/server.log" 2>&1 &
   server_pid=$!
   device reverse "tcp:${SERVER_PORT}" "tcp:${SERVER_PORT}"
   local waited=0
@@ -82,8 +98,10 @@ server_cpu_millis() {
 phase_of() { device shell cat "${FILES_DIR}/$1.status" 2>/dev/null | tr -d '\r' || true; }
 
 wait_for_phase() {
-  local label=$1 phase=$2 waited=0
-  until [[ "$(phase_of "${label}")" == "${phase}" ]]; do
+  local label=$1 phase=$2 waited=0 current
+  until current=$(phase_of "${label}"); [[ "${current}" == "${phase}" ]]; do
+    [[ -z "${current}" || "${PHASES#* "${phase}" }" != *"${current} "* ]] ||
+      { echo "${label} was past ${phase} before it was seen" >&2; return 1; }
     device shell pidof "${PACKAGE}" >/dev/null || { echo "app died in ${label}" >&2; return 1; }
     waited=$((waited + 1))
     [[ "${waited}" -le "${PHASE_TIMEOUT_SECONDS}" ]] || { echo "timeout in ${label}" >&2; return 1; }
@@ -97,87 +115,153 @@ swipe() {
 }
 
 scripted_swipes() {
-  local end=$((SECONDS + SCROLL_SECONDS))
-  while [[ "${SECONDS}" -lt "${end}" ]]; do
-    swipe 1700 700
+  local end=$((SECONDS + SCROLL_SECONDS)) from=700 to=1700
+  { swipe 1700 700 && [[ "$(phase_of "$1")" == scroll ]]; } || { echo "$1 had no swipe while scrolling" >&2; return 1; }
+  sleep "${SWIPE_GAP_SECONDS}"
+  while [[ "${SECONDS}" -lt "${end}" && ! "$(phase_of "$1")" =~ ^(scroll-ended|done)$ ]]; do
+    swipe "${from}" "${to}" || return 1
     sleep "${SWIPE_GAP_SECONDS}"
-    [[ "${SECONDS}" -lt "${end}" ]] || break
-    swipe 700 1700
-    sleep "${SWIPE_GAP_SECONDS}"
+    read -r from to <<<"${to} ${from}"
   done
 }
 
 run_once() {
   local label="$1-r$2"
-  if ! run_phases "$@"; then
+  if ! run_still_phase "$1" "${label}"; then
     rm -f "${OUT}/${label}".*
-    dead_runs=$((dead_runs + 1))
-    echo "Run $1 $2 did not finish" >&2
+    count_dead_run "${label}" still
+  elif ! run_scroll_phase "${label}"; then
+    rm -f "${OUT}/${label}.scroll.gfxinfo"
+    count_dead_run "${label}" scroll
   fi
 }
 
-copy_result() {
-  local label=$1
-  device shell cat "${FILES_DIR}/${label}.result" | tr -d '\r' >"${OUT}/${label}.result" || return 1
-  grep -q "^phase=still " "${OUT}/${label}.result" || { echo "${label} has no still record" >&2; return 1; }
-  grep -q "^phase=scroll " "${OUT}/${label}.result" || { echo "${label} has no scroll record" >&2; return 1; }
+count_dead_run() {
+  dead_runs=$((dead_runs + 1))
+  echo "Run $1 did not finish its $2 phase" >&2
 }
 
-run_phases() {
-  local case_name=$1 run=$2
-  local label="${case_name}-r${run}"
+copy_record() {
+  local label=$1 phase=$2 record
+  record=$(device shell cat "${FILES_DIR}/${label}.result" | tr -d '\r' | grep "^phase=${phase} ") ||
+    { echo "${label} has no ${phase} record" >&2; return 1; }
+  echo "${record}" >>"${OUT}/${label}.result"
+}
+
+run_still_phase() {
+  local case_name=$1 label=$2
   device shell am force-stop "${PACKAGE}" || return 1
   device shell rm -f "${FILES_DIR}/${label}.*" || return 1
   device shell input keyevent KEYCODE_WAKEUP || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
   device shell am start -n "${PACKAGE}/${ACTIVITY}" --es screen "${case_name}" --ez benchmark true \
-    --es label "${label}" --ei stillSeconds "${STILL_SECONDS}" --ei scrollSeconds "${SCROLL_SECONDS}" >/dev/null ||
-    return 1
-  wait_for_phase "${label}" still || return 1
-  local cpu_start cpu_end
-  cpu_start=$(server_cpu_millis) || return 1
-  wait_for_phase "${label}" scroll || return 1
-  cpu_end=$(server_cpu_millis) || return 1
+    --es label "${label}" --ei stillSeconds "${STILL_SECONDS}" --ei scrollSeconds "${SCROLL_SECONDS}" \
+    --ez memoryOnly "$([[ "${MEMORY_ONLY}" == 1 ]] && echo true || echo false)" >/dev/null || return 1
+  local cpu_start cpu_end=""
+  if wait_for_phase "${label}" still && cpu_start=$(server_cpu_millis) && wait_for_phase "${label}" still-ended; then
+    cpu_end=$(server_cpu_millis) || cpu_end=""
+  fi
+  wait_for_phase "${label}" scroll || true
+  copy_record "${label}" still || return 1
+  [[ -z "${cpu_end}" ]] || echo "serverCpuMillis=$((cpu_end - cpu_start))" >"${OUT}/${label}.server" ||
+    { rm -f "${OUT}/${label}.server"; echo "Could not save the server CPU of ${label}" >&2; }
+}
+
+run_scroll_phase() {
+  local label=$1
+  [[ "$(phase_of "${label}")" == scroll ]] || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.still.gfxinfo" || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
-  scripted_swipes || return 1
+  scripted_swipes "${label}" || return 1
   wait_for_phase "${label}" "done" || return 1
+  server_cpu_millis >/dev/null || { echo "The sample server stopped in ${label}" >&2; return 1; }
   device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.scroll.gfxinfo" || return 1
-  copy_result "${label}" || return 1
-  echo "serverCpuMillis=$((cpu_end - cpu_start))" >"${OUT}/${label}.server" || return 1
+  copy_record "${label}" scroll
+}
+
+figure_in() {
+  local file=$1 phase=$2 key=$3
+  grep "^phase=${phase} " "${file}" | tr ' ' '\n' | sed -n "s/^${key}=//p"
 }
 
 values_of() {
   local case_name=$1 phase=$2 key=$3
   for file in "${OUT}/${case_name}"-r*.result; do
     [[ -f "${file}" ]] || continue
-    grep "^phase=${phase} " "${file}" | tr ' ' '\n' | sed -n "s/^${key}=//p"
+    figure_in "${file}" "${phase}" "${key}"
   done
 }
 
-median_of() { sort -g | awk '{ v[NR] = $1 } END { if (NR) print v[int((NR + 1) / 2)]; else print "died" }'; }
+runs_with() { echo "$(values_of "$1" "$2" frames | wc -l | tr -d ' ')/${RUNS}"; }
+
+median_of() {
+  sort -g | awk '
+    $1 == "n/a" { missing = 1 }
+    { v[NR] = $1 }
+    END { if (missing) print "n/a"; else if (NR) print v[int((NR + 1) / 2)]; else print "died" }'
+}
 
 server_cpu_per_shown() {
-  local case_name=$1
-  paste -d' ' <(values_of "${case_name}" still shown) \
-    <(for file in "${OUT}/${case_name}"-r*.server; do [[ -f "${file}" ]] && sed -n 's/^serverCpuMillis=//p' "${file}"; done) |
-    awk '$1 > 0 { printf "%.0f\n", $2 / $1 }' | median_of
+  local case_name=$1 file
+  for file in "${OUT}/${case_name}"-r*.result; do
+    [[ -f "${file}" ]] || continue
+    [[ -f "${file%.result}.server" ]] || { echo "n/a"; continue; }
+    awk -F= -v shown="$(figure_in "${file}" still shown)" \
+      '/^serverCpuMillis=/ { print (shown > 0 ? sprintf("%.0f", $2 / shown) : "n/a") }' "${file%.result}.server"
+  done | median_of
 }
+
+print_figures() {
+  local case_name=$1 phase=$2 columns=$3
+  for column in ${columns}; do
+    printf '%*s' "$(width_of "${column}")" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"
+  done
+}
+
+print_headings() { for column in $1; do printf '%*s' "$(width_of "${column}")" "${column}"; done; }
+
+width_of() { echo $((${#1} < COLUMN_WIDTH ? COLUMN_WIDTH : ${#1} + 1)); }
 
 print_table() {
   local phase=$1
   echo
   local seconds=${STILL_SECONDS}
   [[ "${phase}" == still ]] || seconds=${SCROLL_SECONDS}
-  echo "== ${phase}: median of ${RUNS} runs, ${seconds} s =="
-  printf '%-12s' case
-  for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "${column}"; done
-  printf '  %s\n' "serverCpuMs/shown (this Mac over adb reverse, not comparable to the laptop number)"
+  local mode=""
+  [[ "${MEMORY_ONLY}" != 1 ]] || mode=", memory only"
+  echo "== ${phase}: median of the runs that finished, ${seconds} s, ${NETWORK_DELAY_MS} ms delay each way${mode} =="
+  printf '%-12s%6s' case runs
+  print_headings "${COLUMNS}"
+  [[ "${phase}" != still ]] || print_headings "${SERVER_CPU_COLUMN}"
+  print_headings "${ADDED_COLUMNS}"
+  echo
   for case_name in ${CASES}; do
-    printf '%-12s' "${case_name}"
-    for column in ${COLUMNS}; do printf '%*s' "${COLUMN_WIDTH}" "$(values_of "${case_name}" "${phase}" "${column}" | median_of)"; done
-    [[ "${phase}" == still ]] && printf '%*s' "${COLUMN_WIDTH}" "$(server_cpu_per_shown "${case_name}")"
+    printf '%-12s%6s' "${case_name}" "$(runs_with "${case_name}" "${phase}")"
+    print_figures "${case_name}" "${phase}" "${COLUMNS}"
+    [[ "${phase}" != still ]] || printf '%*s' "$(width_of "${SERVER_CPU_COLUMN}")" "$(server_cpu_per_shown "${case_name}")"
+    print_figures "${case_name}" "${phase}" "${ADDED_COLUMNS}"
     echo
+  done
+}
+
+print_memory_of_run() {
+  local label=$1 figure
+  printf '%-16s' "${label}"
+  for column in ${MEMORY_COLUMNS}; do
+    figure=$(figure_in "${OUT}/${label}.result" still "${column}" 2>/dev/null || true)
+    printf '%*s' "$(width_of "${column}")" "${figure:-died}"
+  done
+  echo
+}
+
+print_memory_of_each_run() {
+  printf '\n== still: memory of each run ==\n%-16s' run
+  print_headings "${MEMORY_COLUMNS}"
+  echo
+  for case_name in ${CASES}; do
+    for run in $(seq "${RUNS}"); do
+      print_memory_of_run "${case_name}-r${run}"
+    done
   done
 }
 
@@ -197,10 +281,17 @@ main() {
       run_once "${case_name}" "${run}"
     done
   done
+  echo "Device: $(device_property ro.product.model), Android $(device_property ro.build.version.release), bench build"
   print_table still
   print_table scroll
+  print_memory_of_each_run
   echo
-  echo "Frames held, frames waiting and main thread time per update are not measured: main has no window and no hold."
+  echo "heapPeakMb and nativePeakMb are sampled every half second, so they can miss a shorter peak."
+  echo "rssHighWaterMb is the most resident memory since the app started, as the kernel counts it. That count can be off."
+  echo "rssReadGapKiB is how far the kernel's count and the sum over the mappings were apart after the phase."
+  echo "n/a means that at least one run did not measure the figure."
+  echo "${SERVER_CPU_COLUMN} is this computer over adb reverse, not comparable to the laptop number."
+  echo "Not measured here: updates waiting on the device or held back by the server, main thread time per update, Wi-Fi."
   [[ "${dead_runs}" -eq 0 ]] || { echo "${dead_runs} run(s) did not finish" >&2; exit 1; }
 }
 

@@ -12,12 +12,16 @@ import kotlinx.coroutines.delay
 private const val WARMUP_SECONDS = 5
 private const val POLL_MILLIS = 200L
 private val MemorySampleInterval = 500.milliseconds
+private val PauseBetweenPhases = 3.seconds
 
 internal enum class BenchmarkPhase(val key: String) {
     Warming(key = "warming"),
     Still(key = "still"),
     Scroll(key = "scroll"),
     Done(key = "done"),
+    ;
+
+    val endedKey: String get() = "$key-ended"
 }
 
 /** What a run needs from the app. [clockSamples] pings the server clock. */
@@ -31,7 +35,8 @@ internal class BenchmarkTools(
 
 /**
  * Runs the still phase and then the scroll phase of one case and writes what it measured to files in [directory].
- * The script reads `<label>.status` to know the phase and `<label>.result` for one line per finished phase.
+ * The script reads `<label>.status` to know the phase and `<label>.result` for one line per finished phase. It looks
+ * once a second, so the pause between the phases lets it see `still-ended`.
  */
 internal class BenchmarkRun(
     private val plan: BenchmarkPlan,
@@ -39,13 +44,14 @@ internal class BenchmarkRun(
     private val directory: File,
 ) {
     suspend fun run() {
-        writeStatus(phase = Warming)
+        writeStatus(status = Warming.key)
         while (!tools.ticks.hasDrawn) delay(POLL_MILLIS)
         delay(WARMUP_SECONDS.seconds)
         val offset = estimateClockOffset(samples = tools.clockSamples())
         report(phase = Still, seconds = plan.stillSeconds, offset = offset)
+        delay(duration = PauseBetweenPhases)
         report(phase = Scroll, seconds = plan.scrollSeconds, offset = offset)
-        writeStatus(phase = Done)
+        writeStatus(status = Done.key)
     }
 
     private suspend fun report(phase: BenchmarkPhase, seconds: Int, offset: ClockOffset) {
@@ -58,9 +64,10 @@ internal class BenchmarkRun(
         tools.ticks.reset()
         val wireBefore = tools.wire.received()
         val garbageBefore = GarbageCollections.now()
-        writeStatus(phase = phase)
+        writeStatus(status = phase.key)
         val highWaterStart = processHighWaterKilobytes()
         val peaks = peakMemory(interval = MemorySampleInterval, readers = MemoryReaders()) { delay(seconds.seconds) }
+        writeStatus(status = phase.endedKey)
         val highWater = processHighWaterKilobytes()
         return PhaseMeasurement(
             frames = tools.frames.figures(),
@@ -79,7 +86,7 @@ internal class BenchmarkRun(
         )
     }
 
-    private fun writeStatus(phase: BenchmarkPhase) {
-        File(directory, "${plan.label}.status").writeText(phase.key)
+    private fun writeStatus(status: String) {
+        File(directory, "${plan.label}.status").writeText(status)
     }
 }
