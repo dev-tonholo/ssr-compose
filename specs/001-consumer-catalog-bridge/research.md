@@ -638,6 +638,16 @@ Alternatives considered: Limits on the transport's queues, a timeout that sends 
 
 Details: [One frame in flight and a confirmed show](design/R20-one-frame-in-flight.md#one-frame-in-flight-and-a-confirmed-show-344-346).
 
+#### Measuring a pending document when it arrives (#346)
+
+Decision: The consumer composes and measures a pending document when it arrives, lets the effects of the measured components start, and shows it at once when the measurement confirms it.
+
+Why: A pending document took three frames on the Moto G6, 56 ms from apply to draw at the median. This path is expected to take one frame. The run on the Moto G6 follows.
+
+Alternatives considered: Deciding with two `yield()` calls or fewer, putting the new document straight into the live screen, composing both copies in one frame, and skipping the measure when nothing changed.
+
+Details: [Measuring a pending document when it arrives (#346)](design/R20-measuring-on-arrival.md#measuring-a-pending-document-when-it-arrives-346).
+
 #### Reconciling and working by change (#343)
 
 Decision: The consumer reconciles each received document against the held one off the main thread, so unchanged subtrees stay the held objects, and main-thread work per document touches only changed, left, asked and unsettled ids. One unsettled set per screen replaced the set each collector kept, and ownership and placement read only the draw path.

@@ -13,8 +13,8 @@ import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 /** [pending] in the host that `SsrScreen` gives it. */
 internal fun hosted(pending: PendingDocument?):@Composable (AppliedDocument?, ScreenRendering) -> Unit =
     { shown, rendering ->
-        val measure = remember { PendingMeasure() }
-        LaunchedEffect(measure, pending) { measure.follow(next = pending) }
+        val measure = remember { PendingMeasure(isPending = { true }, onConfirmed = rendering.reports.onConfirmed) }
+        LaunchedEffect(measure, pending) { measure.follow(next = pending, shown = shown) }
         PendingHost(measure = measure, shown = shown, rendering = rendering)
     }
 

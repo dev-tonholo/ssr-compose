@@ -21,17 +21,19 @@ private val FRAME_INTERVAL = 16.milliseconds
 private val SCREEN_TIMEOUT = 5.seconds
 
 /**
- * Shows a screen that talks over [connection] with [bindings] in a controlled desktop scene at [density]. [host]
- * places the screen in the scene.
+ * Shows a screen that talks over [connection] with [bindings] in a controlled desktop scene at [density], on a
+ * dispatcher that posts unless it [resumesAtOnce]. [host] places the screen in the scene.
  */
 internal fun runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
     density: Float = 1f,
+    resumesAtOnce: Boolean = false,
     host: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
     block: suspend TestScope.(ImageComposeScene) -> Unit,
 ) = runControlledScene(
     density = density,
+    resumesAtOnce = resumesAtOnce,
     content = {
         host {
             TimedSsrScreen(

@@ -120,8 +120,7 @@ internal fun TimedSsrScreen(
     }
     LaunchedEffect(session) { session.run() }
     val state by session.state.collectAsState()
-    val pendingMeasure = remember(session) { PendingMeasure() }
-    LaunchedEffect(session) { session.pendingDocument.collect { next -> pendingMeasure.follow(next = next) } }
+    val pendingMeasure = rememberPendingMeasure(session = session)
     val fonts = rememberBundledFonts()
     val components = remember(bindings, fonts) { AppComponents(bindings = bindings, fonts = fonts) }
     val reports = remember(session) {
@@ -156,6 +155,23 @@ internal fun TimedSsrScreen(
             PendingHost(measure = pendingMeasure, shown = shownApplied, rendering = rendering)
         },
     )
+}
+
+/** Hands each pending document of [session] to the off-screen tree as soon as it arrives. */
+@Composable
+private fun rememberPendingMeasure(session: ConsumerSession): PendingMeasure {
+    val pendingMeasure = remember(session) {
+        PendingMeasure(
+            isPending = { document -> session.pendingDocument.value === document },
+            onConfirmed = session::confirmPending,
+        )
+    }
+    LaunchedEffect(session) {
+        session.pendingDocument.collect { next ->
+            pendingMeasure.follow(next = next, shown = session.shownDocument)
+        }
+    }
+    return pendingMeasure
 }
 
 /** Reports from either rendering tree to the screen's session. */
