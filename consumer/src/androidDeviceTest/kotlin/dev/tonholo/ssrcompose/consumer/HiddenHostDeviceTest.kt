@@ -21,6 +21,7 @@ import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.reportsFor
 import dev.tonholo.ssrcompose.consumer.testing.showSsrScreen
+import dev.tonholo.ssrcompose.consumer.testing.wholePixels
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ScreenApplied
@@ -106,6 +107,10 @@ class HiddenHostDeviceTest {
         }
     }
 
+    private fun grownCard(id: Int) = with(composeRule.density) {
+        Measurement(id = id, width = wholePixels(dp = WIDTH_DP), height = wholePixels(dp = GROWN_HEIGHT_DP))
+    }
+
     private fun hideParent() {
         isMeasured = false
         composeRule.waitForIdle()
@@ -149,8 +154,6 @@ private fun textNode(id: Int, text: String) = DocumentNode.Text(
     text = text,
     style = plainStyle(),
 )
-
-private fun grownCard(id: Int) = Measurement(id = id, width = WIDTH_DP, height = GROWN_HEIGHT_DP)
 
 private fun growingCard() = ComponentBindings {
     bind(name = CARD) {

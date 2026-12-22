@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.reportsFor
 import dev.tonholo.ssrcompose.consumer.testing.showSsrScreen
+import dev.tonholo.ssrcompose.consumer.testing.wholePixels
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
@@ -69,7 +70,9 @@ class ConfirmedShowDeviceTest {
         assertTrue(actual = newTextDisplayedWhileHeld, message = "The new text is not displayed while the report waits")
         assertEquals(expected = 0, actual = oldTextNodesWhileHeld)
         assertEquals(expected = emptyList(), actual = reportsWhileHeld)
-        val card = Measurement(id = CARD_ID, width = wholePixels(dp = WIDTH_DP), height = wholePixels(dp = HEIGHT_DP))
+        val card = with(composeRule.density) {
+            Measurement(id = CARD_ID, width = wholePixels(dp = WIDTH_DP), height = wholePixels(dp = HEIGHT_DP))
+        }
         assertEquals(
             expected = listOf(
                 ConsumerMessage.ComponentMeasured(revision = PENDING_REVISION, components = listOf(card)),
@@ -78,8 +81,6 @@ class ConfirmedShowDeviceTest {
             actual = sentForPending,
         )
     }
-
-    private fun wholePixels(dp: Float): Float = with(composeRule.density) { dp.dp.roundToPx().toDp().value }
 
     private fun awaitScreenApplied(connection: FakeConnection, revision: Long) {
         val shown = ConsumerMessage.ScreenApplied(revision = revision, shown = true)
