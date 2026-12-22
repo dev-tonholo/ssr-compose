@@ -57,7 +57,7 @@ class SsrScreenKeptSlotTest {
             }
 
             // Act
-            val messages = messagesAfterRejection(card = card, laidOut = laidOut)
+            val messages = messagesAfterRejection(laidOut = laidOut, card = card)
 
             // Assert
             assertEquals(
@@ -99,14 +99,8 @@ class SsrScreenKeptSlotTest {
         assertEquals(expected = 2, actual = passes)
     }
 
-    /**
-     * Rejects a first card, offers [card] to a stopped host in the slot that stays and returns what was sent.
-     * With [laidOut] the host stops only after a layout used that slot.
-     */
-    private fun messagesAfterRejection(
-        card: @Composable () -> Unit,
-        laidOut: Boolean = false,
-    ): List<ConsumerMessage> {
+    /** Offers [card] to a stopped host after a rejected one. With [laidOut], a layout used the slot that stays. */
+    private fun messagesAfterRejection(laidOut: Boolean = false, card: @Composable () -> Unit): List<ConsumerMessage> {
         val connection = FakeConnection()
         val host = GoneHost()
         connection.deliver(message = ACCEPTED)
