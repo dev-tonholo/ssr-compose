@@ -77,7 +77,7 @@ $fontsBlock
         // language=properties
         private val GRADLE_PROPERTIES = """
             android.useAndroidX=true
-            org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
+            ${FixtureSettings.GRADLE_JVM_ARGUMENTS_PROPERTY}
         """.trimIndent()
 
         // language=xml

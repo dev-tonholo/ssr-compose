@@ -11,6 +11,7 @@ internal class FixtureProject(
     init {
         val settings = FixtureSettings.script(buildCacheDirectory = buildCacheDirectory)
         write(relativePath = "settings.gradle.kts", text = settings)
+        write(relativePath = "gradle.properties", text = FixtureSettings.GRADLE_JVM_ARGUMENTS_PROPERTY)
     }
 
     fun configure(
