@@ -25,16 +25,18 @@ import kotlin.test.assertEquals
 
 private const val VIEWPORT_DP = 50
 private const val ROW_DP = 40
-private const val SHORT_DP = 10
+private const val BOX_DP = 10
 private const val WIDE_DP = 80
-private const val NARROW_DP = 20
+private const val SMALL_DP = 20
 private const val ROWS = 3
 private const val MOVED_PX = 100
+private const val SHORT_LENGTH_DP = 120f
+private const val LONG_LENGTH_DP = 240f
 private val ROW_COLOR = DocumentColor(argb = 0xFFFF0000u)
 
 class ScrollReadingTest {
     @Test
-    fun `given a scroll of content wider than required, when read, then the content stays centered`() {
+    fun `given a scroll of content required wider than its viewport, when read, then it stays centered`() {
         // Arrange
         val expected = listOf<DocumentNode>(scrollOfRows(x = -15f, width = WIDE_DP.toFloat()))
 
@@ -47,7 +49,7 @@ class ScrollReadingTest {
     }
 
     @Test
-    fun `given a moved scroll of content wider than required, when read, then the content stays centered`() {
+    fun `given a moved scroll of content required wider than its viewport, when read, then it stays centered`() {
         // Arrange
         val expected = listOf<DocumentNode>(scrollOfRows(x = -15f, width = WIDE_DP.toFloat()))
 
@@ -61,12 +63,12 @@ class ScrollReadingTest {
     }
 
     @Test
-    fun `given a scroll of content narrower than required, when read, then the content stays centered`() {
+    fun `given a scroll of content required narrower than its viewport, when read, then it stays centered`() {
         // Arrange
-        val expected = listOf<DocumentNode>(scrollOfRows(x = 15f, width = NARROW_DP.toFloat()))
+        val expected = listOf<DocumentNode>(scrollOfRows(x = 15f, width = SMALL_DP.toFloat()))
 
         // Act
-        val actual = documentOf { RequiredWidthRows(width = NARROW_DP, state = rememberScrollState()) }
+        val actual = documentOf { RequiredWidthRows(width = SMALL_DP, state = rememberScrollState()) }
             .root.children.map { it.withoutIds() }
 
         // Assert
@@ -79,7 +81,7 @@ class ScrollReadingTest {
         val expected = listOf<DocumentNode>(
             verticalScroll(
                 contentHeight = VIEWPORT_DP.toFloat(),
-                children = listOf(row(x = 0f, y = 15f, width = SHORT_DP.toFloat(), height = SHORT_DP.toFloat())),
+                children = listOf(row(x = 0f, y = 15f, width = BOX_DP.toFloat(), height = BOX_DP.toFloat())),
             ),
         )
 
@@ -89,9 +91,9 @@ class ScrollReadingTest {
                 Modifier
                     .size(VIEWPORT_DP.dp)
                     .verticalScroll(rememberScrollState())
-                    .requiredHeight(NARROW_DP.dp),
+                    .requiredHeight(SMALL_DP.dp),
             ) {
-                Box(Modifier.size(SHORT_DP.dp).background(Color.Red))
+                Box(Modifier.size(BOX_DP.dp).background(Color.Red))
             }
         }.root.children.map { it.withoutIds() }
 
@@ -112,7 +114,7 @@ class ScrollReadingTest {
                 orientation = DocumentNode.Scroll.Orientation.Horizontal,
                 contentWidth = VIEWPORT_DP.toFloat(),
                 contentHeight = VIEWPORT_DP.toFloat(),
-                children = listOf(row(x = 15f, y = 0f, width = SHORT_DP.toFloat(), height = SHORT_DP.toFloat())),
+                children = listOf(row(x = 15f, y = 0f, width = BOX_DP.toFloat(), height = BOX_DP.toFloat())),
             ),
         )
 
@@ -122,9 +124,9 @@ class ScrollReadingTest {
                 Modifier
                     .size(VIEWPORT_DP.dp)
                     .horizontalScroll(rememberScrollState())
-                    .requiredWidth(NARROW_DP.dp),
+                    .requiredWidth(SMALL_DP.dp),
             ) {
-                Box(Modifier.size(SHORT_DP.dp).background(Color.Red))
+                Box(Modifier.size(BOX_DP.dp).background(Color.Red))
             }
         }.root.children.map { it.withoutIds() }
 
@@ -135,7 +137,7 @@ class ScrollReadingTest {
     @Test
     fun `given a short and then a long scroll sharing a state, when read, then each has its own length`() {
         // Arrange
-        val expected = listOf(120f, 240f)
+        val expected = listOf(SHORT_LENGTH_DP, LONG_LENGTH_DP)
 
         // Act
         val actual = contentHeightsOfSharedScrolls(rows = listOf(ROWS, 2 * ROWS))
@@ -147,7 +149,7 @@ class ScrollReadingTest {
     @Test
     fun `given a long and then a short scroll sharing a state, when read, then each has its own length`() {
         // Arrange
-        val expected = listOf(240f, 120f)
+        val expected = listOf(LONG_LENGTH_DP, SHORT_LENGTH_DP)
 
         // Act
         val actual = contentHeightsOfSharedScrolls(rows = listOf(2 * ROWS, ROWS))
