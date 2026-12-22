@@ -1,23 +1,43 @@
 package dev.tonholo.ssrcompose.contracttests
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.LocalConsumer
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -26,9 +46,16 @@ import kotlinx.coroutines.test.runTest
 
 private const val GREETING = "Greeting"
 private const val TICK_PARAM = "tick"
+private const val FIRST_TICK = "0"
+private const val NEXT_TICK = "1"
 private const val TEXT_SP = 14
 private const val MEASURED_WIDTH_DP = 120f
 private const val MEASURED_HEIGHT_DP = 40f
+private const val PANEL = "Panel"
+private const val CONTENT = "content"
+private const val FOOTER = "Footer"
+private const val GROWTH_DP = 20f
+private const val SETTLING_FRAMES = 3
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConfirmedShowContractTest {
@@ -91,6 +118,141 @@ class ConfirmedShowContractTest {
                 )
             }
         }
+
+    @Test
+    fun `given a slot component that grows from an effect, when its value changes, then content below is under it`() {
+        // Arrange
+        var ticks by mutableIntStateOf(value = 0)
+        val producer = producer { PanelAboveFooter(tick = ticks) }
+        lateinit var recording: RecordingConnection
+        val draws = mutableListOf<PanelDraw>()
+        val correction = CompletableDeferred<Unit>()
+
+        // Act
+        var heldDraws = emptyList<PanelDraw>()
+        var heldPanel: Rect? = null
+        var drawnPanel: Rect? = null
+        var drawnFooter: Rect? = null
+        var startHeight: Float? = null
+        runProducerScreen(
+            producer = producer,
+            bindings = growingPanelBindings(onDraw = draws::add),
+            serverSide = { connection ->
+                RecordingConnection(
+                    delegate = connection,
+                    beforeSend = { screen ->
+                        if (screen.tick() == NEXT_TICK && recording.hasSentTick(tick = NEXT_TICK)) correction.await()
+                    },
+                ).also { recording = it }
+            },
+        ) { screen ->
+            val scene = screen.scene
+            screen.drawUntil {
+                recording.lastShown()?.tick() == FIRST_TICK && draws.any { draw -> draw.height > 0f }
+            }
+            startHeight = recording.lastShown()?.panel()?.height
+            ticks++
+            screen.drawUntil { recording.hasReplyToTick(tick = NEXT_TICK) }
+            scene.render().close()
+            heldDraws = draws.toList()
+            heldPanel = scene.boundsOfTag(tag = FIRST_TICK)
+            correction.complete(value = Unit)
+            screen.drawUntil { recording.lastShown()?.tick() == NEXT_TICK && recording.isLastSentShown() }
+            repeat(times = SETTLING_FRAMES) { scene.render().close() }
+            drawnPanel = scene.boundsOfTag(tag = NEXT_TICK)
+            drawnFooter = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == FOOTER }
+            }
+        }
+
+        // Assert
+        val first = assertNotNull(actual = startHeight)
+        val oldHeight = heldDraws.last { draw -> draw.tick == FIRST_TICK }.height
+        assertEquals(expected = first, actual = assertNotNull(actual = heldPanel).height)
+        assertTrue(
+            actual = heldDraws.none { draw -> draw.tick == NEXT_TICK && draw.height == oldHeight },
+            message = "draws: $heldDraws",
+        )
+        val shownWithNewTick = recording.shownScreens().filter { screen -> screen.tick() == NEXT_TICK }
+        assertTrue(actual = shownWithNewTick.none { screen -> screen.panel().height == first })
+        val last = shownWithNewTick.last()
+        assertEquals(expected = first + GROWTH_DP, actual = last.panel().height)
+        assertEquals(expected = last.panel().let { panel -> panel.y + panel.height }, actual = last.footer().y)
+        val panelBounds = assertNotNull(actual = drawnPanel)
+        assertEquals(expected = first + GROWTH_DP, actual = panelBounds.height)
+        assertEquals(expected = panelBounds.bottom, actual = assertNotNull(actual = drawnFooter).top)
+    }
 }
+
+@Composable
+private fun PanelAboveFooter(tick: Int) {
+    val style = TextStyle(fontFamily = LocalConsumer.current.fonts.default, fontSize = TEXT_SP.sp)
+    Column {
+        ConsumerComponent(
+            catalogVersion = CatalogVersion(value = CATALOG),
+            name = PANEL,
+            values = mapOf(TICK_PARAM to DataValue.Text(value = tick.toString())),
+            slots = mapOf(CONTENT to { ScaledBasicText(text = CONTENT, style = style) }),
+        )
+        ScaledBasicText(text = FOOTER, style = style)
+    }
+}
+
+private data class PanelDraw(val tick: String, val height: Float)
+
+/** A panel that shows its slot and, once its value changed, grows from an effect. */
+private fun growingPanelBindings(onDraw: (PanelDraw) -> Unit) = ComponentBindings {
+    bind(name = PANEL) { placed ->
+        val tick = placed.text(name = TICK_PARAM)
+        var growth by remember { mutableStateOf(value = 0.dp) }
+        LaunchedEffect(key1 = tick) { if (tick != FIRST_TICK) growth = GROWTH_DP.dp }
+        Column(
+            modifier = Modifier
+                .testTag(tag = tick)
+                .drawBehind { onDraw(PanelDraw(tick = tick, height = size.height)) },
+        ) {
+            placed.slot(name = CONTENT)()
+            Spacer(modifier = Modifier.height(height = growth))
+        }
+    }
+}
+
+private fun RecordingConnection.shownScreens(): List<ProducerMessage.Screen> {
+    val shown = applied.filter { reply -> reply.shown }.mapTo(destination = HashSet()) { reply -> reply.revision }
+    return screens.filter { screen -> screen.revision in shown }
+}
+
+private fun RecordingConnection.lastShown() = shownScreens().lastOrNull()
+
+private fun RecordingConnection.isLastSentShown() = screens.lastOrNull()?.revision == lastShown()?.revision
+
+private fun RecordingConnection.hasSentTick(tick: String) = screens.any { screen -> screen.tick() == tick }
+
+private fun RecordingConnection.hasReplyToTick(tick: String): Boolean {
+    val revisions = screens.filter { screen -> screen.tick() == tick }.map { screen -> screen.revision }
+    return applied.any { reply -> reply.revision in revisions }
+}
+
+private fun ProducerMessage.Screen.panel() =
+    content.root.depthFirst().filterIsInstance<DocumentNode.Component>().single()
+
+private fun ProducerMessage.Screen.footer() =
+    content.root.depthFirst().filterIsInstance<DocumentNode.Text>().single { node -> node.text == FOOTER }
+
+private fun ProducerMessage.Screen.tick() = (panel().values[TICK_PARAM] as? DataValue.Text)?.value
+
+private fun DocumentNode.depthFirst(): Sequence<DocumentNode> = sequence {
+    yield(value = this@depthFirst)
+    if (this@depthFirst is DocumentNode.Box) children.forEach { child -> yieldAll(child.depthFirst()) }
+}
+
+private fun ImageComposeScene.boundsOfTag(tag: String): Rect? =
+    boundsOf { node -> node.config.getOrNull(SemanticsProperties.TestTag) == tag }
+
+private fun ImageComposeScene.boundsOf(matches: (SemanticsNode) -> Boolean): Rect? =
+    semanticsOwners.firstNotNullOfOrNull { owner -> owner.rootSemanticsNode.find(matches = matches) }?.boundsInRoot
+
+private fun SemanticsNode.find(matches: (SemanticsNode) -> Boolean): SemanticsNode? =
+    takeIf(predicate = matches) ?: children.firstNotNullOfOrNull { child -> child.find(matches = matches) }
 
 private fun DocumentNode.Box.componentId(): Int = children.filterIsInstance<DocumentNode.Component>().single().id

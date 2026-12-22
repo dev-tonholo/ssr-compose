@@ -7,6 +7,8 @@ import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -22,14 +24,24 @@ internal sealed interface Exchange {
     data class AppliedReceived(override val revision: Long) : Exchange
 }
 
-/** Wraps the producer's end of a connection and records each screen it sends and each reply it receives. */
+/**
+ * Wraps the producer's end of a connection and records each screen it sends and each reply it receives. A screen is
+ * recorded and sent once [beforeSend] returns.
+ */
 internal class RecordingConnection(
     private val delegate: Connection,
     private val codec: MessageCodec = MessageCodec.json(),
+    private val beforeSend: suspend (ProducerMessage.Screen) -> Unit = {},
 ) : Connection by delegate {
-    private val recorded = MutableStateFlow(value = emptyList<Exchange>())
+    private val recordedExchanges = MutableStateFlow(value = emptyList<Exchange>())
+    private val sentScreens = MutableStateFlow(value = emptyList<ProducerMessage.Screen>())
+    private val receivedApplied = MutableStateFlow(value = emptyList<ConsumerMessage.ScreenApplied>())
 
+    /** The exchanges so far. The other lists already hold a message when its exchange shows here. */
+    val recorded: StateFlow<List<Exchange>> = recordedExchanges.asStateFlow()
     val exchanges: List<Exchange> get() = recorded.value
+    val screens: List<ProducerMessage.Screen> get() = sentScreens.value
+    val applied: List<ConsumerMessage.ScreenApplied> get() = receivedApplied.value
 
     /** Suspends until [exchange] is recorded. The producer records on its own threads. */
     suspend fun awaitRecorded(exchange: Exchange) {
@@ -40,18 +52,25 @@ internal class RecordingConnection(
         when (val message = decodeOrNull(frame = frame)) {
             is ConsumerMessage.ComponentMeasured ->
                 record(exchange = Exchange.MeasuredReceived(revision = message.revision))
-            is ConsumerMessage.ScreenApplied -> record(exchange = Exchange.AppliedReceived(revision = message.revision))
+            is ConsumerMessage.ScreenApplied -> {
+                receivedApplied.update { applied -> applied + message }
+                record(exchange = Exchange.AppliedReceived(revision = message.revision))
+            }
             else -> Unit
         }
     }
 
     override suspend fun send(frame: ByteArray) {
         val message = codec.decodeProducerMessage(frame = frame)
-        if (message is ProducerMessage.Screen) record(exchange = Exchange.ScreenSent(revision = message.revision))
+        if (message is ProducerMessage.Screen) {
+            beforeSend(message)
+            sentScreens.update { screens -> screens + message }
+            record(exchange = Exchange.ScreenSent(revision = message.revision))
+        }
         delegate.send(frame = frame)
     }
 
-    private fun record(exchange: Exchange) = recorded.update { it + exchange }
+    private fun record(exchange: Exchange) = recordedExchanges.update { it + exchange }
 
     private fun decodeOrNull(frame: ByteArray): ConsumerMessage? = try {
         codec.decodeConsumerMessage(frame = frame)
