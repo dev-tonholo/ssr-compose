@@ -1,0 +1,6 @@
+# Deviations from design.md, for the validation
+
+- Slice 1, `isPending`: the design says `unansweredRevision == revision`. That would hold a declined report for up to 50 ms and drop the spacing of plain documents. Built instead: the pending revision, or the just confirmed one while unanswered (EM decision, 2026-12-21, asked by the slice 1 worker).
+- Slice 1, `ReportQueue.sendReport`: a report that an acknowledgement waits behind is not spaced by 50 ms; the limit of 20 per rolling second stays. Not in the design. Without it, `reportHandled` before the sender takes the confirmed report made `ScreenApplied` wait up to 50 ms, and `ConfirmedShowContractTest` failed (EM decision, 2026-12-21, asked by the slice 1 worker).
+- Slice 2, `if (held != null)` around `subcompose` in `PendingHost`: no slice 2 test protects it, because the slot content is empty when nothing is held. Slice 3 needs it (`precompose` does nothing on a slot in use). The slice 3 brief must ask for a test where a second document is measured on arrival, with the break "call `subcompose` always".
+- Slice 3 has to share the slot id and the content lambda between `PendingHost` and `PendingMeasure`; today both are private in `PendingHost.kt`.
