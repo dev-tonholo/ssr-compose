@@ -137,6 +137,7 @@ class SsrScreenKeptSlotTest {
             bind(CARD) { card() }
         }
         runSsrScreen(connection = connection, bindings = bindings, context = Dispatchers.Main, host = host::Host) {
+            it.render().close()
             if (!laidOut) host.measures = false
             connection.offer(revision = REJECTED_REVISION, id = REJECTED_ID, name = TALL)
             it.renderUntil { connection.messagesAfterIntroduction().any { m -> m is ConsumerMessage.ScreenApplied } }
