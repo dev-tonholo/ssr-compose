@@ -16,6 +16,8 @@ You cannot omit `fontFamily`, pass `FontFamily.Default`, or use a custom font fa
 
 Workaround: specify the bundled Roboto family and stick to weights 400, 500, 700, or 400 italic. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt), [ADR 0017](adr/0017-app-fonts-travel-in-a-pinned-font-bundle.md), and [ADR 0020](adr/0020-bundle-roboto-as-the-default-font.md).
 
+You cannot bundle a variable font or a font collection, so use one static file per weight.
+
 ### Packaged font bundles
 
 When it starts, the producer checks the font bundles that the build packed into the server's resources, but it cannot use them yet. An app that names a font version is refused with `RefusalKind.FontVersionNotSupported`.
