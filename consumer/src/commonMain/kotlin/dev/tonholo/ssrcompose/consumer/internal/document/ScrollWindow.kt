@@ -66,6 +66,7 @@ internal class NearBand(
  * Places each near child of [band] in [placeables] at its own x and y, and no other child.
  * With [layers], each near child is drawn in the layer its slot in [slots] holds or is given here.
  * A layer goes from one row to another only here, after every row that stays near has kept its own.
+ * A lookahead pass places the children without layers and leaves [layers] as they are.
  */
 internal fun Placeable.PlacementScope.placeNear(
     band: NearBand,
@@ -73,7 +74,7 @@ internal fun Placeable.PlacementScope.placeNear(
     slots: List<ChildSlot>,
     layers: RowLayers?,
 ) {
-    if (layers == null) {
+    if (layers == null || band.measure.isLookingAhead) {
         band.forEachChild { position, x, y -> placeables[position].place(x = x, y = y) }
         return
     }

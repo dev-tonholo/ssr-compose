@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
@@ -139,6 +141,33 @@ class RowLayerPoolTest {
     }
 
     @Test
+    fun `given a screen in a lookahead scope, when a row is inserted above, then rows keep their layers`() {
+        // Arrange
+        val draws = mutableListOf<String>()
+        val rows = drawnRows(indexes = 0 until INSERTED_ROWS)
+        val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = stacked(rows = rows)))
+        val inserted = drawnRows(indexes = INSERTED_ROWS..INSERTED_ROWS)
+
+        withDesktopScene { scene ->
+            scene.showCounted(shown = shown, components = drawing(draws = draws)) { content ->
+                LookaheadScope { content() }
+            }
+            draws.clear()
+
+            // Act
+            shown.value = shownFrame(
+                revision = SECOND_REVISION,
+                document = stacked(rows = inserted + rows),
+                held = shown.value.applied,
+            )
+            scene.settle()
+        }
+
+        // Assert
+        assertEquals(expected = listOf(rowLabel(index = INSERTED_ROWS)), actual = draws)
+    }
+
+    @Test
     fun `given a scrolled list hidden by a problem, when the next revision clears it, then it looks like new`() {
         // Arrange
         val changed = mapOf(NEAR_ROW to CHANGED_TEXT)
@@ -207,6 +236,22 @@ class RowLayerPoolTest {
     }
 
     @Test
+    fun `given a screen placed only by a lookahead pass, when shown, then no layer is made`() {
+        // Arrange
+        val shown = mutableStateOf(
+            value = shownFrame(revision = FIRST_REVISION, document = textRowsDocument(rows = TEXT_ROWS)),
+        )
+
+        withDesktopScene { scene ->
+            // Act
+            val counts = scene.showCounted(shown = shown) { content -> PlacedInLookaheadOnly(content = content) }
+
+            // Assert
+            assertEquals(expected = 0, actual = counts.created)
+        }
+    }
+
+    @Test
     fun `given a shown scroll, when the screen no longer has it, then every layer is released`() {
         // Arrange
         val shown = mutableStateOf(
@@ -246,16 +291,30 @@ class RowLayerPoolTest {
 private fun ImageComposeScene.showCounted(
     shown: State<SessionState.Showing>,
     components: AppComponents = drawing(draws = mutableListOf()),
+    parent: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
 ): LayerCounts {
     val counts = LayerCounts()
     val reports = ScreenReports()
     setContent {
         CountingLayers(counts = counts) {
-            ScreenContent(shown = shown.value, pending = null, components = components, reports = reports)
+            parent { ScreenContent(shown = shown.value, pending = null, components = components, reports = reports) }
         }
     }
     settle()
     return counts
+}
+
+/** Places [content] in the lookahead pass of a [LookaheadScope] and never in the pass that draws. */
+@Composable
+private fun PlacedInLookaheadOnly(content: @Composable () -> Unit) {
+    LookaheadScope {
+        Box(
+            modifier = Modifier.approachLayout(isMeasurementApproachInProgress = { true }) { measurable, constraints ->
+                val placeable = measurable.measure(constraints = constraints)
+                layout(width = placeable.width, height = placeable.height) {}
+            },
+        ) { content() }
+    }
 }
 
 /** Shows [scroll] with a [state] the test holds, so that it moves to an offset at once, over no other rows. */
