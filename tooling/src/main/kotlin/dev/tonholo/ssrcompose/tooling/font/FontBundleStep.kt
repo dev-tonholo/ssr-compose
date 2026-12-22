@@ -19,11 +19,13 @@ public object FontBundleStep {
     /**
      * Writes the bundle, `fonts.json` and one file per declaration, into [bundleFolder], emptied first. The bytes
      * depend only on the declared fonts and [version], never on where the files are or in which order they are
-     * declared.
+     * declared. Only the header and the table list of a font are checked. The producer checks at its start that the
+     * font can be loaded.
      *
      * @throws StepException when [version] is not a valid font version, a declared file is missing, over 16 MiB or
-     * not `ttf` or `otf`, a family is not valid, two declarations share a family, weight and italic, or the
-     * `fonts.json` would be over the size cap the reader allows.
+     * not `ttf` or `otf`, a declared file is a variable font, a font collection or ends before its table list does, a
+     * family is not valid, two declarations share a family, weight and italic, or the `fonts.json` would be over the
+     * size cap the reader allows.
      */
     public fun run(version: String, declarations: List<FontDeclaration>, bundleFolder: File) {
         val bundleVersion = fontVersionOf(text = version)
@@ -64,12 +66,12 @@ public object FontBundleStep {
 
     private fun readDeclared(file: File): ByteArray {
         if (!file.isFile) throw StepException(message = "The declared font ${file.name} is not found at $file")
-        try {
+        return try {
             FontBundleReader.requireFontFileSize(sizeBytes = file.length())
+            file.readBytes().also { bytes -> FontBundleReader.requireStaticFont(bytes = bytes) }
         } catch (cause: FontBundleException) {
             throw notBundled(subject = "The declared font ${file.name}", cause = cause)
         }
-        return file.readBytes()
     }
 
     private fun notBundled(subject: String, cause: Exception): StepException =

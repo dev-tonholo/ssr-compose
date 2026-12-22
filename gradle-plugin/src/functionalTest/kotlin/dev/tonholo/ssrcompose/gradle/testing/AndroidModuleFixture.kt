@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.gradle.testing
 
+import dev.tonholo.ssrcompose.catalog.testing.staticFontText
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
@@ -28,7 +29,7 @@ $fontsBlock
 """
         write(relativePath = "build.gradle.kts", text = kind.buildScript + "\n\n" + ssrComposeBlock)
         write(relativePath = "src/main/AndroidManifest.xml", text = MANIFEST)
-        write(relativePath = FONT_FILE, text = "regular")
+        write(relativePath = FONT_FILE, text = staticFontText(text = "regular"))
     }
 
     fun run(vararg arguments: String): BuildResult =

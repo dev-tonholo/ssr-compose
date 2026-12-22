@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.gradle
 
+import dev.tonholo.ssrcompose.catalog.testing.staticFontText
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import org.gradle.testkit.runner.TaskOutcome
@@ -25,8 +26,8 @@ class FontAppTasksTest {
     private fun appIn(folder: File, fontsBlock: String = fontsBlock(), buildCache: File? = null): FixtureProject =
         FixtureProject(directory = folder, buildCacheDirectory = buildCache)
             .configure(ssrComposeBlock = FixtureSources.CONSUMER_BLOCK + "\n" + fontsBlock)
-            .addFile(relativePath = REGULAR_SOURCE, text = "regular")
-            .addFile(relativePath = BOLD_SOURCE, text = "bold")
+            .addFile(relativePath = REGULAR_SOURCE, text = staticFontText(text = "regular"))
+            .addFile(relativePath = BOLD_SOURCE, text = staticFontText(text = "bold"))
 
     @Test
     fun `given declared fonts and no saved bundle, when checked, then it fails and says to run ssrFontDump`() {
@@ -52,7 +53,7 @@ class FontAppTasksTest {
         // Assert
         assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(":$CHECK")?.outcome)
         val savedRegular = root.resolve("ssr/fonts/$VERSION/brand/400-normal.ttf").readText()
-        assertEquals(expected = "regular", actual = savedRegular)
+        assertEquals(expected = staticFontText(text = "regular"), actual = savedRegular)
         assertTrue(actual = root.resolve("ssr/fonts/$VERSION/fonts.json").isFile, message = "fonts.json is not saved")
     }
 
