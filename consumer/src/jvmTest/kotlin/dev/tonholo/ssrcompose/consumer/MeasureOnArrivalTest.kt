@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -29,34 +31,291 @@ import dev.tonholo.ssrcompose.consumer.testing.hasText
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.renderUntil
 import dev.tonholo.ssrcompose.consumer.testing.runSsrScreen
+import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.SlotContent
+import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val FIRST_REVISION = 1L
 private const val SECOND_REVISION = 2L
 private const val THIRD_REVISION = 3L
+private const val FOURTH_REVISION = 4L
 private const val TEXT_ID = 2
 private const val CARD_ID = 3
+private const val PANEL_ID = 4
 private const val CARD = "Card"
-private const val CARD_TEXT = "Card content"
+private const val PANEL = "Panel"
+private const val LABEL = "label"
+private const val CONTENT = "content"
 private const val CARD_TAG = "card"
 private const val OLD_TEXT = "Old screen"
 private const val NEW_TEXT = "New screen"
+private const val OLD_LABEL = "Old label"
+private const val NEW_LABEL = "New label"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
+private const val ONE_PIXEL_DP = 1f
 private const val GROWN_DP = 60f
+private const val PANEL_WIDTH_DP = 200f
+private const val PANEL_HEIGHT_DP = 100f
 private const val EXTRA_FRAMES = 2
+private const val HANDOFFS = 7
+private val MESSAGE_TIMEOUT = 5.seconds
+private val POLL_INTERVAL = 1.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MeasureOnArrivalTest {
+    @Test
+    fun `given a shown screen, when a value changes and no size, then it is shown before any frame is drawn`() {
+        // Arrange
+        val connection = shown(labelledCard(label = OLD_LABEL, measured = true))
+        val bindings = ComponentBindings { bind(CARD) { placed -> FixedCard(label = placed.text(name = LABEL)) } }
+
+        // Act
+        var reported = false
+        var newShown = false
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(labelledCard(label = NEW_LABEL)))
+            reported = awaitWithoutFrames { connection.reportsFor(revision = SECOND_REVISION).isNotEmpty() }
+            scene.render().close()
+            newShown = scene.hasText(text = NEW_LABEL)
+        }
+
+        // Assert
+        assertTrue(actual = reported)
+        assertTrue(actual = newShown)
+    }
+
+    @Test
+    fun `given a document one pixel wider than its component, when it arrives, then it is not shown`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val bindings = ComponentBindings {
+            bind(CARD) { FixedCard(label = NEW_LABEL, widthDp = WIDTH_DP + ONE_PIXEL_DP) }
+        }
+
+        // Act
+        var oldShown = false
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            scene.render().close()
+            oldShown = scene.hasText(text = OLD_TEXT)
+        }
+
+        // Assert
+        assertTrue(actual = oldShown)
+        assertNotShown(connection = connection, revision = SECOND_REVISION)
+    }
+
+    @Test
+    fun `given a component that writes state when measured, when only its first size fits, then it is not shown`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var grown by remember { mutableStateOf(value = false) }
+                Box(
+                    modifier = Modifier
+                        .size(width = WIDTH_DP.dp, height = (if (grown) GROWN_DP else HEIGHT_DP).dp)
+                        .onSizeChanged { grown = true },
+                )
+            }
+        }
+
+        // Act
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+        }
+
+        // Assert
+        assertNotShown(connection = connection, revision = SECOND_REVISION)
+    }
+
+    @Test
+    fun `given a document not confirmed on arrival, when a frame is drawn, then its component composed once`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val life = CardLife()
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                life.Track()
+                FixedCard(label = NEW_LABEL, heightDp = GROWN_DP)
+            }
+        }
+
+        // Act
+        var answered = false
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            answered = scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+        }
+
+        // Assert
+        assertTrue(actual = answered)
+        assertEquals(expected = 1, actual = life.created)
+    }
+
+    @Test
+    fun `given a document confirmed on arrival, when frames are drawn, then it is reported and answered once`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val bindings = ComponentBindings { bind(CARD) { FixedCard(label = NEW_LABEL) } }
+
+        // Act
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            repeat(times = EXTRA_FRAMES) { scene.render().close() }
+        }
+
+        // Assert
+        assertEquals(expected = 1, actual = connection.reportsFor(revision = SECOND_REVISION).size)
+        assertEquals(
+            expected = 1,
+            actual = connection.applied().count { applied -> applied.revision == SECOND_REVISION },
+        )
+    }
+
+    @Test
+    fun `given a document confirmed on arrival, when it is shown, then no off-screen component is left`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val life = CardLife()
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                life.Track()
+                FixedCard(label = NEW_LABEL)
+            }
+        }
+
+        // Act
+        var reported = false
+        var created = 0
+        var disposed = 0
+        runArrival(connection = connection, bindings = bindings) {
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            reported = awaitWithoutFrames { connection.reportsFor(revision = SECOND_REVISION).isNotEmpty() }
+            created = life.created
+            disposed = life.disposed
+        }
+
+        // Assert
+        assertTrue(actual = reported)
+        assertEquals(expected = 1, actual = created)
+        assertEquals(expected = 1, actual = disposed)
+    }
+
+    @Test
+    fun `given a held document, when the screen closes, then its components are disposed and nothing is sent`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val life = CardLife()
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                life.Track()
+                FixedCard(label = NEW_LABEL, heightDp = GROWN_DP)
+            }
+        }
+        var open by mutableStateOf(value = true)
+
+        // Act
+        var sentBefore = 0
+        var composed = false
+        var livesBefore = emptyList<Int>()
+        var disposed = 0
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = { content -> if (open) content() },
+        ) { scene ->
+            scene.awaitApplied(connection = connection, revision = FIRST_REVISION)
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            composed = awaitWithoutFrames { life.created > 0 }
+            livesBefore = listOf(life.created, life.disposed)
+            sentBefore = connection.sent.size
+            open = false
+            repeat(times = EXTRA_FRAMES) { scene.render().close() }
+            disposed = life.disposed
+        }
+
+        // Assert
+        assertTrue(actual = composed)
+        assertEquals(expected = listOf(1, 0), actual = livesBefore)
+        assertEquals(expected = 1, actual = disposed)
+        assertEquals(expected = sentBefore, actual = connection.sent.size)
+    }
+
+    @Test
+    fun `given a changed component in a slot of an unchanged parent, when no size changes, then it shows on arrival`() {
+        // Arrange
+        val connection = shown(panel(label = OLD_LABEL, measured = true))
+        val bindings = ComponentBindings {
+            bind(PANEL) { placed ->
+                Box(modifier = Modifier.size(width = PANEL_WIDTH_DP.dp, height = PANEL_HEIGHT_DP.dp)) {
+                    placed.slot(name = CONTENT)()
+                }
+            }
+            bind(CARD) { placed -> FixedCard(label = placed.text(name = LABEL)) }
+        }
+
+        // Act
+        var newShown = false
+        var reported = false
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(panel(label = NEW_LABEL)))
+            reported = awaitWithoutFrames { connection.reportsFor(revision = SECOND_REVISION).isNotEmpty() }
+            scene.render().close()
+            newShown = scene.hasText(text = NEW_LABEL)
+        }
+
+        // Assert
+        assertTrue(actual = reported)
+        assertTrue(actual = newShown)
+    }
+
+    @Test
+    fun `given a first document, when it does not fit, then nothing of it is drawn`() {
+        // Arrange
+        val connection = FakeConnection()
+        connection.deliver(message = ACCEPTED)
+        connection.show(revision = FIRST_REVISION, content = documentOf(card()))
+        val bindings = ComponentBindings { bind(CARD) { FixedCard(label = NEW_LABEL, heightDp = GROWN_DP) } }
+
+        // Act
+        var drawn = true
+        runSsrScreen(connection = connection, bindings = bindings, context = Dispatchers.Main) { scene ->
+            scene.awaitApplied(connection = connection, revision = FIRST_REVISION)
+            scene.render().close()
+            drawn = scene.hasText(text = NEW_LABEL)
+        }
+
+        // Assert
+        assertFalse(actual = drawn)
+        assertNotShown(connection = connection, revision = FIRST_REVISION)
+    }
+
     @Test
     fun `given a component that grows from an effect, when its first size fits, then the old screen stays`() {
         assertWaitsForGrownCard { _ ->
@@ -84,30 +343,62 @@ class MeasureOnArrivalTest {
     }
 
     @Test
-    fun `given a scene that resumes at once, when a matching document arrives, then it is reported and shown`() {
-        // Arrange
-        val connection = FakeConnection()
-        connection.deliver(message = ACCEPTED)
-        connection.show(revision = FIRST_REVISION, pending = false, content = documentOf(text(value = OLD_TEXT)))
-        val bindings = ComponentBindings {
-            bind(CARD) {
-                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = HEIGHT_DP.dp)) {
-                    BasicText(text = CARD_TEXT)
-                }
-            }
+    fun `given a component that combines or switches flows, when its first size fits, then the old screen stays`() {
+        listOf<(Flow<Float>) -> Flow<Float>>(
+            { grown -> combine(grown, flowOf(Unit)) { value, _ -> value } },
+            { grown -> flowOf(Unit).flatMapLatest { grown } },
+        ).forEach { chain ->
+            assertWaitsForGrownCard { grown -> remember { chain(grown) }.collectAsState(initial = HEIGHT_DP).value }
         }
+    }
+
+    @Test
+    fun `given a component whose value passes seven coroutines, when its first size fits, then the old screen stays`() {
+        assertWaitsForGrownCard { _ ->
+            var height by remember { mutableStateOf(value = HEIGHT_DP) }
+            LaunchedEffect(Unit) { launchInTurn(depth = HANDOFFS) { height = GROWN_DP } }
+            height
+        }
+    }
+
+    @Test
+    fun `given a document held for a frame, when a later one arrives, then that one is measured on arrival`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val bindings = ComponentBindings { bind(CARD) { FixedCard(label = NEW_LABEL, heightDp = GROWN_DP) } }
 
         // Act
-        var shown = false
-        runSsrScreen(connection = connection, bindings = bindings) { scene ->
-            scene.awaitApplied(connection = connection, revision = FIRST_REVISION)
-            connection.show(revision = SECOND_REVISION, pending = true, content = documentOf(card()))
+        var reported = false
+        runArrival(connection = connection, bindings = bindings) { scene ->
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
             scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
-            shown = scene.hasText(text = CARD_TEXT)
+            connection.show(revision = THIRD_REVISION, pending = false, content = documentOf(text(value = NEW_TEXT)))
+            scene.awaitApplied(connection = connection, revision = THIRD_REVISION)
+            connection.show(revision = FOURTH_REVISION, content = documentOf(card(heightDp = GROWN_DP)))
+            reported = awaitWithoutFrames { connection.reportsFor(revision = FOURTH_REVISION).isNotEmpty() }
         }
 
         // Assert
-        assertTrue(actual = shown)
+        assertTrue(actual = reported)
+    }
+
+    @Test
+    fun `given a scene that resumes at once, when a matching document arrives, then it is reported and shown`() {
+        // Arrange
+        val connection = shown(text(value = OLD_TEXT))
+        val bindings = ComponentBindings { bind(CARD) { FixedCard(label = NEW_LABEL) } }
+
+        // Act
+        var newShown = false
+        runSsrScreen(connection = connection, bindings = bindings) { scene ->
+            scene.awaitApplied(connection = connection, revision = FIRST_REVISION)
+            connection.show(revision = SECOND_REVISION, content = documentOf(card()))
+            scene.awaitApplied(connection = connection, revision = SECOND_REVISION)
+            newShown = scene.hasText(text = NEW_LABEL)
+        }
+
+        // Assert
+        assertTrue(actual = newShown)
         assertEquals(expected = 1, actual = connection.reportsFor(revision = SECOND_REVISION).size)
         assertEquals(
             expected = ConsumerMessage.ScreenApplied(revision = SECOND_REVISION, shown = true),
@@ -167,6 +458,10 @@ private fun assertWaitsForGrownCard(heightOf: @Composable (grown: Flow<Float>) -
     assertEquals(expected = cardBounds?.bottom, actual = textBounds?.top)
 }
 
+private fun CoroutineScope.launchInTurn(depth: Int, last: () -> Unit) {
+    if (depth == 0) last() else launch { launchInTurn(depth = depth - 1, last = last) }
+}
+
 /** Runs [block] once the first screen is answered, on a dispatcher that posts, as Android does. */
 private fun runArrival(
     connection: FakeConnection,
@@ -195,13 +490,19 @@ private fun FakeConnection.reportsFor(revision: Long) = messagesAfterIntroductio
     .filterIsInstance<ConsumerMessage.ComponentMeasured>()
     .filter { report -> report.revision == revision }
 
-private suspend fun ImageComposeScene.awaitApplied(connection: FakeConnection, revision: Long): Boolean =
-    renderUntil { connection.applied().any { applied -> applied.revision == revision } }
-
 private fun assertNotShown(connection: FakeConnection, revision: Long) = assertEquals(
     expected = listOf(ConsumerMessage.ScreenApplied(revision = revision, shown = false)),
     actual = connection.applied().filter { applied -> applied.revision == revision },
 )
+
+private suspend fun awaitWithoutFrames(done: () -> Boolean): Boolean =
+    withTimeoutOrNull(timeout = MESSAGE_TIMEOUT) {
+        while (!done()) delay(duration = POLL_INTERVAL)
+        true
+    } ?: false
+
+private suspend fun ImageComposeScene.awaitApplied(connection: FakeConnection, revision: Long): Boolean =
+    renderUntil { connection.applied().any { applied -> applied.revision == revision } }
 
 private fun ImageComposeScene.boundsOf(matches: (SemanticsNode) -> Boolean): Rect? =
     semanticsOwners.firstNotNullOfOrNull { owner -> owner.rootSemanticsNode.find(matches = matches) }?.boundsInRoot
@@ -221,3 +522,46 @@ private fun text(value: String, y: Float = 0f) = DocumentNode.Text(
 
 private fun card(heightDp: Float = HEIGHT_DP) =
     componentNode(id = CARD_ID, name = CARD).copy(width = WIDTH_DP, height = heightDp, measured = false)
+
+private fun labelledCard(label: String, measured: Boolean = false) =
+    card().copy(values = mapOf(LABEL to DataValue.Text(value = label)), measured = measured)
+
+/** A panel whose slot holds a card with [label]. The slot says the space the app gives it. */
+private fun panel(label: String, measured: Boolean = false) = componentNode(id = PANEL_ID, name = PANEL).copy(
+    width = PANEL_WIDTH_DP,
+    height = PANEL_HEIGHT_DP,
+    slots = mapOf(
+        CONTENT to SlotContent(
+            width = PANEL_WIDTH_DP,
+            height = PANEL_HEIGHT_DP,
+            space = SlotSpace(maxWidth = PANEL_WIDTH_DP, maxHeight = PANEL_HEIGHT_DP),
+            nodes = listOf(labelledCard(label = label, measured = measured)),
+        ),
+    ),
+)
+
+@Composable
+private fun FixedCard(
+    label: String,
+    modifier: Modifier = Modifier,
+    widthDp: Float = WIDTH_DP,
+    heightDp: Float = HEIGHT_DP,
+) {
+    Box(modifier = modifier.size(width = widthDp.dp, height = heightDp.dp)) {
+        BasicText(text = label)
+    }
+}
+
+/** How many times a component's state was created and dropped. */
+private class CardLife {
+    var created = 0
+        private set
+    var disposed = 0
+        private set
+
+    @Composable
+    fun Track() {
+        remember { created++ }
+        DisposableEffect(Unit) { onDispose { disposed++ } }
+    }
+}
