@@ -22,7 +22,7 @@ fun PaymentSection(
 
 - `@ConsumerComposable` on a function puts it in the consumer catalog. Only a top-level composable function with no type parameters can be marked. A member, an extension or a generic one fails the build at that function.
 - `@ConsumerComposable` or `@ProducerComposable` on a slot's type says what the slot accepts. With neither, it accepts either. Having both on the same slot type fails the build. What a slot accepts is recorded in the catalog and not checked in this feature.
-- A parameter must be a kind the catalog can describe, or the build fails at that parameter. See [catalog-bundle.md](catalog-bundle.md).
+- A parameter must be a kind the catalog can describe, or the build fails at that parameter. See [catalog-bundle.md](catalog-bundle.md). Callback parameters are not built yet (T064), so marking `PaymentSection` above fails the build today. `ImmutableList` parameters are not built yet either (#294).
 - The marked composable and its parameters must have names that are plain Kotlin identifiers of at most 64 characters, or the build fails.
 - A modifier parameter is left out of the catalog and gets its default.
 
@@ -47,15 +47,15 @@ SsrScreen(
 - The library takes one update at a time. It draws an update, or measures it, before it takes the next one, and tells the producer when it is done, and the producer sends the next update only then. So updates reach the app at the device's pace, each with the newest state, and a server that changes faster than the device can draw does not fill the app's memory. While the app draws no frame, as in the background, it takes no update ([messages.md](messages.md#rules), rules 13 and 14, [ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)).
 - To measure a pending screen, the library composes its app composables once more, off screen, where nothing in the screen's window is drawn, touched or read by TalkBack. That composition is thrown away when the screen is shown, so a binding's effects run again and its remembered state starts again in the shown screen (#183).
 - A current limit: a `Dialog` or `Popup` that a binding shows from composition opens its own window, which the off-screen composition cannot hide. While a screen is pending, also before the first one is shown, that window is shown, can be touched and is read by TalkBack, and it closes and opens again when the screen is shown; during a pending update the user can see it twice. Open a window from a binding in answer to a tap, or keep it outside the catalog's composables, until [#287](https://github.com/dev-tonholo/ssr-compose/issues/287) lifts this limit.
-- `fonts` gives the app's font version and the font families it declared, by name ([font-bundle.md](font-bundle.md)). The version is sent in the introduction; when `fonts` changes to another version during a session, the library sends `FontVersionChanged` and keeps drawing each document with the fonts of the version it was laid out with ([messages.md](messages.md#rules), rule 3e). A server text in a family it does not have makes the screen `ScreenProblem.Mismatch`. Text with no family is drawn with the library's own Roboto. Its default holds no version and no family; the build creates it from the declared fonts (T055).
-- The catalog version comes from the build. The developer supplies only `app`.
-- The renderers for the marked composables are found by the library. Nothing has to be registered by hand.
+- Not built yet (T128): `fonts` gives the app's font version and the font families it declared, by name ([font-bundle.md](font-bundle.md)). The version is sent in the introduction; when `fonts` changes to another version during a session, the library sends `FontVersionChanged` and keeps drawing each document with the fonts of the version it was laid out with ([messages.md](messages.md#rules), rule 3e). A server text in a family it does not have makes the screen `ScreenProblem.Mismatch`. Text with no family is drawn with the library's own Roboto. Its default holds no version and no family; the build creates it from the declared fonts (T055).
+- The catalog version comes from the build. The developer supplies only `app`. Not built yet (T047): today the app passes `catalogVersion` too.
+- The renderers for the marked composables are found by the library. Nothing has to be registered by hand. Not built yet (T055): today the app passes `bindings`.
 - `connection` gives a new `Connection` for this screen alone. The consumer session closes it with `use`. The library never names a transport. Two screens must not share one, because the producer refuses a second introduction.
 - `unavailable` is optional. Without it, `ScreenProblemMessage` is shown with the library's text and look (see [The default problem message](#the-default-problem-message)). `retry` asks for the same screen again, or introduces the app again after `Refused`, `ConnectionEnded` or `AnswerUnreadable`.
 
 ## Doing it by hand
 
-Everything the build creates on this side can be written by hand. A binding receives a `PlacedComponentScope`, the consumer's own type: it wraps the consumer's internal `ComponentCall` (the component's name, values, callbacks and given slot names) with the session, so `callback` can send a trigger and `slot` can draw the server-rendered content the producer laid out for that slot. An app with no marked composable passes `ComponentBindings {}`.
+Everything the build creates on this side can be written by hand. A binding receives a `PlacedComponentScope`, the consumer's own type: it wraps the consumer's internal `ComponentCall` (the component's name, values, callbacks and given slot names) with the session, so `callback` can send a trigger and `slot` can draw the server-rendered content the producer laid out for that slot. `callback`, used below, is not built yet (T068). An app with no marked composable passes `ComponentBindings {}`.
 
 ```kotlin
 import dev.tonholo.ssrcompose.consumer.choiceOrNull
@@ -89,12 +89,12 @@ A binding reads a parameter by name from its `PlacedComponentScope`. Each kind h
 | decimal number | `decimal(name): Double` | `decimalOrNull(name): Double?` |
 | flag | `flag(name): Boolean` | `flagOrNull(name): Boolean?` |
 | choice | `choice<E>(name): E` | `choiceOrNull<E>(name): E?` |
-| list | `list(name): ImmutableList<DataValue>` | `listOrNull(name): ImmutableList<DataValue>?` |
+| list | `list(name): List<DataValue>` | `listOrNull(name): List<DataValue>?` |
 | slot | `slot(name): @Composable () -> Unit` | `slotOrNull(name): (@Composable () -> Unit)?` |
 
-- `list` gives an `ImmutableList` from kotlinx-collections-immutable, and `DataValue` is marked `@Immutable`. So a composable that takes the list as it is, as `ImmutableList<DataValue>`, is stable, and is skipped when a new document holds an equal list.
+- Not built yet (#294): `list` gives an `ImmutableList` from kotlinx-collections-immutable, and `DataValue` is marked `@Immutable`. So a composable that takes the list as it is, as `ImmutableList<DataValue>`, is stable, and is skipped when a new document holds an equal list.
   - A list mapped with `toImmutableList()` is stable only when its element type is stable. Examples are `String`, `Long`, `Double`, `Boolean`, an enum, or an app type the Compose compiler infers as stable or that is marked `@Immutable` or `@Stable`.
-  - Mapped to a mutable or unstable app type, the list stays unstable, and the composable still runs again when its binding does ([ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)). A marked composable can take a list parameter as `ImmutableList<T>` or `List<T>`.
+  - Mapped to a mutable or unstable app type, the list stays unstable, and the composable still runs again when its binding does ([ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)). A marked composable can take a list parameter as `List<T>`, and as `ImmutableList<T>` once #294 is built.
 - A slot's composable draws the server content the producer laid out for that slot, at the producer's positions, and reports the space the app gives it. A slot the screen gave but the producer has not laid out yet draws nothing. A slot the screen did not give is absent: `slotOrNull` returns null, so the binding leaves the parameter out and the composable uses its own default, and `slot` fails like the other strict reads, with an empty composable as its stand-in.
 - Show each slot in one place when you can. If a binding shows a slot in two places at once, for example by calling `slot(name)` twice or through a `Crossfade` while it swaps content, the producer keeps laying the slot out for a place that still has the space it laid it out for, and otherwise for the place shown the longest. The other places draw that content fitted into their own space until it leaves, and then the producer lays the slot out for the next one, one round trip later.
 - A parameter the screen did not give is absent. A parameter the screen set to nothing is `DataValue.None`. The strict read fails for both. The `OrNull` read returns null for both.
@@ -124,7 +124,7 @@ Approved by the owner on 2026-11-19 (#196, [research.md R19](../research.md#r19-
 - `Refused` and `Unavailable` carry the producer's `reason`. The library shows it as given and does not translate it. Its language is set by [messages.md](messages.md) rule 7. An app that wants its own words for a refusal maps `kind`. `Unavailable` has no kind, so an app can only replace its reason with one text of its own.
 - `ConnectionEnded` means the connection failed or ended.
 - `AnswerUnreadable` covers a message the app cannot read, a `Screen` or `ScreenUnavailable` that arrives before `Accepted`, an `Accepted` with another contract version, and a document Compose cannot measure at the device density.
-- `Mismatch` means the app received something it cannot draw: a value a binding cannot read, a component with no binding, or a text in a font family the app did not give `SsrScreen`. It should not happen. `component` names what could not be drawn: the component's name, or, for a font, the family's name. The library does not crash the app and shows no developer placeholder (FR-037). `component` is for the app's own reporting and never reaches the default message (FR-059).
+- `Mismatch` means the app received something it cannot draw: a value a binding cannot read, a component with no binding, or a text in a font family the app did not give `SsrScreen` (the font case is not built yet, T128). It should not happen. `component` names what could not be drawn: the component's name, or, for a font, the family's name. The library does not crash the app and shows no developer placeholder (FR-037). `component` is for the app's own reporting and never reaches the default message (FR-059).
 - `retry` introduces the app again after `Refused`, `ConnectionEnded` and `AnswerUnreadable`, and asks for the same screen again after `Unavailable` and `Mismatch`.
 
 An app that writes its own `unavailable` handles all five cases. For the two cases with no producer reason it can show its own text, or the library's:
@@ -281,6 +281,6 @@ SsrScreen(
 
 ## What is public
 
-In `consumer`: `SsrScreen`, `ComponentBindings`, `PlacedComponentScope`, `PlacedValueException` and `ScreenProblem`. Added by #196: `SsrComposeStringResource`, `SsrComposeStringResourceManager`, `LocalSsrComposeStringResourceManager`, `ScreenProblemMessage`, `ScreenProblemMessageColors` and `ScreenProblemMessageDefaults`. None of them needs an opt-in. Everything else in `consumer` is internal, including the English manager.
+In `consumer`: `SsrScreen`, `ComponentBindings`, `PlacedComponentScope`, `PlacedValueException` and `ScreenProblem`. Added by #196: `SsrComposeStringResource`, `SsrComposeStringResourceManager`, `LocalSsrComposeStringResourceManager`, `ScreenProblemMessage`, `ScreenProblemMessageColors` and `ScreenProblemMessageDefaults`. None of them needs an opt-in. The `OrNull` reads are public too, and so is `LocalStateLedMeasurements`, which is marked `InternalSsrComposeApi`. Everything else in `consumer` is internal, including the English manager.
 
 The `core` types this API uses are in the one list of public `core` types in [data-model.md](../data-model.md#what-is-public-in-core).
