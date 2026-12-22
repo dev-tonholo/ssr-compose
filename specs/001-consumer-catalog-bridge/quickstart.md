@@ -200,13 +200,11 @@ Not built yet (T047): the same check for a server that uses saved catalogs. Expe
 
 ## 8. Limits and load
 
-Not built yet (T103): there is no `loadTest` task.
-
 ```sh
 ./gradlew :producer:loadTest
 ```
 
-Expected: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
+By default this opens 300 sessions of a 50-row screen and reports the memory each one takes. It is safe to run while the machine does other work, but its times are then not valid. It needs `-PloadHeap` and `-PloadArgs` for other sizes. The run with 10,000 sessions needs about 14 GB of free memory, and the machine alone if its times are to count. [The design of T129](design/T129-load-test.md#load-test-t129) says how it measures and what it found: 10,000 sessions held on one catalog version. The ten catalog versions and the session that sends invalid data come with T103.
 
 ## 9. The Kotlin toolchain
 
