@@ -104,4 +104,30 @@ class LoadRunEndingSessionTest {
         assertEquals(expected = 1, actual = status)
         assertContains(charSequence = fixture.lines.joinToString(), other = ONE_IS_ENDING)
     }
+
+    @Test
+    fun `given a session cancelled in the last reading of the host, when the run ends, then it failed`() = runTest {
+        // Arrange
+        val producer = SlowlyEndingProducer(delegate = LoadProducer().producer, ending = FIRST_COUNTED_SESSION)
+        var isStageReported = false
+        val run = fixture.run(
+            producer = producer,
+            settings = fixture.settings.copy(sessions = STAGE),
+            swappedKb = {
+                if (isStageReported) producer.startEnding()
+                0
+            },
+            onLine = { line ->
+                if (LAST_LINE_OF_A_STAGE in line) isStageReported = true
+                if (AFTER_THE_VERDICT in line) producer.release()
+            },
+        )
+
+        // Act
+        val status = withContext(context = Dispatchers.Default) { run.run() }
+
+        // Assert
+        assertEquals(expected = 1, actual = status)
+        assertContains(charSequence = fixture.lines.joinToString(), other = ONE_IS_ENDING)
+    }
 }

@@ -59,8 +59,7 @@ internal class LoadRun(
         val stopped = ramp(held = held)
         val reached = held.checkedCount()
         timedPhases(held = held)
-        held.checkedCount()
-        val status = conclude(held = reached, stopped = stopped)
+        val status = conclude(held = held, reached = reached, stopped = stopped)
         report.notChecked(timedScreens = arrivals != null)
         coroutineContext.cancelChildren()
         status
@@ -135,14 +134,16 @@ internal class LoadRun(
         reading.projection?.let { report.projection(number = reading.number, projection = it, reserveMb = reserveMb) }
     }
 
-    private fun conclude(held: Int, stopped: StopReason?): Int {
+    private fun conclude(held: HeldSessions, reached: Int, stopped: StopReason?): Int {
+        val availableKb = host.availableKb()
+        val swappedKb = swap.read()
+        val loadAverage = host.loadAverage()
+        held.checkedCount()
         val why = stopped?.let { "the ramp stopped for ${it.label}" } ?: "the ramp did not stop early"
-        report.line(text = "held $held of ${settings.sessions} sessions with the ${settings.screen.label} screen; $why")
-        report.environment(
-            availableKb = host.availableKb(),
-            swappedKb = swap.read(),
-            loadAverage = host.loadAverage(),
+        report.line(
+            text = "held $reached of ${settings.sessions} sessions with the ${settings.screen.label} screen; $why",
         )
+        report.environment(availableKb = availableKb, swappedKb = swappedKb, loadAverage = loadAverage)
         val problem = problems.first
         if (problem != null) {
             report.line(text = "PROBLEM: $problem")
@@ -150,7 +151,7 @@ internal class LoadRun(
         }
         val verdict = sessionsVerdict(
             asked = settings.sessions,
-            held = held,
+            held = reached,
             swap = swap.worst,
             screen = settings.screen,
         )
