@@ -241,13 +241,13 @@ When a patch does not fit, the user sees the last correct screen for one round t
 | Rule | Reason |
 |---|---|
 | No base: the first frame after `OpenScreen`, or after `PatchNotApplied` | There is nothing to start from |
-| The font version differs from the base's | Every text can differ, and the patch then needs no `fontVersion` field |
+| The font version differs from the base's | Every text can differ, and the patch then needs no `fontVersion` field. Until T128 no frame has a font version, so this never happens. |
 | The patch would write more than half of the document's nodes | See below |
 | The last whole `Screen` the base was built from and every patch since, this one included, are over the [size rule](#the-size-rule) | Both sides must bound the document without encoding it whole |
 | The patch frame is nested deeper than 128 levels | The codec would refuse it. An inserted subtree near the root is up to 2 levels deeper in a patch. |
 | The check before sending fails | It is a fault in the library. The user must not see it. |
 
-The half is a named constant of the producer, not on the wire. On a desktop, a patch that writes half of all nodes took about 2.7 ms to decode and apply, against 6.2 ms for the whole screen in the same run. A patch that writes every node took 8.1 ms against 5.0 ms. The count is known while the changes are found, so a hopeless patch stops early and nothing is encoded twice.
+A node is written when it is in `nodes` or inside an `insert`. A node that is only in `places` is not. The limit is half the count of nodes in the new document. The half is a named constant of the producer, not on the wire. On a desktop, a patch that writes half of all nodes took about 2.7 ms to decode and apply, against 6.2 ms for the whole screen in the same run. A patch that writes every node took 8.1 ms against 5.0 ms. The count is known while the changes are found, so a hopeless patch stops early and nothing is encoded twice.
 
 There is no rule for a resize. A resize that changes the width of most nodes goes over the half by itself, and so does a new density. A resize that only moves nodes gives a small patch, which is right.
 
@@ -291,6 +291,10 @@ A patch can carry a pending document, which is the common case on a screen with 
 | `DocumentChanges` | From `changedNodes` and `leftIds` |
 
 The child list that holds a change is still copied, 2,000 references in example 2, and so are the maps. On a desktop, the copy of one map of 2,000 entries took 0.02 to 0.03 ms and the light walk 0.05 ms. A patch does not change the main thread's work, so SC-017 gains nothing from it.
+
+After a patch, the device visits the changed and inserted nodes, their parents up to the root, and the children of each list or scroll that changed. No code visits every node, except two walks: the one that numbers the components again, and the one that checks all clicks when a switcher or a variant left. The check after a change of the density is the only other one, and it does not come from the patch.
+
+The order of `askedIds` has no meaning, so it may differ from the order the reconciler gives.
 
 The document rules after a patch:
 
@@ -382,6 +386,8 @@ A frame limit on the device does not exist yet (rule 8, T088). A patch makes tha
 
 Nothing of another session is reachable: base and patch belong to one conversation.
 
+Of the [security rules](../../../.ai/rules/security.md), these hold here: the device checks each patch before it shows the result (rule 3), a session reaches only its own documents (rule 5), and `PatchNotApplied` is untrusted and sizes nothing, with the care that rule 7 asks for handshake values.
+
 ## Invariants
 
 | Number | Invariant | Held by |
@@ -418,7 +424,7 @@ The SC-020 checkpoint ran on `rows-1000`, which changes the ticker above the row
 
 ### Measured on a desktop
 
-Frame sizes, in bytes: the whole screen is 352,288, a patch of one text 209 plus the `type` field, a pending ticker 267, and a row on top 15,692 with the `type` field.
+Frame sizes, in bytes: the whole screen is 352,288, a patch of one text 209, a pending ticker 267, and a row on top 15,692. The first two patches are counted without the `type` field, which adds 21, and the last one with it.
 
 The device's side, lowest and highest median of five runs, in ms:
 
@@ -470,7 +476,7 @@ Each slice is one pull request of at most 1,200 changed lines, tests included. T
 
 ### Slice 1: a patch and how it is applied
 
-Files: new `<core>/document/DocumentPatch.kt`, `IndexedDocument.kt`, `PatchedDocument.kt`, `PatchDoesNotFitException.kt`, `internal/PatchChecks.kt`, `internal/PatchApplication.kt` and `internal/NodeNesting.kt`. Changed: `<core>/document/ScreenDocument.kt` (a document whose rules `core` already checked). Tests: `DocumentPatchTest`, `IndexedDocumentTest` and `PatchLimitsTest` in `core/src/commonTest`. The random documents of `DocumentGenerator` in `consumer` move to a place both tests can use, or get a small copy.
+Files: new `<core>/document/DocumentPatch.kt`, `IndexedDocument.kt`, `PatchedDocument.kt`, `PatchDoesNotFitException.kt`, `internal/PatchChecks.kt`, `internal/PatchApplication.kt` and `internal/NodeNesting.kt`. Changed: `<core>/document/ScreenDocument.kt` (a document whose rules `core` already checked). `DocumentPatch`, `ChildListPatch`, `Splice` and `Places` are serializable, as `DocumentNode` is, and their constructors hold the checks marked "Decoder" in [Limits](#limits). Tests: `DocumentPatchTest`, `IndexedDocumentTest` and `PatchLimitsTest` in `core/src/commonTest`. The random documents of `DocumentGenerator` in `consumer` move to a place both tests can use, or get a small copy.
 
 | Test | Break that must turn it red |
 |---|---|
@@ -489,7 +495,7 @@ The phone run is part of this slice's gate, with throwaway code only. Decode and
 
 ### Slice 2: the device's indexes
 
-Files: `<consumer>/internal/document/AppliedDocument.kt` (holds the `IndexedDocument`), new `PatchedDocumentAssembly.kt` and `DrawOrder.kt`, `ReconcileResultAssembly.kt`, and `DocumentReconciler.kt` (builds the index for a whole screen). No change in behaviour and nothing on the wire. Tests: `PatchedDocumentAssemblyTest`. The existing reconciler tests stay as they are.
+Files: `<consumer>/internal/document/AppliedDocument.kt` (holds the `IndexedDocument`), new `PatchedDocumentAssembly.kt` and `DrawOrder.kt`, `ReconcileResultAssembly.kt`, and `DocumentReconciler.kt` (builds the index for a whole screen). No change in behaviour and nothing on the wire. Tests: `PatchedDocumentAssemblyTest`. The new assembly takes the held `AppliedDocument`, a `DocumentPatch`, the density and `pending`, and gives a `ReconcileResult`, as the reconciler does. The existing reconciler tests stay as they are.
 
 | Test | Break |
 |---|---|
@@ -498,21 +504,34 @@ Files: `<consumer>/internal/document/AppliedDocument.kt` (holds the `IndexedDocu
 | 3. `given a patch of one text, when assembled, then an unchanged scroll keeps its index object` | Build all scroll indexes again |
 | 4. `given a patch with a size Compose cannot hold, when assembled, then it is not measurable` | Keep the flag of the base |
 | 5. `given a component that left, when assembled, then only it is in the left ids` | Take the removed ids before moved nodes are put back |
+| 6. `given a patch of one text, when assembled, then no child list of another box is read` | Fill `nodesById` by a walk of the patched document |
+
+Test 1 compares `askedIds` as a set. Test 6 gives the other box a child list that counts its reads, as `FakeCountingChildren` does in `ConsumerSessionPreparedConfirmationTest`, and counts from after the base is indexed.
+
+The pull request reports the memory that `parentsById` adds to each held document at 1,000 rows. Nobody has measured it.
 
 ### Slice 3: the messages and the consumer's session
 
-Files: new `<core>/message/BuiltBytes.kt`; `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/ProducerWireMessage.kt`; `<consumer>/internal/session/ConsumerSession.kt` (the length of each frame), `SessionState.kt` and `PendingDocument.kt` (the bytes of each document), `SessionDocuments.kt` and `ReportQueue.kt` (one [waiting `PatchNotApplied`](#while-patchnotapplied-waits)). `<producer>/internal/session/Conversation.kt` gets one branch that ignores `PatchNotApplied`. Tests: `ScreenPatchMessageTest` in `core`, `ConsumerSessionPatchTest` in `consumer`. The [texts for the contracts](#texts-for-the-contracts) land here, except the sentences about when the producer sends a patch.
+Files: new `<core>/message/BuiltBytes.kt`; `<core>/message/ProducerMessage.kt`, `ConsumerMessage.kt` and `internal/ProducerWireMessage.kt`; `<consumer>/internal/session/ConsumerSession.kt` (the length of each frame), `SessionState.kt` and `PendingDocument.kt` (the bytes of each document), `SessionDocuments.kt` and `ReportQueue.kt` (one [waiting `PatchNotApplied`](#while-patchnotapplied-waits)). `<producer>/internal/session/Conversation.kt` gets one branch that ignores `PatchNotApplied`. Tests: `ScreenPatchMessageTest` in `core`, `ConsumerSessionPatchTest` in `consumer`.
+
+Three things to know in the code:
+
+- `JsonMessageCodec.decodeProducerMessage` calls `toMessage` outside the `catch` of `decodeFrame`. The wire form has `nodes` and `lists` at the top level, so a `DocumentPatch` built in `toMessage` would throw an `IllegalArgumentException` that nobody turns into a `MessageDecodingException`. Build it in the constructor of the wire form, or move the `catch`.
+- `ScreenPatch` before acceptance is unreadable, through `whenAccepted`, as for `Screen`.
+- A patch does not call `stateLed.fontsChanged`. No frame has a font version until T128. With T128 the shown state keeps the version of its `Screen`, and a patch gives that one.
+
+The [texts for the contracts](#texts-for-the-contracts) for `messages.md` land here, except the one for "Release performance evidence". So do "DocumentPatch" and the list of public types in `data-model.md`. Until slice 5, the `ScreenPatch` row and rules 15 and 16 end with "Not built yet (T143).", and rule 17 ends with "The producer's part is not built yet (T143).".
 
 | Test | Break |
 |---|---|
-| 1. `given a shown revision, when a patch names it, then the patched screen is shown` | Look up the base in `held` in place of the shown document, with a declined document aside |
+| 1. `given a shown revision, when a patch names it, then the patched screen is shown` | Look up the base in `held` in place of the shown document. The test has a declined document aside. |
 | 2. `given a problem on screen, when a patch arrives, then PatchNotApplied is sent and the problem stays` | Treat a missing base as unreadable |
 | 3. `given another shown revision, when a patch arrives, then PatchNotApplied is sent` | Drop the comparison of revisions |
 | 4. `given a patch that does not fit, when the whole screen follows with its revision, then it is shown and acknowledged once` | Wait for the refused revision: set `previousScreenRevision` to it and call `HandledFrames.expect` with it. One of the two alone does not block. |
 | 5. `given a declined screen without a component, when a patch that is not pending arrives, then the component keeps its state` | Add `pendingChanges` in `replace` |
 | 6. `given a problem while a patch is applied, when it is ready, then it is not shown` | Drop step 5 of the consumer's data flow |
-| 7. `given a pending patch, when its component measures its box, then it is shown and acknowledged` | Leave out the confirmed form |
-| 8. `given a retry, when a patch of the old opening arrives, then the loading state stays` | Count the patch as an answer |
+| 7. `given a pending patch, when it is confirmed, then it is shown with every component measured and acknowledged` | Put the patched form in the place of the confirmed one |
+| 8. `given a retry, when a patch of the old opening arrives, then the loading state stays` | Take the base from the document shown last, and not from the shown state |
 | 9. `given a patch with a child in nodes, when decoded, then it is unreadable` | Drop that check |
 | 10. `given a declined screen without a component, when a pending patch is confirmed, then the component keeps its state` | Add `pendingChanges` in `holdAside` |
 | 11. `given a component only a declined screen had, when a patch is shown, then it is in the left ids` | Drop the document aside and `pendingChanges` with nothing kept |
@@ -541,7 +560,14 @@ Files: new `<producer>/internal/session/DocumentDiff.kt` and `ChildListDiff.kt`.
 
 ### Slice 5: the producer sends patches
 
-Files: new `<producer>/internal/session/HeldDocument.kt` (the base and the sent document, each with its `BuiltBytes`) and `ScreenEncoding.kt` (patch or whole screen, the check, the size rule); `Conversation.kt` and `Measurements.kt`. Tests: `HeldDocumentTest`, `ProducerSessionPatchTest`, and `ScreenPatchContractTest` in `contract-tests`. With it: the rest of the contract text, `docs/limitations.md`, the ADR and the `system-architecture` skill.
+Files: new `<producer>/internal/session/HeldDocument.kt` (the base and the sent document, each with its `BuiltBytes`) and `ScreenEncoding.kt` (patch or whole screen, the check, the size rule); `Conversation.kt` and `Measurements.kt`. Tests: `HeldDocumentTest`, `ProducerSessionPatchTest`, and `ScreenPatchContractTest` in `contract-tests`. With it: the rest of the [texts](#texts-for-the-contracts), which are "Release performance evidence" in `messages.md`, "Session" in `data-model.md`, `docs/limitations.md`, the `system-architecture` skill and the ADR. The marks "not built yet (T143)" go away.
+
+How the answers reach `HeldDocument`:
+
+- `Measurements` goes on deciding whether an answer names the revision that waits for its acknowledgement. `HeldDocument` hears only of such an answer, and also of one that the scene then ignores.
+- For `PatchNotApplied` the sent frame must also be a patch. `HeldDocument` then drops the base and marks the sent document as whole, so a second `PatchNotApplied` is ignored.
+- The whole `Screen` has the same document, revision and `pending`. While `sending` still runs, it waits in a field next to `latestOpenWhileSending`. A waiting `OpenScreen` or a closed screen drops it.
+- `Measurements.sending` is not called again for it, since the revision and the components are the same.
 
 | Test | Break |
 |---|---|
@@ -562,7 +588,7 @@ Tests 2, 3, 5, 6, 8 and 9 belong in `contract-tests`, with both libraries. The e
 
 ### Slice 6: the phone
 
-The SC-020 run again, on `single-row-1000`, `rows-1000` and a new case that adds a row on top each second. Report frame bytes, decode, apply and confirmed form, their sum at the median, the 95th percentile and the maximum, garbage collection time, the count of patches, whole screens and `PatchNotApplied`, and peak heap. Run SC-017 and SC-019 once more, to show that they did not get worse. There must be no `PatchNotApplied` in a run without a problem. The results go to `measurements.md`.
+The SC-020 run again, on `single-row-1000`, `rows-1000` and a new case that adds a row on top each second. The [replay fixture](../measurements.md#sc-020-release-checkpoint-moto-g6) patches `683103dd`, so its patches first move to the new base, and its timing patch also covers applying a patch. The new case puts `key(...)` around each row. The rows in `ProbeScreens.kt` have none, and without it the run would measure a whole screen. Report frame bytes, decode, apply and confirmed form, their sum at the median, the 95th percentile and the maximum, garbage collection time, the count of patches, whole screens and `PatchNotApplied`, and peak heap. Run SC-017 and SC-019 once more, to show that they did not get worse. There must be no `PatchNotApplied` in a run without a problem. The results go to `measurements.md`.
 
 ## Start condition
 
