@@ -37,7 +37,8 @@ internal fun ScreenFrame.shown(): ShownFrame {
     return ShownFrame(revision = sent.revision, texts = sent.document.root.texts())
 }
 
-private fun DocumentNode.texts(): List<String> = when (this) {
+/** The texts of a document, in document order. */
+internal fun DocumentNode.texts(): List<String> = when (this) {
     is DocumentNode.Text -> listOf(text)
     is DocumentNode.Box -> children.flatMap { it.texts() }
     is DocumentNode.Scroll -> children.flatMap { it.texts() }
