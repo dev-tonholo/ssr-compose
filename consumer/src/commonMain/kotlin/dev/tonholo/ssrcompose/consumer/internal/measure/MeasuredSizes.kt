@@ -29,6 +29,11 @@ internal class MeasuredSizes(
 
     val composedIds: Set<Int> get() = composedCounts.keys
 
+    /** Tells whether a state is one of the three states this class writes. */
+    val owns: (state: Any) -> Boolean = { state ->
+        state === composedCounts || slotSpaces.owns(state) || slotLocals.owns(state)
+    }
+
     /** The ids that currently have a recorded size in this tree. */
     val measuredIds: Set<Int>
         get() = sizes.keys.toSet()

@@ -1,6 +1,8 @@
 # 0039. One frame in flight per screen, and the device confirms a pending document
 
 - Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/research.md)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md). Amended on 2026-12-21 for SC-019, with the owner.
+
+The device also decides sooner. It may measure a pending document as soon as it arrives, between two frames. It lets the effects of the measured components run up to their first wait, and shows the document at once when the measurement confirms it and no component was seen writing Compose state meanwhile. Before, it decided one frame after the measure. The cost: a component that changes its size later than that, for example after a frame, a delay or a network answer, shows in its old box for one round trip ([#474](https://github.com/dev-tonholo/ssr-compose/issues/474)).
 - Date: 2026-12-09
 - Modules: `core`, `producer`, `consumer`
 
