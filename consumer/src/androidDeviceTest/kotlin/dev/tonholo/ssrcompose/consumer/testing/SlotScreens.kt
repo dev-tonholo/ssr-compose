@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.testing
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import dev.tonholo.ssrcompose.consumer.ComponentBindings
 import dev.tonholo.ssrcompose.consumer.SsrScreen
@@ -34,15 +35,22 @@ fun unmeasuredSectionDocument(vararg slotNodes: DocumentNode) = documentOf(
 fun FakeConnection.reportsFor(revision: Long): List<ConsumerMessage.ComponentMeasured> =
     sentMessages.filterIsInstance<ConsumerMessage.ComponentMeasured>().filter { it.revision == revision }
 
-fun ComposeContentTestRule.showSsrScreen(connection: FakeConnection, bindings: ComponentBindings) {
+/** Shows the screen of [connection] inside [host]. */
+fun ComposeContentTestRule.showSsrScreen(
+    connection: FakeConnection,
+    bindings: ComponentBindings,
+    host: @Composable (content: @Composable () -> Unit) -> Unit = { content -> content() },
+) {
     setContent {
-        SsrScreen(
-            screen = SCREEN,
-            bindings = bindings,
-            catalogVersion = CATALOG_VERSION,
-            connection = { connection },
-            app = APP,
-        )
+        host {
+            SsrScreen(
+                screen = SCREEN,
+                bindings = bindings,
+                catalogVersion = CATALOG_VERSION,
+                connection = { connection },
+                app = APP,
+            )
+        }
     }
 }
 
