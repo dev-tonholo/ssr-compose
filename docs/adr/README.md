@@ -30,9 +30,9 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0018](0018-local-switcher-for-interactions-without-a-round-trip.md) | A local switcher is the minimal interaction with no round trip | Accepted |
 | [0019](0019-contract-version-1-carries-the-document.md) | Contract version 1 carries the server-rendered document | Accepted |
 | [0020](0020-bundle-roboto-as-the-default-font.md) | Bundle Roboto as the default font | Accepted |
-| [0021](0021-producer-runs-every-scene-on-one-scene-thread.md) | The producer runs every scene on one scene thread | Proposed |
-| [0022](0022-android-variant-api-for-generated-resources.md) | Add generated resources to Android variants through the Android Gradle plugin's variant API | Proposed |
-| [0023](0023-producer-converts-text-sizes-with-the-font-scale-curve.md) | The producer converts text sizes with the font scale curve | Proposed, amended by 0025 |
+| [0021](0021-producer-runs-every-scene-on-one-scene-thread.md) | The producer runs every scene on one scene thread | Accepted |
+| [0022](0022-android-variant-api-for-generated-resources.md) | Add generated resources to Android variants through the Android Gradle plugin's variant API | Accepted |
+| [0023](0023-producer-converts-text-sizes-with-the-font-scale-curve.md) | The producer converts text sizes with the font scale curve | Accepted, amended by 0026 |
 | [0024](0024-text-gate-producer-half-in-contract-tests-jvm.md) | The text gate's producer half runs in a JVM target of contract-tests | Rejected |
 | [0025](0025-device-measures-server-text.md) | The device measures server text and reports its sizes | Not chosen; fallback D of 0026 |
 | [0026](0026-producer-measures-text-with-layoutlib.md) | The producer measures text with layoutlib's Android text classes | Accepted (L2b) |

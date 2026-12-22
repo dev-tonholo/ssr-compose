@@ -1,6 +1,6 @@
 # 0023. The producer converts text sizes with the font scale curve
 
-- Status: Proposed, amended by [ADR 0025](0025-device-measures-server-text.md): the device measures server text, so `ScaledBasicText` and the rewrite stay as the hook that applies its sizes, and "When the device draws what the producer measured" no longer carries correctness.
+- Status: Accepted on 2026-12-21 by the owner, as changed by [ADR 0026](0026-producer-measures-text-with-layoutlib.md): the rewrite, `ScaledBasicText` and the curve are built, and `ScaledBasicText` now measures the text that the producer can send with layoutlib's Android text classes instead of Skia. The texts it refuses are in [limitations.md](../limitations.md#text-scaling-autosize-and-text-input). [ADR 0025](0025-device-measures-server-text.md), which would have moved the measuring to the device, was not chosen.
 - Date: 2026-11-21
 - Modules: `producer`, `compiler-plugin`, `gradle-plugin`, `consumer`
 
