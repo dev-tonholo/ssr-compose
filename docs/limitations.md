@@ -86,6 +86,7 @@ On the consumer, every child of a scroll container is composed and measured, so 
 - A popup that opens from a child behaves as on `main`. It stays open, follows its anchor, and is back under its row when the screen scrolls back.
 - Content it draws more than one viewport outside its own box is not shown while the child is outside the band. That takes content that leaves its box on purpose, such as `wrapContentHeight(unbounded = true)`, a `requiredSize` larger than the parent allows, or an `offset` or `graphicsLayer` move of more than a viewport. Shadows and glyphs that stick out a few pixels are always inside the band.
 - A scroll inside the slot of an app component is not windowed. It places every child, as before, which costs speed only.
+- A scroll draws at most 480 of the children near its viewport in a layer of their own. The children above that number look the same, but an update of one of them draws the others again, which costs speed only. It takes children that are only a few dp tall to reach this number.
 
 ### Dialogs and popups
 
