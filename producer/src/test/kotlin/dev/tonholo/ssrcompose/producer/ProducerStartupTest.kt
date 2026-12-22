@@ -1,10 +1,12 @@
 package dev.tonholo.ssrcompose.producer
 
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.core.font.FontBundleException
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.font.FontBundleWriter
+import dev.tonholo.ssrcompose.core.font.FontEntry
 import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
@@ -17,9 +19,13 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResource
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResources
+import dev.tonholo.ssrcompose.producer.internal.font.HeldFonts
 import dev.tonholo.ssrcompose.producer.internal.font.HeldFontsLoader
+import dev.tonholo.ssrcompose.producer.internal.font.PackagedFonts
+import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
+import dev.tonholo.ssrcompose.producer.testing.FakeLoadingTextEngine
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
@@ -60,10 +66,10 @@ class ProducerStartupTest {
 
         // Act
         val first = assertFailsWith<AssertionError> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
         val repeated = assertFailsWith<AssertionError> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
 
         // Assert
@@ -84,10 +90,10 @@ class ProducerStartupTest {
 
         // Act
         val first = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
         val repeated = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
 
         // Assert
@@ -105,7 +111,7 @@ class ProducerStartupTest {
 
         // Act
         val failure = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
 
         // Assert
@@ -121,7 +127,7 @@ class ProducerStartupTest {
 
         // Act
         val failure = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = { fakeServerTextLayout() }, checkFontBundles = bundles::load) {}
+            startWith(packagedFonts = packagedFontsOf(loader = bundles))
         }
 
         // Assert
@@ -134,12 +140,12 @@ class ProducerStartupTest {
             // Arrange
             val manifest = FontBundleManifest.sortedOf(version = FontBundleVersion(value = "1"), fonts = emptyList())
             val bundles = HeldFontsLoader(
+                engine = FakeLoadingTextEngine(),
                 resources = packagedBundle(manifest = FontBundleWriter.write(manifest = manifest)),
             )
             val producer = Producer(
                 checkSkiko = {},
-                textLayout = { fakeServerTextLayout() },
-                checkFontBundles = bundles::load,
+                fonts = packagedFontsOf(loader = bundles),
             ) {
                 catalog(version = "1") { screen(name = "home") {} }
             }
@@ -155,6 +161,84 @@ class ProducerStartupTest {
             )
             assertIs<Answer.Accepted>(value = unnamed)
         }
+
+    @Test
+    fun `given two producers with the same packaged fonts, when both start, then each file is loaded once`() {
+        // Arrange
+        val engine = FakeLoadingTextEngine()
+        val packagedFonts = packagedFontsOf(loader = HeldFontsLoader(engine = engine, resources = fontBundle()))
+
+        // Act
+        repeat(times = 2) { startWith(packagedFonts = packagedFonts) }
+
+        // Assert
+        assertEquals(expected = 1, actual = engine.loadedFiles.size)
+    }
+
+    @Test
+    fun `given a packaged font that is a built-in one, when a producer starts, then its file is loaded once`() {
+        // Arrange
+        val engine = FakeLoadingTextEngine()
+        val runtime = TextEngineRuntime(start = { engine })
+
+        // Act
+        startWith(packagedFonts = PackagedFonts.loadedOn(runtime = runtime, resources = fontBundle()))
+
+        // Assert
+        assertEquals(expected = RobotoFace.entries.size, actual = engine.loadedFiles.size)
+    }
+
+    @Test
+    fun `given packaged fonts, when two producers ask for the text layout, then they share one`() {
+        // Arrange
+        val packagedFonts = packagedFontsOf(
+            loader = HeldFontsLoader(engine = FakeLoadingTextEngine(), resources = fontBundle()),
+        )
+
+        // Act
+        val layouts = List(size = 2) { packagedFonts.textLayout() }
+
+        // Assert
+        assertSame(expected = layouts.first(), actual = layouts.last())
+    }
+
+    @Test
+    fun `given packaged fonts that failed to load, when another producer starts, then they are loaded again`() {
+        // Arrange
+        var refusesFonts = true
+        val engine = FakeLoadingTextEngine(refuses = { refusesFonts })
+        val packagedFonts = packagedFontsOf(loader = HeldFontsLoader(engine = engine, resources = fontBundle()))
+        assertFailsWith<IllegalStateException> { startWith(packagedFonts = packagedFonts) }
+        refusesFonts = false
+
+        // Act
+        startWith(packagedFonts = packagedFonts)
+
+        // Assert
+        assertEquals(expected = 1, actual = engine.loadedFiles.size)
+    }
+
+    @Test
+    fun `given a bundle whose files are loaded, when an app names that version, then it is still refused`() = runTest {
+        // Arrange
+        val engine = FakeLoadingTextEngine()
+        val producer = Producer(
+            checkSkiko = {},
+            fonts = packagedFontsOf(loader = HeldFontsLoader(engine = engine, resources = fontBundle())),
+        ) {
+            catalog(version = "1") { screen(name = "home") {} }
+        }
+
+        // Act
+        val named = producer.answerTo(fontVersion = FontBundleVersion(value = "1"))
+
+        // Assert
+        assertEquals(expected = 1, actual = engine.loadedFiles.size)
+        assertEquals(
+            expected = RefusalKind.FontVersionNotSupported,
+            actual = assertIs<Answer.Refused>(value = named).kind,
+        )
+    }
 
     @Test
     fun `given missing Skiko, when creating a producer, then names the runtime and keeps the cause`() {
@@ -257,10 +341,10 @@ class ProducerStartupTest {
 
         // Act
         val first = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
         val repeated = assertFailsWith<IllegalStateException> {
-            Producer(checkSkiko = {}, textLayout = runtime::textLayout) {}
+            startOn(runtime = runtime)
         }
 
         // Assert
@@ -287,6 +371,17 @@ private suspend fun Producer.answerTo(fontVersion: FontBundleVersion?): Answer =
     assertIs<ProducerMessage.Answered>(value = reply).answer
 }
 
+private fun startOn(runtime: TextEngineRuntime, configure: ProducerBuilder.() -> Unit = {}) = Producer(
+    checkSkiko = {},
+    fonts = PackagedFonts(textLayout = runtime::textLayout, load = { HeldFonts.Empty }),
+    configure = configure,
+)
+
+private fun startWith(packagedFonts: PackagedFonts) = Producer(checkSkiko = {}, fonts = packagedFonts) {}
+
+private fun packagedFontsOf(loader: HeldFontsLoader) =
+    PackagedFonts(textLayout = { fakeServerTextLayout() }, load = loader::load)
+
 private fun packagedBundle(manifest: ByteArray): FakeFontResources {
     val index = FontVersionsIndex.write(versions = listOf(FontBundleVersion(value = "1")))
     val manifestPath = "${FontVersionsIndex.FOLDER}/1/${FontBundleManifest.FILE_NAME}"
@@ -296,8 +391,27 @@ private fun packagedBundle(manifest: ByteArray): FakeFontResources {
     }
 }
 
+/** Version 1 with the regular Roboto file as its only face. */
+private fun fontBundle(): FakeFontResources {
+    val bytes = RobotoFace.Regular.readBytes()
+    val entry = FontEntry(
+        family = "brand",
+        weight = 400,
+        italic = false,
+        file = FontEntry.fileNameOf(family = "brand", weight = 400, italic = false, extension = "ttf"),
+        fingerprint = Fingerprint.of(bytes = bytes),
+    )
+    val manifest = FontBundleManifest.sortedOf(version = FontBundleVersion(value = "1"), fonts = listOf(entry))
+    return packagedBundle(manifest = FontBundleWriter.write(manifest = manifest)).apply {
+        put(path = "${FontVersionsIndex.FOLDER}/1/${entry.file}", resource = FakeFontResource { bytes })
+    }
+}
+
 private fun brokenBundle(): HeldFontsLoader =
-    HeldFontsLoader(resources = packagedBundle(manifest = "{}".encodeToByteArray()))
+    HeldFontsLoader(
+        engine = FakeLoadingTextEngine(),
+        resources = packagedBundle(manifest = "{}".encodeToByteArray()),
+    )
 
 private const val UNSUPPORTED_JAVA_VERSION = 17
 private const val REQUIRED_JAVA_VERSION = 21

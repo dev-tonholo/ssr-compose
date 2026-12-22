@@ -22,7 +22,7 @@ When it starts, the producer checks the font bundles that the build packed into 
 
 `Producer { }` throws `IllegalStateException` when a packaged bundle is broken, or when there is more than one font versions index on the class path. The same file seen twice counts once, also through a symbolic link. The bundles are read from the folder or jar that holds the index. It looks for bundles only through the class loader that loaded the producer library, so it does not see bundles that only a child class loader has.
 
-The check reads each file with Skia and does not load it into the text engine. A font version has no total size limit, so large bundles make the start slower.
+The check reads each file with Skia and loads each distinct file into the text engine, which keeps a copy in direct memory. All producers of a process share these copies. A font version has no total size limit, so large bundles make the start slower and use more memory. When direct memory is too small (`-XX:MaxDirectMemorySize`, which follows `-Xmx` when it is not set), the start fails with `OutOfMemoryError`.
 
 ### Text styles and decorations
 

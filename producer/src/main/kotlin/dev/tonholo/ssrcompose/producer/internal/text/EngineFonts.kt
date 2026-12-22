@@ -27,6 +27,9 @@ internal class EngineFonts private constructor(
         return identity?.let(fontsByIdentity::get)
     }
 
+    /** Returns the loaded [TextFont] of the file with this [identity], or null if not loaded. */
+    fun fontOf(identity: String): TextFont? = fontsByIdentity[identity]
+
     /** These fonts and [fonts], keyed by the same identities. */
     operator fun plus(fonts: Map<String, TextFont>): EngineFonts =
         EngineFonts(fontsByIdentity = fontsByIdentity + fonts)
