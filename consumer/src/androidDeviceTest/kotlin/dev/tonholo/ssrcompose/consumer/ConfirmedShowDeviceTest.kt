@@ -20,6 +20,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Rule
@@ -27,6 +28,7 @@ import org.junit.Test
 
 private const val SHOWN_REVISION = 1L
 private const val PENDING_REVISION = 2L
+private const val NEXT_REVISION = 3L
 private const val CARD_ID = 2
 private const val OLD_TEXT_ID = 3
 private const val NEW_TEXT_ID = 4
@@ -36,6 +38,7 @@ private const val OLD_TEXT = "Old screen"
 private const val NEW_TEXT = "New screen"
 private const val WIDTH_DP = 100f
 private const val HEIGHT_DP = 40f
+private const val WRONG_HEIGHT_DP = 20f
 
 class ConfirmedShowDeviceTest {
     @get:Rule
@@ -56,7 +59,7 @@ class ConfirmedShowDeviceTest {
         }
 
         // Act
-        connection.show(document = pendingDocument(), pending = true)
+        connection.show(document = newScreen(cardHeight = HEIGHT_DP, measured = false), pending = true)
         composeRule.waitUntil(timeoutMillis = SLOT_WAIT_TIMEOUT_MILLIS) { reportReachedSend.isCompleted }
         val newTextDisplayedWhileHeld = composeRule.onNodeWithText(text = NEW_TEXT).isDisplayed()
         val oldTextNodesWhileHeld = composeRule.onAllNodesWithText(text = OLD_TEXT).fetchSemanticsNodes().size
@@ -69,30 +72,58 @@ class ConfirmedShowDeviceTest {
         assertTrue(actual = newTextDisplayedWhileHeld, message = "The new text is not displayed while the report waits")
         assertEquals(expected = 0, actual = oldTextNodesWhileHeld)
         assertEquals(expected = emptyList(), actual = reportsWhileHeld)
-        val card = Measurement(id = CARD_ID, width = wholePixels(dp = WIDTH_DP), height = wholePixels(dp = HEIGHT_DP))
         assertEquals(
             expected = listOf(
-                ConsumerMessage.ComponentMeasured(revision = PENDING_REVISION, components = listOf(card)),
+                ConsumerMessage.ComponentMeasured(revision = PENDING_REVISION, components = listOf(measuredCard())),
                 ConsumerMessage.ScreenApplied(revision = PENDING_REVISION, shown = true),
             ),
             actual = sentForPending,
         )
     }
 
-    private fun wholePixels(dp: Float): Float = with(composeRule.density) { dp.dp.roundToPx().toDp().value }
+    @Test
+    fun given_a_document_with_a_wrong_size__when_it_is_measured__then_the_old_screen_stays_until_the_next_one() {
+        // Arrange
+        val connection = FakeConnection(document = documentOf(textNode(id = OLD_TEXT_ID, text = OLD_TEXT)))
+        composeRule.showSsrScreen(connection = connection, bindings = cardBindings())
+        awaitScreenApplied(connection = connection, revision = SHOWN_REVISION)
 
-    private fun awaitScreenApplied(connection: FakeConnection, revision: Long) {
-        val shown = ConsumerMessage.ScreenApplied(revision = revision, shown = true)
-        composeRule.waitUntil(timeoutMillis = SLOT_WAIT_TIMEOUT_MILLIS) { shown in connection.sentMessages }
+        // Act
+        connection.show(document = newScreen(cardHeight = WRONG_HEIGHT_DP, measured = false), pending = true)
+        awaitScreenApplied(connection = connection, revision = PENDING_REVISION, shown = false)
+        val oldTextDisplayedWhileWaiting = composeRule.onNodeWithText(text = OLD_TEXT).isDisplayed()
+        val newTextDisplayedWhileWaiting = composeRule.onNodeWithText(text = NEW_TEXT).isDisplayed()
+        connection.show(document = newScreen(cardHeight = HEIGHT_DP, measured = true))
+        awaitScreenApplied(connection = connection, revision = NEXT_REVISION)
+        val newTextDisplayedAtTheEnd = composeRule.onNodeWithText(text = NEW_TEXT).isDisplayed()
+
+        // Assert
+        assertTrue(actual = oldTextDisplayedWhileWaiting, message = "The old text left before the new screen was ready")
+        assertFalse(actual = newTextDisplayedWhileWaiting, message = "The new text shows with a wrong size around it")
+        assertEquals(
+            expected = listOf(measuredCard()),
+            actual = connection.reportsFor(revision = PENDING_REVISION).flatMap { report -> report.components },
+        )
+        assertTrue(actual = newTextDisplayedAtTheEnd, message = "The new text is not displayed")
     }
 
-    private fun pendingDocument() = documentOf(
+    private fun measuredCard() =
+        Measurement(id = CARD_ID, width = wholePixels(dp = WIDTH_DP), height = wholePixels(dp = HEIGHT_DP))
+
+    private fun wholePixels(dp: Float): Float = with(composeRule.density) { dp.dp.roundToPx().toDp().value }
+
+    private fun awaitScreenApplied(connection: FakeConnection, revision: Long, shown: Boolean = true) {
+        val applied = ConsumerMessage.ScreenApplied(revision = revision, shown = shown)
+        composeRule.waitUntil(timeoutMillis = SLOT_WAIT_TIMEOUT_MILLIS) { applied in connection.sentMessages }
+    }
+
+    private fun newScreen(cardHeight: Float, measured: Boolean) = documentOf(
         textNode(id = NEW_TEXT_ID, text = NEW_TEXT),
         componentNode(id = CARD_ID, name = CARD).copy(
             y = HEIGHT_DP,
             width = WIDTH_DP,
-            height = HEIGHT_DP,
-            measured = false,
+            height = cardHeight,
+            measured = measured,
         ),
     )
 
