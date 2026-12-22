@@ -19,7 +19,7 @@ The catalog is build time only (FR-069), and the producer needs fonts while it r
 
 ## Decision
 
-Option 2, chosen by the owner on 2026-11-20. FR-069 stays as it was. The format is defined once, in `core`, since the build tooling and the running producer both read it ([research.md R20](../../specs/001-consumer-catalog-bridge/research.md#fonts) and `contracts/font-bundle.md`). Everything the plugin does stays possible by hand: a server developer can give a font version's files to the producer builder, and an app developer can give the consumer its font families and version.
+Option 2, chosen by the owner on 2026-11-20. FR-069 stays as it was. The format is defined once, in `core`, since the build tooling and the running producer both read it ([research.md R20](../../specs/001-consumer-catalog-bridge/design/R20-server-rendered-content.md#fonts) and `contracts/font-bundle.md`). Everything the plugin does stays possible by hand: a server developer can give a font version's files to the producer builder, and an app developer can give the consumer its font families and version.
 
 ## Consequences
 

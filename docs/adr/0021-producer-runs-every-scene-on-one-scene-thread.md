@@ -7,7 +7,7 @@
 
 ## Context
 
-T122 part B hosts each screen in an `ImageComposeScene` of Compose Multiplatform 1.12.2 desktop ([research.md R20](../../specs/001-consumer-catalog-bridge/research.md#scenes-and-threads)). Each session drove its scenes from its own thread. Building scenes on several threads at once corrupts process-wide state of Compose UI, and the test "100 idle screens on their own threads, every state changes at once" failed: in 5 runs, 1 `ArrayIndexOutOfBoundsException`, 1 pass and 1 hang with 8 threads spinning in `ObjectIntMap.findKeyIndex`.
+T122 part B hosts each screen in an `ImageComposeScene` of Compose Multiplatform 1.12.2 desktop ([research.md R20](../../specs/001-consumer-catalog-bridge/design/R20-scenes-and-threads.md#scenes-and-threads)). Each session drove its scenes from its own thread. Building scenes on several threads at once corrupts process-wide state of Compose UI, and the test "100 idle screens on their own threads, every state changes at once" failed: in 5 runs, 1 `ArrayIndexOutOfBoundsException`, 1 pass and 1 hang with 8 threads spinning in `ObjectIntMap.findKeyIndex`.
 
 Compose UI is built for one UI thread per process. Its source holds state for the whole process with no lock:
 

@@ -1,6 +1,6 @@
 # Contract: the font bundle
 
-The app's font files, for the producer to measure server text with. It is a bundle of its own, with its own version, separate from the catalog, so the catalog stays build time only (FR-069). The design is in [research.md R20](../research.md#fonts) and [ADR 0017](../../../docs/adr/0017-app-fonts-travel-in-a-pinned-font-bundle.md). The steps that build, save, fetch and check it are in [build-tooling.md](build-tooling.md#fonts).
+The app's font files, for the producer to measure server text with. It is a bundle of its own, with its own version, separate from the catalog, so the catalog stays build time only (FR-069). The design is in [research.md R20](../design/R20-server-rendered-content.md#fonts) and [ADR 0017](../../../docs/adr/0017-app-fonts-travel-in-a-pinned-font-bundle.md). The steps that build, save, fetch and check it are in [build-tooling.md](build-tooling.md#fonts).
 
 Its format has one definition, in `core` (`dev.tonholo.ssrcompose.core.font`), since both the build tooling and the running producer read it.
 

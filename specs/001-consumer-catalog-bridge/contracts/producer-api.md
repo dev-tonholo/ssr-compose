@@ -223,7 +223,7 @@ sealed interface ProducerEvent {
 }
 ```
 
-`MessageRefused` comes with T125 ([research.md R20](../research.md#t125-app-components-as-holes-194)). It is emitted for a message refused after acceptance that does not end the session, such as a `ComponentMeasured` that fails its checks, a frame that cannot be decoded, or a measurement that names a component the latest revision does not have ([messages.md](messages.md#rules) rule 5a). `screen` is the open screen, or null when none is open. `reason` names what was refused and carries no value from the message.
+`MessageRefused` comes with T125 ([research.md R20](../design/T125-app-components.md#t125-app-components-as-holes-194)). It is emitted for a message refused after acceptance that does not end the session, such as a `ComponentMeasured` that fails its checks, a frame that cannot be decoded, or a measurement that names a component the latest revision does not have ([messages.md](messages.md#rules) rule 5a). `screen` is the open screen, or null when none is open. `reason` names what was refused and carries no value from the message.
 
 `TriggerIgnored`, `TriggerRefused`, `TriggerDropped` and `ActionFailed` are not emitted yet (T067), nor is `SceneThreadHeld` (research.md slice 3a).
 
