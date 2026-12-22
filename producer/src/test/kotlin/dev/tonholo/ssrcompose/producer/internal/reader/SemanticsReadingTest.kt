@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -21,6 +23,7 @@ import kotlin.test.assertIs
 private const val TEXT = "text"
 private const val TEXT_SIZE_SP = 16
 private const val BOX_DP = 10
+private const val DESCRIPTION = "description"
 
 class SemanticsReadingTest {
     @Test
@@ -50,5 +53,48 @@ class SemanticsReadingTest {
 
         // Assert
         assertEquals(expected = NodeSemantics(role = NodeRole.Button), actual = actual.semantics)
+    }
+
+    @Test
+    fun `given a box with a description, when read, then it is sent with the description`() {
+        // Arrange
+        val modifier = Modifier.size(BOX_DP.dp).semantics { contentDescription = DESCRIPTION }
+
+        // Act
+        val actual = documentOf { Box(modifier = modifier) }.root.children.single()
+
+        // Assert
+        assertEquals(
+            expected = NodeSemantics(description = DESCRIPTION),
+            actual = assertIs<DocumentNode.Box>(value = actual).semantics,
+        )
+    }
+
+    @Test
+    fun `given a text with a description, when read, then it is sent with the description`() {
+        // Arrange
+        val modifier = Modifier.semantics { contentDescription = DESCRIPTION }
+
+        // Act
+        val actual = documentOf {
+            ScaledBasicText(text = TEXT, modifier = modifier, style = robotoStyle(sizeSp = TEXT_SIZE_SP))
+        }.root.firstText()
+
+        // Assert
+        assertEquals(expected = NodeSemantics(description = DESCRIPTION), actual = actual.semantics)
+    }
+
+    @Test
+    fun `given a text marked as a heading, when read, then it is sent as a heading`() {
+        // Arrange
+        val modifier = Modifier.semantics { heading() }
+
+        // Act
+        val actual = documentOf {
+            ScaledBasicText(text = TEXT, modifier = modifier, style = robotoStyle(sizeSp = TEXT_SIZE_SP))
+        }.root.firstText()
+
+        // Assert
+        assertEquals(expected = NodeSemantics(heading = true), actual = actual.semantics)
     }
 }
