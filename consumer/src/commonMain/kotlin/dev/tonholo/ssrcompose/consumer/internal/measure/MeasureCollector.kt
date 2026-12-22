@@ -79,16 +79,27 @@ internal class MeasureCollector(
 
     /**
      * Flushes at the start of the next frame, then calls [onFirstFlush] with whether the pending document is confirmed.
+     * [confirmNow] can decide before that frame, and this call is then cancelled.
      * After that it waits for measurements and flushes the differing components at the start of the frame after each.
      */
     suspend fun collect(onFirstFlush: suspend (Boolean) -> Unit = {}): Nothing {
         if (flushPendingOnStart) queuePendingFirstFlush()
-        flushOnNextFrame()
+        withFrameNanos { }
+        flushNow()
         onFirstFlush(isConfirmed())
         while (true) {
             sources.awaitChange(shownChanges = shownChanges)
-            flushOnNextFrame()
+            withFrameNanos { }
+            flushNow()
         }
+    }
+
+    /** Queues the report and returns true when what is measured confirms the document, else changes nothing. */
+    fun confirmNow(): Boolean {
+        if (!isConfirmed()) return false
+        queuePendingFirstFlush()
+        flushNow()
+        return true
     }
 
     private fun isConfirmed(): Boolean {
@@ -131,8 +142,7 @@ internal class MeasureCollector(
         queued.addAll(elements = unsettled.snapshot())
     }
 
-    private suspend fun flushOnNextFrame() {
-        withFrameNanos { }
+    private fun flushNow() {
         shownChanges.tryReceive()
         val changedIds = sources.takeChangedIds()
         if (queued.isEmpty()) {
@@ -171,7 +181,8 @@ internal class MeasureCollector(
         slots: Map<String, Constraints>,
     ): Measurement? {
         val measurement = cappedMeasurement(node = node, size = measured.size, slots = slots, density = density)
-        val differs = differsFromNode(node = node, size = measured.size, slots = slots)
+        val matches = matchesNode(node = node, size = measured.size, slots = slots, density = density)
+        val differs = !node.measured || !matches
         if (differs) unsettled.add(id = node.id) else unsettled.remove(id = node.id)
         val previous = lastSent[node.id]
         val changed = if (previous != null) {
@@ -186,12 +197,6 @@ internal class MeasureCollector(
         lastSent[node.id] = measurement
         return measurement
     }
-
-    private fun differsFromNode(
-        node: DocumentNode.Component,
-        size: IntSize,
-        slots: Map<String, Constraints>,
-    ): Boolean = !node.measured || !matchesNode(node = node, size = size, slots = slots, density = density)
 }
 
 private fun matchesNode(
