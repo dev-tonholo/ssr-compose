@@ -84,15 +84,16 @@ internal class SessionDocuments(
 
     /**
      * Keeps [document] aside, as the frame to wait for, and drops the waiting reports and acknowledgement, leaving
-     * the state as it is.
+     * the state as it is. It publishes the document last, so a collector that resumes at once can report on it and
+     * confirm it.
      */
     fun holdAside(document: PendingDocument) {
         answers++
         pendingChanges = pendingChanges?.plus(document.changes) ?: document.changes
         confirmedRevision = null
-        pending.update { document }
         clearReports()
         handledFrames.expect(revision = document.revision)
+        pending.update { document }
     }
 
     /** Promotes [revision] from pending to shown. Does nothing if it is no longer pending or was already answered. */
