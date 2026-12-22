@@ -69,34 +69,33 @@ If the old line limit does not reproduce the failure on that device, the test sk
 
 ## 2. Story 2: a server screen places an app composable
 
-The two samples are separate builds that share none of their own code: each uses only the root build, its version catalog and the shared folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
+The sample server uses hand-written bridges for the composables of `samples/app`, so this story runs today without catalog files. The Gradle tasks that carry a catalog from the app to the server are not built yet: see [the planned catalog steps](#planned-catalog-steps-t047) below.
+
+The two samples are separate builds that share none of their own code: each uses only the root build and its version catalog.
+
+Publish the layoutlib text engine and start the server in one terminal. The server keeps running.
 
 ```sh
-./gradlew -p samples/app ssrCatalogDump
-cp -R samples/app/ssr/catalogs/1 samples/catalogs/1
 ./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
-./gradlew -p samples/server ssrCatalogSync
-./gradlew -p samples/server run
-adb -s <serial> reverse tcp:8788 tcp:8788
-./gradlew -p samples/app assembleCurrentDebug
-android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes under samples/app/build/outputs/apk/current/debug/> --activity=<the sample activity>
-android screen capture --device=<serial> -o story-1.png
+./gradlew -p samples/server -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" run
+```
+
+In a second terminal, replace `<serial>` with the device serial, then build, install and launch the app.
+
+```sh
+./gradlew -p samples/app -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" assembleCurrentDebug
+adb -s '<serial>' reverse tcp:8788 tcp:8788
+android run --device='<serial>' --apks=samples/app/build/outputs/apk/current/debug/sample-app-current-debug.apk --activity=dev.tonholo.ssrcompose.samples.app.MainActivity
+android screen capture --device='<serial>' -o story-2.png
 ```
 
 The `publish` line writes `producer-text-layoutlib` to `build/layoutlib-publication/`, which `samples/server` can read as a Maven repository. Run it again after the module changes. The server needs JDK 21 or later because layoutlib's classes are compiled for it.
 
-Expected:
-
-- `samples/app/ssr/catalogs/1/` holds `manifest.json` and one part per sample app module with marked composables, together describing every marked sample composable, and running the dump twice gives the same bytes.
-- `samples/server` builds with no dependency on `samples/app`. Its `ssr/catalogs/1/` matches the app's folder, and its `ssr/catalogs.lock` holds the fingerprint of that `manifest.json`.
-- The screenshot shows the sample composable, drawn by the app's own code, with the text the server gave.
-- The server's event output shows one accepted introduction with the device values, the app identity, the catalog version and the contract version, and no catalog in it.
-
-Then break each of these in the sample server, one at a time, and build: a component name that does not exist, a missing required parameter, a text where a choice is expected. Expected: each fails to compile at that line.
+Expected: the screenshot shows the sample composables, drawn by the app's own code, with the text the server gave. No producer event reports an accepted introduction yet.
 
 ### Connect over Wi-Fi
 
-Complete the Story 2 catalog dump, copy and sync steps first. On the server,
+Run the `publish` line above first, on the server's machine. There,
 find its LAN IP with `ipconfig getifaddr en0` on macOS or `hostname -I` on Linux.
 
 Start the server in one terminal.
@@ -118,19 +117,41 @@ connect while the port is open. Release builds require a `wss://` endpoint.
 With the phone on the same Wi-Fi network, install and run the APK as in Story 2.
 
 ```sh
-android run --device=<serial> --apks=<the APK that assembleCurrentDebug writes under samples/app/build/outputs/apk/current/debug/> --activity=<the sample activity>
+android run --device='<serial>' --apks=samples/app/build/outputs/apk/current/debug/sample-app-current-debug.apk --activity=dev.tonholo.ssrcompose.samples.app.MainActivity
 ```
+
+### Planned catalog steps (T047)
+
+Not built yet: `ssrCatalogDump` fails, so there is no catalog to copy, and `ssrCatalogSync` only logs. Once T047 is done, these commands run before the server starts. The samples then also share the folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
+
+```sh
+./gradlew -p samples/app ssrCatalogDump
+cp -R samples/app/ssr/catalogs/1 samples/catalogs/1
+./gradlew -p samples/server ssrCatalogSync
+```
+
+Expected, on top of the result above:
+
+- `samples/app/ssr/catalogs/1/` holds `manifest.json` and one part per sample app module with marked composables, together describing every marked sample composable, and running the dump twice gives the same bytes.
+- `samples/server` builds with no dependency on `samples/app`. Its `ssr/catalogs/1/` matches the app's folder, and its `ssr/catalogs.lock` holds the fingerprint of that `manifest.json`.
+- The server's event output shows one accepted introduction with the device values, the app identity, the catalog version and the contract version, and no catalog in it.
+
+Then break each of these in the sample server, one at a time, and build: a component name that does not exist, a missing required parameter, a text where a choice is expected. Expected: each fails to compile at that line.
 
 ## 3. Story 3: a tap runs a lambda on the server
 
+Not built yet (T067 to T070): no tap reaches the server.
+
 ```sh
 android input --device=<serial> tap 'text=Add one'
-android screen capture --device=<serial> -o story-2.png
+android screen capture --device=<serial> -o story-3.png
 ```
 
 Expected: the count on screen goes up, and the server's output shows the lambda ran in that session. Record the time from the tap to the updated screen from the session log.
 
 ## 4. Story 4: server content inside an app composable
+
+The sample screen for this step is not built yet (T079, T080): the sample home screen fills one slot with one text.
 
 Open the sample screen that fills a container's slot with two other composables.
 
@@ -139,6 +160,8 @@ Expected: both appear inside the container, where the app places its slot, in th
 Then try to fill a slot that passes arguments in the sample server. Expected: a compile error that names the component and the slot, and says that slots with arguments are not supported yet.
 
 ## 5. Story 5: apps that did not update keep working
+
+Not built yet (T069, T079, T093, T094): both flavors send catalog version 1, and the sample server has no catalog of version 2 or 3.
 
 Build the sample app's `catalogV1` flavor, which is built from an older set of marked composables and has catalog version 1, and the `current` flavor, which has catalog version 3. Run both against one server that holds the catalogs of versions 1, 2 and 3, each with its own bridge, and registers a `home` screen for version 1 and for version 3.
 
@@ -151,6 +174,8 @@ On the older app, open a screen name that is registered only for version 3. Expe
 Restart the server without the version 1 registration and reopen the older app. Expected: a refusal with a reason and what to do.
 
 ## 6. Story 6: a screen follows the device
+
+Not built yet (T097, T099, T100): the producer ignores a device change, and there is no adaptive sample screen.
 
 With the adaptive sample screen open and its counter above zero:
 
@@ -169,9 +194,13 @@ While the network is still up, write the layoutlib publication that `samples/ser
 ./gradlew --init-script samples/server/publish-text-layoutlib.init.gradle.kts :producer-text-layoutlib:publish
 ```
 
-Then disconnect the machine from the network and run `./gradlew -p samples/server build`. The build needs the saved catalogs and the `build/layoutlib-publication/` folder, so a clean checkout must have both. Expected: it builds from the saved catalogs, and the output is the same as with a network.
+Run `./gradlew -p samples/server build` once, so that its dependencies are cached. Then disconnect the machine from the network and run it again. Expected: it builds, and the output is the same as with a network.
+
+Not built yet (T047): the same check for a server that uses saved catalogs. Expected then: it builds from the saved catalogs, with no network.
 
 ## 8. Limits and load
+
+Not built yet (T103): there is no `loadTest` task.
 
 ```sh
 ./gradlew :producer:loadTest
@@ -180,6 +209,8 @@ Then disconnect the machine from the network and run `./gradlew -p samples/serve
 Expected: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
 
 ## 9. The Kotlin toolchain
+
+Not built yet (T101, T102): `samples/toolchain-server` does not exist.
 
 In `samples/toolchain-server`, a copy of the sample server set up for the Kotlin toolchain. The Gradle samples use the root build as an included build; the Kotlin toolchain cannot, so it reads the published artifacts. Maven local `0.1.0-SNAPSHOT` resolution with `repositories: [mavenLocal]` and `-Dmaven.repo.local=<disposable-m2>` is verified on the `samples/toolchain-probe/` probe ([research.md R2](research.md#r2-the-order-of-the-two-compiler-plugins-is-a-correctness-matter) and [R5](research.md#the-kotlin-toolchain-probe-t030)). The end-to-end `samples/toolchain-server/` sample (T101/T102), `ssrCatalogSync`, and automatic injection of `-Xcompiler-plugin-order` by a toolchain plugin are not verified yet; today the probe sets `-Xcompiler-plugin-order` in `module.yaml`.
 
@@ -192,6 +223,8 @@ kotlin build
 Expected: the same saved catalogs and the same bridges as the Gradle sample. Until T101 and T102 run, the end-to-end Kotlin toolchain sample path is not verified.
 
 ## 10. Build performance
+
+Not built yet (T047, T114): there is no `CatalogBuildCacheTest`, so the first command fails, and there is no catalog step. The two sample builds pass.
 
 ```sh
 ./gradlew :gradle-plugin:functionalTest --tests '*CatalogBuildCacheTest*'
