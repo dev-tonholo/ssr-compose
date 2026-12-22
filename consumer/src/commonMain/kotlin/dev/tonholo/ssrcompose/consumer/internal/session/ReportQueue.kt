@@ -53,15 +53,11 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         changed.trySend(element = Unit)
     }
 
-    /** Current queue sequence number, used to check whether anything added after it failed or was dropped. */
-    val position: Long get() = progress.queued
-
     /**
-     * Waits until the reports waiting or being sent now, and the acknowledgement, are sent or dropped, and returns
-     * whether every waited item after [since] was sent. Reports added later are not waited for.
+     * Waits until the reports waiting or being sent now, and the acknowledgement, are sent or dropped.
+     * Reports added later are not waited for.
      */
-    suspend fun awaitSent(since: Long? = null): Boolean =
-        if (since != null) progress.awaitSettled(since = since) else progress.awaitSettled()
+    suspend fun awaitSent() = progress.awaitSettled()
 
     /**
      * Sends reports under the rolling limit, shown ones 50 ms apart unless an acknowledgement waits behind them.
@@ -108,7 +104,7 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
 
     private fun dropWaiting() {
         waiting.clear()
-        progress.drop(number = progress.queued)
+        progress.settle(number = progress.queued)
     }
 
     private fun takeReport(): ConsumerMessage.ComponentMeasured {
