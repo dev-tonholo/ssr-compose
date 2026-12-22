@@ -1,14 +1,19 @@
 package dev.tonholo.ssrcompose.producer.internal.text
 
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
+import dev.tonholo.ssrcompose.producer.internal.font.fingerprintedFont
 import dev.tonholo.ssrcompose.producer.testing.EMULATOR_CURVE
 import dev.tonholo.ssrcompose.producer.testing.EMULATOR_FONT_SCALE
 import dev.tonholo.ssrcompose.producer.testing.linearCurve
+import dev.tonholo.ssrcompose.producer.testing.sha256Hex
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextFont
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextIntrinsics
@@ -22,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 private const val DENSITY = 2.5f
 private const val FONT_SIZE_SP = 16f
@@ -161,6 +167,47 @@ class ServerTextLayoutTest {
         // Assert
         assertNull(actual = request)
     }
+
+    @Test
+    fun `given added fonts, when requests are built for them and for Roboto, then each uses its own font`() {
+        // Arrange
+        val engine = FakeRecordingEngine()
+        val roboto = ServerTextLayout(engine = engine, fonts = EngineFonts.bundledRoboto(engine = engine))
+        val bytes = byteArrayOf(1, 2, 3)
+        val added = object : TextFont {}
+        val family = FontFamily(
+            fingerprintedFont(
+                data = bytes,
+                fingerprint = sha256Hex(data = bytes),
+                weight = FontWeight.Normal,
+                style = FontStyle.Normal,
+            ),
+        )
+
+        // Act
+        val layout = roboto.withFonts(fonts = mapOf("sha256:${sha256Hex(data = bytes)}" to added))
+
+        // Assert
+        assertSame(expected = added, actual = layout.fontOf(family = family))
+        assertSame(
+            expected = roboto.fontOf(family = bundledRobotoFamily()),
+            actual = layout.fontOf(family = bundledRobotoFamily()),
+        )
+    }
+
+    private fun ServerTextLayout.fontOf(family: FontFamily): TextFont? = requestFor(
+        text = "Hello",
+        mark = ScaledTextMark(
+            style = TextStyle(fontFamily = family),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            softWrap = true,
+        ),
+        scene = ScaledTextScene(curve = linearCurve(scale = 1f), fontScale = 1f, locale = Locale.US),
+        density = 1f,
+        layoutDirection = LayoutDirection.Ltr,
+        constraints = Constraints(),
+    )?.font
 
     private class FakeRecordingEngine : TextEngine {
         override fun loadFont(bytes: ByteArray): TextFont = object : TextFont {}
