@@ -79,7 +79,6 @@ internal class PendingMeasure(
         }
         var arrival: PrecomposedSlotHandle? = null
         var waits = false
-        offScreen = null
         try {
             val written = statesWrittenWhile(limit = OWN_STATES + 1) {
                 val slot = slots.precompose(slotId = PENDING_SLOT, content = content)
@@ -94,6 +93,7 @@ internal class PendingMeasure(
                 if (!waits) onConfirmed(next.revision)
             }
         } finally {
+            offScreen = null
             if (!waits) arrival?.dispose()
         }
         held = next.takeIf { waits }
