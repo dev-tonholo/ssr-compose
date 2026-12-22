@@ -41,7 +41,9 @@ The machine has only the skills in `.claude/skills/` of the repository. Use `bui
 
 - 4 cores, 16 GB of memory, no phone and no emulator. Skip everything that needs a device and say so.
 - A Gradle command can take longer than one tool call may last. Start long ones in the background, write the output to a log file, and wait for it. Run one Gradle command at a time.
-- Full check, once, on the last code commit: `./gradlew build -x functionalTest --configuration-cache`. Also `python3 .ai/scripts/check-links.py` and `python3 .ai/scripts/sync-agents.py --check`.
+- Before the first Gradle command run `export LANG=C.UTF-8 LC_ALL=C.UTF-8`, in every shell that starts Gradle. Without it `BridgeLimitsTest` fails with `NoClassDefFoundError`.
+- You run as root, so a read-only folder can still be written to. That makes one test fail that is right everywhere else: `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache". It is the only failure you may ignore, and you say so in the report.
+- Full check, once, on the last code commit: `./gradlew build -x functionalTest --continue --configuration-cache`. On an untouched `main` it takes about 7 minutes and only the test above fails. Also `python3 .ai/scripts/check-links.py` and `python3 .ai/scripts/sync-agents.py --check`.
 
 ## When something does not fit
 
