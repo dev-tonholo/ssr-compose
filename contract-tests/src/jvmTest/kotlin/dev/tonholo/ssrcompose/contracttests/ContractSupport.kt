@@ -47,11 +47,13 @@ internal fun producer(content: @Composable () -> Unit) = Producer {
 
 /**
  * Serves [producer] to a real [ConsumerSession] over an in-memory pair, then runs [verify]. [serverSide] wraps the
- * producer's end, [clientSide] wraps the consumer's end, and [clock] paces the consumer's reports.
+ * producer's end, [clientSide] wraps the consumer's end, [clock] paces the consumer's reports, and the device lays out
+ * in [layoutDirection].
  */
 internal suspend fun withSession(
     producer: Producer,
     clock: TimeSource = TimeSource.Monotonic,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     serverSide: (Connection) -> Connection = { connection -> connection },
     clientSide: (Connection) -> Connection = { connection -> connection },
     verify: suspend (ConsumerSession) -> Unit,
@@ -61,7 +63,7 @@ internal suspend fun withSession(
         screen = HOME,
         catalogVersion = CatalogVersion(value = CATALOG),
         app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT),
-        deviceValues = FakeDeviceValues(),
+        deviceValues = FakeDeviceValues(layoutDirection = layoutDirection),
         screenSpace = FakeScreenSpace(),
         openConnection = { clientSide(client) },
         codec = MessageCodec.json(),
@@ -101,7 +103,7 @@ private class FakeScreenSpace : ScreenSpace {
     override val current = Viewport(width = VIEWPORT_WIDTH_PX / DENSITY, height = VIEWPORT_HEIGHT_PX / DENSITY)
 }
 
-private class FakeDeviceValues : DeviceValues {
+private class FakeDeviceValues(layoutDirection: LayoutDirection) : DeviceValues {
     override val current = DeviceContext(
         density = DENSITY,
         screenWidthPx = VIEWPORT_WIDTH_PX,
@@ -112,6 +114,6 @@ private class FakeDeviceValues : DeviceValues {
         fontScaleCurve = FontScaleCurve(
             points = listOf(FontScalePoint(sp = FONT_SCALE_SAMPLE_SP, dp = FONT_SCALE_SAMPLE_SP * FONT_SCALE)),
         ),
-        layoutDirection = LayoutDirection.Ltr,
+        layoutDirection = layoutDirection,
     )
 }
