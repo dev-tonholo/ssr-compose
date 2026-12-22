@@ -11,6 +11,7 @@ import io.ktor.server.application.ServerReady
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
@@ -22,19 +23,27 @@ import kotlinx.coroutines.job
 
 private const val HOME = "home"
 
+/** Most messages of one socket that wait in Ktor's queues. Not counted: one in hand per stage and socket buffers. */
+private const val MAX_UNREAD_FRAMES = 16
+
+/** Ktor queues a received message in the WebSocket reader, then in the raw session, then in the default session. */
+private const val KTOR_FRAME_QUEUES = 3
+
 fun main() {
     @OptIn(InternalSsrComposeApi::class)
     startSampleTextEngine()
     val address = sampleServerAddress(System::getenv)
+    val networkDelay = sampleNetworkDelay(System::getenv)
     val limits = ProducerLimits()
     val producer = sampleProducer(limits = limits)
     val server = embeddedServer(factory = Netty, host = address.host, port = address.port) {
-        install(WebSockets) { maxFrameSize = limits.documentBytes.toLong() }
+        install(WebSockets) {
+            maxFrameSize = limits.documentBytes.toLong()
+            channels { incoming = bounded(capacity = MAX_UNREAD_FRAMES / KTOR_FRAME_QUEUES) }
+        }
         printProducerEvents(producer = producer)
         routing {
-            webSocket(path = "/") {
-                producer.serveSampleConnection(connection = WebSocketConnection(session = this))
-            }
+            sampleSessions(networkDelay = networkDelay, serve = producer::serveSampleConnection)
             clockWebSocket()
         }
     }
@@ -42,6 +51,17 @@ fun main() {
         println("Sample server listening on ${address.host}:${address.port}")
     }
     server.start(wait = true)
+}
+
+internal fun Route.sampleSessions(
+    networkDelay: Duration,
+    time: NetworkTime = NetworkTime(),
+    serve: suspend (Connection) -> Unit,
+) {
+    webSocket(path = "/") {
+        val connection = WebSocketConnection(session = this)
+        serveOverDelayedNetwork(connection = connection, delay = networkDelay, time = time, serve = serve)
+    }
 }
 
 internal fun sampleProducer(
