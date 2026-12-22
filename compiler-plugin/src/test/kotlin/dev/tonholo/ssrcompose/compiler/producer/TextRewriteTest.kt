@@ -49,6 +49,11 @@ class TextRewriteTest {
     }
 
     @Test
+    fun `given a call inside a local composable, when rewritten, then it is on the curve and marked`() {
+        assertDrawnOnTheCurve(screen = "insideLocalComposable")
+    }
+
+    @Test
     fun `given a module with no catalog, when rewritten in producer mode, then it is on the curve and marked`() {
         // Arrange
         val expected = onTheCurve()

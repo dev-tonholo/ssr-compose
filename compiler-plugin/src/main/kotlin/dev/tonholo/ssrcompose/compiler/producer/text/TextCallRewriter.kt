@@ -7,12 +7,14 @@ import dev.tonholo.ssrcompose.compiler.producer.ProducerNames
 import dev.tonholo.ssrcompose.compiler.producer.diagnostic.TextDiagnostics
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
-import org.jetbrains.kotlin.ir.util.callableId
+import org.jetbrains.kotlin.ir.util.isTopLevel
+import org.jetbrains.kotlin.ir.util.isTopLevelInPackage
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 
 /**
@@ -35,12 +37,18 @@ internal class TextCallRewriter(
     override fun visitCall(expression: IrCall): IrExpression {
         val visited = super.visitCall(expression)
         val call = visited as? IrCall
-        return if (call != null && call.symbol.owner.callableId == ProducerNames.basicText) {
+        return if (call != null && call.symbol.owner.isBasicText()) {
             rewritten(call = call)
         } else {
             visited
         }
     }
+
+    private fun IrSimpleFunction.isBasicText(): Boolean =
+        isTopLevelInPackage(
+            name = ProducerNames.basicText.callableName.asString(),
+            packageFqName = ProducerNames.basicText.packageName,
+        ) && isTopLevel
 
     private fun rewritten(call: IrCall): IrCall {
         val callee = call.symbol.owner
