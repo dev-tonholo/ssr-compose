@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.testing
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,17 +28,20 @@ internal fun <T> runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
     density: Float = 1f,
+    host: @Composable (@Composable () -> Unit) -> Unit = { content -> content() },
     block: suspend (ImageComposeScene) -> T,
 ): T = runBlocking(context = desktopMain()) {
     withDesktopScene(context = coroutineContext, density = density) { scene ->
         scene.setContent {
-            SsrScreen(
-                screen = SCREEN,
-                bindings = bindings,
-                catalogVersion = CATALOG_VERSION,
-                connection = { connection },
-                app = APP,
-            )
+            host {
+                SsrScreen(
+                    screen = SCREEN,
+                    bindings = bindings,
+                    catalogVersion = CATALOG_VERSION,
+                    connection = { connection },
+                    app = APP,
+                )
+            }
         }
         block(scene)
     }
