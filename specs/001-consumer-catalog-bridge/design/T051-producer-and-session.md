@@ -13,7 +13,7 @@ The session's `when` over `ConsumerMessage` and over the open screen's events is
 | `Introduce` in the first frame | T051 slice 1 (decision) and slice 2 (answer); T088 adds the frame limit and the field rules of R14; T089 adds codecs for more contract versions | |
 | `Introduce` in a later frame | `core` | `decodeConsumerMessage` rejects it, so it is an unreadable frame (below) |
 | `OpenScreen` | T051 slice 3; its rate limit is decided later | handled with no rate limit |
-| `ViewportChanged` | #340 slice 2 (live resize, [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340)), ahead of T097 and T128 | applied by the server since slice 2; the app does not send it yet |
+| `ViewportChanged` | #340 slice 2 (live resize, [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340)), ahead of T097 and T128 | applied by the server since slice 2; the app sends it once a new room of an open screen has settled |
 | `ComponentMeasured` | T125 slice 11 part A | ignored |
 | `Trigger` | T067 | ignored; the session goes on |
 | `DeviceChanged` | T097 and T125 slice 11 part B | ignored; until part B the producer ignores rotation, theme and font scale changes mid session |

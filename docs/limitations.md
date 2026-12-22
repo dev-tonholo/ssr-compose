@@ -179,7 +179,7 @@ Configurable `ProducerLimits` defaults:
 
 Fixed consumer batching and ignored messages:
 
-- On the consumer, `ConsumerSession` batches component measurement reports at up to 20 messages per second.
+- On the consumer, `ConsumerSession` batches component measurement reports. Those reports and `ViewportChanged` share one limit of 20 messages per second.
 - When the app cannot show a new `Screen` and shows a problem instead, a measurement report that is already waiting still leaves before `ScreenApplied`. With 20 messages sent in the last second, the producer can wait up to one second before it may send the `Screen` that clears the problem ([messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rule 13).
 - On `main`, the producer ignores `Trigger`, `DeviceChanged`, `FontVersionChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
 
@@ -193,16 +193,19 @@ A device that never sends `ScreenApplied` gets no further updates of that screen
 
 ### Viewport
 
-On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifier`, with the window's side for a side that is not bounded, and each side capped at 100,000 dp. The producer lays the open screen out again for a `ViewportChanged` and keeps its state, but the consumer does not send `ViewportChanged` yet when that space changes later ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)):
+On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifier`, with the window's side for a side that is not bounded, and each side capped at 100,000 dp. When that space changes later, the app tells the server once the size has been steady for 100 ms, and the server lays the screen out again with its state kept ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)):
 
-- A screen opened while the keyboard is up, or inside a container that is still growing, keeps the smaller layout after the keyboard closes or the container grows, until the screen is asked for again.
-- A screen with no space (0 dp on a side), such as one in a collapsed pane, does not connect until it gets space. Only the real layout pass counts. A target that a lookahead pass plans does not open a screen.
+- Until the new layout arrives, the old one stays in place. In a smaller space it draws past the edge, so clip the parent if that shows. While a person drags a divider, the screen follows when they pause.
+- An Android `View` parent with `wrap_content` can keep the screen small after it shrank once. Give the `ComposeView` a set size or `match_parent`.
+- A space only a few dp wide can make a document too large to send. The screen then becomes unavailable, and its state is lost.
+- Rotation is not supported yet: the server keeps the orientation it got when the app connected.
+- A screen with no space (0 dp on a side), such as one in a collapsed pane, does not connect until it gets space. Only the real layout pass counts. A target that a lookahead pass plans does not open a screen. An open screen whose space becomes empty sends no size for the empty space.
 - A retry of the same screen opens with the room of its own loading layout, or with the last usable space when that room is 0, even if the pane has collapsed since. A different screen, catalog version or app at the same place starts again and waits for space of its own. It never opens with the space of the one before.
 - While `SsrScreen` shows nothing, it reports at least the window's size as its intrinsic size, and the parent's constraints still cap it. A parent that sizes it by `IntrinsicSize.Min` or `IntrinsicSize.Max` therefore gives it room to load, and the screen opens with that room. A parent that gives it no room still gives none, and the screen waits. While it shows a document, it reports the window's size as its intrinsic size. While it shows a problem, its intrinsic size is that of the problem.
 
 At a high density, a side within the cap can still be more pixels than Compose can lay out. Such a screen stops, when it opens and when it is resized: the app gets `ScreenUnavailable` and the server gets `ProducerEvent.ScreenStopped`.
 
-See [ScreenSpaceModifier.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/device/ScreenSpaceModifier.kt) and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
+See [ScreenSpaceModifier.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/device/ScreenSpaceModifier.kt), [ViewportReports.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ViewportReports.kt) and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
 
 ### Reconnects and connection ownership
 

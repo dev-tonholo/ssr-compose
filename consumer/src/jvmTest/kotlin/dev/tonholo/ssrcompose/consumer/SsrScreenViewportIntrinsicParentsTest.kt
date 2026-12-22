@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -20,6 +21,9 @@ import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -29,10 +33,13 @@ import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
 import dev.tonholo.ssrcompose.consumer.testing.awaitControlled
 import dev.tonholo.ssrcompose.consumer.testing.runControlledScene
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.NodeSemantics
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.Viewport
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 
 private const val SIDE = ROOT_SIDE_DP
@@ -45,6 +52,10 @@ private const val TALL_WINDOW_PX = 600
 private const val SHORT_WINDOW_PX = 500
 private const val OPENING_REVISION = 1L
 private const val SHRUNK_REVISION = 2L
+private const val QUIET_MS = 150L
+private const val ITEM_ID = 7
+private const val ITEM_HEIGHT_DP = 40f
+private const val END_ITEM = "end"
 private val NEW_HEIGHT_ROOM = Viewport(width = SIDE, height = NEW_HEIGHT_DP.toFloat())
 
 class SsrScreenViewportIntrinsicParentsTest {
@@ -218,6 +229,44 @@ class SsrScreenViewportIntrinsicParentsTest {
         // Assert
         assertEquals(expected = SHORT_WINDOW_PX, actual = screenHeight)
     }
+
+    @Test
+    fun `given a minimum height screen in a scroll, when the window gets shorter, then the end can be reached`() {
+        // Arrange
+        val screen = ViewportScreenUnderTest()
+        val window = FakeWindowInfo(width = PARENT_WIDTH_DP, height = TALL_WINDOW_PX)
+        val scroll = ScrollState(initial = 0)
+        var itemBottom = Float.NaN
+
+        // Act
+        runControlledScene(
+            content = {
+                CompositionLocalProvider(LocalWindowInfo provides window) {
+                    Box(modifier = Modifier.width(width = PARENT_WIDTH_DP.dp).verticalScroll(state = scroll)) {
+                        screen.Content(modifier = Modifier.height(intrinsicSize = IntrinsicSize.Min))
+                    }
+                }
+            },
+        ) { scene ->
+            awaitControlledSent(scene = scene, screen = screen, count = INTRODUCTION_AND_OPEN)
+            val tall = documentWithItemAtItsEnd(height = TALL_WINDOW_PX.toFloat())
+            showDocument(scene = scene, screen = screen, document = tall)
+            window.containerSize = IntSize(width = PARENT_WIDTH_DP, height = SHORT_WINDOW_PX)
+            drawAndRun(scene = scene)
+            testScheduler.advanceTimeBy(delayTimeMillis = QUIET_MS)
+            awaitControlled(scene = scene) { screen.sentViewports().isNotEmpty() }
+            val told = screen.sentViewports().lastOrNull() ?: screen.openedViewports().last()
+            val next = documentWithItemAtItsEnd(height = told.height)
+            showDocument(scene = scene, screen = screen, document = next, revision = SHRUNK_REVISION)
+            itemBottom = scene.bottomOf(description = END_ITEM)
+        }
+
+        // Assert
+        val reachable = scroll.maxValue + ROOT_SIDE_DP
+        assertTrue(actual = itemBottom <= reachable, message = "The item ends at $itemBottom, reach is $reachable")
+        val shorter = Viewport(width = PARENT_WIDTH_DP.toFloat(), height = SHORT_WINDOW_PX.toFloat())
+        assertEquals(expected = listOf(shorter), actual = screen.sentViewports())
+    }
 }
 
 private suspend fun TestScope.show(
@@ -227,13 +276,29 @@ private suspend fun TestScope.show(
     revision: Long = OPENING_REVISION,
 ) {
     val document = ScreenDocument(root = SHORT_DOCUMENT.root.copy(height = height.toFloat()))
-    screen.deliverDocument(document = document, revision = revision)
-    val connection = screen.deliverIgnoredFrame()
-    check(awaitControlled(scene = scene) { connection.taken >= connection.delivered }) {
-        "The session never handled revision $revision"
-    }
-    drawAndRun(scene = scene)
+    showDocument(scene = scene, screen = screen, document = document, revision = revision)
 }
+
+private fun documentWithItemAtItsEnd(height: Float) = ScreenDocument(
+    root = SHORT_DOCUMENT.root.copy(
+        height = height,
+        children = listOf(
+            DocumentNode.Box(
+                id = ITEM_ID,
+                x = 0f,
+                y = height - ITEM_HEIGHT_DP,
+                width = ITEM_HEIGHT_DP,
+                height = ITEM_HEIGHT_DP,
+                semantics = NodeSemantics(description = END_ITEM),
+            ),
+        ),
+    ),
+)
+
+private fun ImageComposeScene.bottomOf(description: String): Float =
+    semanticsOwners.flatMap { owner -> owner.getAllSemanticsNodes(mergingEnabled = false) }
+        .single { node -> node.config.getOrNull(key = SemanticsProperties.ContentDescription) == listOf(description) }
+        .let { node -> node.positionInRoot.y + node.size.height }
 
 private enum class IntrinsicQuery { MIN_WIDTH, MAX_WIDTH, MIN_HEIGHT, MAX_HEIGHT }
 
