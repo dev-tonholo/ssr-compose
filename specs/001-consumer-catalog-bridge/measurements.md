@@ -1283,6 +1283,29 @@ Limits:
 - No workload adds, removes or moves a row, and no screen has a scroll inside a scroll. The JVM tests check those.
 - SC-017 is still not met: 17.99 ms at the median and 19.33 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
 
+## Pending document measured on arrival, Moto G6 (#346)
+
+Paired check of [measuring a pending document when it arrives](design/R20-measuring-on-arrival.md) on the Moto G6 (Android 9, USB power), run on 2026-12-22. Base is `190bc9e3`, without the change, and head is `64428b11`, with it. The figures are of `64428b11`; no later version was timed. All 119 scored updates of the head were decided on arrival. Both are signed, speed-compiled `currentRelease` apps, non-minified and not debuggable, with the recorder on and no trace, against one server build on another machine behind a tunnel. Base APK SHA-256 `da8c31a60a43e3a8a60dcda7ef26c5cf8a36ee0b96d05b1767bbd6eaa88a42e2`, head APK SHA-256 `491682a4c6a8b2def38c2fe5052c60ed67550e5665d18c1be616ccaef04ba074`.
+
+The update runs are two windows of 60 s per app on `home-1000`, which changes once per second, after 5 s of warmup. The first screens are five cold starts per app and screen. Apply is the moment the decoded document is handed to the screen, and draw is its first draw.
+
+| Screen | Figure | Base | Head |
+|---|---|---|---|
+| `home-1000` | apply to draw, median (ms) | 52.7 | 24.9 |
+| `home-1000` | apply to draw, lowest to highest (ms) | 40.2 to 64.5 | 12.0 to 32.2 |
+| `home-1000` | updates drawn in frame 1 / 2 / 3 / 4 after the apply | 0 / 3 / 103 / 14 | 115 / 4 / 0 / 0 |
+| `home-1000` | first screen, first apply to first draw, median (ms) | 235.6 | 214.8 |
+| `rows-1000` | first screen, first apply to first draw, median (ms) | 3,888.9 | 3,735.2 |
+
+- The head draws 115 of 119 updates (96.6 %) in the first frame after the apply. The two medians of one app differ by at most 0.5 ms.
+- Every update in the windows was shown from one document, with no `shown = false`, no recorder drop and no crash.
+
+Limits:
+
+- The clock starts at the apply, not when the bytes arrive, so decoding, which ends about 3.5 ms before the apply in both apps, is not in these figures. This is not the SC-019 run: that one starts at the change on the server and needs real Wi-Fi.
+- One more head run was not scored, because Bluetooth used 11.4 % of a core just before it. It drew 53 of 60 updates in the first frame, with a median of 25.0 ms. Two head cold starts were run again, one for the same reason and one because another command reached the phone during it. The median of the cold starts is the same with the first tries in their place.
+- The first screens differ by up to 1.8 s between runs of one app on `rows-1000`, so the check shows no slowdown and not a gain.
+
 ## Device checks of server screens
 
 ### Device checkpoint for story 1 (T148, #374)
