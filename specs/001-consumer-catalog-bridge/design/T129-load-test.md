@@ -31,7 +31,7 @@ java -Xms<heap>m -Xmx<heap>m @producer/build/load-test/java.args \
 
 ## Results
 
-The program ran twice with 10,000 sessions of the 50-row screen on 2026-12-22, on a Linux laptop with an AMD Ryzen 7 5800H (16 threads, 31 GB of memory), with Java 21.0.13.1, `-Xms10g -Xmx10g` and revision `28e8be35`. Both runs held every session, so SC-011 is met for one catalog version.
+The program ran twice with 10,000 sessions of the 50-row screen on 2026-12-22, on a Linux laptop with an AMD Ryzen 7 5800H (16 threads, 31 GB of memory), with Java 21.0.13.1, `-Xms10g -Xmx10g` and revision `28e8be35`. Both runs held every session, so the producer at `28e8be35` met SC-011 for one catalog version. The producer has changed since then. For example, each open screen now also keeps a flow of the viewport and a coroutine that reads it. No later producer was measured with 10,000 sessions, so the run is to be repeated.
 
 | Figure | Run 1 | Run 2 |
 |---|---|---|
