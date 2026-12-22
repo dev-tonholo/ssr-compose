@@ -32,7 +32,7 @@ Every font the producer creates from bytes, the bundled Roboto included, takes a
 
 ## Consequences
 
-- Good: live sessions on one resolver share one copy of its fonts instead of holding one each. With one resolver for every session, the candidate design came under the 2.8 MB budget on the reference laptop, without headroom for the collector. Sessions with no font bundle still share one that way. The figures, on the laptop (P47) and on a Mac (P43), are in [R20, "4. Constraints and numbers"](../../specs/001-consumer-catalog-bridge/design/R20-text-engine-l2b-3.md#4-constraints-and-numbers).
+- Good: live sessions on one resolver share one copy of its fonts instead of holding one each. With one resolver for every session, the candidate design came under the 2.8 MB budget on the reference laptop, without headroom for the collector. Sessions with no font bundle still share one that way. The figures, on the laptop (P47) and on a Mac (P43), are in [R20, "4. Constraints and numbers"](../../specs/001-consumer-catalog-bridge/design/R20-waking-and-fonts.md#4-constraints-and-numbers).
 - Good: a text's width does not depend on which screens ran first. A session of one version, or with no font bundle, cannot add to the fallback set of another's resolver, and each set is complete before its first screen. The limits below still apply. The tests that prove it come with T128 and have not run.
 - Good: the identity rule also fixes the stale font after `FontVersionChanged` inside one scene, which exists with or without sharing.
 - Good: the library's own fonts are all registered before a resolver's first screen, so they no longer clear that resolver's shared paragraph cache while screens use it (`FontCache.ensureRegistered`, read in the sources).
