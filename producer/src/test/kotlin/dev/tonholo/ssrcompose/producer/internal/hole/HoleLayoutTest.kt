@@ -34,6 +34,7 @@ import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_WIDTH_PX
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
+import dev.tonholo.ssrcompose.producer.testing.reportAtDensityOne
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,7 +111,7 @@ class HoleLayoutTest {
     fun `given a hole with a reported size, when laid out, then its size is the report coerced into its constraints`() {
         // Arrange
         val hole = ComponentHole().apply {
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = REPORTED_OVERSIZED_WIDTH_PX, height = REPORTED_UNDERSIZED_HEIGHT_PX),
             )
         }
@@ -173,7 +174,7 @@ class HoleLayoutTest {
             maxHeight = SLOT_MAX_HEIGHT_PX,
         )
         val hole = ComponentHole().apply {
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = REPORTED_WIDTH_PX, height = REPORTED_HEIGHT_PX),
                 slots = mapOf(SLOT_NAME to slotSpace),
             )
@@ -225,7 +226,7 @@ class HoleLayoutTest {
             maxHeight = SLOT_MAX_HEIGHT_PX,
         )
         val hole = ComponentHole().apply {
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = REPORTED_WIDTH_PX, height = REPORTED_HEIGHT_PX),
                 slots = mapOf(SLOT_NAME to slotSpace),
             )
@@ -276,7 +277,7 @@ class HoleLayoutTest {
             maxHeight = SLOT_MAX_HEIGHT_PX,
         )
         val hole = ComponentHole().apply {
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = REPORTED_WIDTH_PX, height = REPORTED_HEIGHT_PX),
                 slots = mapOf(SLOT_NAME to slotSpace),
             )
@@ -343,7 +344,7 @@ class HoleLayoutTest {
             maxHeight = SLOT_MAX_HEIGHT_PX,
         )
         val hole = ComponentHole().apply {
-            measurement = HoleMeasurement(
+            measurement = reportAtDensityOne(
                 size = IntSize(width = REPORTED_WIDTH_PX, height = REPORTED_HEIGHT_PX),
                 slots = mapOf(SLOT_NAME to slotSpace),
             )
@@ -653,7 +654,7 @@ class HoleLayoutTest {
 
             // Act
             Snapshot.withMutableSnapshot {
-                hole.measurement = HoleMeasurement(size = IntSize(width = UPDATED_WIDTH_PX, height = UPDATED_HEIGHT_PX))
+                hole.measurement = reportAtDensityOne(size = IntSize(width = UPDATED_WIDTH_PX, height = UPDATED_HEIGHT_PX))
             }
             val wokeOnWrite = woken
             val pendingAfterWrite = scene.hasInvalidations()

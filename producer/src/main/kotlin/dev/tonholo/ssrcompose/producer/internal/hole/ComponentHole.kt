@@ -6,9 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import dev.tonholo.ssrcompose.core.document.Measurement
 
 /**
- * The device's latest reported [size] in pixels and slot constraints for one [ComponentHole].
+ * A reported [size] in pixels and slot constraints for one [ComponentHole], at one density.
  */
 internal data class HoleMeasurement(
     val size: IntSize,
@@ -16,13 +17,16 @@ internal data class HoleMeasurement(
 )
 
 /**
- * Holds the latest [measurement] reported by the device, the incoming [constraints] of the hole's latest measure, and
- * whether a layout asked for its intrinsic size. A marked hole stays [intrinsicsAsked] through a render unless, after a
- * [requestMeasure], the hole was measured in the main pass and no query reached it.
+ * Holds the latest [measurement] reported by the device, in dp, the incoming [constraints] of the hole's latest
+ * measure, and whether a layout asked for its intrinsic size. A marked hole stays [intrinsicsAsked] through a render
+ * unless, after a [requestMeasure], the hole was measured in the main pass and no query reached it.
  */
 internal class ComponentHole {
-    var measurement: HoleMeasurement? by mutableStateOf(value = null)
+    var measurement: Measurement? by mutableStateOf(value = null)
     var constraints: Constraints? = null
+
+    /** Whether the latest measure laid the hole out with its [measurement]. It cannot when that is too large. */
+    var usedMeasurement: Boolean = false
     private var asked: Boolean = false
     private var askedSinceRequest: Boolean = false
     private var measuredSinceRequest: Boolean = false

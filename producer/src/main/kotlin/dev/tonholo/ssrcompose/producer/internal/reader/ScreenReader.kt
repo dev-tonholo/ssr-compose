@@ -17,6 +17,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHoleKey
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleCall
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleInfo
 import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
+import dev.tonholo.ssrcompose.producer.internal.hole.toHoleMeasurementOrNull
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
 
 private const val ROOT_SLOT_LEVEL = 1
@@ -137,7 +138,7 @@ private class NodeReader(
     ): DocumentNode.Component {
         val info = config[ComponentHoleKey]
         val constraints = info.hole.constraints ?: Constraints()
-        val reportedSlots = info.hole.measurement?.slots.orEmpty()
+        val reportedSlots = info.hole.measurement?.toHoleMeasurementOrNull(density = density)?.slots.orEmpty()
         val slotContents = readSlots(reportedSlots = reportedSlots, level = level, inUnspacedSlot = inUnspacedSlot)
         val input = buildComponentInput(info = info, constraints = constraints, slotContents = slotContents)
         val measured = isMeasured(id, input)

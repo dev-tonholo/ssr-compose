@@ -5,6 +5,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.semantics
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
@@ -28,6 +29,7 @@ internal fun HoleLayout(
     val givenActions = actions.withoutOmitted()
     val givenSlots = slots.withoutOmitted()
     val sceneSize = LocalWindowInfo.current.containerSize
+    val sceneDensity = LocalSceneDensity.current ?: LocalDensity.current
     val info = remember(name, catalogVersion, givenValues, givenActions, hole) {
         HoleInfo(
             name = name,
@@ -37,8 +39,8 @@ internal fun HoleLayout(
             hole = hole,
         )
     }
-    val measurePolicy = remember(hole, sceneSize) {
-        HoleMeasurePolicy(hole = hole, sceneSize = sceneSize)
+    val measurePolicy = remember(hole, sceneSize, sceneDensity) {
+        HoleMeasurePolicy(hole = hole, sceneSize = sceneSize, sceneDensity = sceneDensity)
     }
     Layout(
         content = {

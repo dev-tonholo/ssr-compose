@@ -13,20 +13,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
-import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
@@ -79,12 +77,7 @@ class ScreenReaderHoleTest {
         // Arrange
         val sectionHole = spacedSectionHole()
         val payButtonHole = ComponentHole().apply {
-            measurement = HoleMeasurement(
-                size = IntSize(
-                    width = (PAY_BUTTON_WIDTH_DP * EXAMPLE_DENSITY).roundToInt(),
-                    height = (PAY_BUTTON_HEIGHT_DP * EXAMPLE_DENSITY).roundToInt(),
-                ),
-            )
+            measurement = Measurement(id = 0, width = PAY_BUTTON_WIDTH_DP, height = PAY_BUTTON_HEIGHT_DP)
         }
         val spec = exampleSceneSpec()
 
@@ -415,17 +408,16 @@ class ScreenReaderHoleTest {
         slotMinWidthDp: Float = 0f,
         slotMinHeightDp: Float = 0f,
     ): ComponentHole = ComponentHole().apply {
-        measurement = HoleMeasurement(
-            size = IntSize(
-                width = (SECTION_WIDTH_DP * EXAMPLE_DENSITY).roundToInt(),
-                height = (SECTION_HEIGHT_DP * EXAMPLE_DENSITY).roundToInt(),
-            ),
+        measurement = Measurement(
+            id = 0,
+            width = SECTION_WIDTH_DP,
+            height = SECTION_HEIGHT_DP,
             slots = mapOf(
-                CONTENT_SLOT to Constraints(
-                    minWidth = (slotMinWidthDp * EXAMPLE_DENSITY).roundToInt(),
-                    maxWidth = (SLOT_MAX_WIDTH_DP * EXAMPLE_DENSITY).roundToInt(),
-                    minHeight = (slotMinHeightDp * EXAMPLE_DENSITY).roundToInt(),
-                    maxHeight = Constraints.Infinity,
+                CONTENT_SLOT to SlotSpace(
+                    minWidth = slotMinWidthDp,
+                    maxWidth = SLOT_MAX_WIDTH_DP,
+                    minHeight = slotMinHeightDp,
+                    maxHeight = null,
                 ),
             ),
         )

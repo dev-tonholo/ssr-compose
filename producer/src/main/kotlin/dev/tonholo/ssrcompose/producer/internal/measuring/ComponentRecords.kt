@@ -19,15 +19,15 @@ internal class ComponentRecords {
         private set
 
     /**
-     * Whether any component the document shows has no applied report for what it shows now, or none at all when
-     * [holding].
+     * Whether any component the document shows has no applied report for what it shows now, or no usable one at all
+     * when [holding].
      */
     fun pending(holding: Boolean = false): Boolean = records.values.any { record ->
-        if (holding) !record.hasAnyReport else !record.isMeasured
+        if (holding) !record.hasUsableReport else !record.isMeasured
     }
 
-    /** Whether every component in the latest read has some applied report. */
-    val allHaveReport: Boolean get() = records.isNotEmpty() && records.values.all { record -> record.hasAnyReport }
+    /** Whether every component in the latest read can be laid out with some report. */
+    val allHaveReport: Boolean get() = records.isNotEmpty() && records.values.all { record -> record.hasUsableReport }
 
     /** Whether a component the document shows has an input that no numbered frame has shown. */
     val hasUnnumberedInput: Boolean get() = records.values.any { record -> !record.isNumbered }

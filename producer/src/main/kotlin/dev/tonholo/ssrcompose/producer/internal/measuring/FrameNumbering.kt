@@ -64,7 +64,7 @@ internal class FrameNumbering(
         if (repeatsLast && !needsCorrection && !records.hasUnnumberedInput) return null
         val revision = revisions.next()
         records.numbered(revision = revision)
-        rounds?.onFrameSent(pending = pending)
+        if (!pending) rounds?.onFrameShown()
         return ScreenFrame.Sent(revision = revision, document = document, pending = pending)
     }
 }

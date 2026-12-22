@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
 import androidx.compose.ui.semantics.SemanticsNode
@@ -13,6 +14,7 @@ import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
 import dev.tonholo.ssrcompose.producer.internal.compat.SceneHost
 import dev.tonholo.ssrcompose.producer.internal.compat.openSceneHost
 import dev.tonholo.ssrcompose.producer.internal.font.robotoFontResolver
+import dev.tonholo.ssrcompose.producer.internal.hole.LocalSceneDensity
 import dev.tonholo.ssrcompose.producer.internal.text.LocalScaledTextScene
 import dev.tonholo.ssrcompose.producer.internal.text.LocalServerTextLayout
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
@@ -21,8 +23,8 @@ import kotlin.coroutines.CoroutineContext
 
 /**
  * One screen composed, measured and placed by Compose UI, inside the root `Box` the producer wraps around every
- * screen. Create it, set its content, render, read and close it on one thread only, the producer's scene thread, which
- * [coroutineContext] must also run on. It shows nothing until [setContent].
+ * screen. Create it, set its content, resize, render, read and close it on one thread only, the producer's scene
+ * thread, which [coroutineContext] must also run on. It shows nothing until [setContent].
  *
  * [readScaledTextScene] gives the device's curve and font scale together. Composition reads it, so values held in
  * state recompose the texts when they change. [openSceneHost] says when [onInvalidated] is called.
@@ -41,7 +43,10 @@ internal class ScreenScene(
         openSceneHost(setup = setup, coroutineContext = coroutineContext, onInvalidated = onInvalidated)
     }
 
-    val density: Density = setup.density
+    var setup: SceneSetup = setup
+        private set
+
+    val density: Density get() = setup.density
 
     val fontScaleCurve: FontScaleCurve get() = readScaledTextScene().curve
 
@@ -54,6 +59,7 @@ internal class ScreenScene(
                     LocalFontFamilyResolver provides fontResolver,
                     LocalScaledTextScene provides readScaledTextScene(),
                     LocalServerTextLayout provides textLayout,
+                    LocalSceneDensity provides LocalDensity.current,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) { content() }
                 }
@@ -65,6 +71,13 @@ internal class ScreenScene(
     fun <T> read(block: (roots: List<SemanticsNode>) -> T): T = withSceneLock { block(host.semanticsRoots()) }
 
     fun hasInvalidations(): Boolean = host.hasPendingWork()
+
+    /** Gives the screen the size, density and layout direction of [setup], and keeps its state. */
+    fun resize(setup: SceneSetup) {
+        if (setup == this.setup) return
+        withSceneLock { host.resize(setup = setup) }
+        this.setup = setup
+    }
 
     /** Recomposes, measures and places what changed. */
     fun render() {

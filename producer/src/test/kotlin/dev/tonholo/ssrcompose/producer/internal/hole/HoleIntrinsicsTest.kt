@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.IntSize
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
+import dev.tonholo.ssrcompose.producer.testing.reportAtDensityOne
 import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -247,7 +248,7 @@ class HoleIntrinsicsTest {
             scene.render()
 
             // Act
-            hole.measurement = HoleMeasurement(
+            hole.measurement = reportAtDensityOne(
                 size = IntSize(width = UPDATED_WIDTH_PX, height = UPDATED_HEIGHT_PX),
             )
             scene.render()
@@ -272,7 +273,7 @@ class HoleIntrinsicsTest {
     }
 
     private fun reportedHole(): ComponentHole = ComponentHole().apply {
-        measurement = HoleMeasurement(size = IntSize(width = REPORTED_WIDTH_PX, height = REPORTED_HEIGHT_PX))
+        measurement = reportAtDensityOne(size = IntSize(width = REPORTED_WIDTH_PX, height = REPORTED_HEIGHT_PX))
     }
 
     private fun queryIntrinsic(hole: ComponentHole, query: (IntrinsicMeasurable) -> Int): Int {

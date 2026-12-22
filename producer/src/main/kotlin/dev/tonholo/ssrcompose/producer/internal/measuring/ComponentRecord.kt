@@ -1,7 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
+import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
-import dev.tonholo.ssrcompose.producer.internal.hole.HoleMeasurement
 import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
 
 /**
@@ -11,14 +11,14 @@ import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
  */
 internal class ComponentRecord(val input: ComponentInput, private val hole: ComponentHole) {
     private var inputSince: Long? = null
-    private var confirmedMeasurement: HoleMeasurement? = null
+    private var confirmedMeasurement: Measurement? = null
 
     /** Whether a report was accepted for the input. */
     var isMeasured: Boolean = false
         private set
 
-    /** Whether this component's hole has a report. */
-    val hasAnyReport: Boolean get() = confirmedMeasurement != null || hole.measurement != null
+    /** Whether the component can be laid out with a report, for its input or for an earlier one. */
+    val hasUsableReport: Boolean get() = isMeasured || hole.usedMeasurement
 
     /** Whether a numbered frame shows the input. */
     val isNumbered: Boolean get() = inputSince != null
@@ -36,7 +36,7 @@ internal class ComponentRecord(val input: ComponentInput, private val hole: Comp
     fun report(
         revision: Long,
         measuringContext: Long,
-        measurement: HoleMeasurement,
+        measurement: Measurement,
         matchesFrame: Boolean = false,
     ): MeasurementOutcome {
         if (input.measuringContext != measuringContext || isStale(revision = revision)) return MeasurementOutcome.Stale
