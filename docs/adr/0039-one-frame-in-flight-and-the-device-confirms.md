@@ -40,6 +40,8 @@ Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/
 
 Amended on 2026-12-21 for SC-019 ([#346](https://github.com/dev-tonholo/ssr-compose/issues/346)). The device shows a confirmed document when its report is queued, not when it has left. The "reported size" of FR-076 is read this way: the report is queued ahead of the acknowledgement and always leaves before it, and the producer sends no further `Screen` of that open screen until the acknowledgement arrives. When the app opens a screen again, the first `Screen` goes out without that wait (rule 14). The cost: if the connection ends in between, the user sees the right document for a moment and then the problem screen.
 
+The device also decides sooner. It may measure a pending document as soon as it arrives, between two frames. It lets the effects of the measured components run up to their first wait, or up to seven handoffs from coroutine to coroutine, and shows the document at once when the measurement confirms it and no component was seen writing Compose state meanwhile. Before, it decided one frame after the measure. The cost: a component that changes its size later than that, for example after a frame, a delay or a network answer, shows in its old box for one round trip ([#474](https://github.com/dev-tonholo/ssr-compose/issues/474)).
+
 ## Consequences
 
 - Good: memory is bounded on both sides. With the window the 1,000-row screen at 100 ms lived the full 300 seconds in three runs of three, with a peak of 134 to 139 MB against 254 to 272 MB at the crash.
