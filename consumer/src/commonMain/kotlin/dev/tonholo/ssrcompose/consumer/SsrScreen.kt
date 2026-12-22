@@ -127,7 +127,7 @@ internal class ScreenReports(
     val onMismatch: (Long, String) -> Unit = { _, _ -> },
     val onUnreadable: (Long) -> Unit = {},
     val onHandled: (Long, Boolean) -> Unit = { _, _ -> },
-    val onConfirmed: suspend (Long) -> Unit = {},
+    val onConfirmed: (Long) -> Unit = {},
     val stateLed: StateLedMeasurementState? = null,
 )
 
