@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.producer
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
+import dev.tonholo.ssrcompose.producer.internal.font.StartupFontBundles
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
@@ -38,27 +39,39 @@ public interface Producer {
  * Creates a [Producer] configured by [configure].
  *
  * @throws IllegalArgumentException if registration or limit configuration is invalid.
- * @throws IllegalStateException if the Skiko runtime or the layoutlib text engine cannot start.
+ * @throws IllegalStateException if the Skiko runtime or the layoutlib text engine cannot start, if a font bundle
+ * packaged in the server's resources is broken, or if more than one font versions index is on the class path.
  */
 public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
     skikoRuntime.check()
-    return createProducer(textLayout = textEngineRuntime.textLayout(), configure = configure)
+    return createProducer(
+        textLayout = textEngineRuntime.textLayout(),
+        checkFontBundles = StartupFontBundles()::check,
+        configure = configure,
+    )
 }
 
 /** Creates a producer with injected runtime startup checks. */
 internal fun Producer(
     checkSkiko: () -> Unit,
     textLayout: () -> ServerTextLayout = textEngineRuntime::textLayout,
+    checkFontBundles: () -> Unit = StartupFontBundles()::check,
     configure: ProducerBuilder.() -> Unit,
 ): Producer {
     skikoRuntime.check(load = checkSkiko)
-    return createProducer(textLayout = textLayout(), configure = configure)
+    return createProducer(textLayout = textLayout(), checkFontBundles = checkFontBundles, configure = configure)
 }
 
-private fun createProducer(textLayout: ServerTextLayout, configure: ProducerBuilder.() -> Unit): Producer {
+private fun createProducer(
+    textLayout: ServerTextLayout,
+    checkFontBundles: () -> Unit,
+    configure: ProducerBuilder.() -> Unit,
+): Producer {
     val builder = ProducerBuilder().apply(configure)
+    val registration = builder.build()
+    checkFontBundles()
     return DefaultProducer(
-        registration = builder.build(),
+        registration = registration,
         limits = builder.limits,
         environment = ProducerEnvironment(textLayout = textLayout),
     )
