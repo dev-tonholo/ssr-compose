@@ -684,6 +684,16 @@ Alternatives considered: Chunks anchored on ids or keyed by position can lose ro
 
 Details: [A short child loop (T152, #343)](design/T152-short-child-loop.md#a-short-child-loop-t152-343).
 
+#### Pooled layers for scroll rows (T151, #343)
+
+Decision: The outermost scroll of a screen draws each near row in a layer of its own, taken from a pool of at most 480 layers. A row keeps its layer while it is near, and a layer changes rows only in a placement pass. Nested scrolls and slots get no row layers.
+
+Why: Without them, one changed row made the scroll record every near row again. With one layer per row and no pool, Compose UI 1.13.0 kept a layer for every row ever shown, and memory failed its limit on the Moto G6.
+
+Alternatives considered: One pool for the whole screen, layers only on changed rows, one layer per group of rows, and clearing the Compose field by reflection.
+
+Details: [Pooled layers for scroll rows (T151, #343)](design/T151-pooled-row-layers.md#pooled-layers-for-scroll-rows-t151-343).
+
 #### Drawing interface for the child lambda (#444)
 
 Decision: An internal `NodeDrawing` interface replaces the composable lambda that draws each child, in both the document and slot render paths.
