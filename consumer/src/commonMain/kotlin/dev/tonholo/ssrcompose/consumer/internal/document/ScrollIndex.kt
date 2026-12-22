@@ -3,50 +3,96 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
 /**
- * Where each child of one [DocumentNode.Scroll] starts and ends along the scroll axis, in dp, in document order.
- * The reconciler builds it off the main thread, so that placing the children near the viewport finds them by
- * position and never visits all of them.
+ * Finds the children of one [DocumentNode.Scroll] by where they are along the scroll axis, in dp.
+ * The reconciler builds it off the main thread, so that placing the children near the viewport skips most of the
+ * others, in whatever order the document lists them.
  *
- * @property ordered whether the starts and the ends never go down, so that [firstEndingAfter] can search them.
+ * It is an interval tree in arrays. The children are ordered by [starts], and the middle of each range holds the
+ * latest end of that range in [latestEnds].
  */
 internal class ScrollIndex private constructor(
+    private val children: IntArray,
     private val starts: FloatArray,
     private val ends: FloatArray,
-    val ordered: Boolean,
+    private val latestEnds: FloatArray,
 ) {
-    val size: Int get() = starts.size
-
-    fun startOf(child: Int): Float = starts[child]
-
-    fun endOf(child: Int): Float = ends[child]
-
-    /** The first child that ends after [position], or [size] when none does. Only meaningful when [ordered]. */
-    fun firstEndingAfter(position: Float): Int {
-        var low = 0
-        var high = ends.size
-        while (low < high) {
-            val middle = (low + high) ushr 1
-            if (ends[middle] > position) high = middle else low = middle + 1
+    /** The children that end after [start] and start before [end], in document order. */
+    fun childrenBetween(start: Float, end: Float): IntArray {
+        val found = FoundChildren()
+        fun search(low: Int, high: Int) {
+            val middle = middleOf(low = low, high = high)
+            if (low == high || latestEnds[middle] <= start) return
+            search(low = low, high = middle)
+            if (starts[middle] >= end) return
+            if (ends[middle] > start) found.add(child = children[middle])
+            search(low = middle + 1, high = high)
         }
-        return low
+        search(low = 0, high = children.size)
+        return found.inDocumentOrder()
+    }
+
+    /** Whether every child of [scroll] is where this index has it, whatever else changed in it. */
+    fun matches(scroll: DocumentNode.Scroll): Boolean {
+        val stretches = Stretches(scroll = scroll)
+        return stretches.size == children.size && children.indices.all { position ->
+            val child = children[position]
+            stretches.startOf(child = child) == starts[position] && stretches.endOf(child = child) == ends[position]
+        }
     }
 
     companion object {
         fun of(scroll: DocumentNode.Scroll): ScrollIndex {
-            val children = scroll.children
-            val horizontal = scroll.orientation == DocumentNode.Scroll.Orientation.Horizontal
-            val starts = FloatArray(size = children.size)
-            val ends = FloatArray(size = children.size)
-            var ordered = true
-            for (position in children.indices) {
-                val child = children[position]
-                starts[position] = if (horizontal) child.x else child.y
-                ends[position] = starts[position] + if (horizontal) child.width else child.height
-                if (position > 0 && (starts[position] < starts[position - 1] || ends[position] < ends[position - 1])) {
-                    ordered = false
-                }
-            }
-            return ScrollIndex(starts = starts, ends = ends, ordered = ordered)
+            val stretches = Stretches(scroll = scroll)
+            val children = (0 until stretches.size).sortedBy(selector = stretches::startOf).toIntArray()
+            val ends = FloatArray(size = children.size) { stretches.endOf(child = children[it]) }
+            return ScrollIndex(
+                children = children,
+                starts = FloatArray(size = children.size) { stretches.startOf(child = children[it]) },
+                ends = ends,
+                latestEnds = latestEndsOf(ends = ends),
+            )
         }
     }
 }
+
+/** Where each child of [scroll] starts and ends along its axis, in dp. */
+private class Stretches(scroll: DocumentNode.Scroll) {
+    private val children = scroll.children
+    private val horizontal = scroll.orientation == DocumentNode.Scroll.Orientation.Horizontal
+
+    val size: Int get() = children.size
+
+    fun startOf(child: Int): Float = if (horizontal) children[child].x else children[child].y
+
+    fun endOf(child: Int): Float =
+        startOf(child = child) + if (horizontal) children[child].width else children[child].height
+}
+
+private const val EXPECTED_NEAR_CHILDREN = 64
+
+private class FoundChildren {
+    private var children = IntArray(size = EXPECTED_NEAR_CHILDREN)
+    private var count = 0
+
+    fun add(child: Int) {
+        if (count == children.size) children = children.copyOf(newSize = count * 2)
+        children[count++] = child
+    }
+
+    fun inDocumentOrder(): IntArray = children.copyOf(newSize = count).apply { sort() }
+}
+
+private fun latestEndsOf(ends: FloatArray): FloatArray {
+    val latest = FloatArray(size = ends.size)
+    fun fill(low: Int, high: Int): Float {
+        if (low == high) return Float.NEGATIVE_INFINITY
+        val middle = middleOf(low = low, high = high)
+        val besides = maxOf(fill(low = low, high = middle), fill(low = middle + 1, high = high))
+        latest[middle] = maxOf(ends[middle], besides)
+        return latest[middle]
+    }
+    fill(low = 0, high = ends.size)
+    return latest
+}
+
+private fun middleOf(low: Int, high: Int): Int = (low + high) ushr 1
