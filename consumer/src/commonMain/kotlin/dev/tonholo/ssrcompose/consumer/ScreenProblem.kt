@@ -18,6 +18,9 @@ public sealed interface ScreenProblem {
     /** The app could not read, or did not expect, what the producer sent. It should not happen. */
     public data object AnswerUnreadable : ScreenProblem
 
-    /** The app received something it cannot draw for the placed [component]. It should not happen. */
+    /**
+     * The app received something it cannot draw. [component] names it: the component's name, or, for a server text,
+     * the name of the font family the app does not have. It should not happen.
+     */
     public data class Mismatch(val component: String) : ScreenProblem
 }

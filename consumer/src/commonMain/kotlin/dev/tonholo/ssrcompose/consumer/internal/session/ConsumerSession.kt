@@ -2,12 +2,14 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 
 import androidx.annotation.MainThread
 import androidx.compose.runtime.snapshotFlow
+import dev.tonholo.ssrcompose.consumer.AppFonts
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.ScreenSpace
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
 import dev.tonholo.ssrcompose.consumer.internal.document.ReconcileResult
+import dev.tonholo.ssrcompose.consumer.internal.document.firstFamilyMissingFrom
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
@@ -56,6 +58,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * new room of [screenSpace] once it has settled. It runs until its coroutine is cancelled, which closes the
  * connection.
  * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
+ * A document that names a family [fonts] lacks is held and at once reported as a mismatch. [fonts] is read on the
+ * main thread.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
  * [mainContext] itself, whatever context it is called from. The report and retry functions must be called on the main
@@ -71,6 +75,7 @@ internal class ConsumerSession(
     private val openConnection: suspend () -> Connection,
     private val codec: MessageCodec,
     private val decodingContext: CoroutineContext,
+    private val fonts: () -> AppFonts?,
     private val mainContext: CoroutineContext = Dispatchers.Main.immediate,
     clock: TimeSource = TimeSource.Monotonic,
 ) {
@@ -233,19 +238,23 @@ internal class ConsumerSession(
             }
         }
 
-        private suspend fun decode(message: ProducerMessage.Screen): ReconcileResult {
+        private suspend fun decode(message: ProducerMessage.Screen): DecodedScreen {
+            val families = fonts()?.families?.keys.orEmpty()
             while (true) {
                 val held = documents.held
                 val density = sentDevice.density
-                val result = withContext(context = decodingContext) {
-                    DocumentReconciler.reconcile(
-                        held = held,
-                        received = message.content,
-                        density = density,
-                        pending = message.pending,
+                val decoded = withContext(context = decodingContext) {
+                    DecodedScreen(
+                        result = DocumentReconciler.reconcile(
+                            held = held,
+                            received = message.content,
+                            density = density,
+                            pending = message.pending,
+                        ),
+                        missingFamily = message.content.firstFamilyMissingFrom(families = families),
                     )
                 }
-                if (documents.held === held) return result
+                if (documents.held === held) return decoded
             }
         }
 
@@ -317,10 +326,11 @@ internal class ConsumerSession(
         private suspend fun onScreen(message: ProducerMessage.Screen) {
             if (message.screen != screen) return
             previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
-            (val applied, val changes, val confirmed) = decode(message = message)
+            (val result, val missingFamily) = decode(message = message)
+            (val applied, val changes, val confirmed) = result
             stateLed.fontsChanged(next = message.fontVersion)
             when {
-                message.pending -> documents.holdAside(
+                message.pending && missingFamily == null -> documents.holdAside(
                     document = PendingDocument(
                         revision = message.revision,
                         applied = applied,
@@ -332,6 +342,7 @@ internal class ConsumerSession(
                     next = SessionState.Showing(revision = message.revision, applied = applied, changes = changes),
                 )
             }
+            missingFamily?.let { family -> reportMismatch(revision = message.revision, component = family) }
             previousScreenRevision = message.revision
         }
 
@@ -342,6 +353,8 @@ internal class ConsumerSession(
         }
     }
 }
+
+private data class DecodedScreen(val result: ReconcileResult, val missingFamily: String?)
 
 private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): ProducerMessage? = try {
     decodeProducerMessage(frame = frame)

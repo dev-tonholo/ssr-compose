@@ -72,6 +72,7 @@ internal suspend fun withSession(
         openConnection = { clientSide(client) },
         codec = MessageCodec.json(),
         decodingContext = EmptyCoroutineContext,
+        fonts = { null },
         mainContext = EmptyCoroutineContext,
         clock = clock,
     )

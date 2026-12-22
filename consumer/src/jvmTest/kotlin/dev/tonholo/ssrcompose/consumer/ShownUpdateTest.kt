@@ -17,9 +17,11 @@ import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.test.runTest
 
 private const val ROWS = 1_000
@@ -42,7 +44,7 @@ class ShownUpdateTest {
         // Arrange
         val probe = FakeRows()
         val reports = ScreenReports()
-        val harness = acceptedHarness()
+        val harness = acceptedHarness(fonts = ::fontsNamedAfterRows)
         harness.changeDevice(device = DEVICE.copy(density = SCENE_DENSITY))
         harness.deliverScreen(revision = FIRST_REVISION, document = rows())
         val shown = mutableStateOf(value = harness.showing())
@@ -81,6 +83,13 @@ class ShownUpdateTest {
         }
     }
 }
+
+private fun fontsNamedAfterRows() = AppFonts(
+    version = FontBundleVersion(value = "1"),
+    families = (List(size = ROWS) { row -> row.toString() } + UPDATE)
+        .associateWith { FontFamily.SansSerif }
+        .toImmutableMap(),
+)
 
 private fun ImageComposeScene.renderFrame() = render().close()
 

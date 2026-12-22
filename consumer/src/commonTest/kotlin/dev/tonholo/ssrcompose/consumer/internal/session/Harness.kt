@@ -3,6 +3,7 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
 import androidx.compose.runtime.snapshots.Snapshot
+import dev.tonholo.ssrcompose.consumer.AppFonts
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Measurement
@@ -39,6 +40,7 @@ internal class Harness(
     decodingContext: CoroutineContext = UnconfinedTestDispatcher(scheduler = scope.testScheduler),
     mainContext: CoroutineContext = EmptyCoroutineContext,
     codec: MessageCodec = MessageCodec.json(),
+    fonts: () -> AppFonts? = { null },
 ) {
     enum class Opening { AtOnce, Cancellable, IgnoringCancellation }
 
@@ -68,6 +70,7 @@ internal class Harness(
         },
         codec = codec,
         decodingContext = decodingContext,
+        fonts = fonts,
         mainContext = mainContext,
         clock = scope.testScheduler.timeSource,
     )
@@ -170,8 +173,11 @@ internal class Harness(
     }
 }
 
-internal fun TestScope.acceptedHarness(codec: MessageCodec = MessageCodec.json()): Harness {
-    val harness = Harness(scope = this, codec = codec)
+internal fun TestScope.acceptedHarness(
+    codec: MessageCodec = MessageCodec.json(),
+    fonts: () -> AppFonts? = { null },
+): Harness {
+    val harness = Harness(scope = this, codec = codec, fonts = fonts)
     harness.start()
     runCurrent()
     harness.accept()
