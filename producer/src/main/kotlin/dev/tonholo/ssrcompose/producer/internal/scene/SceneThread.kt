@@ -1,8 +1,9 @@
 package dev.tonholo.ssrcompose.producer.internal.scene
 
-import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.newSingleThreadContext
 
 internal const val SCENE_THREAD_NAME = "ssr-compose-scene"
 
@@ -11,7 +12,5 @@ internal const val SCENE_THREAD_NAME = "ssr-compose-scene"
  * created, rendered, read and closed on it, and runs its effects on it, since Compose UI keeps process-wide state
  * with no lock (ADR 0021).
  */
-internal val sceneDispatcher: CoroutineDispatcher by lazy {
-    Executors.newSingleThreadExecutor { task -> Thread(task, SCENE_THREAD_NAME).apply { isDaemon = true } }
-        .asCoroutineDispatcher()
-}
+@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
+internal val sceneDispatcher: CoroutineDispatcher by lazy { newSingleThreadContext(name = SCENE_THREAD_NAME) }
