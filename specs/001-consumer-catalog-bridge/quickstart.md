@@ -104,6 +104,9 @@ Start the server in one terminal.
 SSRCOMPOSE_SAMPLE_HOST='<server-lan-ip>' SSRCOMPOSE_SAMPLE_PORT=8788 ./gradlew -p samples/server run
 ```
 
+To try a slow network, add `SSRCOMPOSE_SAMPLE_DELAY_MS=150` before the command. The server then holds every
+message for 150 ms in each direction, so the answer to the app's first message comes 300 ms later.
+
 The server command keeps running. In another terminal, build the debug APK.
 
 ```sh
