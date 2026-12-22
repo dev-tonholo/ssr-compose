@@ -23,7 +23,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentColor
@@ -32,12 +34,14 @@ import dev.tonholo.ssrcompose.core.document.NodeSemantics
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
+import dev.tonholo.ssrcompose.producer.internal.hole.HoleLayout
 import dev.tonholo.ssrcompose.producer.internal.text.DEFAULT_FONT_SIZE_SP
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_HEIGHT_PX
 import dev.tonholo.ssrcompose.producer.testing.DEFAULT_SCENE_WIDTH_PX
 import dev.tonholo.ssrcompose.producer.testing.FIRST_MEASURING_CONTEXT
 import dev.tonholo.ssrcompose.producer.testing.READ_DENSITY
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
+import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.documentOf
 import dev.tonholo.ssrcompose.producer.testing.noReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
@@ -59,6 +63,11 @@ private const val ROW_COUNT = 10
 private const val SCROLL_SIZE_DP = 50
 private const val SMALL_BOX_DP = 10
 private const val SPACER_DP = 4
+private const val SCROLLED_PX = 100
+private const val OUTER_SCROLLED_PX = 40
+private const val TAIL_DP = 100
+private const val CARD_DP = 40
+private const val COMPONENT_NAME = "PayButton"
 private const val TEXT = "Hello"
 private const val EXPECTED_DEFAULT_FONT_SIZE_SP = 14f
 private val RED = DocumentColor(argb = 0xFFFF0000u)
@@ -309,6 +318,217 @@ class ScreenReaderTest {
     }
 
     @Test
+    fun `given a vertical scroll away from its start, when read, then its rows are placed from the content top`() {
+        // Arrange
+        val expected = listOf(verticalScrollOfRows(x = 0f))
+
+        // Act
+        val actual = documentOf {
+            Column(Modifier.size(SCROLL_SIZE_DP.dp).verticalScroll(rememberScrollState(initial = SCROLLED_PX))) {
+                repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a reversed vertical scroll at its start, when read, then its rows are placed from the content top`() {
+        // Arrange
+        val expected = listOf(verticalScrollOfRows(x = 0f))
+
+        // Act
+        val actual = documentOf {
+            Column(Modifier.size(SCROLL_SIZE_DP.dp).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a moved reversed vertical scroll, when read, then its rows are placed from the content top`() {
+        // Arrange
+        val expected = listOf(verticalScrollOfRows(x = 0f))
+
+        // Act
+        val actual = documentOf {
+            Column(
+                Modifier
+                    .size(SCROLL_SIZE_DP.dp)
+                    .verticalScroll(rememberScrollState(initial = SCROLLED_PX), reverseScrolling = true),
+            ) {
+                repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a horizontal scroll away from its start, when read, then columns are placed from the content left`() {
+        // Arrange
+        val expected = listOf(horizontalScrollOfColumns(x = 0f) { index -> index })
+
+        // Act
+        val actual = documentOf {
+            Row(Modifier.size(SCROLL_SIZE_DP.dp).horizontalScroll(rememberScrollState(initial = SCROLLED_PX))) {
+                repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a moved reversed horizontal scroll, when read, then columns are placed from the content left`() {
+        // Arrange
+        val expected = listOf(horizontalScrollOfColumns(x = 0f) { index -> index })
+
+        // Act
+        val actual = documentOf {
+            Row(
+                Modifier
+                    .size(SCROLL_SIZE_DP.dp)
+                    .horizontalScroll(rememberScrollState(initial = SCROLLED_PX), reverseScrolling = true),
+            ) {
+                repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a right to left horizontal scroll, when read, then its first column is at the content right`() {
+        // Arrange
+        val rootWidth = DEFAULT_SCENE_WIDTH_PX / READ_DENSITY
+        val expected = listOf(
+            horizontalScrollOfColumns(x = rootWidth - SCROLL_SIZE_DP) { index -> ROW_COUNT - 1 - index },
+        )
+        val spec = SceneSpec(
+            density = Density(density = READ_DENSITY),
+            layoutDirection = LayoutDirection.Rtl,
+        )
+
+        // Act
+        val actual = documentOf(spec = spec) {
+            Row(Modifier.size(SCROLL_SIZE_DP.dp).horizontalScroll(rememberScrollState(initial = SCROLLED_PX))) {
+                repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a moved scroll inside a moved scroll, when read, then each places children from its content start`() {
+        // Arrange
+        val inner = horizontalScrollOfColumns(x = 0f) { index -> index }
+            .copy(y = CONTENT_SIZE_DP.toFloat(), height = CONTENT_SIZE_DP.toFloat())
+            .copy(contentHeight = CONTENT_SIZE_DP.toFloat())
+        val expected = listOf<DocumentNode>(
+            verticalScrollOfRows(x = 0f).copy(
+                contentHeight = 2f * CONTENT_SIZE_DP + TAIL_DP,
+                children = listOf(inner),
+            ),
+        )
+
+        // Act
+        val actual = documentOf {
+            Column(Modifier.size(SCROLL_SIZE_DP.dp).verticalScroll(rememberScrollState(initial = OUTER_SCROLLED_PX))) {
+                Spacer(Modifier.size(CONTENT_SIZE_DP.dp))
+                Row(
+                    Modifier
+                        .size(width = SCROLL_SIZE_DP.dp, height = CONTENT_SIZE_DP.dp)
+                        .horizontalScroll(rememberScrollState(initial = SCROLLED_PX)),
+                ) {
+                    repeat(ROW_COUNT) { Box(Modifier.size(CONTENT_SIZE_DP.dp).background(Color.Red)) }
+                }
+                Spacer(Modifier.size(TAIL_DP.dp))
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a moved scroll padded after its modifier, when read, then the padding stays in its content`() {
+        // Arrange
+        val expected = listOf<DocumentNode>(
+            verticalScrollOfRows(x = 0f).copy(
+                contentHeight = TAIL_DP + 2f * INNER_PADDING_DP,
+                children = listOf(redBox(x = INNER_PADDING_DP.toFloat(), y = INNER_PADDING_DP.toFloat())),
+            ),
+        )
+
+        // Act
+        val actual = documentOf {
+            Column(
+                Modifier
+                    .size(SCROLL_SIZE_DP.dp)
+                    .verticalScroll(rememberScrollState(initial = OUTER_SCROLLED_PX))
+                    .padding(INNER_PADDING_DP.dp),
+            ) {
+                Box(Modifier.size(SMALL_BOX_DP.dp).background(Color.Red))
+                Spacer(Modifier.size(width = SMALL_BOX_DP.dp, height = (TAIL_DP - SMALL_BOX_DP).dp))
+            }
+        }.root.children.map { it.withoutIds() }
+
+        // Assert
+        assertEquals(expected = expected, actual = actual)
+    }
+
+    @Test
+    fun `given a box with a text in a moved scroll, when read, then the text keeps its place in the box`() {
+        // Arrange
+        val style = robotoStyle(sizeSp = TEXT_SIZE_SP)
+
+        // Act
+        val scroll = documentOf {
+            Column(Modifier.size(SCROLL_SIZE_DP.dp).verticalScroll(rememberScrollState(initial = SCROLLED_PX))) {
+                Spacer(Modifier.size(TAIL_DP.dp))
+                Box(Modifier.size(CARD_DP.dp).background(Color.Red)) {
+                    ScaledBasicText(text = TEXT, modifier = Modifier.padding(INNER_PADDING_DP.dp), style = style)
+                }
+            }
+        }.root.children.single() as DocumentNode.Scroll
+        val card = scroll.children.single() as DocumentNode.Box
+        val text = card.children.single() as DocumentNode.Text
+
+        // Assert
+        assertEquals(expected = 0f to TAIL_DP.toFloat(), actual = card.x to card.y)
+        assertEquals(expected = INNER_PADDING_DP.toFloat() to INNER_PADDING_DP.toFloat(), actual = text.x to text.y)
+    }
+
+    @Test
+    fun `given an app component in a moved scroll, when read, then it is placed from the content top`() {
+        // Act
+        val scroll = documentOf {
+            Column(Modifier.size(SCROLL_SIZE_DP.dp).verticalScroll(rememberScrollState(initial = SCROLLED_PX))) {
+                Spacer(Modifier.size(TAIL_DP.dp))
+                HoleLayout(
+                    catalogVersion = SESSION_CATALOG,
+                    name = COMPONENT_NAME,
+                    modifier = Modifier.size(CARD_DP.dp),
+                )
+            }
+        }.root.children.single() as DocumentNode.Scroll
+        val component = scroll.children.single() as DocumentNode.Component
+
+        // Assert
+        assertEquals(expected = 0f to TAIL_DP.toFloat(), actual = component.x to component.y)
+    }
+
+    @Test
     fun `given boxes in a padded column, a row and a padded box, when read, then they are placed in the root box`() {
         // Arrange
         val expected = listOf(
@@ -396,6 +616,41 @@ class ScreenReaderTest {
         // Assert
         assertEquals(expected = expected, actual = actual)
     }
+
+    private fun verticalScrollOfRows(x: Float) = DocumentNode.Scroll(
+        id = 0,
+        x = x,
+        y = 0f,
+        width = SCROLL_SIZE_DP.toFloat(),
+        height = SCROLL_SIZE_DP.toFloat(),
+        orientation = DocumentNode.Scroll.Orientation.Vertical,
+        contentWidth = SCROLL_SIZE_DP.toFloat(),
+        contentHeight = ROW_COUNT * CONTENT_SIZE_DP.toFloat(),
+        children = List(ROW_COUNT) { index -> scrolledBox(x = 0f, y = index * CONTENT_SIZE_DP.toFloat()) },
+    )
+
+    private fun horizontalScrollOfColumns(x: Float, slotOf: (index: Int) -> Int) = DocumentNode.Scroll(
+        id = 0,
+        x = x,
+        y = 0f,
+        width = SCROLL_SIZE_DP.toFloat(),
+        height = SCROLL_SIZE_DP.toFloat(),
+        orientation = DocumentNode.Scroll.Orientation.Horizontal,
+        contentWidth = ROW_COUNT * CONTENT_SIZE_DP.toFloat(),
+        contentHeight = SCROLL_SIZE_DP.toFloat(),
+        children = List(ROW_COUNT) { index ->
+            scrolledBox(x = slotOf(index) * CONTENT_SIZE_DP.toFloat(), y = 0f)
+        },
+    )
+
+    private fun scrolledBox(x: Float, y: Float) = DocumentNode.Box(
+        id = 0,
+        x = x,
+        y = y,
+        width = CONTENT_SIZE_DP.toFloat(),
+        height = CONTENT_SIZE_DP.toFloat(),
+        decoration = Decoration(background = RED),
+    )
 
     private fun redBox(x: Float, y: Float) = DocumentNode.Box(
         id = 0,
