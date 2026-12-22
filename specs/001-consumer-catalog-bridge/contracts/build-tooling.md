@@ -78,7 +78,7 @@ ssrCompose {
 }
 ```
 
-Each `catalog` block declares one held catalog: its version, the address of its manifest, and the package its bridge is created in. Versions and packages are each unique. `moduleName` sets the subpackage segment where this module's choice enums live (`<bridgePackage>.<moduleSegment>.<ChoiceName>`); when left out, it is derived from the module's path (`:feature:checkout` gives `feature_checkout`, `:` gives `root`; see [research.md R18](../research.md#enum-design-module-name-rule-and-compiler-option) and [ADR 0010](../../../docs/adr/0010-per-module-choice-enums-in-bridge-subpackage.md)). Which versions the running producer serves is not set here: it serves the versions it has screens registered for. See [producer-api.md](producer-api.md).
+Each `catalog` block declares one held catalog: its version, the address of its manifest, and the package its bridge is created in. Versions and packages are each unique. `moduleName` sets the subpackage segment where this module's choice enums live (`<bridgePackage>.<moduleSegment>.<ChoiceName>`); when left out, it is derived from the module's path (`:feature:checkout` gives `feature_checkout`, `:` gives `root`; see [research.md R18](../design/T048-server-bridge-kinds.md#enum-design-module-name-rule-and-compiler-option) and [ADR 0010](../../../docs/adr/0010-per-module-choice-enums-in-bridge-subpackage.md)). Which versions the running producer serves is not set here: it serves the versions it has screens registered for. See [producer-api.md](producer-api.md).
 
 | Step | What it does |
 |---|---|
@@ -165,7 +165,7 @@ ssrCompose {
 - A build with nothing changed runs no catalog step. A change in one app module runs that module's `ssrCatalogPart` and the `ssrCatalogBundle`, and nothing else.
 - The compile step of a server module has the indexes as inputs, not the catalogs' JSON.
 
-Not checked: all of the above in the finished build. T114 tests it with Gradle TestKit, and T115 measures it with a catalog of 20,000 components. T031a measured a prototype ([research.md R16](../research.md#r16-scale-and-build-performance)).
+Not checked: all of the above in the finished build. T114 tests it with Gradle TestKit, and T115 measures it with a catalog of 20,000 components. T031a measured a prototype ([research.md R16](../design/R16-scale-and-build-performance.md#scale-and-build-performance)).
 
 ## What the build-tool plugins take care of
 
