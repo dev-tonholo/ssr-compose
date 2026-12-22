@@ -44,9 +44,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -74,9 +78,11 @@ private const val GROWN_DP = 60f
 private const val PANEL_WIDTH_DP = 200f
 private const val PANEL_HEIGHT_DP = 100f
 private const val EXTRA_FRAMES = 2
+private const val HANDOFFS = 7
 private val MESSAGE_TIMEOUT = 5.seconds
 private val POLL_INTERVAL = 1.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MeasureOnArrivalTest {
     @Test
     fun `given a shown screen, when a value changes and no size, then it is shown before any frame is drawn`() {
@@ -330,6 +336,25 @@ class MeasureOnArrivalTest {
     }
 
     @Test
+    fun `given a component that combines or switches flows, when its first size fits, then the old screen stays`() {
+        listOf<(Flow<Float>) -> Flow<Float>>(
+            { grown -> combine(grown, flowOf(Unit)) { value, _ -> value } },
+            { grown -> flowOf(Unit).flatMapLatest { grown } },
+        ).forEach { chain ->
+            assertWaitsForGrownCard { grown -> remember { chain(grown) }.collectAsState(initial = HEIGHT_DP).value }
+        }
+    }
+
+    @Test
+    fun `given a component whose value passes seven coroutines, when its first size fits, then the old screen stays`() {
+        assertWaitsForGrownCard { _ ->
+            var height by remember { mutableStateOf(value = HEIGHT_DP) }
+            LaunchedEffect(Unit) { launchInTurn(depth = HANDOFFS) { height = GROWN_DP } }
+            height
+        }
+    }
+
+    @Test
     fun `given a document held for a frame, when a later one arrives, then that one is measured on arrival`() {
         // Arrange
         val connection = shown(text(value = OLD_TEXT))
@@ -424,6 +449,10 @@ private fun assertWaitsForGrownCard(heightOf: @Composable (grown: Flow<Float>) -
     )
     assertEquals(expected = GROWN_DP, actual = cardBounds?.height)
     assertEquals(expected = cardBounds?.bottom, actual = textBounds?.top)
+}
+
+private fun CoroutineScope.launchInTurn(depth: Int, last: () -> Unit) {
+    if (depth == 0) last() else launch { launchInTurn(depth = depth - 1, last = last) }
 }
 
 /** Runs [block] once the first screen is answered, on a dispatcher that posts, as Android does. */

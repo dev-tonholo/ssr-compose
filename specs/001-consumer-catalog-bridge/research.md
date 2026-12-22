@@ -644,7 +644,7 @@ Decision: The consumer composes and measures a pending document when it arrives,
 
 Why: A pending document took three frames on the Moto G6, 56 ms from apply to draw at the median. This path is expected to take one frame. The run on the Moto G6 follows.
 
-Alternatives considered: Deciding with no or one `yield()`, putting the new document straight into the live screen, composing both copies in one frame, and skipping the measure when nothing changed.
+Alternatives considered: Deciding with two `yield()` calls or fewer, putting the new document straight into the live screen, composing both copies in one frame, and skipping the measure when nothing changed.
 
 Details: [Measuring a pending document when it arrives (#346)](design/R20-measuring-on-arrival.md#measuring-a-pending-document-when-it-arrives-346).
 

@@ -25,8 +25,8 @@ import kotlinx.coroutines.yield
 
 internal const val PENDING_SLOT = "pending"
 
-/** One turn starts the effects of the measured components. The second runs what they handed to a coroutine. */
-private const val EFFECT_TURNS = 2
+/** The first turn starts the effects, each later one runs one more coroutine handoff, and an idle turn costs little. */
+private const val EFFECT_TURNS = 8
 
 /** The states of one [MeasuredSizes] that measuring its tree writes. */
 private const val OWN_STATES = 3
