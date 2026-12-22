@@ -20,7 +20,7 @@ class LoadRunArrivalTest {
     @Test
     fun `given a machine that is not idle, when a time is printed, then the line says it is not valid`() = runTest {
         // Arrange
-        val run = fixture.run(producer = LoadProducer().producer, settings = atARate, loadAverage = BUSY)
+        val run = fixture.run(settings = atARate, loadAverage = BUSY)
 
         // Act
         withContext(context = Dispatchers.Default) { run.run() }
@@ -32,7 +32,7 @@ class LoadRunArrivalTest {
     @Test
     fun `given a load average that cannot be read, when a time is printed, then the line says not valid`() = runTest {
         // Arrange
-        val run = fixture.run(producer = LoadProducer().producer, settings = atARate, loadAverage = UNREADABLE)
+        val run = fixture.run(settings = atARate, loadAverage = UNREADABLE)
 
         // Act
         withContext(context = Dispatchers.Default) { run.run() }
@@ -44,7 +44,7 @@ class LoadRunArrivalTest {
     @Test
     fun `given no rate, when the program runs, then its stages print no time`() = runTest {
         // Arrange
-        val run = fixture.run(producer = LoadProducer().producer)
+        val run = fixture.run()
 
         // Act
         withContext(context = Dispatchers.Default) { run.run() }
@@ -57,7 +57,7 @@ class LoadRunArrivalTest {
     @Test
     fun `given a rate, when a stage ends, then its first screens are told and judged against SC-005`() = runTest {
         // Arrange
-        val run = fixture.run(producer = LoadProducer().producer, settings = atARate)
+        val run = fixture.run(settings = atARate)
 
         // Act
         withContext(context = Dispatchers.Default) { run.run() }
@@ -72,7 +72,7 @@ class LoadRunArrivalTest {
     @Test
     fun `given a rate, when the ramp ends, then the held sessions leave and as many arrive at once`() = runTest {
         // Arrange
-        val run = fixture.run(producer = LoadProducer().producer, settings = atARate)
+        val run = fixture.run(settings = atARate)
 
         // Act
         val status = withContext(context = Dispatchers.Default) { run.run() }
@@ -87,7 +87,7 @@ class LoadRunArrivalTest {
     @Test
     fun `given a rate and no room, when the run ends, then SC-005 is named as not checked`() = runTest {
         // Arrange
-        val run = fixture.run(producer = LoadProducer().producer, settings = atARate, hasRoomInWarmUp = { false })
+        val run = fixture.run(settings = atARate, hasRoomInWarmUp = { false })
 
         // Act
         withContext(context = Dispatchers.Default) { run.run() }
@@ -98,7 +98,8 @@ class LoadRunArrivalTest {
     }
 
     private fun assertTimesAreNotValid() {
-        val timed = fixture.lines.filter { "first screen at" in it || "scene thread" in it }
+        val times = listOf("first screen at", "scene thread", "got the new value")
+        val timed = fixture.lines.filter { line -> times.any { it in line } }
         assertTrue(actual = timed.isNotEmpty(), message = "No time was printed")
         assertEquals(expected = emptyList(), actual = timed.filterNot { NOT_VALID in it })
     }

@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.load
 
 import dev.tonholo.ssrcompose.producer.Producer
+import kotlin.time.Duration
 
 internal const val STAGE = 3
 internal const val SESSIONS = 20
@@ -11,13 +12,14 @@ private const val BASE_LINE = "LOAD base:"
 /** Builds runs of the load test on a machine and memory that answer as told, and keeps the lines they print. */
 internal class LoadRunFixture {
     val lines = mutableListOf<String>()
-    val settings = LoadSettings(sessions = SESSIONS, stage = STAGE, screen = LoadScreen.Empty)
+    val settings = LoadSettings(sessions = SESSIONS, stage = STAGE, screen = LoadScreen.Empty, hold = Duration.ZERO)
 
     private var isWarmedUp = false
 
     /** The host answers [hasRoomInWarmUp] until the base reading, and [mayOpenAfter] from then on. */
     fun run(
-        producer: Producer,
+        load: LoadProducer = LoadProducer(),
+        producer: Producer = load.producer,
         mayOpenAfter: (Int) -> Boolean = { true },
         hasRoomInWarmUp: (Int) -> Boolean = { true },
         settings: LoadSettings = this.settings,

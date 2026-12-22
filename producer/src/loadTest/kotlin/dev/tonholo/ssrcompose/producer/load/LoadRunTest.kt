@@ -25,7 +25,6 @@ class LoadRunTest {
     fun `given a guard that ends a run after two stages, when it ends, then both stages were reported`() = runTest {
         // Arrange
         val run = fixture.run(
-            producer = LoadProducer().producer,
             mayOpenAfter = { held -> if (held == HELD_AFTER_TWO_STAGES) throw HostEnded() else true },
         )
 
@@ -54,9 +53,8 @@ class LoadRunTest {
     fun `given a full run that a guard stops short, when it ends, then it failed for SC-011`() = runTest {
         // Arrange
         val run = fixture.run(
-            producer = LoadProducer().producer,
             mayOpenAfter = { held -> held < HELD_BY_A_STOPPED_RUN },
-            settings = LoadSettings(sessions = FULL_RUN_SESSIONS, stage = STAGE),
+            settings = fixture.settings.copy(sessions = FULL_RUN_SESSIONS, screen = LoadScreen.Rows),
         )
 
         // Act
@@ -71,7 +69,6 @@ class LoadRunTest {
     fun `given a small run that a guard stops short, when it ends, then it did not fail`() = runTest {
         // Arrange
         val run = fixture.run(
-            producer = LoadProducer().producer,
             mayOpenAfter = { held -> held < HELD_BY_A_STOPPED_RUN },
         )
 
@@ -87,9 +84,8 @@ class LoadRunTest {
         // Arrange
         var swappedKb = 0L
         val run = fixture.run(
-            producer = LoadProducer().producer,
             mayOpenAfter = { held -> held < HELD_BY_A_STOPPED_RUN },
-            settings = LoadSettings(sessions = FULL_RUN_SESSIONS, stage = STAGE),
+            settings = fixture.settings.copy(sessions = FULL_RUN_SESSIONS, screen = LoadScreen.Rows),
             onLine = { line ->
                 if (LAST_LINE_OF_A_STAGE in line) swappedKb = SWAPPED_KB
             },
@@ -109,8 +105,7 @@ class LoadRunTest {
         // Arrange
         var swappedKb = 0L
         val run = fixture.run(
-            producer = LoadProducer().producer,
-            settings = LoadSettings(sessions = FULL_RUN_SESSIONS, stage = STAGE),
+            settings = fixture.settings.copy(sessions = FULL_RUN_SESSIONS, screen = LoadScreen.Rows),
             onLine = { line ->
                 if (LAST_LINE_OF_A_STAGE in line) swappedKb = SWAPPED_KB
                 if (THE_RAMP_STOPPED in line) swappedKb = 0L
@@ -154,9 +149,8 @@ class LoadRunTest {
     fun `given swap that cannot be read, when a full run ends, then the verdict says so`() = runTest {
         // Arrange
         val run = fixture.run(
-            producer = LoadProducer().producer,
             mayOpenAfter = { held -> held < HELD_BY_A_STOPPED_RUN },
-            settings = LoadSettings(sessions = FULL_RUN_SESSIONS, stage = STAGE),
+            settings = fixture.settings.copy(sessions = FULL_RUN_SESSIONS, screen = LoadScreen.Rows),
             swappedKb = { null },
         )
 
@@ -172,7 +166,6 @@ class LoadRunTest {
     fun `given a stage too large for the heap, when the run starts, then a small first stage finds it`() = runTest {
         // Arrange
         val run = fixture.run(
-            producer = LoadProducer().producer,
             settings = fixture.settings.copy(sessions = LARGE_STAGE, stage = LARGE_STAGE),
             heapMaxKb = SMALL_HEAP_KB,
         )
@@ -191,7 +184,6 @@ class LoadRunTest {
     fun `given two stages, when reported, then each gives its memory in use per session from the base`() = runTest {
         // Arrange
         val run = fixture.run(
-            producer = LoadProducer().producer,
             mayOpenAfter = { held -> held < HELD_AFTER_TWO_STAGES },
         )
 

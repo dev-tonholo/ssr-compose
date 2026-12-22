@@ -12,7 +12,7 @@ internal data class Metered<T>(val value: T, val cost: PhaseCost)
 
 /** Measures what a phase of a run takes. The scene thread is the one called [sceneThread]. */
 internal class PhaseMeter(
-    private val clientTime: ClientTime = ClientTime(),
+    private val clientWork: ClientWork = ClientWork(),
     private val loadAverage: () -> Double,
     private val sceneThread: String = SCENE_THREAD_NAME,
 ) {
@@ -65,7 +65,7 @@ internal class PhaseMeter(
                 sceneThread = meter.sceneThreadTime(),
                 process = meter.processTime(),
                 collection = meter.collectionTime(),
-                clients = meter.clientTime.spent,
+                clients = meter.clientWork.spent,
             )
         }
     }

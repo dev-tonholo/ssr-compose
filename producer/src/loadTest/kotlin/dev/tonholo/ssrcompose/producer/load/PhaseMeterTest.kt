@@ -24,8 +24,8 @@ private val half = work / 2
 @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
 class PhaseMeterTest {
     private val sceneName = "$SCENE-${System.nanoTime()}"
-    private val fakeApps = ClientTime()
-    private val meter = PhaseMeter(clientTime = fakeApps, loadAverage = { 0.0 }, sceneThread = sceneName)
+    private val fakeApps = ClientWork()
+    private val meter = PhaseMeter(clientWork = fakeApps, loadAverage = { 0.0 }, sceneThread = sceneName)
 
     @Test
     fun `given work on another thread, when a phase is metered, then the scene thread's time does not include it`() =

@@ -4,10 +4,13 @@ import dev.tonholo.ssrcompose.producer.memory.DEFAULT_FLOOR_MB
 import dev.tonholo.ssrcompose.producer.memory.DEFAULT_MARGIN_MB
 import dev.tonholo.ssrcompose.producer.memory.DEFAULT_RESIDENT_LIMIT_MB
 import dev.tonholo.ssrcompose.producer.memory.HostGuard
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private const val DEFAULT_SESSIONS = 300
 private const val DEFAULT_STAGE = 100
 private const val KEY_AND_VALUE = 2
+private val DEFAULT_HOLD = 60.seconds
 
 /** What one run is asked to do, read from `key=value` arguments. */
 internal data class LoadSettings(
@@ -16,6 +19,8 @@ internal data class LoadSettings(
     val screen: LoadScreen = LoadScreen.Rows,
     /** How many sessions arrive each second, or null to open them one by one and time nothing. */
     val rate: Int? = null,
+    /** How long the sessions are held with nothing to do. */
+    val hold: Duration = DEFAULT_HOLD,
     val guard: HostGuard = HostGuard(
         floorMb = DEFAULT_FLOOR_MB,
         marginMb = DEFAULT_MARGIN_MB,
@@ -24,8 +29,8 @@ internal data class LoadSettings(
 ) {
     companion object {
         /**
-         * Reads `sessions`, `stage`, `rate`, `screen`, `floor`, `margin` and `resident`. The last three are the
-         * limits of [HostGuard], in MB.
+         * Reads `sessions`, `stage`, `rate`, `hold` in seconds, `screen`, `floor`, `margin` and `resident`. The
+         * last three are the limits of [HostGuard], in MB.
          *
          * @throws IllegalArgumentException for another key, or a value the key cannot take.
          */
@@ -40,6 +45,7 @@ internal data class LoadSettings(
                 "sessions" -> copy(sessions = count(argument = argument, value = value))
                 "stage" -> copy(stage = count(argument = argument, value = value))
                 "rate" -> copy(rate = count(argument = argument, value = value))
+                "hold" -> copy(hold = holdTime(argument = argument, value = value))
                 "screen" -> copy(screen = screen(argument = argument, label = value))
                 "floor" -> copy(guard = guard.copy(floorMb = megabytes(argument = argument, value = value)))
                 "margin" -> copy(guard = guard.copy(marginMb = megabytes(argument = argument, value = value)))
@@ -50,6 +56,9 @@ internal data class LoadSettings(
 
         private fun count(argument: String, value: String): Int =
             requireNotNull(value.toIntOrNull()?.takeIf { it > 0 }) { "'$argument' needs a number above 0" }
+
+        private fun holdTime(argument: String, value: String): Duration =
+            requireNotNull(value.toIntOrNull()?.takeIf { it >= 0 }) { "'$argument' needs a number of seconds" }.seconds
 
         private fun megabytes(argument: String, value: String): Long =
             requireNotNull(value.toLongOrNull()?.takeIf { it >= 0 }) { "'$argument' needs a number of MB" }

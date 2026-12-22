@@ -28,12 +28,14 @@ internal class LoadRun(
     private val problems = Problems()
     private var availableAtBaseKb: Long? = null
     private val swap = SwapReadings(readKb = host::swappedKb)
-    private val clientTime = ClientTime()
+    private val clientWork = ClientWork()
+    private val meter = PhaseMeter(clientWork = clientWork, loadAverage = host::loadAverage)
+    private val holding = HoldPhase(clientWork = clientWork, meter = meter, report = report, problems = problems)
     private val arrivals = settings.rate?.let { rate ->
         ArrivalPhases(
             rate = rate,
             screen = settings.screen,
-            meter = PhaseMeter(clientTime = clientTime, loadAverage = host::loadAverage),
+            meter = meter,
             report = report,
             problems = problems,
         )
@@ -47,15 +49,20 @@ internal class LoadRun(
         val loadAtStart = host.loadAverage()
         report.startedAt(loadAverage = loadAtStart)
         report.environment(availableKb = host.availableKb(), swappedKb = swap.read(), loadAverage = loadAtStart)
-        val held = HeldSessions(producer = producer, scope = this, problems = problems, clientTime = clientTime)
+        val held = HeldSessions(producer = producer, scope = this, problems = problems, clientWork = clientWork)
         val warmUpStop = warmUp(held = held)
         val stopped = warmUpStop ?: ramp(held = held)
         val reached = held.checkedCount()
-        if (warmUpStop == null) arrivals?.newScreens(held = held, mayOpenAfter = host::mayOpenAfter)
+        if (warmUpStop == null) timedPhases(held = held)
         val status = conclude(held = held, reached = reached, stopped = stopped)
         report.notChecked(timedScreens = arrivals != null && warmUpStop == null)
         coroutineContext.cancelChildren()
         status
+    }
+
+    private suspend fun timedPhases(held: HeldSessions) {
+        holding.hold(held = held.count, duration = settings.hold)
+        arrivals?.newScreens(held = held, mayOpenAfter = host::mayOpenAfter)
     }
 
     /** Returns why the run stops before its ramp, or null when it goes on. The base is read only when it does. */
