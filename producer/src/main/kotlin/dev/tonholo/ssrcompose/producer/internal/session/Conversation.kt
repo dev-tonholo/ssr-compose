@@ -198,6 +198,7 @@ internal class Conversation(
             revision = frame.revision,
             pending = frame.pending,
             content = frame.document,
+            fontVersion = frame.fontVersion,
         )
         val encoded = codec.encode(message = message)
         val refusal = refusalFor(encoded = encoded, documentBytes = documentBytes)

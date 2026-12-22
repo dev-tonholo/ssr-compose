@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.producer.internal.Revisions
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
@@ -31,13 +32,14 @@ internal class FrameNumbering(
     }
 
     /**
-     * The frame to send for [read], or null when there is nothing new to say. A read is new when its document or its
-     * pending flag differs from the last frame's, or when a component it shows has an input that no frame has numbered:
-     * a report is checked against the number of the frame that first showed the input.
+     * The frame to send for [read], laid out with [fontVersion], or null when there is nothing new to say. A read is
+     * new when its document, its pending flag or its font version differs from the last frame's, or when a component it
+     * shows has an input that no frame has numbered: a report is checked against the number of the frame that first
+     * showed the input.
      */
-    fun frameToSend(read: ScreenRead): ScreenFrame? {
+    fun frameToSend(read: ScreenRead, fontVersion: FontBundleVersion?): ScreenFrame? {
         val frame = when (read) {
-            is ScreenRead.Document -> read.toSentFrame()
+            is ScreenRead.Document -> read.toSentFrame(fontVersion = fontVersion)
             is ScreenRead.NotSendable -> ScreenFrame
                 .NotSendable(reason = read.reason, detail = read.detail)
                 .takeIf { it != lastFrame }
@@ -53,18 +55,19 @@ internal class FrameNumbering(
         return frame
     }
 
-    private fun ScreenRead.Document.toSentFrame(): ScreenFrame.Sent? {
+    private fun ScreenRead.Document.toSentFrame(fontVersion: FontBundleVersion?): ScreenFrame.Sent? {
         records.show(components = components)
         rounds?.pruneHeld(records = records)
         val pending = records.pending(holding = rounds?.isHolding == true)
         val last = lastFrame as? ScreenFrame.Sent
-        val repeatsLast = last != null && last.document == document && last.pending == pending
+        val repeatsLast = last != null && last.document == document && last.pending == pending &&
+            last.fontVersion == fontVersion
         val needsCorrection = correctionFor != null && correctionFor == last?.revision
         correctionFor = null
         if (repeatsLast && !needsCorrection && !records.hasUnnumberedInput) return null
         val revision = revisions.next()
         records.numbered(revision = revision)
         if (!pending) rounds?.onFrameShown()
-        return ScreenFrame.Sent(revision = revision, document = document, pending = pending)
+        return ScreenFrame.Sent(revision = revision, document = document, pending = pending, fontVersion = fontVersion)
     }
 }

@@ -139,6 +139,7 @@ class LiveScreenTest {
         val expected = ScreenFrame.Sent(
             revision = 1,
             pending = false,
+            fontVersion = null,
             document = ScreenDocument(
                 root = DocumentNode.Box(
                     id = 0,

@@ -73,4 +73,5 @@ private fun sentFrame(revision: Long) = ScreenFrame.Sent(
         root = DocumentNode.Box(id = 0, x = 0f, y = 0f, width = SIDE, height = SIDE, children = emptyList()),
     ),
     pending = false,
+    fontVersion = null,
 )

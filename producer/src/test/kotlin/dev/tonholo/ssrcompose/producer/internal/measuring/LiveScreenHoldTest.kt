@@ -114,7 +114,7 @@ class LiveScreenHoldTest {
         val emptyDoc = ScreenDocument(
             root = DocumentNode.Box(id = 0, x = 0f, y = 0f, width = 0f, height = 0f, children = emptyList()),
         )
-        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = listOf(component)))
+        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = listOf(component)), fontVersion = null)
         rounds.hold(
             id = COMPONENT_ID,
             revision = INITIAL_REVISION,
@@ -126,7 +126,7 @@ class LiveScreenHoldTest {
         )
 
         // Act
-        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = emptyList()))
+        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = emptyList()), fontVersion = null)
 
         // Assert
         assertFalse(actual = rounds.isHeld(id = COMPONENT_ID))
@@ -145,7 +145,7 @@ class LiveScreenHoldTest {
         val emptyDoc = ScreenDocument(
             root = DocumentNode.Box(id = 0, x = 0f, y = 0f, width = 0f, height = 0f, children = emptyList()),
         )
-        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = listOf(withSlot)))
+        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = listOf(withSlot)), fontVersion = null)
         rounds.hold(
             id = COMPONENT_ID,
             revision = INITIAL_REVISION,
@@ -159,7 +159,7 @@ class LiveScreenHoldTest {
         )
 
         // Act
-        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = listOf(withoutSlot)))
+        numbering.frameToSend(read = ScreenRead.Document(document = emptyDoc, components = listOf(withoutSlot)), fontVersion = null)
 
         // Assert
         assertEquals(expected = emptySet(), actual = rounds.heldSlots(id = COMPONENT_ID))
