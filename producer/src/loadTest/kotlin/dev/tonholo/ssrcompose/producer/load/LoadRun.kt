@@ -1,0 +1,115 @@
+package dev.tonholo.ssrcompose.producer.load
+
+import dev.tonholo.ssrcompose.producer.Producer
+import kotlin.time.measureTimedValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+
+private const val WARM_UP_SESSIONS = 20
+private const val KB_PER_MB = 1024L
+private const val PASSED = 0
+private const val FAILED = 1
+
+/** One run: a warm up, then sessions opened in stages with the memory read after each. */
+internal class LoadRun(
+    private val settings: LoadSettings,
+    private val producer: Producer,
+    private val stages: MemoryStages,
+    private val host: Host,
+    private val report: LoadReport,
+) {
+    private val problems = Problems()
+    private var availableAtBaseKb: Long? = null
+    private var swapped = false
+
+    /** Returns the exit status: 0 when every check passed and 1 when one failed. */
+    suspend fun run(): Int = supervisorScope {
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            producer.events.collect { problems.report(problem = "the producer reported $it") }
+        }
+        report.environment(host = host)
+        val held = HeldSessions(producer = producer, scope = this, problems = problems)
+        warmUp(held = held)
+        val stopped = ramp(held = held)
+        val status = conclude(held = held.count, stopped = stopped)
+        report.notChecked()
+        coroutineContext.cancelChildren()
+        status
+    }
+
+    private suspend fun warmUp(held: HeldSessions) {
+        held.openOneByOne(count = WARM_UP_SESSIONS, screen = settings.screen, mayOpenAfter = { true })
+        held.close(count = held.count)
+        availableAtBaseKb = host.availableKb()
+        report.base(memory = stages.readBase(), availableKb = availableAtBaseKb)
+    }
+
+    /** Returns why the ramp stopped short, or null when it did not. */
+    private suspend fun CoroutineScope.ramp(held: HeldSessions): StopReason? {
+        val rule = StopRule(
+            stages = stages,
+            heapMaxKb = host.heapMaxKb,
+            hasRoom = { host.mayOpenAfter(held.count) },
+            swappedKb = host.swappedKb,
+        )
+        var stopped: StopReason? = null
+        while (stopped == null && held.count < settings.sessions && problems.first == null) {
+            val next = minOf(settings.stage, settings.sessions - held.count)
+            stopped = rule.stopBefore(nextStage = next) ?: openStage(held = held, size = next)
+        }
+        return stopped
+    }
+
+    /** Returns why the stage opened fewer sessions than [size], when no problem did that. */
+    private suspend fun openStage(held: HeldSessions, size: Int): StopReason? {
+        val opened = held.openOneByOne(count = size, screen = settings.screen, mayOpenAfter = host.mayOpenAfter)
+        if (problems.first != null) return null
+        if (opened > 0) readStage(sessions = held.count)
+        return StopReason.MachineMemory.takeIf { opened < size }
+    }
+
+    private fun readStage(sessions: Int) {
+        val residentBeforeKb = host.residentKb()
+        [val memory, val took] = measureTimedValue { stages.readStage(sessions = sessions) }
+        val reserveMb = settings.guard.floorMb + settings.guard.marginMb
+        val reading = StageReading(
+            number = stages.count,
+            sessions = sessions,
+            residentBeforeKb = residentBeforeKb,
+            memory = memory,
+            took = took,
+            swappedKb = host.swappedKb(),
+            availableKb = host.availableKb(),
+            slope = stages.slope(),
+            inUsePerSessionKb = stages.inUsePerSessionKb(),
+            projection = availableAtBaseKb?.let {
+                stages.projection(hostAvailableKb = it, reserveKb = reserveMb * KB_PER_MB)
+            },
+        )
+        swapped = swapped || (reading.swappedKb ?: 0) > 0
+        report.stage(reading = reading)
+        reading.projection?.let { report.projection(number = reading.number, projection = it, reserveMb = reserveMb) }
+    }
+
+    private fun conclude(held: Int, stopped: StopReason?): Int {
+        val why = stopped?.let { "the ramp stopped for ${it.label}" } ?: "the ramp did not stop early"
+        report.line(text = "held $held of ${settings.sessions} sessions with the ${settings.screen.label} screen; $why")
+        report.environment(host = host)
+        val problem = problems.first
+        if (problem != null) {
+            report.line(text = "PROBLEM: $problem")
+            return FAILED
+        }
+        val verdict = sessionsVerdict(
+            asked = settings.sessions,
+            held = held,
+            swapped = swapped,
+            screen = settings.screen,
+        )
+        report.line(text = verdict.text)
+        return if (verdict.failed) FAILED else PASSED
+    }
+}
