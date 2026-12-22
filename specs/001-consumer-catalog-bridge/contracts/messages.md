@@ -72,7 +72,7 @@ An app component, after the device reported its size, and its slot holding serve
 
 ```json
 {"type":"ComponentMeasured","revision":4,"components":[{"id":9,"width":379.4,"height":160.0,"slots":{"content":{"maxWidth":347.4,"maxHeight":null}}}]}
-{"type":"Component","id":9,"x":16.0,"y":16.0,"width":379.4,"height":160.0,"maxWidth":379.4,"maxHeight":null,"name":"Section","values":{"title":{"type":"Text","value":"Today"}},"slots":{"content":{"width":347.4,"height":20.0,"space":{"maxWidth":347.4,"maxHeight":null},"nodes":[{"type":"Text","id":11,"x":0.0,"y":0.0,"width":347.4,"height":20.0,"text":"Rendered by the server, inside the app's Section","style":{"size":14.0,"weight":400,"color":"#FF000000"}}]}}}
+{"type":"Component","id":9,"x":16.0,"y":16.0,"width":379.4,"height":160.0,"maxWidth":379.4,"maxHeight":811.4,"name":"Section","values":{"title":{"type":"Text","value":"Today"}},"slots":{"content":{"width":347.4,"height":20.0,"space":{"maxWidth":347.4,"maxHeight":null},"nodes":[{"type":"Text","id":11,"x":0.0,"y":0.0,"width":347.4,"height":20.0,"text":"Rendered by the server, inside the app's Section","style":{"size":14.0,"weight":400,"color":"#FF000000"}}]}}}
 ```
 
 An app component on the wire carries no catalog version. The producer keeps the version of the bridge that placed each component, for the guard, and never sends it. An absent `values`, `callbacks` or `slots` is empty, and a parameter the screen did not give is absent.
