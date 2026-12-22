@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.gradle.testing
 
+import dev.tonholo.ssrcompose.catalog.testing.staticFontText
 import dev.tonholo.ssrcompose.tooling.font.FontBundleStep
 import dev.tonholo.ssrcompose.tooling.font.FontDeclaration
 import dev.tonholo.ssrcompose.tooling.font.FontDump
@@ -11,7 +12,7 @@ internal class PublishedFonts(private val appFolder: File) {
         val declarations = WEIGHTS.map { weight ->
             val file = appFolder.resolve("src/main/res/font/inter_$weight.ttf").apply {
                 parentFile.mkdirs()
-                writeText("$text $weight")
+                writeText(staticFontText(text = "$text $weight"))
             }
             FontDeclaration(family = FAMILY, weight = weight, italic = false, file = file)
         }

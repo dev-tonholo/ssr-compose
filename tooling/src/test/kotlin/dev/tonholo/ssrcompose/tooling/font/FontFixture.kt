@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.tooling.font
 
+import dev.tonholo.ssrcompose.catalog.testing.staticFontText
 import java.io.File
 
 /**
@@ -21,7 +22,7 @@ internal class FontFixture(val root: File) {
             italic = italic,
             file = root.resolve("src/main/res/font/inter_${weight}_$italic.$extension").apply {
                 parentFile.mkdirs()
-                writeText(text)
+                writeText(text = staticFontText(text = text))
             },
         )
 

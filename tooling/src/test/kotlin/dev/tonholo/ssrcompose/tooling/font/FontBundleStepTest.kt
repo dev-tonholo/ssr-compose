@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.tooling.font
 
+import dev.tonholo.ssrcompose.catalog.testing.variableFontBytes
 import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
 import dev.tonholo.ssrcompose.core.font.FontBundleReader
@@ -136,6 +137,22 @@ class FontBundleStepTest {
         // Assert
         assertEquals(expected = StepException::class, actual = failure?.let { it::class })
         assertContains(charSequence = failure?.message.orEmpty(), other = declaration.file.name)
+    }
+
+    @Test
+    fun `given a declared variable font, when bundled, then the step fails naming the file`() {
+        // Arrange
+        val fixture = FontFixture(root = first)
+        val declaration = fixture.declare(weight = REGULAR)
+        declaration.file.writeBytes(array = variableFontBytes())
+
+        // Act
+        val failure = failureOf(fixture = fixture, declarations = listOf(declaration))
+
+        // Assert
+        assertEquals(expected = StepException::class, actual = failure?.let { it::class })
+        assertContains(charSequence = failure?.message.orEmpty(), other = declaration.file.name)
+        assertContains(charSequence = failure?.message.orEmpty(), other = "variable font")
     }
 
     @Test
