@@ -11,6 +11,7 @@ import java.io.IOException
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.FontMgr
 
+private const val MANIFEST_CAP = FontBundleReader.MANIFEST_SIZE_CAP.toLong()
 private const val REBUILD_ACTION = "Run ssrFontResources again and rebuild the server."
 private const val REPLACE_FONT_ACTION =
     "Replace this font in the app, publish it under a new font version and hold that version on the server."
@@ -37,7 +38,7 @@ internal class StartupFontBundles(
     }
 
     private fun readVersions(index: FontResource): List<FontBundleVersion> = failingAs(subject = index.location) {
-        FontVersionsIndex.read(bytes = index.readBytes())
+        FontVersionsIndex.read(bytes = index.readBytes(sizeCap = MANIFEST_CAP))
     }
 
     private fun checkVersion(version: FontBundleVersion, root: String) {
@@ -45,7 +46,9 @@ internal class StartupFontBundles(
         val path = "${FontVersionsIndex.FOLDER}/${version.value}/${FontBundleManifest.FILE_NAME}"
         val resource = find(path = path, root = root, subject = subject)
         val found = "$subject at ${resource.location}"
-        val manifest = failingAs(subject = found) { FontBundleReader.read(bytes = resource.readBytes()) }
+        val manifest = failingAs(subject = found) {
+            FontBundleReader.read(bytes = resource.readBytes(sizeCap = MANIFEST_CAP))
+        }
         check(manifest.version == version) {
             broken(problem = "$found is for font version ${manifest.version.value}")
         }
@@ -57,7 +60,9 @@ internal class StartupFontBundles(
         val path = "${FontVersionsIndex.FOLDER}/${version.value}/${entry.file}"
         val resource = find(path = path, root = root, subject = subject)
         val found = "$subject at ${resource.location}"
-        val bytes = failingAs(subject = found) { resource.readBytes() }
+        val bytes = failingAs(subject = found) {
+            resource.readBytes(sizeCap = FontBundleReader.FONT_FILE_SIZE_CAP)
+        }
         check(Fingerprint.of(bytes = bytes) == entry.fingerprint) {
             broken(problem = "$found does not match its fingerprint")
         }
@@ -73,7 +78,17 @@ internal class StartupFontBundles(
         }
     }
 
-    private fun FontResource.readBytes(): ByteArray = open().use { it.readAtMost(limit = Int.MAX_VALUE) }
+    private fun FontResource.readBytes(sizeCap: Long): ByteArray = open().use { opened ->
+        opened.reportedSizeBytes?.let { reported -> requireWithin(sizeBytes = reported, sizeCap = sizeCap) }
+        opened.readAtMost(limit = Math.toIntExact(sizeCap + 1))
+            .also { bytes -> requireWithin(sizeBytes = bytes.size.toLong(), sizeCap = sizeCap) }
+    }
+
+    private fun requireWithin(sizeBytes: Long, sizeCap: Long) {
+        if (sizeBytes > sizeCap) {
+            throw FontBundleException(message = "It is larger than $sizeCap bytes")
+        }
+    }
 
     private fun <T> failingAs(subject: String, block: () -> T): T = try {
         block()

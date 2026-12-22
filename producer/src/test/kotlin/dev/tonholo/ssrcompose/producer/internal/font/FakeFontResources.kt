@@ -25,15 +25,15 @@ internal class FakeFontResource(
 
     override val identity: String = "fake"
 
-    /** The most bytes asked for in one read, over every time the resource was opened. */
-    var largestLimit: Int = 0
+    /** The bytes asked for by every read so far. */
+    var askedBytes: Long = 0
         private set
 
     override fun open(): OpenedFontResource = object : OpenedFontResource {
         override val reportedSizeBytes: Long? = this@FakeFontResource.reportedSizeBytes
 
         override fun readAtMost(limit: Int): ByteArray {
-            largestLimit = maxOf(largestLimit, limit)
+            askedBytes += limit
             return read(limit)
         }
 
