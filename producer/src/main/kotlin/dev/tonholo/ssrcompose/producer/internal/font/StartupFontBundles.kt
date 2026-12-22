@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.producer.internal.font
 
 import dev.tonholo.ssrcompose.core.font.FontBundleException
+import dev.tonholo.ssrcompose.core.font.FontBundleManifest
+import dev.tonholo.ssrcompose.core.font.FontBundleReader
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
 import java.io.IOException
@@ -11,7 +13,7 @@ private const val REBUILD_ACTION = "Run ssrFontResources again and rebuild the s
 internal class StartupFontBundles(private val resources: FontResources = ClassLoaderFontResources()) {
     fun check() {
         val index = singleIndex() ?: return
-        readVersions(index = index)
+        readVersions(index = index).forEach { version -> checkVersion(version = version, root = index.root) }
     }
 
     private fun singleIndex(): FontResource? {
@@ -27,6 +29,24 @@ internal class StartupFontBundles(private val resources: FontResources = ClassLo
 
     private fun readVersions(index: FontResource): List<FontBundleVersion> = failingAs(subject = index.location) {
         FontVersionsIndex.read(bytes = index.readBytes())
+    }
+
+    private fun checkVersion(version: FontBundleVersion, root: String) {
+        val subject = "font version ${version.value}, file ${FontBundleManifest.FILE_NAME}"
+        val path = "${FontVersionsIndex.FOLDER}/${version.value}/${FontBundleManifest.FILE_NAME}"
+        val resource = find(path = path, root = root, subject = subject)
+        val found = "$subject at ${resource.location}"
+        val manifest = failingAs(subject = found) { FontBundleReader.read(bytes = resource.readBytes()) }
+        check(manifest.version == version) {
+            broken(problem = "$found is for font version ${manifest.version.value}")
+        }
+    }
+
+    private fun find(path: String, root: String, subject: String): FontResource {
+        val locations = failingAs(subject = subject) { resources.locationsOf(path = path) }
+        return checkNotNull(locations.firstOrNull { it.root == root }) {
+            broken(problem = "$subject is missing from $root")
+        }
     }
 
     private fun FontResource.readBytes(): ByteArray = open().use { it.readAtMost(limit = Int.MAX_VALUE) }

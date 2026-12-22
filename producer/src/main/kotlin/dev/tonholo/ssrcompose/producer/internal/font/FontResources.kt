@@ -17,6 +17,9 @@ internal interface FontResources {
 internal interface FontResource {
     val location: String
 
+    /** The class path entry that holds it. */
+    val root: String
+
     /** Equal for one file that is reached in two ways, such as through a link. */
     val identity: String
 
@@ -36,11 +39,15 @@ internal class ClassLoaderFontResources(
     private val classLoader: ClassLoader = ClassLoaderFontResources::class.java.classLoader,
 ) : FontResources {
     override fun locationsOf(path: String): List<FontResource> =
-        classLoader.getResources(path).asSequence().map(::UrlFontResource).toList()
+        classLoader.getResources(path).asSequence().map { url -> UrlFontResource(url = url, path = path) }.toList()
 }
 
-private class UrlFontResource(private val url: URL) : FontResource {
+private class UrlFontResource(private val url: URL, path: String) : FontResource {
     override val location: String = url.toString()
+
+    override val root: String = path.split("/").fold(initial = location) { found, _ ->
+        found.substringBeforeLast(delimiter = "/")
+    }
 
     override val identity: String get() = when (val connection = url.openConnection()) {
         is JarURLConnection -> "${connection.jarFileURL.realLocation()}!/${connection.entryName}"
