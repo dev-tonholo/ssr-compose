@@ -146,13 +146,14 @@ private class SceneHold {
     private val asked = CompletableDeferred<Unit>()
     private val held = CompletableDeferred<Unit>()
     private val released = CountDownLatch(1)
+    private val releasedInTime = CompletableDeferred<Boolean>()
 
     @Composable
     fun Holder() {
         LaunchedEffect(Unit) {
             asked.await()
             held.complete(value = Unit)
-            check(value = released.await(LONGEST_HOLD_SECONDS, TimeUnit.SECONDS)) { "The scene was held for too long." }
+            releasedInTime.complete(value = released.await(LONGEST_HOLD_SECONDS, TimeUnit.SECONDS))
         }
     }
 
@@ -164,6 +165,7 @@ private class SceneHold {
         } finally {
             released.countDown()
         }
+        assertTrue(actual = releasedInTime.await(), message = "The scene was held for too long.")
     }
 }
 
