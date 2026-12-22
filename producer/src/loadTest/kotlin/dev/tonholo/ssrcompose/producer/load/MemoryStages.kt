@@ -45,6 +45,12 @@ internal class MemoryStages(
         return ScreenCost.between(base = first.memory, live = last.memory, screens = last.sessions - first.sessions)
     }
 
+    /** The memory in use that one session added since the base, one-off costs included. */
+    fun inUsePerSessionKb(): Long {
+        val last = checkNotNull(stages.lastOrNull()) { "No stage was read" }
+        return (last.memory.inUseKb - baseReading().inUseKb) / last.sessions
+    }
+
     /**
      * How many sessions fit in what the host had free at the base reading, plus what the process held then, less
      * [reserveKb]. Sessions fit when the heap in whole MiB that they need, with their native memory, is within that.
