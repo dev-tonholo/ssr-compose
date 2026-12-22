@@ -30,7 +30,7 @@ public fun ConsumerComponent(
 )
 ```
 
-The maps were plain `Map`s with `emptyMap()` defaults until [R21](../research.md#r21-immutable-collections-for-ui-inputs-294) (#294, [ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)) made them `ImmutableMap`s, so that the call's parameters are stable. R21's slice B changes the code and the bridge body generator, which builds them with `persistentMapOf`.
+The maps were plain `Map`s with `emptyMap()` defaults until [R21](R21-immutable-collections.md#immutable-collections-for-ui-inputs-294) (#294, [ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)) made them `ImmutableMap`s, so that the call's parameters are stable. R21's slice B changes the code and the bridge body generator, which builds them with `persistentMapOf`.
 
 Because `Callback` does not exist until T065 (US2), T048 Slice 1 deletes the T025 eight-parameter parallel-array stand-in (`valueNames`/`values: Array<String?>`, `actionNames`/`actions: Array<RemoteAction1<String>>`, `slotNames`/`slots`) with no deprecated overload kept, and introduces the map-based entry point with a transitional `actions` map parameter:
 
