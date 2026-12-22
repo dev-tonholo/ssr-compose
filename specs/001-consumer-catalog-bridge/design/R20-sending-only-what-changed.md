@@ -286,7 +286,7 @@ A patch can carry a pending document, which is the common case on a screen with 
 | `componentsById`, `scrollIndexes`, `askedIds` | Changed entries only |
 | `slotParents` | New entries for inserted components, from their parents |
 | `drawOrder` | Kept when `changesOrder` is false. Else numbered again in one light walk that only counts components. |
-| `measurable` | Changed nodes only, as today |
+| `measurable` | Changed nodes only, as today. After a change of the density every node is checked once, also as today. |
 | Confirmed form | The same apply once more, with a `nodes` entry with `measured = true` for each asked component |
 | `DocumentChanges` | From `changedNodes` and `leftIds` |
 
@@ -302,9 +302,19 @@ The document rules after a patch:
 | A `Local` click has its switcher and variant | Checked for changed and inserted nodes. When a switcher or a variant left, all clicks are checked in one walk. |
 | The nesting limit | The depth of the parent, counted up to the root, plus the depth of what goes in. It counts the levels that the whole `Screen` would have. |
 | The root is a box | A patch cannot replace the root |
-| Compose can measure it | As today, for changed nodes |
 
-A patch does not fit when the base is not shown, a node or a list is not there, a node in `nodes` has another kind than in the base, a position is past the end, a changed node is also removed, or the result breaks one of these rules.
+A patch does not fit in each of these cases, and the device answers `PatchNotApplied`:
+
+- the base is not shown
+- a node or a list is not there
+- a node in `nodes` has another kind than in the base
+- a position of a splice or of `places` is past the end of its list
+- the patch also removes a changed node, or the parent of a changed list
+- the result breaks a rule of the table above or the [size rule](#the-size-rule)
+
+`IndexedDocument.patched` throws only `PatchDoesNotFitException`. It turns the `IllegalArgumentException` of a node's constructor into one.
+
+A patch that gives a document Compose cannot measure does fit. The device treats that document like such a whole `Screen` today: it holds or shows it with a false `measurable`, `SsrScreen` draws nothing of it and calls `reportUnreadable`, and the conversation ends with `ScreenProblem.AnswerUnreadable` (rule 10). `PatchNotApplied` would only bring the same document whole, with the same end one round trip later.
 
 ## Limits
 
@@ -312,12 +322,15 @@ A patch does not fit when the base is not shown, a node or a list is not there, 
 |---|---|---|
 | Size of a patch frame | `documentBytes` of the producer, 8 MiB by default | Producer, before sending |
 | Size of the document that patches build | The [size rule](#the-size-rule) | Both. The producer sends the whole screen instead. The device answers `PatchNotApplied`. |
-| Nesting | 128 levels for the patch frame, and for the document after it as a whole `Screen` | Both |
+| Nesting of the patch frame | 128 levels | Producer, before sending, and decoder |
+| Nesting of the document after it, as a whole `Screen` | 128 levels | Both, when the patch is applied |
 | Components and slots | 10,000 each, as today | Producer, on the whole read |
-| `lists` | One entry per child list, with a splice or a run in it | Decoder |
+| `lists` | One entry per child list, with a splice or a run in it, and not both a `slot` and a `variant` | Decoder |
 | `nodes` | One entry per node, child lists empty | Decoder |
-| `splices` | Rising, not overlapping, `at` and `remove` not negative, something removed or inserted | Decoder |
-| `places` | `from` not negative, `x` or `y` given, not empty, the same length when both are | Decoder |
+| `splices` | Each starts at or after the end of the one before, `at` and `remove` not negative, something removed or inserted | Decoder |
+| `places` | `from` not negative, `x` or `y` given, not empty, the same length when both are, each number a valid position | Decoder |
+
+A message that breaks a rule marked "Decoder" is unreadable (rule 10). These checks are in the constructors of `DocumentPatch`, `ChildListPatch`, `Splice` and `Places`. A patch with no `nodes` and no `lists` is valid: the new revision then shows the document of the base. Runs of `places` are put in the order they come, so when two of them set the same axis of a child, the later one counts.
 
 ### The size rule
 
@@ -483,7 +496,7 @@ Files: `<consumer>/internal/document/AppliedDocument.kt` (holds the `IndexedDocu
 | 1. `given a random document and a patch, when assembled, then its indexes equal the reconciler's` | Keep the old `drawOrder` when a component was added |
 | 2. `given a pending patch, when assembled, then its confirmed form equals the whole document's` | Leave one asked component out |
 | 3. `given a patch of one text, when assembled, then an unchanged scroll keeps its index object` | Build all scroll indexes again |
-| 4. `given a patch with a size Compose cannot hold, when assembled, then it is not measurable` | Check the base only |
+| 4. `given a patch with a size Compose cannot hold, when assembled, then it is not measurable` | Keep the flag of the base |
 | 5. `given a component that left, when assembled, then only it is in the left ids` | Take the removed ids before moved nodes are put back |
 
 ### Slice 3: the messages and the consumer's session
@@ -507,8 +520,9 @@ Files: new `<core>/message/BuiltBytes.kt`; `<core>/message/ProducerMessage.kt`, 
 | 13. `given a patch of 5 MiB shown, when another of 5 MiB arrives, then PatchNotApplied is sent` | Count the whole `Screen` and the newest patch only |
 | 14. `given a patch of 5 MiB declined, when another of 5 MiB arrives, then it is held aside` | Keep one sum for the session, to which each patch adds |
 | 15. `given a patch of 5 MiB shown and a small Screen declined, when 5 MiB more arrive, then PatchNotApplied is sent` | Start the sum again at each whole `Screen` that arrives |
+| 16. `given a patch Compose cannot measure, when it arrives, then no PatchNotApplied is sent and it is unreadable` | Answer a false `measurable` with `PatchNotApplied` |
 
-Tests 5, 10 and 11 read `leftComponentIds` of the changes in the shown state. In tests 5 and 10 the declined document leaves out a component that the shown one has, and the patch does not touch that component. In test 12 the connection holds the send of a report, so that the answer has to wait. In tests 13 to 15 the first `Screen` is small, and a patch of 5 MiB changes one text to a long one.
+Tests 5, 10 and 11 read `leftComponentIds` of the changes in the shown state. In tests 5 and 10 the declined document leaves out a component that the shown one has, and the patch does not touch that component. In test 12 the connection holds the send of a report, so that the answer has to wait. In tests 13 to 15 the first `Screen` is small, and a patch of 5 MiB changes one text to a long one. Test 16 calls `reportUnreadable`, as `SsrScreen` does, and expects the problem `AnswerUnreadable`. Test 9 has one case for each case of rule 18, each with its own break.
 
 ### Slice 4: finding the changes
 
@@ -620,7 +634,7 @@ A `ScreenPatch` changes the document of the revision `base`, in the form the con
 
 `nodes` holds each node of the base whose own fields changed, written like any node, with every child list empty. An empty child list there means "as in the base". A slot in it has its `width`, `height` and `space`. A slot or variant that the base has and the node does not is gone, and a new one starts empty.
 
-`lists` holds each child list that changed, once. `parent` names the node, with `slot` for a component and `variant` for a switcher. `splices` are in rising order and do not overlap: at the position `at` of the list in the base, `remove` nodes go and the subtrees of `insert` come in. `places` then moves children: from position `from` of the new list on, each child gets the next number of `x`, of `y`, or of both. An absent axis does not change.
+`lists` holds each child list that changed, once. `parent` names the node, with `slot` for a component and `variant` for a switcher. `splices` are in rising order and do not overlap: at the position `at` of the list in the base, `remove` nodes go and the subtrees of `insert` come in. `places` then moves children: from position `from` of the new list on, each child gets the next number of `x`, of `y`, or of both. An absent axis does not change. Runs are put in the order they come. A patch with no `nodes` and no `lists` gives the document of the base again.
 
 A node that moves in its list or to another parent is removed and inserted whole, with its id. A node that changes its kind is too. The root stays.
 
@@ -640,12 +654,12 @@ A row removed, and the two rows after it moved up:
 ### Same file, "Rules", after rule 14
 
 ````markdown
-In rules 3 to 3f, 10, 13 and 14, what is said of a `Screen` also holds for a `ScreenPatch` and the document it gives, except where rules 15 to 18 say otherwise.
+In rules 2 to 3f, 10, 13 and 14, what is said of a `Screen` also holds for a `ScreenPatch` and the document it gives, except where rules 15 to 18 say otherwise.
 
 15. The producer sends a `ScreenPatch` only from the last revision of the open screen that the consumer answered with `ScreenApplied(shown = true)`, also when it could not match that answer (rule 3f). It never starts from a revision answered with `shown = false`: that answer means either that the consumer holds the document aside or that a problem replaced it, and the producer cannot tell which. The first frame after each `OpenScreen` is a `Screen`, and so is one whose `fontVersion` differs from the base's.
 16. The producer may send a whole `Screen` at any time. It does when a patch would write more than half of the document's nodes. It puts each patch on its own copy of the base and compares the result with the new document before it sends it. The frames a document was built from, which are its last whole `Screen` and every `ScreenPatch` put on it since, are together at most 8 MiB, or twice that `Screen` when that is more, and at most the producer's document limit. A frame counts only for the document it gave, so a `Screen` or a patch that was not shown changes no later sum. The document after a patch keeps the limits of rule 3 and, written as a `Screen`, the 128 levels.
-17. The consumer puts a patch only on the document it shows, when that has the revision `base`. When it shows another revision, a problem or nothing, when the patch names a node, a list or a position that is not there, or when the result would break rule 3a, the 128 levels or the sum of rule 16, it changes nothing and sends `PatchNotApplied(revision)`: `{"type":"PatchNotApplied","revision":42}`. That is not an acknowledgement. The producer then sends the document of that revision once as a `Screen` with the same revision, which the consumer handles by rule 13. `PatchNotApplied` is untrusted: one that names anything but the unacknowledged `ScreenPatch`, or comes a second time, is ignored with no report.
-18. A `ScreenPatch` is unreadable (rule 10) when it breaks a rule that needs no base: a node twice in `nodes` or one with children, a child list twice in `lists` or one with nothing to do, splices that overlap or are not in order, a negative position or count, a run of `places` with no axis or with two of different lengths, or a value that rule 3a refuses.
+17. The consumer puts a patch only on the document it shows, when that has the revision `base`. When it shows another revision, a problem or nothing, when the patch names a node, a list or a position that is not there, when a node in `nodes` has another kind than in the base, when the patch also removes a node of `nodes` or the `parent` of a list, or when the result would break rule 3a, the 128 levels or the sum of rule 16, it changes nothing and sends `PatchNotApplied(revision)`: `{"type":"PatchNotApplied","revision":42}`. That is not an acknowledgement. The producer then sends the document of that revision once as a `Screen` with the same revision, which the consumer handles by rule 13. `PatchNotApplied` is untrusted: one that names anything but the unacknowledged `ScreenPatch`, or comes a second time, is ignored with no report. A patch whose document Compose cannot measure is not such a case: rule 10 holds for it.
+18. A `ScreenPatch` is unreadable (rule 10) when it breaks a rule that needs no base: a frame nested deeper than the 128 levels, a node twice in `nodes` or one with children, a child list twice in `lists`, one with nothing to do or one that names both a `slot` and a `variant`, splices that overlap or are not in order, a splice that removes and inserts nothing, a negative position or count, a run of `places` with no axis, with no numbers or with two axes of different lengths, or a size, position or other value that rule 3a refuses in a node on its own or in `places`.
 ````
 
 ### Same file, section "Release performance evidence"
