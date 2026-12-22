@@ -38,12 +38,11 @@ internal fun Placeable.PlacementScope.placeNear(
     val visibleStart = if (mirrored) contentWidth - viewport - window.state.value else window.state.value
     val bandStart = visibleStart - NEAR_VIEWPORTS * viewport
     val bandEnd = visibleStart + viewport + NEAR_VIEWPORTS * viewport
-    val index = window.index
-    val firstChild = if (index.ordered) index.firstEndingAfter(position = (bandStart - 1) / measure.density) else 0
-    val bandEndDp = (bandEnd + 1) / measure.density
-    var position = firstChild
-    while (position < placeables.size) {
-        if (index.ordered && index.startOf(child = position) >= bandEndDp) break
+    val nearChildren = window.index.childrenBetween(
+        start = (bandStart - 1) / measure.density,
+        end = (bandEnd + 1) / measure.density,
+    )
+    for (position in nearChildren) {
         with(measure) {
             val x = boxes.x[position].dp.roundToPx()
             val y = boxes.y[position].dp.roundToPx()
@@ -52,6 +51,5 @@ internal fun Placeable.PlacementScope.placeNear(
             val end = start + length.dp.roundToPx()
             if (end > bandStart && start < bandEnd) placeables[position].place(x = x, y = y)
         }
-        position++
     }
 }

@@ -4,13 +4,12 @@ import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.plainStyle
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 private const val DENSITY = 1f
 private const val SCROLL_ID = 2
@@ -19,61 +18,149 @@ private const val ROW_COUNT = 5
 private const val ROW_HEIGHT = 20f
 private const val ROW_WIDTH = 100f
 private const val VIEWPORT = 100f
+private const val FAR = 2_000f
+private const val BOX_COUNT = 200
+private const val STRETCH_COUNT = 100
+private const val SEED = 343
 
 class ScrollIndexTest {
     @Test
-    fun `given a column of rows, when it is reconciled, then its scroll index is ordered`() {
+    fun `given a column, when asked for a stretch of it, then the children that reach into it are found`() {
         // Arrange
-        val document = documentOf(scroll(children = rows()))
+        val index = indexOf(children = rows())
 
         // Act
-        val index = reconcile(document = document).indexOfScroll()
+        val found = index.childrenBetween(start = ROW_HEIGHT * 1.5f, end = ROW_HEIGHT * 3.5f)
 
         // Assert
-        assertTrue(actual = index.ordered)
+        assertEquals(expected = listOf(1, 2, 3), actual = found.asList())
     }
 
     @Test
-    fun `given rows placed out of order, when they are reconciled, then the scroll index is not ordered`() {
+    fun `given a column, when a child ends where the stretch starts or starts where it ends, then it is left out`() {
         // Arrange
-        val shuffled = rows().let { rows -> listOf(rows[3], rows[0], rows[4], rows[1], rows[2]) }
-        val document = documentOf(scroll(children = shuffled))
+        val index = indexOf(children = rows())
 
         // Act
-        val index = reconcile(document = document).indexOfScroll()
+        val found = index.childrenBetween(start = ROW_HEIGHT * 2, end = ROW_HEIGHT * 3)
 
         // Assert
-        assertFalse(actual = index.ordered)
+        assertEquals(expected = listOf(2), actual = found.asList())
     }
 
     @Test
-    fun `given a scroll with children, when it is reconciled, then the index holds each child's box along the axis`() {
+    fun `given a column, when asked for a stretch before or after it, then no child is found`() {
         // Arrange
-        val document = documentOf(scroll(children = rows()))
+        val index = indexOf(children = rows())
 
         // Act
-        val index = reconcile(document = document).indexOfScroll()
+        val before = index.childrenBetween(start = -ROW_HEIGHT, end = 0f)
+        val after = index.childrenBetween(start = ROW_HEIGHT * ROW_COUNT, end = ROW_HEIGHT * ROW_COUNT * 2)
 
         // Assert
-        assertEquals(expected = ROW_COUNT, actual = index.size)
-        assertEquals(expected = ROW_HEIGHT * 2, actual = index.startOf(child = 2))
-        assertEquals(expected = ROW_HEIGHT * 3, actual = index.endOf(child = 2))
+        assertEquals(expected = emptyList(), actual = before.asList())
+        assertEquals(expected = emptyList(), actual = after.asList())
     }
 
     @Test
-    fun `given a horizontal scroll, when it is reconciled, then the index follows x and width`() {
+    fun `given a scroll with no children, when asked for any stretch, then no child is found`() {
+        // Arrange
+        val index = indexOf(children = emptyList())
+
+        // Act
+        val found = index.childrenBetween(start = 0f, end = VIEWPORT)
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = found.asList())
+    }
+
+    @Test
+    fun `given a horizontal scroll, when asked for a stretch, then it follows x and width`() {
         // Arrange
         val columns = (0 until ROW_COUNT).map { position ->
             row(id = FIRST_ROW_ID + position, x = position * ROW_WIDTH, y = 0f)
         }
-        val document = documentOf(scroll(children = columns, orientation = DocumentNode.Scroll.Orientation.Horizontal))
+        val index = indexOf(children = columns, orientation = DocumentNode.Scroll.Orientation.Horizontal)
 
         // Act
-        val index = reconcile(document = document).indexOfScroll()
+        val found = index.childrenBetween(start = ROW_WIDTH, end = ROW_WIDTH * 2.5f)
 
         // Assert
-        assertEquals(expected = ROW_WIDTH, actual = index.startOf(child = 1))
-        assertEquals(expected = ROW_WIDTH * 2, actual = index.endOf(child = 1))
+        assertEquals(expected = listOf(1, 2), actual = found.asList())
+    }
+
+    @Test
+    fun `given rows placed out of order, when asked for a stretch, then they are found in document order`() {
+        // Arrange
+        val index = indexOf(children = shuffledRows())
+
+        // Act
+        val found = index.childrenBetween(start = ROW_HEIGHT * 2, end = ROW_HEIGHT * ROW_COUNT)
+
+        // Assert
+        assertEquals(expected = listOf(0, 2, 4), actual = found.asList())
+    }
+
+    @Test
+    fun `given only the first and the last child near the top, when asked for the top, then just the two are found`() {
+        // Arrange
+        val far = rows().map { row -> row.copy(id = row.id + ROW_COUNT, y = row.y + FAR) }
+        val index = indexOf(children = listOf(rows().first()) + far + rows()[1])
+
+        // Act
+        val found = index.childrenBetween(start = 0f, end = VIEWPORT)
+
+        // Assert
+        assertEquals(expected = listOf(0, ROW_COUNT + 1), actual = found.asList())
+    }
+
+    @Test
+    fun `given a child as tall as the content, when asked for a far stretch, then it is found with the rows there`() {
+        // Arrange
+        val background = row(id = FIRST_ROW_ID + ROW_COUNT, x = 0f, y = 0f).copy(height = ROW_HEIGHT * ROW_COUNT)
+        val index = indexOf(children = listOf(background) + rows())
+
+        // Act
+        val found = index.childrenBetween(start = ROW_HEIGHT * 3, end = ROW_HEIGHT * 4)
+
+        // Assert
+        assertEquals(expected = listOf(0, 4), actual = found.asList())
+    }
+
+    @Test
+    fun `given many children in one stretch, when asked for it, then every one is found`() {
+        // Arrange
+        val index = indexOf(children = List(size = BOX_COUNT) { row(id = FIRST_ROW_ID + it, x = 0f, y = it.toFloat()) })
+
+        // Act
+        val found = index.childrenBetween(start = 0f, end = FAR)
+
+        // Assert
+        assertEquals(expected = (0 until BOX_COUNT).toList(), actual = found.asList())
+    }
+
+    @Test
+    fun `given boxes at random places, when asked for any stretch, then it finds the same as looking at each one`() {
+        // Arrange
+        val random = Random(seed = SEED)
+        val boxes = List(size = BOX_COUNT) { position ->
+            row(id = FIRST_ROW_ID + position, x = 0f, y = random.upTo(end = FAR))
+                .copy(height = random.upTo(end = VIEWPORT))
+        }
+        val index = indexOf(children = boxes)
+        val stretches = List(size = STRETCH_COUNT) {
+            val start = random.upTo(end = FAR)
+            start to start + random.upTo(end = VIEWPORT)
+        }
+
+        // Act
+        val found = stretches.map { [start, end] -> index.childrenBetween(start = start, end = end).asList() }
+
+        // Assert
+        val expected = stretches.map { [start, end] ->
+            boxes.indices.filter { child -> boxes[child].y + boxes[child].height > start && boxes[child].y < end }
+        }
+        assertEquals(expected = expected, actual = found)
     }
 
     @Test
@@ -100,46 +187,19 @@ class ScrollIndexTest {
         val second = reconcile(document = documentOf(scroll(children = moved)), held = first.applied)
 
         // Assert
+        val found = second.indexOfScroll().childrenBetween(start = ROW_HEIGHT * ROW_COUNT, end = FAR)
         assertNotSame(illegal = first.indexOfScroll(), actual = second.indexOfScroll())
-        assertEquals(expected = ROW_HEIGHT * ROW_COUNT, actual = second.indexOfScroll().startOf(child = 1))
-    }
-
-    @Test
-    fun `given a scroll, when asked for the first child ending after a position, then an end on it is skipped`() {
-        // Arrange
-        val index = reconcile(document = documentOf(scroll(children = rows()))).indexOfScroll()
-
-        // Act
-        val first = index.firstEndingAfter(position = ROW_HEIGHT * 2)
-
-        // Assert
-        assertEquals(expected = 2, actual = first)
-    }
-
-    @Test
-    fun `given the children of a scroll, when asked past the last end, then no child is found`() {
-        // Arrange
-        val index = reconcile(document = documentOf(scroll(children = rows()))).indexOfScroll()
-
-        // Act
-        val first = index.firstEndingAfter(position = ROW_HEIGHT * ROW_COUNT)
-
-        // Assert
-        assertEquals(expected = ROW_COUNT, actual = first)
-    }
-
-    @Test
-    fun `given the children of a scroll, when asked before the first end, then the first child is found`() {
-        // Arrange
-        val index = reconcile(document = documentOf(scroll(children = rows()))).indexOfScroll()
-
-        // Act
-        val first = index.firstEndingAfter(position = -ROW_HEIGHT)
-
-        // Assert
-        assertEquals(expected = 0, actual = first)
+        assertEquals(expected = listOf(1), actual = found.asList())
     }
 }
+
+private fun Random.upTo(end: Float): Float = nextFloat() * end
+
+private fun indexOf(
+    children: List<DocumentNode>,
+    orientation: DocumentNode.Scroll.Orientation = DocumentNode.Scroll.Orientation.Vertical,
+): ScrollIndex =
+    reconcile(document = documentOf(scroll(children = children, orientation = orientation))).indexOfScroll()
 
 private fun reconcile(document: ScreenDocument, held: AppliedDocument? = null): ReconcileResult =
     DocumentReconciler.reconcile(held = held, received = document, density = DENSITY)
@@ -159,6 +219,8 @@ private fun row(id: Int, x: Float, y: Float) = DocumentNode.Text(
 
 private fun rows(): List<DocumentNode.Text> =
     (0 until ROW_COUNT).map { position -> row(id = FIRST_ROW_ID + position, x = 0f, y = position * ROW_HEIGHT) }
+
+private fun shuffledRows() = rows().let { rows -> listOf(rows[3], rows[0], rows[4], rows[1], rows[2]) }
 
 private fun scroll(
     children: List<DocumentNode>,
