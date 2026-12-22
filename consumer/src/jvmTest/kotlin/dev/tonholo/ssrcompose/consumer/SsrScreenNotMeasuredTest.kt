@@ -300,6 +300,47 @@ class SsrScreenNotMeasuredTest {
     }
 
     @Test
+    fun `given a hidden host and dropped sizes, when a colour changes, then the size is sent and not rejected`() {
+        // Arrange
+        val connection = FakeConnection()
+        val host = GoneHost()
+        deliverShownText(connection = connection)
+        val bindings = ComponentBindings {
+            bind(CARD) {
+                var color by remember { mutableStateOf(value = Color.Red) }
+                LaunchedEffect(Unit) { color = Color.Blue }
+                Box(modifier = Modifier.size(width = WIDTH_DP.dp, height = HEIGHT_DP.dp).background(color = color))
+            }
+        }
+
+        // Act
+        var sent = emptyList<Measurement>()
+        var answers = emptyList<ConsumerMessage.ScreenApplied>()
+        runSsrScreen(
+            connection = connection,
+            bindings = bindings,
+            context = Dispatchers.Main,
+            host = host::Host,
+        ) { scene ->
+            scene.awaitShownAndAnswered(connection = connection)
+            host.measures = false
+            scene.render().close()
+            connection.deliver(
+                message = ProducerMessage.ScreenUnavailable(screen = SCREEN, reason = UNAVAILABLE_REASON),
+            )
+            deliverPendingCard(connection = connection)
+            scene.renderUntil { connection.measured().isNotEmpty() }
+            scene.settle()
+            sent = connection.measured()
+            answers = connection.applied().filter { applied -> applied.revision == SECOND_REVISION }
+        }
+
+        // Assert
+        assertEquals(expected = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = HEIGHT_DP)), actual = sent)
+        assertEquals(expected = emptyList(), actual = answers)
+    }
+
+    @Test
     fun `given a gone host, when a component grows as it is laid out, then the first size sent is the new one`() {
         // Arrange
         val connection = FakeConnection()
