@@ -6,7 +6,8 @@
             android:name=".BenchmarkActivity"
             android:exported="true"
             android:resizeableActivity="false"
-            android:screenOrientation="locked" />
+            android:screenOrientation="locked"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>
