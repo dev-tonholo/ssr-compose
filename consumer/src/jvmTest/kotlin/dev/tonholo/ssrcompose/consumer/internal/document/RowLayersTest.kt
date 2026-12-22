@@ -61,14 +61,16 @@ class RowLayersTest {
         val draws = mutableListOf<String>()
         val shown = mutableStateOf(value = shownFrame(revision = FIRST_REVISION, document = textThenComponents()))
         val expectedRow = independentlyRenderedRowPixels(text = CHANGED_TEXT)
+        val components = counting(draws = draws)
+        val reports = ScreenReports()
 
         withDesktopScene { scene ->
             scene.setContent {
                 ScreenContent(
                     shown = shown.value,
                     pending = null,
-                    components = counting(draws = draws),
-                    reports = ScreenReports(),
+                    components = components,
+                    reports = reports,
                 )
             }
             scene.settle()
