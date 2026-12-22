@@ -155,7 +155,10 @@ internal class PendingMeasure(
     /** For a slot that already exists. It measures once more when a component wrote state while it was measured. */
     private suspend fun measureInALaterFrame(target: PendingDocument, handle: PrecomposedSlotHandle) {
         val written = measureAfterFrame(target = target, handle = handle)
-        if (dropSizesOlderThan(written = written, handle = handle)) measureAfterFrame(target = target, handle = handle)
+        if (forgetSizesOlderThan(written = written)) {
+            host.measuredByLayout = null
+            measureAfterFrame(target = target, handle = handle)
+        }
     }
 
     /** Returns the states written while it measured, or none when a layout measures [target]. */
@@ -167,6 +170,14 @@ internal class PendingMeasure(
         } else {
             emptyList()
         }
+    }
+
+    /** Also for a slot that a layout took over, whose handle counts no placeables. */
+    private fun forgetSizesOlderThan(written: List<Any>): Boolean {
+        val sizes = offScreen?.takeIf { !written.all(it.owns) } ?: return false
+        sizesReady.value = false
+        sizes.forgetSizes()
+        return true
     }
 
     /** A size from before a component wrote state may be old. Only a measure in a later frame records it again. */
