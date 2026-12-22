@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
@@ -33,7 +35,11 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -253,6 +259,7 @@ internal suspend fun TestScope.awaitHandledFrames(screen: ViewportScreenUnderTes
  * Runs [block] with [content] in a desktop scene whose composition and main dispatcher both run on the test
  * scheduler, so queued work runs only when the test calls `testScheduler.runCurrent()` and nothing runs between.
  * Work that [Dispatchers.Default] does still runs on real threads, and [awaitControlled] waits for it.
+ * The main dispatcher is reset only after all work of the scene has finished, also when the test is cancelled.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun runControlledScene(
@@ -261,16 +268,31 @@ internal fun runControlledScene(
     block: suspend TestScope.(ImageComposeScene) -> Unit,
 ) = runTest {
     val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
+    var sceneJob: Job? = null
     Dispatchers.setMain(dispatcher = dispatcher)
     try {
         withDesktopScene(context = dispatcher, density = density) { scene ->
-            scene.setContent(content = content)
+            scene.setContent {
+                ReportRootJobEffect { job -> sceneJob = job }
+                content()
+            }
             testScheduler.runCurrent()
             block(scene)
         }
     } finally {
-        Dispatchers.resetMain()
+        withContext(context = NonCancellable) {
+            sceneJob?.cancelAndJoin()
+            Dispatchers.resetMain()
+        }
     }
+}
+
+/** Reports the job that every effect of this composition descends from. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@Composable
+private fun ReportRootJobEffect(report: (Job) -> Unit) {
+    val scope = rememberCoroutineScope()
+    SideEffect { report(generateSequence(seed = scope.coroutineContext.job) { job -> job.parent }.last()) }
 }
 
 /**
