@@ -43,58 +43,36 @@ private val POLL_INTERVAL = 16.milliseconds
 class SsrScreenKeptSlotTest {
     @Test
     fun `given a kept slot and a gone host, when a new card grows as measured, then no old size is sent`() {
-        // Arrange
-        var created = 0
-        val card: @Composable () -> Unit = {
-            remember { created++ }
-            var height by remember { mutableStateOf(value = HEIGHT_DP) }
-            Box(
-                modifier = Modifier
-                    .size(width = WIDTH_DP.dp, height = height.dp)
-                    .onSizeChanged { height = GROWN_HEIGHT_DP },
+        listOf(false, true).forEach { laidOut ->
+            // Arrange
+            var created = 0
+            val card: @Composable () -> Unit = {
+                remember { created++ }
+                var height by remember { mutableStateOf(value = HEIGHT_DP) }
+                Box(
+                    modifier = Modifier
+                        .size(width = WIDTH_DP.dp, height = height.dp)
+                        .onSizeChanged { height = GROWN_HEIGHT_DP },
+                )
+            }
+
+            // Act
+            val messages = messagesAfterRejection(card = card, laidOut = laidOut)
+
+            // Assert
+            assertEquals(
+                expected = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = GROWN_HEIGHT_DP)),
+                actual = messages.filterIsInstance<ConsumerMessage.ComponentMeasured>()
+                    .flatMap { report -> report.components }
+                    .filter { measurement -> measurement.id == CARD_ID },
             )
-        }
-
-        // Act
-        val messages = messagesAfterRejection(card = card)
-
-        // Assert
-        assertEquals(
-            expected = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = GROWN_HEIGHT_DP)),
-            actual = messages.filterIsInstance<ConsumerMessage.ComponentMeasured>()
-                .flatMap { report -> report.components }
-                .filter { measurement -> measurement.id == CARD_ID },
-        )
-        assertEquals(
-            expected = listOf(ConsumerMessage.ScreenApplied(revision = NEXT_REVISION, shown = false)),
-            actual = messages.filterIsInstance<ConsumerMessage.ScreenApplied>()
-                .filter { applied -> applied.revision == NEXT_REVISION },
-        )
-        assertEquals(expected = 1, actual = created)
-    }
-
-    @Test
-    fun `given a slot a layout used, when a hidden card grows as measured, then only its new size is sent`() {
-        // Arrange
-        val card: @Composable () -> Unit = {
-            var height by remember { mutableStateOf(value = HEIGHT_DP) }
-            Box(
-                modifier = Modifier
-                    .size(width = WIDTH_DP.dp, height = height.dp)
-                    .onSizeChanged { height = GROWN_HEIGHT_DP },
+            assertEquals(
+                expected = listOf(ConsumerMessage.ScreenApplied(revision = NEXT_REVISION, shown = false)),
+                actual = messages.filterIsInstance<ConsumerMessage.ScreenApplied>()
+                    .filter { applied -> applied.revision == NEXT_REVISION },
             )
+            assertEquals(expected = 1, actual = created)
         }
-
-        // Act
-        val messages = messagesAfterRejection(card = card, laidOut = true)
-
-        // Assert
-        assertEquals(
-            expected = listOf(Measurement(id = CARD_ID, width = WIDTH_DP, height = GROWN_HEIGHT_DP)),
-            actual = messages.filterIsInstance<ConsumerMessage.ComponentMeasured>()
-                .flatMap { report -> report.components }
-                .filter { measurement -> measurement.id == CARD_ID },
-        )
     }
 
     @Test
