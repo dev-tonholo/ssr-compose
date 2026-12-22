@@ -14,4 +14,7 @@ internal data class PendingDocument(
     val confirmed: AppliedDocument,
 ) {
     val document get() = applied.document
+
+    /** Stands for this document without holding it. */
+    val measureKey = Any()
 }

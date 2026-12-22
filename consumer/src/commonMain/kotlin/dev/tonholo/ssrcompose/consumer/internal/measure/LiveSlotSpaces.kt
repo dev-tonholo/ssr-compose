@@ -7,7 +7,7 @@ import dev.tonholo.ssrcompose.consumer.internal.document.SlotCopy
 private typealias CopySpaces = LinkedHashMap<SlotCopy, Constraints>
 
 /**
- * The spaces of the measured slot copies that are still composed.
+ * The spaces of the slot copies that were measured since the last [forget] and are still composed.
  * A slot's space is the document's space when one of them has it, and else that of the copy composed first among them.
  */
 internal class LiveSlotSpaces {
@@ -33,6 +33,12 @@ internal class LiveSlotSpaces {
             selectionChanges[copy.componentId] = Any()
         }
         return true
+    }
+
+    /** Drops every space. A copy has one again once it is measured again. */
+    fun forget() {
+        byComponent.clear()
+        selectionChanges.clear()
     }
 
     fun spacesOf(
