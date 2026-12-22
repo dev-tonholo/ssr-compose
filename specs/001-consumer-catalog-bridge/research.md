@@ -642,7 +642,7 @@ Details: [One frame in flight and a confirmed show](design/R20-one-frame-in-flig
 
 Decision: The consumer composes and measures a pending document when it arrives, lets the effects of the measured components start, and shows it at once when the measurement confirms it.
 
-Why: A pending document took three frames on the Moto G6, 56 ms from apply to draw at the median. This path is expected to take one frame. The run on the Moto G6 follows.
+Why: A pending document took three frames on the Moto G6, 56 ms from apply to draw at the median. This path takes one frame for most updates: 115 of 119 on the Moto G6, 24.9 ms at the median ([measurements.md](measurements.md#pending-document-measured-on-arrival-moto-g6-346)).
 
 Alternatives considered: Deciding with two `yield()` calls or fewer, putting the new document straight into the live screen, composing both copies in one frame, and skipping the measure when nothing changed.
 

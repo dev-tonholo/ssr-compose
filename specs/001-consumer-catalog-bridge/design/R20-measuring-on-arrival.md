@@ -20,4 +20,4 @@ Such a late change shows in the old box until the server answers. The owner acce
 
 Rejected: deciding without a `yield()` (a component whose first effect changes its size shows in its old box), calling it once (a component whose effect launches another coroutine first shows in its old box), calling it twice (a component whose size comes from `combine` or `flatMapLatest` shows in its old box), going on until nothing runs (an effect that never stops would hold the main thread), putting the new document straight into the live screen (it cannot keep the last document when a size differs), composing both copies in one frame (a frame of about 25 ms), and skipping the measure when nothing changed (the producer does not send such a document as pending).
 
-Estimated from those logs before the code: 28 ms from apply to draw. The device result belongs in measurements.md.
+Estimated from those logs before the code: 28 ms from apply to draw. Measured on the Moto G6: 24.9 ms at the median, with 115 of 119 updates in the first frame ([measurements.md](../measurements.md#pending-document-measured-on-arrival-moto-g6-346)).
