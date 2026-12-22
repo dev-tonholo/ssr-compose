@@ -9,8 +9,8 @@ class RobotoStaticFontTest {
         // Arrange
         val fonts = listOf("Regular", "Medium", "Bold", "Italic").map { face ->
             val name = "fonts/ttf/Roboto/Roboto-$face.ttf"
-            val stream = checkNotNull(javaClass.classLoader.getResourceAsStream(name)) { "Missing test font $name" }
-            stream.use { it.readBytes() }
+            val stream = javaClass.classLoader.getResourceAsStream(name)
+            checkNotNull(value = stream) { "Missing test font $name" }.use { it.readBytes() }
         }
 
         // Act
