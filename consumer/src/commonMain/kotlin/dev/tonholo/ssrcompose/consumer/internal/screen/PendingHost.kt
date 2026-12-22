@@ -13,6 +13,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
@@ -27,7 +28,8 @@ internal fun PendingHost(
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
 ) {
-    SideEffect { measure.composedWith(shown = shown, rendering = rendering) }
+    val density = LocalDensity.current
+    SideEffect { measure.composedWith(shown = shown, rendering = rendering, density = density) }
     Layout(
         content = {
             SubcomposeLayout(state = measure.slots) {

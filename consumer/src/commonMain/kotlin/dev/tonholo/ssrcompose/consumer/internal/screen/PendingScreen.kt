@@ -27,7 +27,7 @@ import dev.tonholo.ssrcompose.consumer.rememberIsMeasurable
 
 /**
  * Checks and measures the latest pending revision while the live screen stays on its shown document.
- * [onComposed] gets the sizes that this tree records.
+ * [onComposed] gets what decides about the revision before a frame does.
  */
 @Composable
 internal fun PendingScreen(
@@ -35,7 +35,7 @@ internal fun PendingScreen(
     shown: AppliedDocument?,
     rendering: ScreenRendering,
     modifier: Modifier = Modifier,
-    onComposed: (MeasuredSizes) -> Unit = {},
+    onComposed: (MeasureCollector, PlacedProblems, MeasuredSizes) -> Unit = { _, _, _ -> },
 ) {
     if (!rememberIsMeasurable(applied = pending.applied)) {
         UnreadableReportEffect(revision = pending.revision, report = rendering.reports.onUnreadable)
@@ -43,13 +43,13 @@ internal fun PendingScreen(
     }
     val sizes = rememberMeasuredSizes()
     val owners = rememberOwners(shown = shown, latest = pending.applied, rendering = rendering)
-    PendingReportsEffect(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
+    val collector = rememberReportingCollector(pending = pending, owners = owners, sizes = sizes, rendering = rendering)
     val problems = rememberPlacedProblems(
         revision = pending.revision,
         applied = pending.applied,
         onMismatch = rendering.reports.onMismatch,
     )
-    SideEffect { onComposed(sizes) }
+    SideEffect { onComposed(collector, problems, sizes) }
     val latestOwners = rememberUpdatedState(newValue = owners)
     val owns = { id: Int -> latestOwners.value.value.measuresOffScreen(id = id) }
     val tree = rememberMeasuredTree(components = rendering.components, problems = problems, sizes = sizes, owns = owns)
@@ -79,12 +79,12 @@ private fun rememberOwners(
 }
 
 @Composable
-private fun PendingReportsEffect(
+private fun rememberReportingCollector(
     pending: PendingDocument,
     owners: State<ComponentOwners>,
     sizes: MeasuredSizes,
     rendering: ScreenRendering,
-) {
+): MeasureCollector {
     val density = LocalDensity.current
     val report = rememberUpdatedState(newValue = rendering.reports.onReport)
     val handled = rememberUpdatedState(newValue = rendering.reports.onHandled)
@@ -122,4 +122,5 @@ private fun PendingReportsEffect(
             },
         )
     }
+    return collector
 }
