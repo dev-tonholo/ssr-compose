@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.load
 
 import dev.tonholo.ssrcompose.producer.memory.HostGuard
 import dev.tonholo.ssrcompose.producer.memory.ProcessMemory
+import java.lang.management.ManagementFactory
 
 private const val BYTES_PER_KB = 1024L
 
@@ -16,4 +17,6 @@ internal class MachineHost(private val guard: HostGuard) : Host {
     override fun swappedKb(): Long? = ProcessMemory.swappedKb()
 
     override fun residentKb(): Long = ProcessMemory.residentKb()
+
+    override fun loadAverage(): Double = ManagementFactory.getOperatingSystemMXBean().systemLoadAverage
 }

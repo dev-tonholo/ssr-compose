@@ -15,8 +15,8 @@ private const val PASSED = 0
 private const val FAILED = 1
 
 /**
- * One run: a warm up, then sessions opened in stages with the memory read after each. A host
- * that has no room during the warm up ends the run with no session held and no reading.
+ * One run: a warm up, then sessions opened in stages with the memory read after each, and then timed phases. A host
+ * that has no room during the warm up ends the run with no session held, no reading and no timed phase.
  */
 internal class LoadRun(
     private val settings: LoadSettings,
@@ -28,18 +28,32 @@ internal class LoadRun(
     private val problems = Problems()
     private var availableAtBaseKb: Long? = null
     private val swap = SwapReadings(readKb = host::swappedKb)
+    private val clientTime = ClientTime()
+    private val arrivals = settings.rate?.let { rate ->
+        ArrivalPhases(
+            rate = rate,
+            screen = settings.screen,
+            meter = PhaseMeter(clientTime = clientTime, loadAverage = host::loadAverage),
+            report = report,
+            problems = problems,
+        )
+    }
 
     /** Returns the exit status: 0 when every check passed and 1 when one failed. */
     suspend fun run(): Int = supervisorScope {
         launch(start = CoroutineStart.UNDISPATCHED) {
             producer.events.collect { problems.report(problem = "the producer reported $it") }
         }
-        report.environment(availableKb = host.availableKb(), swappedKb = swap.read())
-        val held = HeldSessions(producer = producer, scope = this, problems = problems)
+        val loadAtStart = host.loadAverage()
+        report.startedAt(loadAverage = loadAtStart)
+        report.environment(availableKb = host.availableKb(), swappedKb = swap.read(), loadAverage = loadAtStart)
+        val held = HeldSessions(producer = producer, scope = this, problems = problems, clientTime = clientTime)
         val warmUpStop = warmUp(held = held)
         val stopped = warmUpStop ?: ramp(held = held)
-        val status = conclude(held = held, stopped = stopped)
-        report.notChecked()
+        val reached = held.checkedCount()
+        if (warmUpStop == null) arrivals?.newScreens(held = held, mayOpenAfter = host::mayOpenAfter)
+        val status = conclude(held = held, reached = reached, stopped = stopped)
+        report.notChecked(timedScreens = arrivals != null && warmUpStop == null)
         coroutineContext.cancelChildren()
         status
     }
@@ -80,7 +94,12 @@ internal class LoadRun(
 
     /** Returns why the stage opened fewer sessions than [size], when no problem did that. */
     private suspend fun openStage(held: HeldSessions, size: Int): StopReason? {
-        val opened = held.openOneByOne(count = size, screen = settings.screen, mayOpenAfter = host::mayOpenAfter)
+        val opened = arrivals?.openStage(
+            held = held,
+            number = stages.count + 1,
+            size = size,
+            mayOpenAfter = host::mayOpenAfter,
+        ) ?: held.openOneByOne(count = size, screen = settings.screen, mayOpenAfter = host::mayOpenAfter)
         val active = held.checkedCount()
         if (problems.first != null) return null
         if (opened > 0) readStage(sessions = active)
@@ -109,15 +128,16 @@ internal class LoadRun(
         reading.projection?.let { report.projection(number = reading.number, projection = it, reserveMb = reserveMb) }
     }
 
-    private fun conclude(held: HeldSessions, stopped: StopReason?): Int {
+    private fun conclude(held: HeldSessions, reached: Int, stopped: StopReason?): Int {
         val availableKb = host.availableKb()
         val swappedKb = swap.read()
-        val count = held.checkedCount()
+        val loadAverage = host.loadAverage()
+        held.checkedCount()
         val why = stopped?.let { "the ramp stopped for ${it.label}" } ?: "the ramp did not stop early"
         report.line(
-            text = "held $count of ${settings.sessions} sessions with the ${settings.screen.label} screen; $why",
+            text = "held $reached of ${settings.sessions} sessions with the ${settings.screen.label} screen; $why",
         )
-        report.environment(availableKb = availableKb, swappedKb = swappedKb)
+        report.environment(availableKb = availableKb, swappedKb = swappedKb, loadAverage = loadAverage)
         val problem = problems.first
         if (problem != null) {
             report.line(text = "PROBLEM: $problem")
@@ -125,7 +145,7 @@ internal class LoadRun(
         }
         val verdict = sessionsVerdict(
             asked = settings.sessions,
-            held = count,
+            held = reached,
             swap = swap.worst,
             screen = settings.screen,
         )

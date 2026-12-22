@@ -6,12 +6,24 @@ private const val SESSION_MEMORY_BUDGET_KB = 2_867L
 
 /** Prints the lines of a run, each one as soon as it is known. */
 internal class LoadReport(private val print: (String) -> Unit) {
+    private var areTimesValid = true
+
     fun line(text: String) {
         print("LOAD $text")
     }
 
-    fun environment(availableKb: Long?, swappedKb: Long?) {
-        environmentLines(availableKb = availableKb, swappedKb = swappedKb).forEach(::line)
+    /** Prints a line with a time, and says so when the machine was not idle at the start of the run. */
+    fun time(text: String) {
+        line(text = if (areTimesValid) text else "$text; $NOT_IDLE")
+    }
+
+    /** Takes the load average at the start of the run, which decides for all its times. */
+    fun startedAt(loadAverage: Double) {
+        areTimesValid = isIdle(loadAverage = loadAverage)
+    }
+
+    fun environment(availableKb: Long?, swappedKb: Long?, loadAverage: Double) {
+        environmentLines(availableKb = availableKb, swappedKb = swappedKb, loadAverage = loadAverage).forEach(::line)
     }
 
     fun base(memory: ProcessMemory, availableKb: Long?) {
@@ -42,9 +54,10 @@ internal class LoadReport(private val print: (String) -> Unit) {
         )
     }
 
-    fun notChecked() {
+    fun notChecked(timedScreens: Boolean) {
+        val firstScreen = if (timedScreens) "" else "the time to the first screen (SC-005), "
         line(
-            text = "not checked by this run: the ten catalog versions (T103), the time to the first screen (SC-005), " +
+            text = "not checked by this run: the ten catalog versions (T103), $firstScreen" +
                 "the frames sent while idle and the memory budget",
         )
     }

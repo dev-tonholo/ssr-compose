@@ -24,6 +24,7 @@ internal class LoadRunFixture {
         onLine: (String) -> Unit = {},
         swappedKb: () -> Long? = { 0 },
         heapMaxKb: Long = ROOMY_HEAP_KB,
+        loadAverage: Double = 0.0,
     ): LoadRun = LoadRun(
         settings = settings,
         producer = producer,
@@ -36,6 +37,7 @@ internal class LoadRunFixture {
             mayOpen = { held -> if (isWarmedUp) mayOpenAfter(held) else hasRoomInWarmUp(held) },
             swapped = swappedKb,
             heapMaxKb = heapMaxKb,
+            load = loadAverage,
         ),
         report = LoadReport(
             print = { line ->

@@ -12,4 +12,7 @@ internal interface Host {
     fun swappedKb(): Long?
 
     fun residentKb(): Long
+
+    /** The load average of the machine, below 0 where it cannot be read. */
+    fun loadAverage(): Double
 }
