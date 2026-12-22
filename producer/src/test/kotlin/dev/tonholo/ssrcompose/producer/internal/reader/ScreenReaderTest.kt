@@ -320,7 +320,7 @@ class ScreenReaderTest {
     @Test
     fun `given a vertical scroll away from its start, when read, then its rows are placed from the content top`() {
         // Arrange
-        val expected = listOf(verticalScrollOfRows(x = 0f))
+        val expected = listOf(verticalScrollOfRows())
 
         // Act
         val actual = documentOf {
@@ -336,7 +336,7 @@ class ScreenReaderTest {
     @Test
     fun `given a reversed vertical scroll at its start, when read, then its rows are placed from the content top`() {
         // Arrange
-        val expected = listOf(verticalScrollOfRows(x = 0f))
+        val expected = listOf(verticalScrollOfRows())
 
         // Act
         val actual = documentOf {
@@ -352,7 +352,7 @@ class ScreenReaderTest {
     @Test
     fun `given a moved reversed vertical scroll, when read, then its rows are placed from the content top`() {
         // Arrange
-        val expected = listOf(verticalScrollOfRows(x = 0f))
+        val expected = listOf(verticalScrollOfRows())
 
         // Act
         val actual = documentOf {
@@ -435,7 +435,7 @@ class ScreenReaderTest {
             .copy(y = CONTENT_SIZE_DP.toFloat(), height = CONTENT_SIZE_DP.toFloat())
             .copy(contentHeight = CONTENT_SIZE_DP.toFloat())
         val expected = listOf<DocumentNode>(
-            verticalScrollOfRows(x = 0f).copy(
+            verticalScrollOfRows().copy(
                 contentHeight = 2f * CONTENT_SIZE_DP + TAIL_DP,
                 children = listOf(inner),
             ),
@@ -464,7 +464,7 @@ class ScreenReaderTest {
     fun `given a moved scroll padded after its modifier, when read, then the padding stays in its content`() {
         // Arrange
         val expected = listOf<DocumentNode>(
-            verticalScrollOfRows(x = 0f).copy(
+            verticalScrollOfRows().copy(
                 contentHeight = TAIL_DP + 2f * INNER_PADDING_DP,
                 children = listOf(redBox(x = INNER_PADDING_DP.toFloat(), y = INNER_PADDING_DP.toFloat())),
             ),
@@ -511,6 +511,9 @@ class ScreenReaderTest {
 
     @Test
     fun `given an app component in a moved scroll, when read, then it is placed from the content top`() {
+        // Arrange
+        val expected = 0f to TAIL_DP.toFloat()
+
         // Act
         val scroll = documentOf {
             Column(Modifier.size(SCROLL_SIZE_DP.dp).verticalScroll(rememberScrollState(initial = SCROLLED_PX))) {
@@ -525,7 +528,7 @@ class ScreenReaderTest {
         val component = scroll.children.single() as DocumentNode.Component
 
         // Assert
-        assertEquals(expected = 0f to TAIL_DP.toFloat(), actual = component.x to component.y)
+        assertEquals(expected = expected, actual = component.x to component.y)
     }
 
     @Test
@@ -617,9 +620,9 @@ class ScreenReaderTest {
         assertEquals(expected = expected, actual = actual)
     }
 
-    private fun verticalScrollOfRows(x: Float) = DocumentNode.Scroll(
+    private fun verticalScrollOfRows() = DocumentNode.Scroll(
         id = 0,
-        x = x,
+        x = 0f,
         y = 0f,
         width = SCROLL_SIZE_DP.toFloat(),
         height = SCROLL_SIZE_DP.toFloat(),
