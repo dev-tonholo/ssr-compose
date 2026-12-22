@@ -3,10 +3,12 @@ package dev.tonholo.ssrcompose.producer.internal
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.cash.turbine.ReceiveTurbine
@@ -26,6 +28,7 @@ import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +52,8 @@ private const val OTHER_REVISION = 99L
 private const val FRAMES_TO_ACKNOWLEDGE = 3
 private const val FIRST_RENDER = 1
 private const val SECOND_RENDER = 2
+private const val STILL_TEXT = "Still"
+private val RUNNING_TIME = 1.seconds
 private val CATALOG = CatalogVersion(value = "1.0.0")
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -235,6 +240,35 @@ class LiveScreenWindowTest {
             expectNoEvents()
         }
     }
+
+    @Test
+    fun `given a screen whose effect asks for frames without changing it, when it renders, then nothing more is sent`() =
+        runTest {
+            // Arrange
+            var frames = 0
+            val screen = testLiveScreen(options = options) {
+                ShownText(text = STILL_TEXT)
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        withFrameNanos {}
+                        frames++
+                    }
+                }
+            }
+
+            screen.frames().test {
+                val only = awaitItem().sent()
+
+                // Act
+                screen.applied(revision = only.revision, shown = true)
+                advanceTimeBy(delayTime = RUNNING_TIME)
+
+                // Assert
+                assertTrue(actual = frames > 1, message = "the effect got $frames frames")
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 
     private fun TestScope.sectionScreen(): LiveScreen = testLiveScreen(
         options = options.copy(measuringRounds = MEASURING_ROUNDS),
