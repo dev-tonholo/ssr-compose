@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.internal.font
 
+import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.core.font.FontBundleException
 import dev.tonholo.ssrcompose.core.font.FontBundleManifest
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
@@ -7,6 +8,7 @@ import dev.tonholo.ssrcompose.core.font.FontBundleWriter
 import dev.tonholo.ssrcompose.core.font.FontEntry
 import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
 import java.io.File
+import java.io.IOException
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.util.jar.JarEntry
@@ -15,10 +17,17 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 
+private const val FAMILY = "brand"
+private const val WEIGHT = 400
+private const val FILE = "brand/400-normal.ttf"
 private const val REBUILD = "Run ssrFontResources again and rebuild the server."
+private const val REPLACE_FONT =
+    "Replace this font in the app, publish it under a new font version and hold that version on the server."
+private const val BRAND_IN_VERSION_1 = "font version 1, family $FAMILY, file $FILE"
 
 class StartupFontBundlesTest {
     @TempDir
@@ -171,6 +180,172 @@ class StartupFontBundlesTest {
         assertEndsWithAction(failure = failure, action = REBUILD)
     }
 
+    @Test
+    fun `given a listed font that is missing, when checked, then it fails naming version, family and file`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto())
+        server.resolve(fontPath(version = "1")).delete()
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { check(server) }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+        assertEndsWithAction(failure = failure, action = REBUILD)
+    }
+
+    @Test
+    fun `given a whole bundle with no index earlier, when the indexed one lacks a font, then it fails naming it`() {
+        // Arrange
+        val earlier = root.resolve("earlier")
+        val server = root.resolve("server")
+        writeBundle(server = earlier, version = "1", font = roboto())
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto())
+        server.resolve(fontPath(version = "1")).delete()
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { check(earlier, server) }
+
+        // Assert
+        val message = requireNotNull(failure.message)
+        assertContains(charSequence = message, other = BRAND_IN_VERSION_1)
+        assertContains(charSequence = message, other = "missing from ${server.toURI().toString().removeSuffix("/")}.")
+    }
+
+    @Test
+    fun `given a broken fonts json with no index earlier, when the indexed bundle is whole, then it succeeds`() {
+        // Arrange
+        val earlier = root.resolve("earlier")
+        val server = root.resolve("server")
+        write(server = earlier, path = manifestPath(version = "1"), bytes = "{}".encodeToByteArray())
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto())
+
+        // Act
+        check(earlier, server)
+
+        // Assert
+    }
+
+    @Test
+    fun `given a family named café in a folder, when checked, then it succeeds`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto(), family = "café")
+
+        // Act
+        check(server)
+
+        // Assert
+    }
+
+    @Test
+    fun `given a family named café in a jar, when checked, then it succeeds`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto(), family = "café")
+        val jar = jarOf(folder = server)
+
+        // Act
+        check(jar)
+
+        // Assert
+    }
+
+    @Test
+    fun `given a font replaced by another real font, when checked, then it fails naming it`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = roboto())
+        write(server = server, path = fontPath(version = "1"), bytes = openSans())
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { check(server) }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+        assertNamesLocation(failure = failure, file = server.resolve(fontPath(version = "1")))
+        assertEndsWithAction(failure = failure, action = REBUILD)
+    }
+
+    @Test
+    fun `given bytes that are not a font with their fingerprint, when checked, then it fails naming the file`() {
+        // Arrange
+        val server = root.resolve("server")
+        writeIndex(server = server, "1")
+        writeBundle(server = server, version = "1", font = "not a font".encodeToByteArray())
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { check(server) }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+        assertNamesLocation(failure = failure, file = server.resolve(fontPath(version = "1")))
+        assertEndsWithAction(failure = failure, action = REPLACE_FONT)
+    }
+
+    @Test
+    fun `given two valid versions in a jar with the same file name, when checked, then it succeeds`() {
+        // Arrange
+        val server = twoVersions()
+        val jar = jarOf(folder = server)
+
+        // Act
+        check(jar)
+
+        // Assert
+    }
+
+    @Test
+    fun `given two versions where only the second is damaged, when checked, then it fails naming the second`() {
+        // Arrange
+        val server = twoVersions()
+        write(server = server, path = fontPath(version = "2"), bytes = "damaged".encodeToByteArray())
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { check(server) }
+
+        // Assert
+        assertContains(
+            charSequence = requireNotNull(failure.message),
+            other = "font version 2, family $FAMILY, file $FILE",
+        )
+    }
+
+    @Test
+    fun `given a font that fails to be read, when checked, then it fails naming the file and keeps the cause`() {
+        // Arrange
+        val unreadable = IOException("Disk error")
+        val resources = fakeBundle(font = FakeFontResource { throw unreadable })
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = BRAND_IN_VERSION_1)
+        assertSame(expected = unreadable, actual = failure.cause)
+    }
+
+    @Test
+    fun `given a class path that cannot be searched, when checked, then it fails with that cause`() {
+        // Arrange
+        val unreadable = IOException("Broken jar")
+        val resources = FakeFontResources().apply { lookupFailure = unreadable }
+
+        // Act
+        val failure = assertFailsWith<IllegalStateException> { StartupFontBundles(resources = resources).check() }
+
+        // Assert
+        assertContains(charSequence = requireNotNull(failure.message), other = FontVersionsIndex.PATH)
+        assertSame(expected = unreadable, actual = failure.cause)
+    }
+
     private fun write(server: File, path: String, bytes: ByteArray) {
         val file = server.resolve(path)
         file.parentFile.mkdirs()
@@ -189,6 +364,51 @@ class StartupFontBundlesTest {
 
     private fun manifestPath(version: String): String =
         "${FontVersionsIndex.FOLDER}/$version/${FontBundleManifest.FILE_NAME}"
+
+    private fun writeBundle(server: File, version: String, font: ByteArray, family: String = FAMILY) {
+        val entry = entryOf(font = font, family = family)
+        val manifest = manifestBytes(version = version, fonts = listOf(entry))
+        write(server = server, path = manifestPath(version = version), bytes = manifest)
+        write(server = server, path = fontPath(version = version, file = entry.file), bytes = font)
+    }
+
+    private fun entryOf(font: ByteArray, family: String = FAMILY): FontEntry = FontEntry(
+        family = family,
+        weight = WEIGHT,
+        italic = false,
+        file = FontEntry.fileNameOf(family = family, weight = WEIGHT, italic = false, extension = "ttf"),
+        fingerprint = Fingerprint.of(bytes = font),
+    )
+
+    private fun fontPath(version: String, file: String = FILE): String =
+        "${FontVersionsIndex.FOLDER}/$version/$file"
+
+    private fun roboto(): ByteArray = fontResource(name = "fonts/ttf/Roboto/Roboto-Regular.ttf")
+
+    private fun openSans(): ByteArray = fontResource(name = "fonts/ttf/OpenSans/OpenSans-Regular.ttf")
+
+    private fun fontResource(name: String): ByteArray {
+        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream(name)) { "Missing test font $name" }
+        return stream.use { it.readBytes() }
+    }
+
+    private fun twoVersions(): File {
+        val server = root.resolve("server")
+        writeIndex(server = server, "1", "2")
+        writeBundle(server = server, version = "1", font = roboto())
+        writeBundle(server = server, version = "2", font = openSans())
+        return server
+    }
+
+    private fun fakeBundle(font: FakeFontResource, fontBytes: ByteArray = roboto()): FakeFontResources {
+        val resources = FakeFontResources()
+        val index = FontVersionsIndex.write(versions = listOf(FontBundleVersion(value = "1")))
+        val manifest = manifestBytes(version = "1", fonts = listOf(entryOf(font = fontBytes)))
+        resources.put(path = FontVersionsIndex.PATH, resource = FakeFontResource { index })
+        resources.put(path = manifestPath(version = "1"), resource = FakeFontResource { manifest })
+        resources.put(path = fontPath(version = "1"), resource = font)
+        return resources
+    }
 
     private fun check(vararg classPath: File) {
         val urls = classPath.map { it.toURI().toURL() }.toTypedArray()
