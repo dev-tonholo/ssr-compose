@@ -19,12 +19,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 private val FRAME_INTERVAL = 16.milliseconds
 private val SCREEN_TIMEOUT = 5.seconds
 
-/** Shows a screen that talks over [connection] with [bindings] in a controlled desktop scene. */
+/** Shows a screen that talks over [connection] with [bindings] in a controlled desktop scene at [density]. */
 internal fun runSsrScreen(
     connection: FakeConnection,
     bindings: ComponentBindings = ComponentBindings {},
+    density: Float = 1f,
     block: suspend TestScope.(ImageComposeScene) -> Unit,
 ) = runControlledScene(
+    density = density,
     content = {
         TimedSsrScreen(
             screen = SCREEN,
