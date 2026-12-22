@@ -27,12 +27,11 @@ import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private const val DENSITY = 2.5f
 private const val FONT_SCALE = 1.3f
@@ -111,48 +110,44 @@ class SceneEnvironmentTest {
     }
 
     @Test
-    fun `given a scene driven from the session thread, when it runs effects and recomposes, then all runs on it`() {
-        // Arrange
-        val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, SESSION_THREAD_NAME) }
-        val dispatcher = executor.asCoroutineDispatcher()
-        val threads = ConcurrentLinkedQueue<String>()
-        val effectDone = CompletableDeferred<Unit>()
-        val state = mutableStateOf(value = 0)
-        val content: @Composable () -> Unit = {
-            state.value
-            threads.add(currentThreadName())
-            LaunchedEffect(Unit) {
+    fun `given a scene driven from the session thread, when it runs effects and recomposes, then all runs on it`() =
+        runTest {
+            // Arrange
+            val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, SESSION_THREAD_NAME) }
+            val threads = ConcurrentLinkedQueue<String>()
+            val resumeEffect = CompletableDeferred<Unit>()
+            val effectDone = CompletableDeferred<Unit>()
+            val state = mutableStateOf(value = 0)
+            val content: @Composable () -> Unit = {
+                state.value
                 threads.add(currentThreadName())
-                yield()
-                threads.add(currentThreadName())
-                effectDone.complete(Unit)
-            }
-        }
-
-        // Act
-        try {
-            runOnSession(executor) {
-                openTestScene(spec = SceneSpec(dispatcher = dispatcher), content = content).use { session ->
-                    session.render()
-                    runBlocking { effectDone.await() }
-                    state.value += 1
-                    session.render()
+                LaunchedEffect(Unit) {
+                    threads.add(currentThreadName())
+                    resumeEffect.await()
+                    threads.add(currentThreadName())
+                    effectDone.complete(Unit)
                 }
             }
-        } finally {
-            executor.shutdown()
+
+            // Act
+            executor.asCoroutineDispatcher().use { dispatcher ->
+                withContext(context = dispatcher) {
+                    openTestScene(spec = SceneSpec(dispatcher = dispatcher), content = content).use { session ->
+                        session.render()
+                        resumeEffect.complete(Unit)
+                        effectDone.await()
+                        state.value += 1
+                        session.render()
+                    }
+                }
+            }
+
+            // Assert
+            assertEquals(expected = setOf(SESSION_THREAD_NAME), actual = threads.toSet())
+            assertEquals(expected = EXPECTED_THREAD_RECORDS, actual = threads.size)
         }
 
-        // Assert
-        assertEquals(expected = setOf(SESSION_THREAD_NAME), actual = threads.toSet())
-        assertEquals(expected = EXPECTED_THREAD_RECORDS, actual = threads.size)
-    }
-
     private fun currentThreadName(): String = Thread.currentThread().name.substringBefore(' ')
-
-    private fun runOnSession(executor: ExecutorService, block: () -> Unit) {
-        executor.submit(block).get()
-    }
 
     private fun secondBoxX(direction: LayoutDirection): Float = withRenderedScene(
         spec = SceneSpec(layoutDirection = direction),
