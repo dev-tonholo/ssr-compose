@@ -7,7 +7,6 @@
 # MEMORY_ONLY=1 keeps nothing per frame or tick, so frame times and latencies print as n/a.
 # SC-018: CASES="rows-16 rows-1000" STILL_SECONDS=600 MEMORY_ONLY=1. The script prints the memory of each run and no
 # verdict: it runs the bench build, and the kernel's count of the peak can be off.
-# The server does not register rows-16 yet, so add that screen before this run.
 set -euo pipefail
 
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the device serial}"
