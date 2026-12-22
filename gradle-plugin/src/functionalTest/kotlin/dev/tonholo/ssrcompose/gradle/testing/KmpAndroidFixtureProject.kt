@@ -40,7 +40,7 @@ internal class KmpAndroidFixtureProject(private val directory: File) {
             android.builtInKotlin=false
             android.newDsl=false
             android.useAndroidX=true
-            org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
+            ${FixtureSettings.GRADLE_JVM_ARGUMENTS_PROPERTY}
         """.trimIndent()
 
         // language=kotlin

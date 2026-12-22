@@ -7,6 +7,8 @@ import java.io.File
  * included build so the fixture finds the plugin, and an optional local build cache.
  */
 internal object FixtureSettings {
+    const val GRADLE_JVM_ARGUMENTS_PROPERTY = "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g"
+
     private const val REPOSITORY_ROOT_PROPERTY = "ssrcompose.repoRoot"
     private const val REPOSITORY_ROOT_PLACEHOLDER = "REPOSITORY_ROOT"
     private const val BUILD_CACHE_PLACEHOLDER = "BUILD_CACHE_DIRECTORY"
