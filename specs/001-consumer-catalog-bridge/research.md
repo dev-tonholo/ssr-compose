@@ -1839,7 +1839,7 @@ The app's fonts travel in a font bundle of their own, with its own version, sepa
 - A Compose upgrade changes what the semantics tree holds, or the inspector names. Invariant 7 fails the build; the reader is changed in the same upgrade.
 - Custom drawing is invisible to the reader and lost. Documented for server developers; images and brushes are refused, not lost.
 - A layer that a custom layout places with `placeWithLayer` has no inspector values. The reader refuses it when it scales or rotates the node, since the transform from the node to the scene's root is then more than a move, but alpha or a clip set inside that layer is not seen and is lost. Known gap.
-- Text properties the reader does not refuse yet: `fontFeatureSettings` and `localeList` can move line breaks or where text sits, and the document cannot hold them. A plain refusal would refuse all Material 3 text, since its text styles set `lineHeightStyle` by default, so they need a design. #224 tracks it.
+- `fontFeatureSettings` and `localeList` can move line breaks or where text sits, and the document cannot hold them. The reader refuses a text that sets either one to a value that is not empty, as `UnsupportedTextStyle` with the field as its detail (#224).
 - Text measured on the server can wrap differently on a device, from another text engine (probe P21). Proposed answer: the device measures each server text and reports its sizes ("Text measured on the device (#194)", [ADR 0025](../../docs/adr/0025-device-measures-server-text.md)).
 - A component whose size depends on its slot content, and slot content whose size depends on the component, can loop. Once every component has a reported size, `measuringRounds` bounds it at 4 more rounds for one change, and the latest reported sizes are sent.
 - A late `ComponentMeasured` after the screen changed. It names an older revision and is ignored; the newer screen asks again. T125 narrows this to components that changed after that revision, so a screen that changes faster than a round trip still settles ("T125, app components as holes (#194)").
@@ -2834,7 +2834,7 @@ Every parameter and query of `ScaledBasicText` under L2b-3:
 | `color` (`ColorProducer`) | The reader reads it through a separate semantics property under its snapshot observer for #242's invariant 2 |
 | Letter spacing, decoration, brush, shadow, baseline shift, indent, background, transform, outline | Refused, as today; measured without them |
 | `textDirection`, `lineHeightStyle`, `lineBreak`, `hyphens` | Refused as `UnsupportedTextStyle` when set away from Compose's default (finding 2) |
-| `TextStyle.localeList` | Not used: measured in the device's language, which the device also draws with; whether to refuse it belongs to #224 |
+| `TextStyle.localeList` | Refused as `UnsupportedTextStyle`, naming the field, when not empty. Every other text is measured in the device's language, which the device also draws with |
 | Empty text | Measured: one line, as Compose lays it out |
 | Min and max intrinsic width | From `TextEngine.intrinsics` |
 | Min and max intrinsic height | The height measured at the given width, raised to the `minLines` height |

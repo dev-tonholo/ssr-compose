@@ -42,6 +42,7 @@ internal enum class NotSendableReason(val description: String) {
     UnsupportedTextStyle(
         description = "a text with letter spacing, a decoration, a brush, a shadow, a baseline shift, an indent, " +
             "its own background color, a stretch or skew, an outline, no soft wrap, or an overflow other than clip " +
-            "or ellipsis, or a non-default text direction, line height style, line break strategy or hyphenation",
+            "or ellipsis, or a non-default text direction, line height style, line break strategy or hyphenation, " +
+            "or font features or its own locale",
     ),
 }
