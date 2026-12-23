@@ -203,13 +203,16 @@ Not built yet (T047): the same check for a server that uses saved catalogs. Expe
 
 ## 8. Limits and load
 
-Not built yet (T103): there is no `loadTest` task.
+`loadTest` holds sessions on one catalog version and prints the memory after each stage. Below are a small run and the full run, which is for Linux, with no swap and the memory limit you give it:
 
 ```sh
-./gradlew :producer:loadTest
+./gradlew :producer:loadTest -PloadArgs="sessions=60 stage=20"
+systemd-run --user --scope -p MemoryMax=<limit> -p MemorySwapMax=0 ./gradlew --no-daemon :producer:loadTest -PloadHeap=10g -PloadArgs="sessions=10000 stage=1000"
 ```
 
-Expected: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
+When the full run goes over the limit, Linux kills it: the command ends with exit code 143, Gradle prints no error and `journalctl --user` says `oom-kill`.
+
+Not built yet (T103). Expected then: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
 
 ## 9. The Kotlin toolchain
 
