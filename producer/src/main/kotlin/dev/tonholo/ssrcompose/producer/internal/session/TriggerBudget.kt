@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -20,5 +21,12 @@ internal class TriggerBudget(private val perSecond: Int, private val timeSource:
         if (taken >= perSecond) return false
         taken++
         return true
+    }
+
+    /** The time until the next window starts, or zero when a unit is free. */
+    fun untilNextWindow(): Duration {
+        val start = windowStart
+        if (start == null || taken < perSecond) return Duration.ZERO
+        return (WINDOW - start.elapsedNow()).coerceAtLeast(minimumValue = Duration.ZERO)
     }
 }
