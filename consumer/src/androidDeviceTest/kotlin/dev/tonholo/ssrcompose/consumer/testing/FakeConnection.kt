@@ -21,7 +21,7 @@ class FakeConnection(
     private val document: ScreenDocument,
     private val refusal: Answer.Refused? = null,
 ) : Connection {
-    private val codec = MessageCodec.json()
+    private val codec = MessageCodec.cbor()
     private val inbox = Channel<ByteArray>(capacity = Channel.UNLIMITED)
     private var introduced = false
     private val revisions = AtomicLong(0)

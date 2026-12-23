@@ -1,6 +1,6 @@
 # Showcase recording
 
-`delivery.recording` holds the frames the sample producer sent in one delivery session. Each line holds what made the producer send the frame, a tab and the JSON frame. The session opens the screen, opens the order card, and runs the ticks until the courier picks the order up. The ticks run in groups that send one frame each: the first tick changes nothing, so it shares a group with the second. After each group the recorder reads one frame. A group that sends no frame fails the run, and so does a frame that nothing has read at the end. It does not check which tick of a group sent its frame.
+`delivery.recording` holds the messages the sample producer sent in one delivery session. Each line holds what made the producer send the message, a tab and the message as JSON text. The wire is CBOR, so both builds turn each line into a CBOR frame when they read it. The text is JSON so that a change to the file can be reviewed. The session opens the screen, opens the order card, and runs the ticks until the courier picks the order up. The ticks run in groups that send one frame each: the first tick changes nothing, so it shares a group with the second. After each group the recorder reads one frame. A group that sends no frame fails the run, and so does a frame that nothing has read at the end. It does not check which tick of a group sent its frame.
 
 Two builds read this one file:
 

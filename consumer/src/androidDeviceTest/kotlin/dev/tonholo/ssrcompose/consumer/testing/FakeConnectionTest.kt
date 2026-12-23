@@ -37,7 +37,7 @@ private val DEVICE = DeviceContext(
     layoutDirection = LayoutDirection.Ltr,
 )
 
-private val codec = MessageCodec.json()
+private val codec = MessageCodec.cbor()
 
 private fun introduceFrame(contractVersion: ContractVersion = codec.contractVersion): ByteArray {
     val introduction = Introduction(

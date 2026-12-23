@@ -8,10 +8,10 @@ import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
+import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.Test
@@ -131,7 +131,6 @@ class ProducerRegistrationTest {
     fun `given default supportedContractVersions, when serving codec version, then accepts the introduction`() =
         runTest(timeout = PRODUCER_TEST_TIMEOUT) {
             // Arrange
-            val codec = MessageCodec.json()
             [val server, val client] = InMemoryConnection.pair()
             val testEnvironment = ProducerEnvironment(
                 textLayout = fakeServerTextLayout(),
@@ -146,7 +145,7 @@ class ProducerRegistrationTest {
                 environment = testEnvironment,
             )
             val introduction = Introduction(
-                contractVersion = codec.contractVersion,
+                contractVersion = CODEC.contractVersion,
                 catalogVersion = CatalogVersion(value = "1"),
                 app = AppIdentity(version = "1.0.0", variant = "release"),
                 device = testDevice(),
@@ -154,7 +153,7 @@ class ProducerRegistrationTest {
             val serveJob = launch { server.use { producer.serve(connection = it) } }
 
             // Act
-            val frame = codec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+            val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
             client.send(frame = frame)
             lateinit var reply: ByteArray
             client.incoming.test { reply = awaitItem().also { cancelAndIgnoreRemainingEvents() } }
@@ -163,8 +162,8 @@ class ProducerRegistrationTest {
 
             // Assert
             assertEquals<ProducerMessage>(
-                expected = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = codec.contractVersion)),
-                actual = codec.decodeProducerMessage(frame = reply),
+                expected = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = CODEC.contractVersion)),
+                actual = CODEC.decodeProducerMessage(frame = reply),
             )
         }
 

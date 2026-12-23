@@ -28,12 +28,13 @@ import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.testDevice
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -62,8 +63,10 @@ private const val HOME_SCREEN = "home"
 private const val UNKNOWN_SCREEN = "unknown"
 private const val OVERSIZED_MEASUREMENT_COUNT = 10_001
 
+/** The CBOR breaks that end the measurement list, the message and the wrapper that names its type. */
+private const val CLOSING_BREAKS = 3
+
 class ProducerSessionTest {
-    private val jsonCodec = MessageCodec.json()
     private val servedCatalog = CatalogVersion(value = "1")
     private val unservedCatalog = CatalogVersion(value = "2")
     private val contractOne = ContractVersion(value = 1)
@@ -78,8 +81,8 @@ class ProducerSessionTest {
         val serveJob = launch { producer.serve(connection = server) }
 
         // Act
-        client.send(frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
-        val reply = jsonCodec.decodeProducerMessage(frame = client.awaitReply())
+        client.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
+        val reply = CODEC.decodeProducerMessage(frame = client.awaitReply())
         client.close()
         serveJob.join()
 
@@ -97,6 +100,29 @@ class ProducerSessionTest {
             val producer = createProducer()
             // Act
             val reply = producer.replyTo(frame = byteArrayOf(0, 1))
+
+            // Assert
+            assertRefusal(
+                kind = RefusalKind.IntroductionNotValid,
+                reason = "The server could not read this app's request. Please try again.",
+                reply = reply,
+            )
+        }
+
+    @Test
+    fun `given a first frame in JSON, when a producer gets it, then it refuses the introduction as not valid`() =
+        runTest {
+            // Arrange
+            val producer = createProducer()
+            val introduce = ConsumerMessage.Introduce(introduction = createIntroduction())
+            [val server, val client] = InMemoryConnection.pair()
+            val serveJob = launch { server.use { producer.serve(connection = it) } }
+
+            // Act
+            client.send(frame = MessageCodec.json().encodeFirstFrame(introduce = introduce))
+            val reply = CODEC.decodeProducerMessage(frame = client.awaitReply())
+            client.close()
+            serveJob.join()
 
             // Assert
             assertRefusal(
@@ -178,7 +204,7 @@ class ProducerSessionTest {
         val producer = createProducer()
         val introduction = createIntroduction()
         val serveJob = launch { producer.serve(connection = server) }
-        client.send(frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
+        client.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
         client.awaitReply()
 
         // Act
@@ -210,13 +236,13 @@ class ProducerSessionTest {
     @Test
     fun `given a bad frame after acceptance, when served, then decodes the next message`() = runTest {
         // Arrange
-        val codec = FakeCodec(codec = jsonCodec)
+        val codec = FakeCodec(codec = CODEC)
         val validMessage = ConsumerMessage.DeviceChanged(device = testDevice())
         val connection = FakeConnection(
             incoming = flowOf(
-                jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = createIntroduction())),
-                "not-json".encodeToByteArray(),
-                jsonCodec.encode(message = validMessage),
+                CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = createIntroduction())),
+                "not-a-message".encodeToByteArray(),
+                CODEC.encode(message = validMessage),
             ),
         )
         val producer = createProducer(codecs = mapOf(codec.contractVersion to codec))
@@ -238,7 +264,7 @@ class ProducerSessionTest {
 
         producer.events.test {
             // Act
-            client.send(frame = "not-json".encodeToByteArray())
+            client.send(frame = "not-a-message".encodeToByteArray())
             val next = client.openHome()
 
             // Assert
@@ -261,10 +287,10 @@ class ProducerSessionTest {
         producer.events.test {
             // Act
             repeat(limit) {
-                client.send(frame = "not-json".encodeToByteArray())
+                client.send(frame = "not-a-message".encodeToByteArray())
                 assertMessageRefused(event = awaitItem(), screen = null)
             }
-            client.send(frame = "not-json".encodeToByteArray())
+            client.send(frame = "not-a-message".encodeToByteArray())
             client.requestScreen(screen = UNKNOWN_SCREEN)
 
             // Assert
@@ -285,19 +311,16 @@ class ProducerSessionTest {
         [val server, val client] = InMemoryConnection.pair()
         val serveJob = launch { producer.serve(connection = server) }
         client.acceptSession()
-        val measurements = (1..OVERSIZED_MEASUREMENT_COUNT).joinToString { id ->
-            """{"id":$id,"width":1,"height":1}"""
-        }
-        val frame = """{"type":"ComponentMeasured","revision":1,"components":[$measurements]}"""
+        val frame = measurementsFrame(count = OVERSIZED_MEASUREMENT_COUNT)
 
         producer.events.test {
             // Act
-            client.send(frame = frame.encodeToByteArray())
+            client.send(frame = frame)
             client.requestScreen(screen = UNKNOWN_SCREEN)
 
             // Assert
             assertMessageRefused(event = awaitItem(), screen = null)
-            assertIs<ProducerMessage.ScreenUnavailable>(value = jsonCodec.decodeProducerMessage(frame = client.awaitReply()))
+            assertIs<ProducerMessage.ScreenUnavailable>(value = CODEC.decodeProducerMessage(frame = client.awaitReply()))
             cancelAndIgnoreRemainingEvents()
         }
         client.close()
@@ -310,9 +333,9 @@ class ProducerSessionTest {
         val sending = CompletableDeferred<Unit>()
         val connection = FakeConnection(
             incoming = flow {
-                emit(jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = createIntroduction())))
+                emit(CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = createIntroduction())))
                 sending.await()
-                emit(jsonCodec.encode(message = ConsumerMessage.DeviceChanged(device = testDevice())))
+                emit(CODEC.encode(message = ConsumerMessage.DeviceChanged(device = testDevice())))
             },
             onSend = {
                 sending.complete(Unit)
@@ -380,7 +403,7 @@ class ProducerSessionTest {
         val producer = createProducer()
         val introduction = createIntroduction()
         val serveJob = launch { producer.serve(connection = server) }
-        client.send(frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
+        client.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
         client.awaitReply()
 
         // Act
@@ -395,7 +418,7 @@ class ProducerSessionTest {
             ),
         )
         for (message in messages) {
-            client.send(frame = jsonCodec.encode(message = message))
+            client.send(frame = CODEC.encode(message = message))
         }
         runCurrent()
         client.incoming.test { expectNoEvents() }
@@ -442,7 +465,7 @@ class ProducerSessionTest {
         }
         val expected = ProducerEvent.Refused(kind = RefusalKind.CatalogVersionNotSupported, introduction = introduction)
         val connection = FakeConnection(
-            incoming = flowOf(jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))),
+            incoming = flowOf(CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))),
             onSend = {
                 assertTrue(actual = refusedEvent.isCompleted)
                 assertEquals(expected = expected, actual = refusedEvent.await())
@@ -462,7 +485,7 @@ class ProducerSessionTest {
         val failure = IllegalStateException("send failed")
         val connection = FakeConnection(
             incoming = flowOf(
-                jsonCodec.encodeFirstFrame(
+                CODEC.encodeFirstFrame(
                     introduce = ConsumerMessage.Introduce(introduction = createIntroduction()),
                 ),
             ),
@@ -537,16 +560,16 @@ class ProducerSessionTest {
 
     private suspend fun Connection.acceptSession() {
         val introduction = ConsumerMessage.Introduce(introduction = screenIntroduction())
-        send(frame = jsonCodec.encodeFirstFrame(introduce = introduction))
+        send(frame = CODEC.encodeFirstFrame(introduce = introduction))
         assertEquals(
             expected = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = contractOne)),
-            actual = jsonCodec.decodeProducerMessage(frame = awaitReply()),
+            actual = CODEC.decodeProducerMessage(frame = awaitReply()),
         )
     }
 
     private suspend fun Connection.openHome(): ProducerMessage.Screen {
         requestScreen(screen = HOME_SCREEN)
-        return assertIs<ProducerMessage.Screen>(value = jsonCodec.decodeProducerMessage(frame = awaitReply()))
+        return assertIs<ProducerMessage.Screen>(value = CODEC.decodeProducerMessage(frame = awaitReply()))
     }
 
     private suspend fun Connection.requestScreen(screen: String) {
@@ -554,7 +577,26 @@ class ProducerSessionTest {
             screen = screen,
             viewport = Viewport(width = VIEWPORT_SIDE, height = VIEWPORT_SIDE),
         )
-        send(frame = jsonCodec.encode(message = request))
+        send(frame = CODEC.encode(message = request))
+    }
+
+    private fun measurementsFrame(count: Int): ByteArray {
+        fun frameOf(vararg ids: Int): ByteArray = CODEC.encode(
+            message = ConsumerMessage.ComponentMeasured(
+                revision = 1,
+                components = ids.map { id -> Measurement(id = id, width = 1f, height = 1f) },
+            ),
+        )
+        val empty = frameOf()
+        val headSize = empty.size - CLOSING_BREAKS
+        val frame = ByteArrayOutputStream()
+        frame.write(empty, 0, headSize)
+        for (id in 1..count) {
+            val single = frameOf(id)
+            frame.write(single, headSize, single.size - empty.size)
+        }
+        frame.write(empty, headSize, CLOSING_BREAKS)
+        return frame.toByteArray()
     }
 
     private fun assertRefusal(kind: RefusalKind, reason: String, reply: ProducerMessage) {
@@ -565,13 +607,13 @@ class ProducerSessionTest {
     }
 
     private suspend fun Producer.replyToIntroduction(introduction: Introduction): ProducerMessage =
-        replyTo(frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
+        replyTo(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
 
     private suspend fun Producer.replyTo(frame: ByteArray): ProducerMessage {
         [val server, val client] = InMemoryConnection.pair()
         client.send(frame = frame)
         server.use { serve(connection = it) }
-        return jsonCodec.decodeProducerMessage(frame = client.awaitOnlyReply())
+        return CODEC.decodeProducerMessage(frame = client.awaitOnlyReply())
     }
 
     private suspend fun Connection.awaitOnlyReply(): ByteArray {

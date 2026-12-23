@@ -7,9 +7,9 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
  * Codecs supported by the producer library, keyed by [ContractVersion].
  */
 internal object ProducerCodecs {
-    private val jsonCodec: MessageCodec = MessageCodec.json()
+    val wireCodec: MessageCodec = MessageCodec.cbor()
 
     val byContractVersion: Map<ContractVersion, MessageCodec> = mapOf(
-        jsonCodec.contractVersion to jsonCodec,
+        wireCodec.contractVersion to wireCodec,
     )
 }

@@ -164,7 +164,7 @@ class ConsumerSessionMainThreadTest {
 
 private class FakeDocumentReadCodec(
     private val documentReads: ConcurrentLinkedQueue<Thread>,
-    private val codec: MessageCodec = MessageCodec.json(),
+    private val codec: MessageCodec = CODEC,
 ) : MessageCodec by codec {
     override fun decodeProducerMessage(frame: ByteArray): ProducerMessage {
         val message = codec.decodeProducerMessage(frame = frame)

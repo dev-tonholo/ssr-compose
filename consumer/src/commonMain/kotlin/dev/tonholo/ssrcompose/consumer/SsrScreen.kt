@@ -124,7 +124,7 @@ internal fun TimedSsrScreen(
             deviceValues = deviceValues,
             screenSpace = space,
             openConnection = { latestConnection() },
-            codec = MessageCodec.json(),
+            codec = MessageCodec.cbor(),
             decodingContext = timing.decodingContext,
             clock = timing.clock,
             fonts = { latestFonts },

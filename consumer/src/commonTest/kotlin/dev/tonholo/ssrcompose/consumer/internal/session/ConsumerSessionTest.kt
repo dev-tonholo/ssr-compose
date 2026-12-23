@@ -50,7 +50,7 @@ class ConsumerSessionTest {
 
         // Assert
         val expected = Introduction(
-            contractVersion = CONTRACT_VERSION_OF_JSON_CODEC,
+            contractVersion = CONTRACT_VERSION_OF_CODEC,
             catalogVersion = CATALOG_VERSION,
             app = APP,
             device = DEVICE,
@@ -254,7 +254,7 @@ class ConsumerSessionTest {
         val harness = Harness(scope = this)
         harness.start()
         runCurrent()
-        val otherVersion = ContractVersion(value = CONTRACT_VERSION_OF_JSON_CODEC.value + 1)
+        val otherVersion = ContractVersion(value = CONTRACT_VERSION_OF_CODEC.value + 1)
 
         // Act
         harness.connection.deliver(

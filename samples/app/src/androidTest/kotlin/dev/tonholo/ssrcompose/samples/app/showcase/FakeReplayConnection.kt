@@ -5,6 +5,7 @@ package dev.tonholo.ssrcompose.samples.app.showcase
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.samples.app.FakeServerConnection
 import kotlinx.coroutines.sync.Mutex
@@ -17,6 +18,8 @@ private const val OPENED = "Opened"
 private const val MEASURED = "Measured"
 private const val SLOT_MEASURED = "SlotMeasured"
 private const val TICKED = "Ticked"
+private val recordingCodec = MessageCodec.json()
+private val wireCodec = MessageCodec.cbor()
 
 /** A frame the sample producer recorded, with what made it send the frame. */
 internal class ReplayedFrame(val cause: String, val bytes: ByteArray)
@@ -27,7 +30,11 @@ internal fun recordedDeliveryFrames(): List<ReplayedFrame> =
         stream.bufferedReader().readLines().map { line ->
             ReplayedFrame(
                 cause = line.substringBefore(delimiter = CAUSE_SEPARATOR),
-                bytes = line.substringAfter(delimiter = CAUSE_SEPARATOR).encodeToByteArray(),
+                bytes = wireCodec.encode(
+                    message = recordingCodec.decodeProducerMessage(
+                        frame = line.substringAfter(delimiter = CAUSE_SEPARATOR).encodeToByteArray(),
+                    ),
+                ),
             )
         }
     }

@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.admission.Admission
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
+import dev.tonholo.ssrcompose.producer.internal.admission.ProducerCodecs
 import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import kotlinx.coroutines.CoroutineStart
@@ -34,7 +35,7 @@ internal class ProducerSession(
     private val events: MutableSharedFlow<ProducerEvent>,
     private val environment: ProducerEnvironment,
     private val limits: ProducerLimits,
-    private val refusalCodec: MessageCodec = MessageCodec.json(),
+    private val refusalCodec: MessageCodec = ProducerCodecs.wireCodec,
 ) {
     @OptIn(FlowPreview::class)
     suspend fun serve(connection: Connection) = withContext(context = environment.sessionContext) {

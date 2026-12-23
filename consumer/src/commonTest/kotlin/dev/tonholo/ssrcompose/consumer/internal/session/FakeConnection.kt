@@ -3,7 +3,6 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +14,6 @@ internal class FakeConnection(
     private val failOnClose: Boolean = false,
     private val onClose: () -> Unit = {},
 ) : Connection {
-    private val codec = MessageCodec.json()
     private val inbox = Channel<ByteArray>(capacity = Channel.UNLIMITED)
     val sent = mutableListOf<ByteArray>()
     var closed = false
@@ -46,7 +44,7 @@ internal class FakeConnection(
     }
 
     fun deliver(message: ProducerMessage) {
-        deliverFrame(frame = codec.encode(message = message))
+        deliverFrame(frame = CODEC.encode(message = message))
     }
 
     fun deliverFrame(frame: ByteArray) {
@@ -62,8 +60,8 @@ internal class FakeConnection(
         inbox.close(cause = cause)
     }
 
-    fun introduction(): Introduction = codec.decodeFirstFrame(frame = sent.first()).introduction
+    fun introduction(): Introduction = CODEC.decodeFirstFrame(frame = sent.first()).introduction
 
     fun messagesAfterIntroduction(): List<ConsumerMessage> =
-        sent.drop(n = 1).map { frame -> codec.decodeConsumerMessage(frame = frame) }
+        sent.drop(n = 1).map { frame -> CODEC.decodeConsumerMessage(frame = frame) }
 }

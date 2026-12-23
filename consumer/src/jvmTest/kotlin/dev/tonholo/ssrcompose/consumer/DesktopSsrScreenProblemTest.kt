@@ -8,13 +8,16 @@ import dev.tonholo.ssrcompose.consumer.internal.session.SCREEN
 import dev.tonholo.ssrcompose.consumer.internal.session.UNAVAILABLE_REASON
 import dev.tonholo.ssrcompose.consumer.testing.awaitText
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.consumer.testing.exampleOne
 import dev.tonholo.ssrcompose.consumer.testing.renderUntil
 import dev.tonholo.ssrcompose.consumer.testing.runSsrScreen
 import dev.tonholo.ssrcompose.consumer.testing.textNode
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val RETRY_LABEL = "Try again"
@@ -65,6 +68,25 @@ class DesktopSsrScreenProblemTest {
 
         // Assert
         assertTrue(actual = askedAgain, message = "The screen was not asked for again")
+    }
+
+    @Test
+    fun `given an accepted session, when the server answers in JSON, then the answer is shown as unreadable`() {
+        // Arrange
+        val connection = FakeConnection()
+        connection.deliver(message = ACCEPTED)
+        val answer = ProducerMessage.Screen(screen = SCREEN, revision = REVISION, pending = false, content = exampleOne)
+        connection.deliverFrame(frame = MessageCodec.json().encode(message = answer))
+
+        // Act
+        var shown = false
+        runSsrScreen(connection = connection) { scene ->
+            shown = scene.awaitText(text = UNREADABLE_MESSAGE)
+        }
+
+        // Assert
+        assertTrue(actual = shown, message = "The problem message was never shown")
+        assertEquals(expected = 1, actual = connection.timesAskedForTheScreen())
     }
 
     @Test

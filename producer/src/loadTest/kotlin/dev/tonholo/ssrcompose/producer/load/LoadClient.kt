@@ -3,9 +3,9 @@ package dev.tonholo.ssrcompose.producer.load
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -16,20 +16,19 @@ internal class LoadClient(
     private val screen: LoadScreen,
     private val listener: ClientListener,
 ) : Connection {
-    private val codec = MessageCodec.json()
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
 
     override val incoming: Flow<ByteArray> = outgoing.receiveAsFlow()
 
     fun introduce() {
-        val introduction = loadIntroduction(number = number, contractVersion = codec.contractVersion)
+        val introduction = loadIntroduction(number = number, contractVersion = CODEC.contractVersion)
         val introduce = ConsumerMessage.Introduce(introduction = introduction)
-        outgoing.trySend(codec.encodeFirstFrame(introduce = introduce))
+        outgoing.trySend(CODEC.encodeFirstFrame(introduce = introduce))
     }
 
     override suspend fun send(frame: ByteArray) {
         val message = try {
-            codec.decodeProducerMessage(frame = frame)
+            CODEC.decodeProducerMessage(frame = frame)
         } catch (error: MessageDecodingException) {
             report(problem = "got a frame it cannot read: ${error.message}")
             return
@@ -55,7 +54,7 @@ internal class LoadClient(
 
     private fun open() {
         val request = ConsumerMessage.OpenScreen(screen = screen.label, viewport = loadViewport)
-        outgoing.trySend(codec.encode(message = request))
+        outgoing.trySend(CODEC.encode(message = request))
     }
 
     private fun receive(screen: ProducerMessage.Screen) {
@@ -70,7 +69,7 @@ internal class LoadClient(
             return
         }
         val applied = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)
-        outgoing.trySend(codec.encode(message = applied))
+        outgoing.trySend(CODEC.encode(message = applied))
         listener.onScreen(client = this, shown = ShownScreen(revision = screen.revision, texts = texts))
     }
 

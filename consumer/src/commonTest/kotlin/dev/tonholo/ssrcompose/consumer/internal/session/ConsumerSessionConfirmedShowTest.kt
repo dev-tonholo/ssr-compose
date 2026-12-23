@@ -394,7 +394,7 @@ class ConsumerSessionConfirmedShowTest {
         }
 }
 
-private fun TestScope.holdingPendingThatSendsLater(codec: MessageCodec = MessageCodec.json()): Harness {
+private fun TestScope.holdingPendingThatSendsLater(codec: MessageCodec = CODEC): Harness {
     val harness = Harness(scope = this, codec = codec)
     harness.start(dispatcher = StandardTestDispatcher(scheduler = testScheduler))
     runCurrent()
@@ -440,7 +440,7 @@ private fun Harness.sentAfterTheShownAnswer() = connection.messagesAfterIntroduc
 private fun Harness.acknowledgements() =
     connection.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.ScreenApplied>()
 
-private class FakeReportFailingCodec(private val codec: MessageCodec = MessageCodec.json()) : MessageCodec by codec {
+private class FakeReportFailingCodec(private val codec: MessageCodec = CODEC) : MessageCodec by codec {
     override fun encode(message: ConsumerMessage): ByteArray {
         check(message !is ConsumerMessage.ComponentMeasured) { "The report failed to send" }
         return codec.encode(message = message)
