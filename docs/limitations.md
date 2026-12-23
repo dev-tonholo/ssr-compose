@@ -26,6 +26,8 @@ When it starts, the producer checks and loads the font bundles that the build pa
 
 The check reads each file with Skia and loads each distinct file into the text engine, which keeps a copy in direct memory. All producers of a process share these copies. A font version has no total size limit, so large bundles make the start slower and use more memory. When direct memory is too small (`-XX:MaxDirectMemorySize`, which follows `-Xmx` when it is not set), the start fails with `OutOfMemoryError`.
 
+Fonts given by hand, in the `fonts` block of `Producer { }`, belong to that one producer. It keeps them in memory, on the heap and in the text engine, and every `Producer { }` that gets them loads them again. A file that is also packaged or built in is not copied into the engine again. Each file is at most 16 MiB, and a version cannot be both packaged and given by hand.
+
 ### Text styles and decorations
 
 You cannot pass an `AnnotatedString` with any `spanStyles` or `paragraphStyles` entry (even one) or any `inlineContent` placeholder ([issue #250](https://github.com/dev-tonholo/ssr-compose/issues/250)).
