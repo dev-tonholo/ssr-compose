@@ -192,7 +192,7 @@ A sealed type with two cases: `Accepted` with the contract version, or `Refused`
 
 ### ConsumerMessage and ProducerMessage
 
-The messages of [contracts/messages.md](contracts/messages.md). In code, the producer message that carries an answer, `ProducerMessage.Answered`, wraps an `Answer`. On the wire, the JSON codec shows `Accepted` and `Refused` as messages of their own, at the same level as `Screen` and `ScreenUnavailable`.
+The messages of [contracts/messages.md](contracts/messages.md). In code, the producer message that carries an answer, `ProducerMessage.Answered`, wraps an `Answer`. On the wire, `Accepted` and `Refused` are messages of their own, at the same level as `Screen` and `ScreenUnavailable`.
 
 ### First frame
 
@@ -200,7 +200,7 @@ The consumer's first frame, the one that carries `Introduce`, is a 4-byte big-en
 
 ### MessageCodec
 
-Turns messages into frames and back for one contract version, with its own pair of functions for the first frame. Every decoding failure is one error type, `MessageDecodingException`. The public way to get the JSON codec is `MessageCodec.json()`.
+Turns messages into frames and back for one contract version, with its own pair of functions for the first frame. Every decoding failure is one error type, `MessageDecodingException`. The wire codec is `MessageCodec.cbor()`. `MessageCodec.json()` gives the JSON codec for debugging and tests ([ADR 0042](../../docs/adr/0042-cbor-is-the-wire-codec.md)).
 
 ## Screen
 

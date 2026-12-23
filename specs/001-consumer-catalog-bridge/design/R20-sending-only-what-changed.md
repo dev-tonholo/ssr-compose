@@ -21,7 +21,7 @@ SC-020 is about an update that changes one row of a 1,000-row screen, at the med
 | Module and package | Owns | Must not know |
 |---|---|---|
 | `core`, `document` | What a patch is, how it changes a document, which patches do not fit, and the document rules after it. One function applies a patch, and both sides call it. | Sessions, revisions, codecs, who made the patch |
-| `core`, `message` | `ScreenPatch` and `PatchNotApplied`, their form in the JSON codec, and the [size rule](#the-size-rule) | How a patch is made |
+| `core`, `message` | `ScreenPatch` and `PatchNotApplied`, their form in the codecs, and the [size rule](#the-size-rule) | How a patch is made |
 | `producer`, `internal/session` | What the device shows, how changes are found, patch or whole screen, the answer to `PatchNotApplied` | How the device applies it |
 | `producer`, scene and measuring | Nothing new. It still gives one whole document per revision. | Patches |
 | `consumer`, `internal/session` | Whether the base is the shown revision, whether the patch keeps the size rule, and what to answer | How indexes are built |
@@ -107,7 +107,7 @@ public class PatchedDocument(
 public class PatchDoesNotFitException(message: String) : Exception(message)
 ```
 
-All of these carry `InternalSsrComposeApi`. On the JSON wire, `nodes` and `lists` sit at the same level as `revision`. `changesOrder` is true when a component was added, removed or put in another place among the others, or when a switcher's `selected`, its variants, a component's slots or their order changed.
+All of these carry `InternalSsrComposeApi`. On the wire, `nodes` and `lists` sit at the same level as `revision`. `changesOrder` is true when a component was added, removed or put in another place among the others, or when a switcher's `selected`, its variants, a component's slots or their order changed.
 
 `ScreenDocument` checks its whole tree each time one is made, and `patched` cannot use that. So `core` gets one internal way to make a `ScreenDocument` whose rules it already checked from the changes. Nothing outside `core` can call it.
 
