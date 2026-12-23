@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
+import dev.tonholo.ssrcompose.core.message.internal.CborMessageCodec
 import dev.tonholo.ssrcompose.core.message.internal.JsonMessageCodec
 
 /**
@@ -40,5 +41,8 @@ public interface MessageCodec {
     public companion object {
         /** The JSON codec for contract version 1. */
         public fun json(): MessageCodec = JsonMessageCodec()
+
+        /** The CBOR codec for contract version 1. */
+        public fun cbor(): MessageCodec = CborMessageCodec()
     }
 }

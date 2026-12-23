@@ -15,8 +15,7 @@ private const val BOXES_TO_ONE_LEVEL_UNDER = 62
 private const val BOXES_TO_ONE_LEVEL_OVER = 63
 private const val BOXES_TO_THREE_LEVELS_UNDER = 61
 
-class NestingDepthTest {
-    private val codec = MessageCodec.json()
+abstract class NestingDepthTest(private val codec: MessageCodec) {
     private val decorated = Decoration(background = DocumentColor(argb = 0xFF000000u))
 
     private var lastId = 0
@@ -147,3 +146,7 @@ class NestingDepthTest {
         assertEquals(expected = listOf(true, false), actual = frames.map { decodes(frame = it) })
     }
 }
+
+class JsonNestingDepthTest : NestingDepthTest(codec = MessageCodec.json())
+
+class CborNestingDepthTest : NestingDepthTest(codec = MessageCodec.cbor())
