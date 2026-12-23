@@ -110,7 +110,7 @@ private fun BrandAndRobotoTexts() {
     }
 }
 
-private fun introductionNaming(version: FontBundleVersion) = screenIntroduction().copy(fontVersion = version)
+internal fun introductionNaming(version: FontBundleVersion) = screenIntroduction().copy(fontVersion = version)
 
 private fun packagedProducer(
     vararg versions: Pair<FontBundleVersion, String>,
@@ -119,14 +119,14 @@ private fun packagedProducer(
     val loader = HeldFontsLoader(engine = testTextEngine(), resources = packagedVersions(versions = versions))
     return Producer(
         checkSkiko = {},
-        fonts = PackagedFonts(textLayout = ::testServerTextLayout, load = loader::load),
+        fonts = PackagedFonts(textLayout = ::testServerTextLayout, loader = { loader }),
     ) {
         catalog(version = "1") { screen(name = HOME) { home() } }
     }
 }
 
 /** A packaged bundle for each version, whose family [BRAND] is the one font file given for it. */
-private fun packagedVersions(versions: Array<out Pair<FontBundleVersion, String>>): FakeFontResources {
+internal fun packagedVersions(versions: Array<out Pair<FontBundleVersion, String>>): FakeFontResources {
     val resources = FakeFontResources()
     val index = FontVersionsIndex.write(versions = versions.map { [version, _] -> version })
     resources.put(path = FontVersionsIndex.PATH, resource = FakeFontResource { index })
@@ -150,7 +150,7 @@ private fun packagedVersions(versions: Array<out Pair<FontBundleVersion, String>
     return resources
 }
 
-private suspend fun Producer.firstAnswerTo(version: FontBundleVersion): Answer = coroutineScope {
+internal suspend fun Producer.firstAnswerTo(version: FontBundleVersion): Answer = coroutineScope {
     [val server, val client] = InMemoryConnection.pair()
     val session = launch { serve(connection = server) }
     val introduce = ConsumerMessage.Introduce(introduction = introductionNaming(version = version))

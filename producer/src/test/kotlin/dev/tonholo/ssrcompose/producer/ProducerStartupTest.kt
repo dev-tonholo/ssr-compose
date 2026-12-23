@@ -18,13 +18,13 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResource
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResources
-import dev.tonholo.ssrcompose.producer.internal.font.HeldFonts
 import dev.tonholo.ssrcompose.producer.internal.font.HeldFontsLoader
 import dev.tonholo.ssrcompose.producer.internal.font.PackagedFonts
 import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
 import dev.tonholo.ssrcompose.producer.testing.FakeLoadingTextEngine
+import dev.tonholo.ssrcompose.producer.testing.emptyFontsLoader
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
@@ -341,14 +341,14 @@ private suspend fun Producer.answerTo(fontVersion: FontBundleVersion?): Answer =
 
 private fun startOn(runtime: TextEngineRuntime, configure: ProducerBuilder.() -> Unit = {}) = Producer(
     checkSkiko = {},
-    fonts = PackagedFonts(textLayout = runtime::textLayout, load = { HeldFonts.Empty }),
+    fonts = PackagedFonts(textLayout = runtime::textLayout, loader = ::emptyFontsLoader),
     configure = configure,
 )
 
 private fun startWith(packagedFonts: PackagedFonts) = Producer(checkSkiko = {}, fonts = packagedFonts) {}
 
 private fun packagedFontsOf(loader: HeldFontsLoader) =
-    PackagedFonts(textLayout = { fakeServerTextLayout() }, load = loader::load)
+    PackagedFonts(textLayout = { fakeServerTextLayout() }, loader = { loader })
 
 private fun packagedBundle(manifest: ByteArray): FakeFontResources {
     val index = FontVersionsIndex.write(versions = listOf(FontBundleVersion(value = "1")))

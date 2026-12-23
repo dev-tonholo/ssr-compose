@@ -14,23 +14,24 @@ import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
 import dev.tonholo.ssrcompose.producer.internal.text.EngineFonts
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextEngine
 import dev.tonholo.ssrcompose.producer.text.layoutlib.TextFont
-import org.jetbrains.skia.Data
-import org.jetbrains.skia.FontMgr
 
 private const val MANIFEST_CAP = FontBundleReader.MANIFEST_SIZE_CAP.toLong()
+private const val GIVE_OTHER_FONT_ACTION = "Give a static TTF or OTF font of at most 16 MiB."
 private const val REPLACE_FONT_ACTION =
     "Replace this font in the app, publish it under a new font version and hold that version on the server."
 
 /**
- * Checks the font bundles the build packed into the server's resources and loads each distinct file into [engine],
- * where [builtInFonts] are loaded already.
+ * Checks the font bundles the build packed into the server's resources, or the fonts given by hand, and loads each
+ * distinct file into [engine], where [builtInFonts] are loaded already.
  */
 internal class HeldFontsLoader(
-    private val engine: TextEngine,
+    engine: TextEngine,
     private val resources: FontResources = ClassLoaderFontResources(),
-    private val builtInFonts: EngineFonts = EngineFonts.empty(),
-    private val isReadableFont: (ByteArray) -> Boolean = ::isReadableBySkia,
+    builtInFonts: EngineFonts = EngineFonts.empty(),
+    isReadableFont: (ByteArray) -> Boolean = ::isReadableBySkia,
 ) {
+    private val checks = FontFileChecks(engine = engine, builtInFonts = builtInFonts, isReadableFont = isReadableFont)
+
     fun load(): HeldFonts {
         val index = singleIndex() ?: return HeldFonts.Empty
         val engineFonts = mutableMapOf<String, TextFont>()
@@ -38,6 +39,42 @@ internal class HeldFontsLoader(
             loadVersion(version = version, root = index.root, engineFonts = engineFonts)
         }
         return HeldFonts(familiesByVersion = families, engineFonts = engineFonts)
+    }
+
+    /** The [packaged] fonts and the [given] ones, whose versions [packaged] does not hold. */
+    fun loadGiven(given: List<GivenFontVersion>, packaged: HeldFonts): HeldFonts {
+        val engineFonts = packaged.engineFonts.toMutableMap()
+        val families = given.associate { version ->
+            version.manifest.version to loadGivenVersion(given = version, engineFonts = engineFonts)
+        }
+        return packaged.plus(families = families, engineFonts = engineFonts)
+    }
+
+    private fun loadGivenVersion(
+        given: GivenFontVersion,
+        engineFonts: MutableMap<String, TextFont>,
+    ): Map<String, FontFamily> = given.files.groupBy { it.entry.family }.mapValues { (_, files) ->
+        FontFamily(files.map { loadGivenFont(version = given.manifest.version, given = it, engineFonts = engineFonts) })
+    }
+
+    private fun loadGivenFont(
+        version: FontBundleVersion,
+        given: GivenFontFile,
+        engineFonts: MutableMap<String, TextFont>,
+    ): Font {
+        val entry = given.entry
+        val face = entry.file.substringBeforeLast(delimiter = ".")
+        val name = "font version ${version.value}, family ${entry.family}, face $face"
+        val file = FontFile(bytes = given.bytes, name = name) { problem ->
+            "Unusable font given by hand: $problem. $GIVE_OTHER_FONT_ACTION"
+        }
+        try {
+            FontBundleReader.requireFontFileSize(sizeBytes = given.bytes.size.toLong())
+        } catch (cause: FontBundleException) {
+            throw file.unusable(cause = cause)
+        }
+        checks.load(file = file, fingerprint = entry.fingerprint, engineFonts = engineFonts)
+        return entry.toFont(getData = given::bytes)
     }
 
     private fun singleIndex(): FontResource? {
@@ -96,31 +133,8 @@ internal class HeldFontsLoader(
         val file = FontFile(bytes = bytes, name = found) { problem ->
             broken(problem = problem, action = REPLACE_FONT_ACTION)
         }
-        loadChecked(file = file, fingerprint = entry.fingerprint, engineFonts = engineFonts)
+        checks.load(file = file, fingerprint = entry.fingerprint, engineFonts = engineFonts)
         return entry.toFont(getData = readerOf(resource = resource, subject = found))
-    }
-
-    private fun loadChecked(file: FontFile, fingerprint: String, engineFonts: MutableMap<String, TextFont>) {
-        try {
-            FontBundleReader.requireStaticFont(bytes = file.bytes)
-        } catch (cause: FontBundleException) {
-            val problem = "${file.name} cannot be used. ${cause.message?.removeSuffix(".")}"
-            throw IllegalStateException(file.refusal(problem), cause)
-        }
-        check(isReadableFont(file.bytes)) {
-            file.refusal("${file.name} cannot be read as a font")
-        }
-        val identity = fontIdentity(fingerprint = fingerprint)
-        engineFonts.getOrPut(key = identity) {
-            builtInFonts.fontOf(identity = identity) ?: loadIntoEngine(file = file)
-        }
-    }
-
-    private fun loadIntoEngine(file: FontFile): TextFont = try {
-        engine.loadFont(bytes = file.bytes)
-    } catch (cause: IllegalArgumentException) {
-        val problem = "${file.name} cannot be loaded into the text engine"
-        throw IllegalStateException(file.refusal(problem), cause)
     }
 
     private fun readerOf(resource: FontResource, subject: String): () -> ByteArray =
@@ -137,16 +151,9 @@ internal class HeldFontsLoader(
     }
 }
 
-/** The content of one font file. A failure calls it [name] and takes its message from [refusal]. */
-private class FontFile(val bytes: ByteArray, val name: String, val refusal: (problem: String) -> String)
-
 private fun FontEntry.toFont(getData: () -> ByteArray): Font = fingerprintedFont(
     fingerprint = fingerprint,
     weight = FontWeight(weight = weight),
     style = if (italic) FontStyle.Italic else FontStyle.Normal,
     getData = getData,
 )
-
-private fun isReadableBySkia(bytes: ByteArray): Boolean = Data.makeFromBytes(bytes = bytes).use { data ->
-    FontMgr.default.makeFromData(data = data)?.use { true } == true
-}

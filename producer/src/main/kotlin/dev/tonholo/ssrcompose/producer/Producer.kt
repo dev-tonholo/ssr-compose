@@ -37,9 +37,11 @@ public interface Producer {
 /**
  * Creates a [Producer] configured by [configure].
  *
- * @throws IllegalArgumentException if registration or limit configuration is invalid.
+ * @throws IllegalArgumentException if registration or limit configuration is invalid, or a font version given to
+ * [ProducerBuilder.fonts] is also packaged.
  * @throws IllegalStateException if the Skiko runtime or the layoutlib text engine cannot start, if a font bundle
- * packaged in the server's resources is broken, or if more than one font versions index is on the class path.
+ * packaged in the server's resources is broken, if more than one font versions index is on the class path, or if a
+ * font given to [ProducerBuilder.fonts] cannot be used.
  */
 public fun Producer(configure: ProducerBuilder.() -> Unit): Producer {
     skikoRuntime.check()
@@ -58,12 +60,12 @@ internal fun Producer(
 
 private fun createProducer(fonts: PackagedFonts, configure: ProducerBuilder.() -> Unit): Producer {
     val builder = ProducerBuilder().apply(configure)
-    val heldFonts = fonts.held()
-    val registration = builder.build(fontVersions = heldFonts.versions)
+    val registration = builder.build(packagedFontVersions = fonts.held().versions)
+    val heldFonts = fonts.heldWith(given = builder.givenFonts)
     return DefaultProducer(
         registration = registration,
         limits = builder.limits,
-        environment = ProducerEnvironment(textLayout = fonts.textLayout(), heldFonts = heldFonts),
+        environment = ProducerEnvironment(textLayout = fonts.textLayoutOf(held = heldFonts), heldFonts = heldFonts),
     )
 }
 

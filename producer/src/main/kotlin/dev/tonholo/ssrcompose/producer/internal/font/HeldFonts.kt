@@ -12,6 +12,10 @@ internal class HeldFonts(
     private val familiesByVersion: Map<FontBundleVersion, Map<String, FontFamily>>,
     val engineFonts: Map<String, TextFont>,
 ) {
+    /** These fonts and the versions of [families], with [engineFonts] for the files of both. */
+    fun plus(families: Map<FontBundleVersion, Map<String, FontFamily>>, engineFonts: Map<String, TextFont>): HeldFonts =
+        HeldFonts(familiesByVersion = familiesByVersion + families, engineFonts = engineFonts)
+
     val versions: Set<FontBundleVersion> get() = familiesByVersion.keys
 
     fun familiesOf(version: FontBundleVersion): Map<String, FontFamily>? = familiesByVersion[version]

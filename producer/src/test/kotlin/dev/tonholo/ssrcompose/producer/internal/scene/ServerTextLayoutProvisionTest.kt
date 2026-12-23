@@ -24,6 +24,7 @@ import dev.tonholo.ssrcompose.producer.internal.text.LocalServerTextLayout
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextMark
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
+import dev.tonholo.ssrcompose.producer.testing.emptyFontsLoader
 import dev.tonholo.ssrcompose.producer.testing.FakeLoadingTextEngine
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.linearCurve
@@ -83,7 +84,7 @@ class ServerTextLayoutProvisionTest {
             val observedLocales = mutableListOf<Locale?>()
             val firstProducer = Producer(
                 checkSkiko = {},
-                fonts = PackagedFonts(textLayout = runtime::textLayout, load = { HeldFonts.Empty }),
+                fonts = PackagedFonts(textLayout = runtime::textLayout, loader = ::emptyFontsLoader),
             ) {
                 catalog(version = "1") {
                     screen(name = "first") {
@@ -94,7 +95,7 @@ class ServerTextLayoutProvisionTest {
             }
             val secondProducer = Producer(
                 checkSkiko = {},
-                fonts = PackagedFonts(textLayout = runtime::textLayout, load = { HeldFonts.Empty }),
+                fonts = PackagedFonts(textLayout = runtime::textLayout, loader = ::emptyFontsLoader),
             ) {
                 catalog(version = "1") {
                     screen(name = "second") {
@@ -138,7 +139,7 @@ class ServerTextLayoutProvisionTest {
         var layout: ServerTextLayout? = null
         val producer = Producer(
             checkSkiko = {},
-            fonts = PackagedFonts(textLayout = runtime::textLayout) {
+            fonts = PackagedFonts(textLayout = runtime::textLayout, loader = ::emptyFontsLoader) {
                 HeldFonts(familiesByVersion = emptyMap(), engineFonts = mapOf(fontIdentity("ab") to expected))
             },
         ) {
