@@ -93,32 +93,34 @@ internal class HeldFontsLoader(
         check(Fingerprint.of(bytes = bytes) == entry.fingerprint) {
             broken(problem = "$found does not match its fingerprint")
         }
-        try {
-            FontBundleReader.requireStaticFont(bytes = bytes)
-        } catch (cause: FontBundleException) {
-            val problem = "$found cannot be used. ${cause.message?.removeSuffix(".")}"
-            throw IllegalStateException(broken(problem = problem, action = REPLACE_FONT_ACTION), cause)
+        val file = FontFile(bytes = bytes, name = found) { problem ->
+            broken(problem = problem, action = REPLACE_FONT_ACTION)
         }
-        check(isReadableFont(bytes)) {
-            broken(problem = "$found cannot be read as a font", action = REPLACE_FONT_ACTION)
-        }
-        val identity = fontIdentity(fingerprint = entry.fingerprint)
-        engineFonts.getOrPut(key = identity) {
-            builtInFonts.fontOf(identity = identity) ?: loadIntoEngine(bytes = bytes, subject = found)
-        }
-        return fingerprintedFont(
-            fingerprint = entry.fingerprint,
-            weight = FontWeight(weight = entry.weight),
-            style = if (entry.italic) FontStyle.Italic else FontStyle.Normal,
-            getData = readerOf(resource = resource, subject = found),
-        )
+        loadChecked(file = file, fingerprint = entry.fingerprint, engineFonts = engineFonts)
+        return entry.toFont(getData = readerOf(resource = resource, subject = found))
     }
 
-    private fun loadIntoEngine(bytes: ByteArray, subject: String): TextFont = try {
-        engine.loadFont(bytes = bytes)
+    private fun loadChecked(file: FontFile, fingerprint: String, engineFonts: MutableMap<String, TextFont>) {
+        try {
+            FontBundleReader.requireStaticFont(bytes = file.bytes)
+        } catch (cause: FontBundleException) {
+            val problem = "${file.name} cannot be used. ${cause.message?.removeSuffix(".")}"
+            throw IllegalStateException(file.refusal(problem), cause)
+        }
+        check(isReadableFont(file.bytes)) {
+            file.refusal("${file.name} cannot be read as a font")
+        }
+        val identity = fontIdentity(fingerprint = fingerprint)
+        engineFonts.getOrPut(key = identity) {
+            builtInFonts.fontOf(identity = identity) ?: loadIntoEngine(file = file)
+        }
+    }
+
+    private fun loadIntoEngine(file: FontFile): TextFont = try {
+        engine.loadFont(bytes = file.bytes)
     } catch (cause: IllegalArgumentException) {
-        val problem = "$subject cannot be loaded into the text engine"
-        throw IllegalStateException(broken(problem = problem, action = REPLACE_FONT_ACTION), cause)
+        val problem = "${file.name} cannot be loaded into the text engine"
+        throw IllegalStateException(file.refusal(problem), cause)
     }
 
     private fun readerOf(resource: FontResource, subject: String): () -> ByteArray =
@@ -134,6 +136,16 @@ internal class HeldFontsLoader(
         }
     }
 }
+
+/** The content of one font file. A failure calls it [name] and takes its message from [refusal]. */
+private class FontFile(val bytes: ByteArray, val name: String, val refusal: (problem: String) -> String)
+
+private fun FontEntry.toFont(getData: () -> ByteArray): Font = fingerprintedFont(
+    fingerprint = fingerprint,
+    weight = FontWeight(weight = weight),
+    style = if (italic) FontStyle.Italic else FontStyle.Normal,
+    getData = getData,
+)
 
 private fun isReadableBySkia(bytes: ByteArray): Boolean = Data.makeFromBytes(bytes = bytes).use { data ->
     FontMgr.default.makeFromData(data = data)?.use { true } == true
