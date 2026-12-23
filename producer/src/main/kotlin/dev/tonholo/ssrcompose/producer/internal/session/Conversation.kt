@@ -9,13 +9,11 @@ import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.message.isNestedTooDeeply
 import dev.tonholo.ssrcompose.producer.Consumer
-import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
-import dev.tonholo.ssrcompose.producer.internal.font.HeldFonts
 import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -45,13 +43,17 @@ internal class Conversation(
         device = setup.admitted.introduction.device,
         app = setup.admitted.introduction.app,
         catalogVersion = setup.admitted.introduction.catalogVersion,
-        fonts = environment.heldFonts.consumerFonts(version = setup.admitted.introduction.fontVersion),
+        fonts = checkNotNull(environment.heldFonts.consumerFonts(version = setup.admitted.introduction.fontVersion)) {
+            "Font version ${setup.admitted.introduction.fontVersion?.value} was accepted but its fonts were not loaded"
+        },
     )
+    private val wantedFonts = WantedFonts(consumer = consumer, initial = consumer.fonts)
     private val opening = ScreenOpening(
         screens = setup.screens,
         consumer = consumer,
         environment = environment,
         measuring = ScreenMeasuring(limits = setup.limits, events = events),
+        wantedFonts = wantedFonts,
     )
     private val measurements = Measurements(
         perSecond = setup.limits.measurementsPerSecond,
@@ -60,6 +62,11 @@ internal class Conversation(
     private val triggerBudget = TriggerBudget(
         perSecond = setup.limits.callbacksPerSecond,
         timeSource = environment.measuringClock,
+    )
+    private val fontChanges = FontChanges(
+        held = environment.heldFonts,
+        admitted = setup.fontVersions,
+        budget = triggerBudget,
     )
     private var opened: OpenedScreen? = null
     private var sending: Deferred<Unit>? = null
@@ -90,6 +97,12 @@ internal class Conversation(
         measurements.untilDue()?.let { due ->
             onTimeout(timeout = due) {
                 measurements.applyDue(screen = opened)
+                true
+            }
+        }
+        fontChanges.untilDue()?.let { due ->
+            onTimeout(timeout = due) {
+                wantedFonts.follow(change = fontChanges.takeDue(), screen = opened)
                 true
             }
         }
@@ -126,8 +139,10 @@ internal class Conversation(
                     latestOpenWhileSending = waiting.copy(viewport = message.viewport)
                 }
             }
+            is ConsumerMessage.FontVersionChanged -> {
+                wantedFonts.follow(change = fontChanges.receive(version = message.fontVersion), screen = opened)
+            }
             is ConsumerMessage.DeviceChanged,
-            is ConsumerMessage.FontVersionChanged,
             is ConsumerMessage.Introduce,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
@@ -235,16 +250,9 @@ internal class Conversation(
 internal data class ConversationSetup(
     val admitted: AdmissionResult.Admitted,
     val screens: ScreenRegistry,
+    val fontVersions: Set<FontBundleVersion>,
     val limits: ProducerLimits,
 )
-
-private fun HeldFonts.consumerFonts(version: FontBundleVersion?): ConsumerFonts {
-    if (version == null) return ConsumerFonts()
-    val families = checkNotNull(familiesOf(version = version)) {
-        "Font version ${version.value} was accepted but its fonts were not loaded"
-    }
-    return ConsumerFonts(version = version, families = families)
-}
 
 private fun ScreenFrame.NotSendable.fullReason(): String =
     listOfNotNull(reason.description, detail).joinToString(separator = DETAIL_SEPARATOR)

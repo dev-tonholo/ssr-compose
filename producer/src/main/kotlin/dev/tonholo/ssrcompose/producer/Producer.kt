@@ -87,6 +87,7 @@ internal class DefaultProducer(
         val session = ProducerSession(
             admission = admission,
             screens = registration.screens,
+            fontVersions = registration.fontVersions,
             events = eventBuffer,
             environment = environment,
             limits = limits,

@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
@@ -29,6 +30,7 @@ import kotlinx.coroutines.withContext
 internal class ProducerSession(
     private val admission: Admission,
     private val screens: ScreenRegistry,
+    private val fontVersions: Set<FontBundleVersion>,
     private val events: MutableSharedFlow<ProducerEvent>,
     private val environment: ProducerEnvironment,
     private val limits: ProducerLimits,
@@ -59,7 +61,12 @@ internal class ProducerSession(
             }
             is AdmissionResult.Admitted -> Conversation(
                 connection = connection,
-                setup = ConversationSetup(admitted = result, screens = screens, limits = limits),
+                setup = ConversationSetup(
+                    admitted = result,
+                    screens = screens,
+                    fontVersions = fontVersions,
+                    limits = limits,
+                ),
                 events = events,
                 environment = environment,
             ).run(incoming = incoming)
