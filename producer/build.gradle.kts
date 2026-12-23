@@ -39,6 +39,26 @@ tasks.withType<Test>().configureEach {
     systemProperty("ssrcompose.layoutlib.home", layoutlibHome)
 }
 
+tasks.register<JavaExec>("loadTest") {
+    description = "Opens sessions in stages and prints the memory they take. `check` does not run it."
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    classpath = loadTest.runtimeClasspath
+    mainClass = "dev.tonholo.ssrcompose.producer.load.SessionLoadKt"
+    jvmArgs(
+        "-XX:+UseG1GC",
+        "-XX:+AlwaysPreTouch",
+        "-XX:NativeMemoryTracking=summary",
+        "-XX:+ExitOnOutOfMemoryError",
+        "-Djava.awt.headless=true",
+        "--enable-native-access=ALL-UNNAMED",
+        "-Dssrcompose.layoutlib.home=${layoutlibHome.absolutePath}",
+    )
+    val heap = providers.gradleProperty("loadHeap").getOrElse("2g")
+    minHeapSize = heap
+    maxHeapSize = heap
+    args(providers.gradleProperty("loadArgs").getOrElse("").split(" ").filter { it.isNotEmpty() })
+}
+
 val loadHarnessTest = tasks.register<Test>("loadHarnessTest") {
     description = "Runs the tests of the load test program. It opens at most a few sessions."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
