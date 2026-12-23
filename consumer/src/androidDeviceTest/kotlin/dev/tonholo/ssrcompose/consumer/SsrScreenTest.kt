@@ -168,7 +168,7 @@ class SsrScreenTest {
         robot.waitForText(text = "$SCREEN_TITLE_PREFIX${SCREENS_IN_A_ROW - 1}")
 
         // Assert
-        assertEquals(expected = 0, actual = connection.framesTakenOffMain)
+        assertEquals(expected = 0, actual = connection.framesSentOffMain)
     }
 
     @Test

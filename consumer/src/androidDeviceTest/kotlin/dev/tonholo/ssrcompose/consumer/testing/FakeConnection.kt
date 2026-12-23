@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /** Answers like a producer: it accepts or refuses the introduction and sends [document] for each `OpenScreen`. */
@@ -30,11 +29,11 @@ class FakeConnection(
     var closed = false
         private set
 
-    private val offMainFrames = AtomicInteger(0)
+    private val offMainSends = AtomicInteger(0)
     private val recordedMessages = CopyOnWriteArrayList<ConsumerMessage>()
 
-    /** How many frames the session took from [incoming] on a thread other than the main thread. */
-    val framesTakenOffMain: Int get() = offMainFrames.get()
+    /** How many frames the session sent on a thread other than the main thread. */
+    val framesSentOffMain: Int get() = offMainSends.get()
 
     /** The revision of the last document [show] sent, or 0 before the first. */
     val lastRevision: Long get() = revisions.get()
@@ -46,12 +45,11 @@ class FakeConnection(
     @Volatile
     var beforeSend: suspend () -> Unit = {}
 
-    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow().onEach {
-        if (Looper.myLooper() != Looper.getMainLooper()) offMainFrames.incrementAndGet()
-    }
+    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
 
     /** Rejects a frame the codec cannot read by throwing its [MessageDecodingException]. */
     override suspend fun send(frame: ByteArray) {
+        if (Looper.myLooper() != Looper.getMainLooper()) offMainSends.incrementAndGet()
         beforeSend()
         if (introduced) {
             val decoded = codec.decodeConsumerMessage(frame = frame)

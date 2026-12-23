@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -57,7 +58,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * the app, opens [screen] and publishes what the producer sends in [state]. While the screen is open, it sends each
  * new room of [screenSpace] once it has settled. It runs until its coroutine is cancelled, which closes the
  * connection.
- * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
+ * Frames are taken from the connection and decoded in [decodingContext], and measurement reports are encoded there,
+ * so large ones do not hold up the caller.
  * [fonts] is read on the main thread. Its version is sent in the introduction, and each change of it after that. Each
  * document is drawn with the fonts of the version it names, so a version that was never sent ends the conversation,
  * and a document that names a family those fonts lack is held and at once reported as a mismatch.
@@ -228,19 +230,16 @@ internal class ConsumerSession(
             connection.send(
                 frame = codec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
             )
-            return connection.incoming.map(transform = ::receive).filterNotNull().firstOrNull()
+            return connection.firstProblem(codec = codec, decodingContext = decodingContext, handle = ::receive)
         }
 
-        private suspend fun receive(frame: ByteArray): ScreenProblem? {
-            val message = withContext(context = decodingContext) { codec.decodeProducerMessageOrNull(frame = frame) }
-            return when (message) {
-                null -> ScreenProblem.AnswerUnreadable
-                is ProducerMessage.Answered -> onAnswer(answer = message.answer)
-                is ProducerMessage.Screen -> whenAccepted { onScreen(message = message) }
-                is ProducerMessage.ScreenUnavailable -> whenAccepted {
-                    onUnavailable(message = message)
-                    null
-                }
+        private suspend fun receive(message: ProducerMessage?): ScreenProblem? = when (message) {
+            null -> ScreenProblem.AnswerUnreadable
+            is ProducerMessage.Answered -> onAnswer(answer = message.answer)
+            is ProducerMessage.Screen -> whenAccepted { onScreen(message = message) }
+            is ProducerMessage.ScreenUnavailable -> whenAccepted {
+                onUnavailable(message = message)
+                null
             }
         }
 
@@ -384,6 +383,27 @@ private suspend fun MessageCodec.encodeReport(report: ConsumerMessage, context: 
         is ConsumerMessage.ViewportChanged -> encode(message = report)
         else -> withContext(context = context) { encode(message = report) }
     }
+
+/**
+ * Takes and decodes frames in [decodingContext] and returns the first problem [handle] gives back. [handle] runs in
+ * the context of the caller, and the next frame is taken only after it returns.
+ */
+private suspend fun Connection.firstProblem(
+    codec: MessageCodec,
+    decodingContext: CoroutineContext,
+    handle: suspend (ProducerMessage?) -> ScreenProblem?,
+): ScreenProblem? {
+    val callerContext = currentCoroutineContext().minusKey(key = Job)
+    return withContext(context = decodingContext) {
+        incoming
+            .map { frame ->
+                val message = codec.decodeProducerMessageOrNull(frame = frame)
+                withContext(context = callerContext) { handle(message) }
+            }
+            .filterNotNull()
+            .firstOrNull()
+    }
+}
 
 /** Rethrows only the cancellation of the session itself. Any other failure means the connection ended. */
 private suspend inline fun connectionEndedOnFailure(block: () -> ScreenProblem): ScreenProblem =
