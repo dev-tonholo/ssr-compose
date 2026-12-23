@@ -3,22 +3,12 @@ package dev.tonholo.ssrcompose.producer.load
 import dev.tonholo.ssrcompose.producer.memory.ProcessMemory
 import dev.tonholo.ssrcompose.producer.memory.ScreenCost
 
-/** The share of the heap that live data may fill. */
-internal const val HEAP_FILL_PERCENT = 85
-
 /** The memory readings of one run: the base, then one after each stage. */
 internal class MemoryStages(
     private val readMemory: () -> ProcessMemory = ProcessMemory::settled,
 ) {
-    /** The reading before any session, or null before it is taken. */
-    var base: ProcessMemory? = null
-        private set
+    private var base: ProcessMemory? = null
     private val stages = mutableListOf<Stage>()
-
-    /** The last stage's reading, or null before the first stage. */
-    val latest: ProcessMemory? get() = stages.lastOrNull()?.memory
-
-    val count: Int get() = stages.size
 
     fun readBase(): ProcessMemory = readMemory().also { base = it }
 
