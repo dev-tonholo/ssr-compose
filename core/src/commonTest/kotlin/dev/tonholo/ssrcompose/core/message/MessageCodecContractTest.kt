@@ -17,7 +17,7 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-internal fun failureClassOf(block: () -> Unit): KClass<out Throwable>? =
+internal fun failureClassOf(block: () -> Any?): KClass<out Throwable>? =
     runCatching(block = block).exceptionOrNull()?.let { failure -> failure::class }
 
 /** The behaviour every codec of contract version 1 shares. */

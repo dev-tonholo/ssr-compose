@@ -2,7 +2,10 @@ package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 
-/** The deepest nesting of objects and arrays a frame may have. A list inside a list takes 2 levels, a slot 4. */
+/**
+ * The deepest nesting of objects and arrays a frame may have. A list inside a list takes 2 levels, a slot 4.
+ * The array that CBOR puts around a sealed value does not count.
+ */
 @InternalSsrComposeApi
 public const val MAX_NESTING_DEPTH: Int = 128
 
