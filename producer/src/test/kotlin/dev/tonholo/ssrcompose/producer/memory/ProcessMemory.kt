@@ -43,9 +43,6 @@ internal data class ProcessMemory(
 
         fun residentKb(): Long = statusKb(path = "/proc/self/status", key = "VmRSS:") ?: residentKbFromPs()
 
-        /** What the process has moved to swap, or null where there is no `/proc`. */
-        fun swappedKb(): Long? = statusKb(path = "/proc/self/status", key = "VmSwap:")
-
         /** What the host can still give out, or null where there is no `/proc/meminfo`, as on macOS. */
         fun hostAvailableKb(): Long? = statusKb(path = "/proc/meminfo", key = "MemAvailable:")
 
