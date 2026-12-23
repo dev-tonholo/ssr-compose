@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -97,6 +98,50 @@ class ConsumerSessionFontVersionTest {
         harness.deliverScreen(fontVersion = NEVER_SENT)
 
         // Assert
+        assertEquals(expected = ScreenProblem.AnswerUnreadable, actual = harness.problem())
+    }
+
+    @Test
+    fun `given a change still being sent, when a screen names its version, then the screen is shown`() = runTest {
+        // Arrange
+        val app = FontsOfApp(initial = FIRST_FONTS)
+        val harness = acceptedHarness(fonts = app::fonts)
+        val sent = CompletableDeferred<Unit>()
+        harness.connection.beforeSend = { sent.await() }
+        change(app = app, to = SECOND_FONTS)
+
+        // Act
+        harness.deliverScreen(fontVersion = SECOND)
+
+        // Assert
+        assertEquals(expected = emptyList(), actual = harness.versionsSent())
+        assertEquals(expected = SECOND_FONTS, actual = harness.showing().fonts)
+    }
+
+    @Test
+    fun `given a version only the last conversation sent, when a screen names it, then it is unreadable`() = runTest {
+        // Arrange
+        val app = FontsOfApp(initial = FIRST_FONTS)
+        val second = FakeConnection()
+        val harness = Harness(
+            scope = this,
+            connections = mutableListOf(FakeConnection(), second),
+            fonts = app::fonts,
+        )
+        harness.start()
+        harness.accept()
+        change(app = app, to = SECOND_FONTS)
+        harness.connection.end()
+        runCurrent()
+        harness.session.retry()
+        second.deliver(message = ACCEPTED)
+        runCurrent()
+
+        // Act
+        harness.deliverScreen(fontVersion = FIRST, on = second)
+
+        // Assert
+        assertEquals(expected = SECOND, actual = second.introduction().fontVersion)
         assertEquals(expected = ScreenProblem.AnswerUnreadable, actual = harness.problem())
     }
 

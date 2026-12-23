@@ -19,6 +19,7 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuringDocument
 import dev.tonholo.ssrcompose.consumer.internal.measure.ShownComponents
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
@@ -59,7 +60,8 @@ internal fun PendingScreen(
     SideEffect { onComposed(collector, problems, sizes) }
     val latestOwners = rememberUpdatedState(newValue = owners)
     val owns = { id: Int -> latestOwners.value.value.measuresOffScreen(id = id) }
-    val tree = rememberMeasuredTree(components = rendering.components, problems = problems, sizes = sizes, owns = owns)
+    val components = rememberDocumentComponents(components = rendering.components, fonts = pending.fonts)
+    val tree = rememberMeasuredTree(components = components, problems = problems, sizes = sizes, owns = owns)
     MeasuringDocument(owners = owners.value, tree = tree, shownSizes = rendering.shownSizes, modifier = modifier)
 }
 
