@@ -24,6 +24,7 @@ internal enum class BenchmarkPhase(val key: String) {
 internal class BenchmarkTools(
     val frames: FrameRecorder,
     val ticks: TickLatencies,
+    val firstScreen: FirstScreenTimer,
     val wire: WireCounters,
     val clockSamples: suspend () -> List<ClockSample>,
 )
@@ -67,6 +68,7 @@ internal class BenchmarkRun(
             garbage = GarbageCollections.now() - garbageBefore,
             heapEndKilobytes = usedHeapKilobytes(),
             heapPeakKilobytes = heapPeakKilobytes,
+            firstScreenMillis = tools.firstScreen.millis(),
         )
     }
 

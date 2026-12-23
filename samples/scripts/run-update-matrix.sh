@@ -24,7 +24,7 @@ readonly PHASE_TIMEOUT_SECONDS=$((STILL_SECONDS + SCROLL_SECONDS + 240))
 readonly SWIPE_MILLIS=400
 readonly SWIPE_GAP_SECONDS=1.6
 readonly COLUMN_WIDTH=14
-readonly COLUMNS="frames over16 over33 frameP50 frameP95 frameMax changeP50 changeP95 received shown heapEndMb heapPeakMb gcCount gcMillis bytesReceived"
+readonly COLUMNS="frames over16 over33 frameP50 frameP95 frameMax changeP50 changeP95 received shown heapEndMb heapPeakMb gcCount gcMillis bytesReceived firstScreenMs"
 
 server_pid=""
 dead_runs=0

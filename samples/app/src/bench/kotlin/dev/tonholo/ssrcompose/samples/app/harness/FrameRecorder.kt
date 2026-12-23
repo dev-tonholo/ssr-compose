@@ -1,12 +1,18 @@
 package dev.tonholo.ssrcompose.samples.app.harness
 
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
 import android.view.Window
 
+/** Told the times of each frame of the window, from API 26 on, where the platform gives its vsync times. */
+internal fun interface VsyncFrameListener {
+    fun onFrame(vsyncNanos: Long, intendedVsyncNanos: Long, totalNanos: Long)
+}
+
 /** Collects the timing of every frame the window draws, from the platform frame metrics. */
-internal class FrameRecorder(private val window: Window) {
+internal class FrameRecorder(private val window: Window, private val vsyncFrames: VsyncFrameListener) {
     private val thread = HandlerThread("frame-recorder").apply { start() }
     private val frames = ArrayList<FrameTiming>()
     private var droppedReports = 0
@@ -49,6 +55,13 @@ internal class FrameRecorder(private val window: Window) {
         synchronized(frames) {
             frames += timing
             droppedReports += dropped
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vsyncFrames.onFrame(
+                vsyncNanos = metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP),
+                intendedVsyncNanos = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP),
+                totalNanos = timing.totalNanos,
+            )
         }
     }
 }

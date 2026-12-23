@@ -4,6 +4,7 @@ import java.util.Locale
 
 private const val KILOBYTES_PER_MEGABYTE = 1024.0
 private const val ONE_DECIMAL = "%.1f"
+private const val NOT_KNOWN = "n/a"
 
 /** What one phase measured, before it is turned into the numbers the script reads. */
 internal data class PhaseMeasurement(
@@ -14,6 +15,7 @@ internal data class PhaseMeasurement(
     val garbage: GarbageCollections,
     val heapEndKilobytes: Long,
     val heapPeakKilobytes: Long,
+    val firstScreenMillis: Double?,
 ) {
     fun toReport(phase: BenchmarkPhase) = PhaseReport(
         phase = phase.key,
@@ -39,6 +41,7 @@ internal data class PhaseMeasurement(
             "gcBlocking" to garbage.blockingCount.toString(),
             "gcMillis" to garbage.millis.toString(),
             "bytesReceived" to received.bytes.toString(),
+            "firstScreenMs" to (firstScreenMillis?.oneDecimal() ?: NOT_KNOWN),
         ),
     )
 
