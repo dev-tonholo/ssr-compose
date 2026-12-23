@@ -9,6 +9,7 @@ import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.Viewport
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
@@ -126,9 +127,17 @@ internal class Harness(
         screen: String = SCREEN,
         revision: Long = lastRevision + 1,
         pending: Boolean = false,
+        fontVersion: FontBundleVersion? = null,
         on: FakeConnection = connection,
     ) {
-        queueScreen(document = document, screen = screen, revision = revision, pending = pending, on = on)
+        queueScreen(
+            document = document,
+            screen = screen,
+            revision = revision,
+            pending = pending,
+            fontVersion = fontVersion,
+            on = on,
+        )
         scope.runCurrent()
     }
 
@@ -137,10 +146,18 @@ internal class Harness(
         screen: String = SCREEN,
         revision: Long = lastRevision + 1,
         pending: Boolean = false,
+        fontVersion: FontBundleVersion? = null,
         on: FakeConnection = connection,
     ) {
         handleLastFrame()
-        offerScreen(document = document, screen = screen, revision = revision, pending = pending, on = on)
+        offerScreen(
+            document = document,
+            screen = screen,
+            revision = revision,
+            pending = pending,
+            fontVersion = fontVersion,
+            on = on,
+        )
     }
 
     /** Delivers a `Screen` without handling the one before it, so it waits until the session takes it. */
@@ -149,6 +166,7 @@ internal class Harness(
         screen: String = SCREEN,
         revision: Long = lastRevision + 1,
         pending: Boolean = false,
+        fontVersion: FontBundleVersion? = null,
         on: FakeConnection = connection,
     ) {
         lastRevision = revision
@@ -157,6 +175,7 @@ internal class Harness(
             screen = screen,
             revision = revision,
             pending = pending,
+            fontVersion = fontVersion,
             content = document,
         )
         on.deliver(message = message)

@@ -2,6 +2,9 @@ package dev.tonholo.ssrcompose.consumer.testing
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -72,3 +75,16 @@ internal fun ImageComposeScene.hasText(text: String): Boolean =
 private fun SemanticsNode.containsText(text: String): Boolean =
     config.getOrNull(key = SemanticsProperties.Text).orEmpty().any { shown -> shown.text == text } ||
         children.any { child -> child.containsText(text = text) }
+
+/** The family the shown [text] was laid out with, or null while it is not shown. */
+internal fun ImageComposeScene.familyOf(text: String): FontFamily? {
+    val results = mutableListOf<TextLayoutResult>()
+    semanticsOwners.forEach { owner -> owner.rootSemanticsNode.layOut(text = text, into = results) }
+    return results.lastOrNull()?.layoutInput?.style?.fontFamily
+}
+
+private fun SemanticsNode.layOut(text: String, into: MutableList<TextLayoutResult>) {
+    config.getOrNull(key = SemanticsActions.GetTextLayoutResult)?.action?.invoke(into)
+    into.removeAll { result -> result.layoutInput.text.text != text }
+    children.forEach { child -> child.layOut(text = text, into = into) }
+}

@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontFamily
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.session.DEVICE
+import dev.tonholo.ssrcompose.consumer.internal.session.Harness
 import dev.tonholo.ssrcompose.consumer.internal.session.acceptedHarness
 import dev.tonholo.ssrcompose.consumer.internal.session.showing
 import dev.tonholo.ssrcompose.consumer.testing.componentNode
@@ -37,6 +38,7 @@ private const val THIRD_REVISION = 3L
 private const val ROW_WIDTH = 100f
 private const val ROW_HEIGHT = 20f
 private const val SCENE_DENSITY = 1f
+private val VERSION = FontBundleVersion(value = "1")
 
 class ShownUpdateTest {
     @Test
@@ -46,8 +48,8 @@ class ShownUpdateTest {
         val reports = ScreenReports()
         val harness = acceptedHarness(fonts = ::fontsNamedAfterRows)
         harness.changeDevice(device = DEVICE.copy(density = SCENE_DENSITY))
-        harness.deliverScreen(revision = FIRST_REVISION, document = rows())
-        val shown = mutableStateOf(value = harness.showing())
+        harness.deliverScreen(revision = FIRST_REVISION, document = rows(), fontVersion = VERSION)
+        val shown = mutableStateOf(value = harness.showingInProbeFonts())
 
         withDesktopScene { scene ->
             scene.setContent {
@@ -60,8 +62,12 @@ class ShownUpdateTest {
             probe.clear()
 
             // Act
-            harness.deliverScreen(revision = SECOND_REVISION, document = rows(updatedText = true))
-            shown.value = harness.showing()
+            harness.deliverScreen(
+                revision = SECOND_REVISION,
+                document = rows(updatedText = true),
+                fontVersion = VERSION,
+            )
+            shown.value = harness.showingInProbeFonts()
             scene.renderFrame()
 
             // Assert
@@ -74,8 +80,9 @@ class ShownUpdateTest {
             harness.deliverScreen(
                 revision = THIRD_REVISION,
                 document = rows(updatedText = true, updatedComponent = true),
+                fontVersion = VERSION,
             )
-            shown.value = harness.showing()
+            shown.value = harness.showingInProbeFonts()
             scene.renderFrame()
             assertEquals(expected = listOf(UPDATE), actual = probe.bindings)
             assertEquals(expected = listOf(UPDATE), actual = probe.measures)
@@ -84,8 +91,11 @@ class ShownUpdateTest {
     }
 }
 
+/** The shown frame without the app's fonts, so that the probe's fonts draw it. */
+private fun Harness.showingInProbeFonts() = showing().copy(fonts = null)
+
 private fun fontsNamedAfterRows() = AppFonts(
-    version = FontBundleVersion(value = "1"),
+    version = VERSION,
     families = (List(size = ROWS) { row -> row.toString() } + UPDATE)
         .associateWith { FontFamily.SansSerif }
         .toImmutableMap(),
