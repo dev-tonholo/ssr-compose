@@ -2,6 +2,8 @@ package dev.tonholo.ssrcompose.producer.memory
 
 import java.lang.management.ManagementFactory
 import kotlin.system.exitProcess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal const val DEFAULT_FLOOR_MB = 6000L
 internal const val DEFAULT_MARGIN_MB = 500L
@@ -21,7 +23,7 @@ private val allocatorVariables =
  * memory the allocator keeps. `-Dmemory.hostFloorMb`, `-Dmemory.hostMarginMb` and `-Dmemory.residentLimitMb` set the
  * [HostGuard].
  */
-fun main(arguments: Array<String>) {
+suspend fun main(arguments: Array<String>) {
     require(arguments.size == ARGUMENT_COUNT) { "Usage: MemoryReportKt <scenario> <screens>" }
     [val label, val screens] = arguments
     val guard = HostGuard(
@@ -37,7 +39,9 @@ fun main(arguments: Array<String>) {
         collectEvery = longProperty(name = "memory.collectEvery", default = 0).toInt(),
     )
     printEnvironment(run = run)
-    run.measure(cycles = longProperty(name = "memory.cycles", default = 0).toInt())
+    withContext(context = Dispatchers.Default) {
+        run.measure(cycles = longProperty(name = "memory.cycles", default = 0).toInt())
+    }
     exitProcess(0)
 }
 

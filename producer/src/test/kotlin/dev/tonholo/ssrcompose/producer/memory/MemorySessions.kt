@@ -34,34 +34,47 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 private const val SCREENS_PER_COLUMN = 1000
 private const val SCREEN_WIDTH_DP = 360
 private const val SCREEN_HEIGHT_DP = 1700
 
 /** Screens held open at once, so that their memory can be read. */
-internal interface MemorySessions : AutoCloseable {
+internal interface MemorySessions {
     /** How many frames the open screens have rendered so far, or null for screens nothing renders again. */
     val framesRendered: Long? get() = null
 
     /** Opens screens until [count] are open or [mayOpenAfter] refuses one more, and returns how many are open. */
-    fun open(count: Int, mayOpenAfter: (opened: Int) -> Boolean): Int
+    suspend fun open(count: Int, mayOpenAfter: (opened: Int) -> Boolean): Int
+
+    suspend fun close()
+}
+
+/** Holds [count] screens open while [block] runs. */
+internal suspend fun <T> MemorySessions.whileOpen(count: Int, block: suspend () -> T): T = try {
+    open(count = count, mayOpenAfter = { true })
+    block()
+} finally {
+    close()
+}
+
+private fun interface OpenScreen {
+    suspend fun close()
 }
 
 private abstract class OneByOneSessions : MemorySessions {
-    private val held = mutableListOf<AutoCloseable>()
+    private val held = mutableListOf<OpenScreen>()
 
-    protected abstract fun openOne(seed: Int): AutoCloseable
+    protected abstract suspend fun openOne(seed: Int): OpenScreen
 
-    override fun open(count: Int, mayOpenAfter: (opened: Int) -> Boolean): Int {
+    override suspend fun open(count: Int, mayOpenAfter: (opened: Int) -> Boolean): Int {
         while (held.size < count && mayOpenAfter(held.size)) {
             held += openOne(seed = held.size)
         }
         return held.size
     }
 
-    override fun close() {
+    override suspend fun close() {
         held.forEach { it.close() }
         held.clear()
     }
@@ -73,7 +86,7 @@ internal fun liveSessions(screen: @Composable (seed: Int) -> Unit): MemorySessio
 
     override val framesRendered: Long get() = frameTimesRead.get()
 
-    override fun openOne(seed: Int): AutoCloseable {
+    override suspend fun openOne(seed: Int): OpenScreen {
         val scope = CoroutineScope(context = Dispatchers.Default + SupervisorJob())
         val firstFrame = CompletableDeferred<ScreenFrame>()
         val liveScreen = LiveScreen(
@@ -95,23 +108,23 @@ internal fun liveSessions(screen: @Composable (seed: Int) -> Unit): MemorySessio
                     firstFrame.complete(frame)
                 }
         }
-        val frame = runBlocking { firstFrame.await() }
+        val frame = firstFrame.await()
         check(frame is ScreenFrame.Sent) { "The memory screen was not sent: $frame" }
-        return AutoCloseable { runBlocking { scope.coroutineContext.job.cancelAndJoin() } }
+        return OpenScreen { scope.coroutineContext.job.cancelAndJoin() }
     }
 }
 
 /** One scene host per screen, laid out and not read. */
 internal fun hostSessions(screen: @Composable (seed: Int) -> Unit): MemorySessions = object : OneByOneSessions() {
-    override fun openOne(seed: Int): AutoCloseable {
+    override suspend fun openOne(seed: Int): OpenScreen {
         val host = openRenderedHost { screen(seed) }
-        return AutoCloseable { withSceneLock { host.close() } }
+        return OpenScreen { withSceneLock { host.close() } }
     }
 }
 
 /** One scene host per screen, read once as a live session reads it, with what was read kept. */
 internal fun readHostSessions(): MemorySessions = object : OneByOneSessions() {
-    override fun openOne(seed: Int): AutoCloseable {
+    override suspend fun openOne(seed: Int): OpenScreen {
         val host = openRenderedHost { MemoryScreen(seed = seed) }
         val read = withSceneLock { readMemoryScreen(roots = host.semanticsRoots()) }
         return KeptScreen(read = read) { withSceneLock { host.close() } }
@@ -123,7 +136,7 @@ internal fun readHostSessions(): MemorySessions = object : OneByOneSessions() {
  * drawn and read once, with what was read kept.
  */
 internal fun drawnSessions(): MemorySessions = object : OneByOneSessions() {
-    override fun openOne(seed: Int): AutoCloseable = withSceneLock {
+    override suspend fun openOne(seed: Int): OpenScreen = withSceneLock {
         val scene = ImageComposeScene(
             width = memoryScreenSetup.widthPx,
             height = memoryScreenSetup.heightPx,
@@ -144,19 +157,19 @@ internal fun drawnSessions(): MemorySessions = object : OneByOneSessions() {
 internal fun oneSceneSessions(): MemorySessions = object : MemorySessions {
     private var host: SceneHost? = null
 
-    override fun open(count: Int, mayOpenAfter: (opened: Int) -> Boolean): Int {
+    override suspend fun open(count: Int, mayOpenAfter: (opened: Int) -> Boolean): Int {
         host = openRenderedHost { Grid(screens = count) }
         return count
     }
 
-    override fun close() {
+    override suspend fun close() {
         withSceneLock { host?.close() }
         host = null
     }
 }
 
-private class KeptScreen(var read: ScreenRead?, private val closeScene: () -> Unit) : AutoCloseable {
-    override fun close() {
+private class KeptScreen(var read: ScreenRead?, private val closeScene: () -> Unit) : OpenScreen {
+    override suspend fun close() {
         closeScene()
         read = null
     }
