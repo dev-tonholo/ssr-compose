@@ -340,26 +340,11 @@ internal class ConsumerSession(
                 ScreenProblem.AnswerUnreadable
             } else {
                 (val result, val missingFamily) = decode(message = message, drawnWith = drawnWith)
-                (val applied, val changes, val confirmed) = result
-                stateLed.fontsChanged(next = message.fontVersion)
+                stateLed.fontsChanged(next = named)
                 when {
-                    message.pending && missingFamily == null -> documents.holdAside(
-                        document = PendingDocument(
-                            revision = message.revision,
-                            applied = applied,
-                            changes = changes,
-                            confirmed = checkNotNull(confirmed),
-                            fonts = drawnWith,
-                        ),
-                    )
-                    else -> documents.replace(
-                        next = SessionState.Showing(
-                            revision = message.revision,
-                            applied = applied,
-                            changes = changes,
-                            fonts = drawnWith,
-                        ),
-                    )
+                    message.pending && missingFamily == null ->
+                        documents.holdAside(document = result.pendingAt(revision = message.revision, fonts = drawnWith))
+                    else -> documents.replace(next = result.shownAt(revision = message.revision, fonts = drawnWith))
                 }
                 missingFamily?.let { family -> reportMismatch(revision = message.revision, component = family) }
                 previousScreenRevision = message.revision
@@ -376,6 +361,17 @@ internal class ConsumerSession(
 }
 
 private data class DecodedScreen(val result: ReconcileResult, val missingFamily: String?)
+
+private fun ReconcileResult.pendingAt(revision: Long, fonts: AppFonts?) = PendingDocument(
+    revision = revision,
+    applied = applied,
+    changes = changes,
+    confirmed = checkNotNull(confirmed),
+    fonts = fonts,
+)
+
+private fun ReconcileResult.shownAt(revision: Long, fonts: AppFonts?) =
+    SessionState.Showing(revision = revision, applied = applied, changes = changes, fonts = fonts)
 
 private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): ProducerMessage? = try {
     decodeProducerMessage(frame = frame)

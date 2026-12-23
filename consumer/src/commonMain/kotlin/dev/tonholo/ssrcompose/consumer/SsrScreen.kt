@@ -16,10 +16,8 @@ import dev.tonholo.ssrcompose.consumer.internal.device.ShownContent
 import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
-import dev.tonholo.ssrcompose.consumer.internal.document.DocumentFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
-import dev.tonholo.ssrcompose.consumer.internal.document.appFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
@@ -27,6 +25,7 @@ import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.consumer.internal.measure.UnsettledComponents
+import dev.tonholo.ssrcompose.consumer.internal.measure.rememberDocumentComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredSizes
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberMeasuredTree
 import dev.tonholo.ssrcompose.consumer.internal.measure.rememberPlacedProblems
@@ -68,8 +67,10 @@ private val defaultUnavailable: @Composable (problem: ScreenProblem, retry: () -
  * after a retry. Two screens must not share a connection, because the producer refuses a second introduction.
  * @param app who the app says it is.
  * @param fonts the app's own fonts, which draw the server text that names one of their families. Null when the app
- * declares no font. A change draws the screen with the new families and keeps the conversation. It does not clear a
- * [ScreenProblem.Mismatch] for a family that was missing: the next screen of the server or a retry does.
+ * declares no font. Their version is sent to the producer, and so is each change of it. A producer that does not hold
+ * the version ends the conversation with [ScreenProblem.Refused]. Each screen is drawn with the fonts of the version it
+ * names, so the one on screen keeps its fonts until the server sends one for the new version. A change does not clear
+ * a [ScreenProblem.Mismatch] for a family that was missing: the next screen of the server or a retry does.
  * @param unavailable shows a [ScreenProblem]. Its `retry` asks for the same screen again, or introduces the app again
  * after [ScreenProblem.Refused], [ScreenProblem.ConnectionEnded] or [ScreenProblem.AnswerUnreadable].
  * Without it, a [ScreenProblemMessage] with the library's texts and look is shown.
@@ -132,8 +133,8 @@ internal fun TimedSsrScreen(
     LaunchedEffect(session) { session.run() }
     val state by session.state.collectAsState()
     val pendingMeasure = rememberPendingMeasure(session = session)
-    val documentFonts = rememberDocumentFonts(fonts = fonts)
-    val components = remember(bindings, documentFonts) { AppComponents(bindings = bindings, fonts = documentFonts) }
+    val bundledFonts = rememberBundledFonts()
+    val components = remember(bindings, bundledFonts) { AppComponents(bindings = bindings, fonts = bundledFonts) }
     val reports = remember(session) {
         ScreenReports(
             onReport = session::reportMeasurements,
@@ -170,12 +171,6 @@ internal fun TimedSsrScreen(
             PendingHost(measure = pendingMeasure, shown = shownApplied, rendering = rendering)
         },
     )
-}
-
-@Composable
-private fun rememberDocumentFonts(fonts: AppFonts?): DocumentFonts {
-    val bundled = rememberBundledFonts()
-    return remember(bundled, fonts) { appFonts(bundled = bundled, families = fonts?.families.orEmpty()) }
 }
 
 /** Hands each pending document of [session] to the off-screen tree as soon as it arrives. */
@@ -281,8 +276,9 @@ private fun ShownScreen(
         applied = shown.applied,
         onMismatch = rendering.reports.onMismatch,
     )
+    val components = rememberDocumentComponents(components = rendering.components, fonts = shown.fonts)
     val tree = rememberMeasuredTree(
-        components = rendering.components,
+        components = components,
         problems = problems,
         sizes = rendering.shownSizes,
     )
@@ -293,7 +289,7 @@ private fun ShownScreen(
     scrollIndexes.update(indexes = shown.applied.scrollIndexes)
     DrawnDocument(
         document = shown.document,
-        fonts = rendering.components.fonts,
+        fonts = components.fonts,
         scrollIndexes = scrollIndexes,
         modifier = modifier
             .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)

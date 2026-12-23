@@ -11,6 +11,9 @@ private const val HASH_FACTOR = 31
 /**
  * The app's own fonts: the [version] of its font bundle and its [families], by the name server text uses.
  *
+ * A screen is drawn with the families last passed for the version it names before it arrived. Give changed families a
+ * new version, so that the server lays the screen out again with them.
+ *
  * @throws IllegalArgumentException when a family is called `default`, which the font bundle format reserves.
  */
 @Immutable
