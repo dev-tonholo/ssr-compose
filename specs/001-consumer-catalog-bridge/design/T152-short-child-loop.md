@@ -37,7 +37,7 @@ The writes happen in composition, before `Layout` runs its content, like T150's 
 
 The measurables stay in document order, because the slot list is in document order and is rebuilt when an id moves, so `measurePlacedNodes` still pairs measurable `i` with child `i`. T150's geometry rules do not change.
 
-What is left O(n) per update of a list: `update`'s walks. `updateSlots` compares each child with its slot by reference, about 2,000 checks on `single-row-1000`, with no groups or composition, and T150's two numeric passes over sizes and positions run next to it. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not.
+What this design left O(n) per update of a list: `update`'s walks. `updateSlots` compared each child with its slot by reference, about 2,000 checks on `single-row-1000`, with no groups or composition, and T150's two numeric passes over sizes and positions ran next to it. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not. Since 2026-12-23 one walk compares the new list with the last one by reference and looks only into the nodes that differ (#343).
 
 What runs per change:
 

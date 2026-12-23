@@ -5,6 +5,7 @@ import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layoutId
 import dev.tonholo.ssrcompose.consumer.testing.hasText
+import dev.tonholo.ssrcompose.consumer.testing.textNode
 import dev.tonholo.ssrcompose.consumer.testing.withDesktopScene
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import kotlin.test.Test
@@ -15,6 +16,7 @@ private const val CHILD = 1
 private const val CHANGED_TEXT = "changed"
 private const val CHANGED_ROW = 3
 private const val BOX_ROWS = 20
+private const val MOVED_Y_DP = 30f
 private const val ROW_TEXTS = 2
 private const val FIRST_BOX_ID = 10_000
 private const val FIRST_BOX_TEXT_ID = 20_000
@@ -49,6 +51,36 @@ class ShortChildLoopTest {
             assertTrue(actual = scene.hasText(text = CHANGED_TEXT))
             assertEquals(expected = listOf(textRowId(index = CHILD)), actual = drawing.drawn)
         }
+    }
+
+    @Test
+    fun `given a thousand children, when one changes its text and moves, then the new text is at the new place`() {
+        // Arrange
+        val original = textNodes(count = THOUSAND_ROWS)
+        val nodes = mutableStateOf(value = original, policy = referentialEqualityPolicy())
+        var top = 0f
+
+        withDesktopScene { scene ->
+            scene.setContent {
+                PlacedNodes(
+                    nodes = nodes.value,
+                    width = VIEWPORT_SIDE,
+                    height = ROWS_HEIGHT,
+                    drawing = CountingDrawing(),
+                )
+            }
+            scene.settle()
+
+            // Act
+            nodes.value = original.replacing(position = CHILD) { node ->
+                (node as DocumentNode.Text).copy(text = CHANGED_TEXT, y = MOVED_Y_DP)
+            }
+            scene.settle()
+            top = scene.textNode(text = CHANGED_TEXT).boundsInRoot.top
+        }
+
+        // Assert
+        assertEquals(expected = MOVED_Y_DP, actual = top)
     }
 
     @Test

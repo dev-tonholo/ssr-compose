@@ -1,7 +1,11 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntRect
 import dev.tonholo.ssrcompose.consumer.ScreenContent
 import dev.tonholo.ssrcompose.consumer.ScreenReports
@@ -11,6 +15,8 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private const val GROWTH_DP = 10f
 private const val ADDED_ID = 4
@@ -175,7 +181,52 @@ class PlacedGeometryChangeTest {
             actual = bandAfterScroll,
         )
     }
+
+    @Test
+    fun `given rows placed near a window, when the window goes away, then a far row is placed`() {
+        // Arrange
+        val nodes = textNodes(count = THOUSAND_ROWS)
+        val windowed = mutableStateOf(value = true)
+        val bounds = mutableMapOf<Int, IntRect>()
+        val farRow = textRowId(index = THOUSAND_ROWS - 1)
+        var placedInWindow = true
+
+        withDesktopScene { scene ->
+            scene.setContent {
+                val state = rememberScrollState()
+                val window = remember {
+                    val scroll = scrollOfTexts(nodes = nodes)
+                    val index = ScrollIndex.of(scroll = scroll)
+                    ScrollWindow(state = state, orientation = scroll.orientation, index = index)
+                }
+                PlacedNodes(
+                    nodes = nodes,
+                    width = VIEWPORT_SIDE,
+                    height = THOUSAND_ROWS * TEXT_ROW_SIDE,
+                    drawing = BoundsRecordingDrawing(bounds = bounds),
+                    modifier = Modifier.verticalScroll(state = state),
+                    window = window.takeIf { windowed.value },
+                )
+            }
+            scene.settle()
+            placedInWindow = farRow in bounds
+
+            // Act
+            windowed.value = false
+            scene.settle()
+        }
+
+        // Assert
+        assertFalse(actual = placedInWindow)
+        assertTrue(actual = farRow in bounds)
+    }
 }
+
+private fun scrollOfTexts(nodes: List<DocumentNode>) = scrollOf(
+    children = nodes,
+    orientation = DocumentNode.Scroll.Orientation.Vertical,
+    content = nodes.size * TEXT_ROW_SIDE,
+).root.children.single() as DocumentNode.Scroll
 
 private fun rotatedRows() = scrollOf(
     children = rowsOf(count = THOUSAND_ROWS).mapIndexed { index, row ->
