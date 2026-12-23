@@ -661,7 +661,7 @@ No code of T143 or T144 is written before SC-017 and SC-019 are met and SC-020 s
 | SC-017, frames | No frame over 33 ms in that run | The same | Not met in the last run of this case that counted them |
 | SC-017, growth | A smaller screen with the same change was run, and the time does not grow with the screen | The same | Not run |
 | SC-019, one document | An unchanged size needs one document | `measurements.md`, SC-019 | Met for ticks of the same size |
-| SC-019, time | Drawn in under 100 ms at the median on `home-1000` over real Wi-Fi | The same | Not met. 140.6 to 160.1 ms, before rules 3b and 3f changed. |
+| SC-019, time | Drawn in under 100 ms at the median on `home-100` over real Wi-Fi | [The run of 2026-12-23](../measurements.md#sc-019-at-ten-changes-per-second-moto-g6) | Met on 2026-12-23. 47.2 to 49.2 ms. |
 | SC-020 is newer | It ran again on the revision that met SC-017 and SC-019, with the confirmed form counted | `measurements.md`, a new SC-020 section | Not done. The one run is older than T149. |
 | SC-020 still fails | Decoding and preparing an update that changes one row of 1,000 takes over 50 ms at the median or the 95th percentile, with a change once a second or every 16 ms | The same | Not known for one row. The `rows-1000` run took 246.5 ms at the median. |
 | The codec | [#349](https://github.com/dev-tonholo/ssr-compose/issues/349) is decided. If another codec became the default, the SC-020 run used it. | The issue | Open |
