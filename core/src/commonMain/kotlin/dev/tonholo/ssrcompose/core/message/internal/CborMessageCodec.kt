@@ -18,13 +18,15 @@ internal class CborMessageCodec : MessageCodec by VersionedMessageCodec(format =
 
 @OptIn(ExperimentalSerializationApi::class)
 private object CborWireFormat : WireFormat {
+    private val cbor = Cbor { alwaysUseByteString = true }
+
     override fun <T> encode(strategy: SerializationStrategy<T>, value: T): ByteArray =
-        Cbor.encodeToByteArray(serializer = strategy, value = value)
+        cbor.encodeToByteArray(serializer = strategy, value = value)
 
     override fun <T> decode(strategy: DeserializationStrategy<T>, payload: ByteArray): T {
         if (cborFrameProblem(frame = payload) != null) throw MessageDecodingException(message = NOT_A_MESSAGE)
         return try {
-            Cbor.decodeFromByteArray(deserializer = strategy, bytes = payload)
+            cbor.decodeFromByteArray(deserializer = strategy, bytes = payload)
         } catch (cause: IllegalArgumentException) {
             throw MessageDecodingException(message = NOT_A_MESSAGE, cause = cause)
         }
