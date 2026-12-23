@@ -13,6 +13,7 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageFrame
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import java.nio.ByteBuffer
 import kotlin.test.Test
@@ -27,14 +28,13 @@ class AdmissionTest {
     private val unservedCatalog = CatalogVersion(value = "2")
     private val heldFont = FontBundleVersion(value = "font-1")
     private val unheldFont = FontBundleVersion(value = "font-2")
-    private val jsonCodec = MessageCodec.json()
 
     @Test
-    fun `given contract 1 with a served catalog and no font version, when admitted, then returns Admitted with json codec`() {
+    fun `given contract 1, a served catalog and no font version, when admitted, then it is Admitted with its codec`() {
         // Arrange
         val admission = createAdmission()
         val introduction = createIntroduction()
-        val frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+        val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
 
         // Act
         val result = admission.admit(firstFrame = frame)
@@ -50,7 +50,7 @@ class AdmissionTest {
         // Arrange
         val admission = createAdmission()
         val introduction = createIntroduction(device = testDevice().copy(density = 0f))
-        val frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+        val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
 
         // Act
         val result = admission.admit(firstFrame = frame)
@@ -69,7 +69,7 @@ class AdmissionTest {
 
         // Act
         val result = createAdmission().admit(
-            firstFrame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
+            firstFrame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
         )
 
         // Assert
@@ -83,7 +83,7 @@ class AdmissionTest {
 
         // Act
         val result = createAdmission().admit(
-            firstFrame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
+            firstFrame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
         )
 
         // Assert
@@ -99,7 +99,7 @@ class AdmissionTest {
 
         // Act
         val result = createAdmission().admit(
-            firstFrame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
+            firstFrame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
         )
 
         // Assert
@@ -113,7 +113,7 @@ class AdmissionTest {
 
         // Act
         val result = createAdmission().admit(
-            firstFrame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
+            firstFrame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
         )
 
         // Assert
@@ -127,7 +127,7 @@ class AdmissionTest {
             app = AppIdentity(version = "v".repeat(64), variant = "v".repeat(64), flavor = "v".repeat(64)),
             device = testDevice().copy(language = "l".repeat(35)),
         )
-        val frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+        val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
 
         // Act
         val result = createAdmission().admit(firstFrame = frame)
@@ -141,7 +141,7 @@ class AdmissionTest {
         // Arrange
         val admission = createAdmission(fontVersions = setOf(heldFont))
         val introduction = createIntroduction(fontVersion = heldFont)
-        val frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+        val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
 
         // Act
         val result = admission.admit(firstFrame = frame)
@@ -156,7 +156,7 @@ class AdmissionTest {
         // Arrange
         val admission = createAdmission(
             contractVersions = setOf(contractOne, contractThree),
-            codecs = mapOf(contractOne to jsonCodec, contractThree to jsonCodec),
+            codecs = mapOf(contractOne to CODEC, contractThree to CODEC),
         )
         val frame = prefixFrame(version = contractTwo, payload = byteArrayOf())
 
@@ -207,7 +207,7 @@ class AdmissionTest {
         // Arrange
         val admission = createAdmission()
         val mismatchedIntro = createIntroduction(contractVersion = contractTwo)
-        val payload = jsonCodec.encode(message = ConsumerMessage.Introduce(introduction = mismatchedIntro))
+        val payload = CODEC.encode(message = ConsumerMessage.Introduce(introduction = mismatchedIntro))
         val frame = prefixFrame(version = contractOne, payload = payload)
 
         // Act
@@ -224,7 +224,7 @@ class AdmissionTest {
     fun `given a first frame holding OpenScreen, when admitted, then returns IntroductionNotValid`() {
         // Arrange
         val admission = createAdmission()
-        val payload = jsonCodec.encode(
+        val payload = CODEC.encode(
             message = ConsumerMessage.OpenScreen(
                 screen = "home",
                 viewport = Viewport(width = 400f, height = 800f),
@@ -247,7 +247,7 @@ class AdmissionTest {
         // Arrange
         val admission = createAdmission()
         val introduction = createIntroduction(catalogVersion = unservedCatalog)
-        val frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+        val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
 
         // Act
         val result = admission.admit(firstFrame = frame)
@@ -267,7 +267,7 @@ class AdmissionTest {
         // Arrange
         val admission = createAdmission(fontVersions = setOf(heldFont))
         val introduction = createIntroduction(fontVersion = unheldFont)
-        val frame = jsonCodec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
+        val frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction))
 
         // Act
         val result = admission.admit(firstFrame = frame)

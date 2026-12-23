@@ -2,9 +2,9 @@ package dev.tonholo.ssrcompose.producer.load
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.Producer
+import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -19,7 +19,6 @@ private const val UNUSED_ID = 9_999
 
 class LoadClientTest {
     private val listener = FakeClientListener()
-    private val codec = MessageCodec.json()
 
     @Test
     fun `given the rows screen, when a client connects, then it shows the rows of its own number`() = runTest {
@@ -151,13 +150,13 @@ class LoadClientTest {
             recording.frames.receive()
             recording.frames.receive()
         }
-        return assertIs<ProducerMessage.Screen>(codec.decodeProducerMessage(frame = frame))
+        return assertIs<ProducerMessage.Screen>(CODEC.decodeProducerMessage(frame = frame))
     }
 
     private suspend fun problemWith(screen: ProducerMessage.Screen, opened: LoadScreen = LoadScreen.Rows): String {
         val problems = FakeClientListener()
         val client = LoadClient(number = NUMBER, screen = opened, listener = problems)
-        client.send(frame = codec.encode(message = screen))
+        client.send(frame = CODEC.encode(message = screen))
         return problems.nextProblem()
     }
 }

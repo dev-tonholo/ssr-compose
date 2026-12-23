@@ -16,7 +16,6 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.Producer
@@ -174,8 +173,7 @@ private class SceneHold {
  * handled the one before, so a stale acknowledgement, which it ignores, follows each message.
  */
 private class HandledConnection(private val delegate: Connection) : Connection by delegate {
-    private val codec = MessageCodec.json()
-    private val staleAcknowledgement = codec.encode(
+    private val staleAcknowledgement = CODEC.encode(
         message = ConsumerMessage.ScreenApplied(revision = STALE_REVISION, shown = false),
     )
     val revisions = MutableStateFlow(value = emptyList<Long>())
@@ -188,7 +186,7 @@ private class HandledConnection(private val delegate: Connection) : Connection b
     }
 
     private fun revisionOf(frame: ByteArray): Long? = try {
-        when (val message = codec.decodeConsumerMessage(frame = frame)) {
+        when (val message = CODEC.decodeConsumerMessage(frame = frame)) {
             is ConsumerMessage.ComponentMeasured -> message.revision
             is ConsumerMessage.ScreenApplied -> message.revision
             else -> null

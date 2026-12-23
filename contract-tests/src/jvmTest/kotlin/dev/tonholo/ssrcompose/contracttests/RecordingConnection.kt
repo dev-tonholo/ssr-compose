@@ -30,12 +30,14 @@ internal sealed interface Exchange {
  */
 internal class RecordingConnection(
     private val delegate: Connection,
-    private val codec: MessageCodec = MessageCodec.json(),
+    private val codec: MessageCodec = CODEC,
     private val beforeSend: suspend (ProducerMessage.Screen) -> Unit = {},
 ) : Connection by delegate {
     private val recordedExchanges = MutableStateFlow(value = emptyList<Exchange>())
     private val sentScreens = MutableStateFlow(value = emptyList<ProducerMessage.Screen>())
     private val receivedApplied = MutableStateFlow(value = emptyList<ConsumerMessage.ScreenApplied>())
+    private val producerFrames = MutableStateFlow(value = emptyList<ByteArray>())
+    private val appFrames = MutableStateFlow(value = emptyList<ByteArray>())
 
     /** The exchanges so far. The other lists already hold a message when its exchange shows here. */
     val recorded: StateFlow<List<Exchange>> = recordedExchanges.asStateFlow()
@@ -43,12 +45,17 @@ internal class RecordingConnection(
     val screens: List<ProducerMessage.Screen> get() = sentScreens.value
     val applied: List<ConsumerMessage.ScreenApplied> get() = receivedApplied.value
 
+    /** The frames the producer sent, and the frames it got from the app, as they were on the wire. */
+    val sentFrames: List<ByteArray> get() = producerFrames.value
+    val receivedFrames: List<ByteArray> get() = appFrames.value
+
     /** Suspends until [exchange] is recorded. The producer records on its own threads. */
     suspend fun awaitRecorded(exchange: Exchange) {
         recorded.first { exchange in it }
     }
 
     override val incoming: Flow<ByteArray> = delegate.incoming.onEach { frame ->
+        appFrames.update { frames -> frames + frame }
         when (val message = decodeOrNull(frame = frame)) {
             is ConsumerMessage.ComponentMeasured ->
                 record(exchange = Exchange.MeasuredReceived(revision = message.revision))
@@ -61,7 +68,12 @@ internal class RecordingConnection(
     }
 
     override suspend fun send(frame: ByteArray) {
-        val message = codec.decodeProducerMessage(frame = frame)
+        producerFrames.update { frames -> frames + frame }
+        val message = try {
+            codec.decodeProducerMessage(frame = frame)
+        } catch (_: MessageDecodingException) {
+            null
+        }
         if (message is ProducerMessage.Screen) {
             beforeSend(message)
             sentScreens.update { screens -> screens + message }

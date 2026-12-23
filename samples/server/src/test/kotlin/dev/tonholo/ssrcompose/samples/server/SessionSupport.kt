@@ -21,7 +21,7 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 
-internal val codec = MessageCodec.json()
+internal val codec = MessageCodec.cbor()
 internal val contract = ContractVersion(value = 1)
 internal val viewport = Viewport(width = 400f, height = 800f)
 

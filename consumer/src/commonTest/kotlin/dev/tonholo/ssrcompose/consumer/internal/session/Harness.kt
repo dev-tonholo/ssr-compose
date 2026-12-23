@@ -40,7 +40,7 @@ internal class Harness(
     private val opening: Opening = Opening.AtOnce,
     decodingContext: CoroutineContext = UnconfinedTestDispatcher(scheduler = scope.testScheduler),
     mainContext: CoroutineContext = EmptyCoroutineContext,
-    codec: MessageCodec = MessageCodec.json(),
+    codec: MessageCodec = CODEC,
     fonts: () -> AppFonts? = { null },
 ) {
     enum class Opening { AtOnce, Cancellable, IgnoringCancellation }
@@ -193,7 +193,7 @@ internal class Harness(
 }
 
 internal fun TestScope.acceptedHarness(
-    codec: MessageCodec = MessageCodec.json(),
+    codec: MessageCodec = CODEC,
     fonts: () -> AppFonts? = { null },
 ): Harness {
     val harness = Harness(scope = this, codec = codec, fonts = fonts)

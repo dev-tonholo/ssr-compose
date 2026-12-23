@@ -13,7 +13,6 @@ import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.internal.font.FakeFontResource
@@ -23,6 +22,7 @@ import dev.tonholo.ssrcompose.producer.internal.font.PackagedFonts
 import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
 import dev.tonholo.ssrcompose.producer.internal.runtime.SkikoRuntime
 import dev.tonholo.ssrcompose.producer.internal.runtime.TextEngineRuntime
+import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import dev.tonholo.ssrcompose.producer.testing.FakeLoadingTextEngine
 import dev.tonholo.ssrcompose.producer.testing.emptyFontsLoader
 import dev.tonholo.ssrcompose.producer.testing.fakeServerTextLayout
@@ -331,9 +331,8 @@ private suspend fun Producer.answerTo(fontVersion: FontBundleVersion?): Answer =
         app = AppIdentity(version = "1.0.0", variant = "release"),
         device = testDevice(),
     )
-    val codec = MessageCodec.json()
-    client.send(frame = codec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
-    val reply = codec.decodeProducerMessage(frame = client.incoming.first())
+    client.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
+    val reply = CODEC.decodeProducerMessage(frame = client.incoming.first())
     client.close()
     session.join()
     assertIs<ProducerMessage.Answered>(value = reply).answer

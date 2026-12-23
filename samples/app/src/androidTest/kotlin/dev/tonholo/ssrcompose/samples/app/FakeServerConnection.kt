@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 /** A server for a test: it accepts the introduction, then passes every other consumer message to [onMessage]. */
 @OptIn(InternalSsrComposeApi::class)
 internal abstract class FakeServerConnection : Connection {
-    protected val codec = MessageCodec.json()
+    protected val codec = MessageCodec.cbor()
     private val inbox = Channel<ByteArray>(capacity = Channel.UNLIMITED)
     private var introduced = false
 

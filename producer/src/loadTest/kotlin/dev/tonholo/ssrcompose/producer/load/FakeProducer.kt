@@ -3,10 +3,10 @@ package dev.tonholo.ssrcompose.producer.load
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.ProducerEvent
+import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 
@@ -39,7 +39,7 @@ internal class FakeProducer(
     }
 
     suspend fun show(client: LoadClient) {
-        client.send(frame = MessageCodec.json().encode(message = emptyScreen))
+        client.send(frame = CODEC.encode(message = emptyScreen))
     }
 
     /** Shows the empty screen and keeps the session open until it is cancelled. */

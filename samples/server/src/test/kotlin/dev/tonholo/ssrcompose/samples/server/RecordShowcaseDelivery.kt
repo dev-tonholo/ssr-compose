@@ -18,8 +18,8 @@ class RecordShowcaseDelivery {
 
             // Assert
             assertEquals(
-                expected = played.frames.map { it.cause to it.bytes.decodeToString() },
-                actual = readBack.map { it.cause to it.bytes.decodeToString() },
+                expected = played.frames.map { it.cause to it.message },
+                actual = readBack.map { it.cause to it.message },
             )
         }
 }

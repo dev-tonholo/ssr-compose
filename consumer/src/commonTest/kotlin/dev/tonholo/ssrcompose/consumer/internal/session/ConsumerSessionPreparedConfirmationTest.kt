@@ -495,7 +495,7 @@ private class FakeCountingChildren(
 
 private class FakeInstrumentedCodec(
     private val instrument: (ScreenDocument) -> ScreenDocument,
-    private val codec: MessageCodec = MessageCodec.json(),
+    private val codec: MessageCodec = CODEC,
 ) : MessageCodec by codec {
     override fun decodeProducerMessage(frame: ByteArray): ProducerMessage {
         val message = codec.decodeProducerMessage(frame = frame)

@@ -51,7 +51,7 @@ private val TEST_TIMEOUT = 5.seconds
 internal val VIEWPORT = Viewport(width = EXAMPLE_WIDTH_DP, height = EXAMPLE_HEIGHT_DP)
 private val CONTRACT = ContractVersion(value = 1)
 internal val CATALOG = CatalogVersion(value = "1")
-internal val CODEC = MessageCodec.json()
+internal val CODEC = MessageCodec.cbor()
 internal const val HOME = "home"
 internal const val DETAILS = "details"
 internal const val SCREEN_UNAVAILABLE_REASON = "This screen cannot be shown right now."

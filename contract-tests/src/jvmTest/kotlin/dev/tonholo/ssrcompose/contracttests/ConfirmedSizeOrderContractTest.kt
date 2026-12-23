@@ -9,7 +9,6 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import kotlin.test.Test
@@ -114,7 +113,7 @@ private class ReceivingConnection(
 }
 
 private fun decodeOrNull(frame: ByteArray): ConsumerMessage? = try {
-    MessageCodec.json().decodeConsumerMessage(frame = frame)
+    CODEC.decodeConsumerMessage(frame = frame)
 } catch (_: MessageDecodingException) {
     null
 }

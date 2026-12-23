@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MessageCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
@@ -34,7 +33,7 @@ class ViewportContractTest {
 
             // Act
             val message = ConsumerMessage.ViewportChanged(viewport = RESIZED)
-            appConnection.send(frame = MessageCodec.json().encode(message = message))
+            appConnection.send(frame = CODEC.encode(message = message))
             val resized = session.awaitShownAfter(revision = first.revision)
 
             // Assert

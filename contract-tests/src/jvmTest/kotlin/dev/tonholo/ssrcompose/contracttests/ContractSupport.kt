@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+internal val CODEC = MessageCodec.cbor()
 internal const val HOME = "home"
 internal const val CATALOG = "1"
 internal const val APP_VERSION = "1"
@@ -72,7 +73,7 @@ internal suspend fun withSession(
         deviceValues = FakeDeviceValues(layoutDirection = layoutDirection),
         screenSpace = screenSpace,
         openConnection = { clientSide(client) },
-        codec = MessageCodec.json(),
+        codec = CODEC,
         decodingContext = EmptyCoroutineContext,
         fonts = fonts,
         mainContext = EmptyCoroutineContext,
