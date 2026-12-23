@@ -39,7 +39,7 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0027](0027-compose-decides-the-versions-of-libraries-tied-to-it.md) | Let Compose decide the versions of the libraries tied to it | Accepted |
 | [0028](0028-live-session-wakes-on-its-own-scene-invalidations.md) | A live session wakes only when its own scene reports a change | Accepted |
 | [0029](0029-one-font-resolver-keyed-by-file-fingerprint.md) | One font resolver for every scene, with each font named by its file's fingerprint | Superseded by 0030 |
-| [0030](0030-one-font-resolver-per-font-bundle-version.md) | One font resolver per font bundle version, loaded up front in a fixed order | Accepted |
+| [0030](0030-one-font-resolver-per-font-bundle-version.md) | One font resolver per font bundle version, loaded up front in a fixed order | Replaced in part by 0043 |
 | [0031](0031-app-components-measured-under-the-producers-constraints.md) | App components are measured under the producer's constraints, against what the document holds | Accepted, amended by 0039 |
 | [0032](0032-one-coroutine-owns-each-producer-session.md) | One coroutine owns each producer session | Accepted |
 | [0033](0033-ui-inputs-use-immutable-collections.md) | UI inputs use immutable collections, and core marks its UI types immutable | Accepted |
@@ -51,3 +51,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0039](0039-one-frame-in-flight-and-the-device-confirms.md) | One frame in flight per screen, and the device confirms a pending document | Accepted |
 | [0040](0040-the-consumer-session-is-main-thread-only.md) | The consumer session is main-thread-only | Accepted |
 | [0041](0041-a-scroll-places-only-the-children-near-its-viewport.md) | A scroll places only the children near its viewport | Accepted |
+| [0043](0043-each-screen-scene-has-its-own-font-resolver.md) | Each screen scene has its own font resolver | Accepted |

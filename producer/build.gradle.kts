@@ -67,7 +67,6 @@ val loadHarnessTest = tasks.register<Test>("loadHarnessTest") {
 }
 
 val aloneInItsJvmTestClasses = mapOf(
-    "robotoFacesLoadedTest" to "*RobotoFacesLoadedFirstScreenTest",
     "skikoRegisteredTest" to "*SkikoRegisteredFirstScreenTest",
     "brokenPackagedFontsTest" to "*BrokenPackagedFontsTest",
 )
