@@ -2,7 +2,7 @@
 
 Contract version 1. The one definition both sides share. It lives in `core`.
 
-Messages are described by meaning, not by bytes, except for the first frame's prefix. This feature ships one codec, JSON, so tests are readable. The later connection feature may add others without changing these messages.
+Messages are described by meaning, not by bytes, except for the first frame's prefix. On the wire they are CBOR, because a low-end phone reads it much faster than JSON ([ADR 0042](../../../docs/adr/0042-cbor-is-the-wire-codec.md)). A JSON codec stays for debugging and tests, and neither side falls back to it. The later connection feature may add codecs without changing these messages.
 ## Consumer to producer
 
 | Message | Fields | When |
@@ -26,7 +26,7 @@ Messages are described by meaning, not by bytes, except for the first frame's pr
 | `Screen` | `screen`, `revision`, `pending`, `fontVersion` (the font version it was laid out with, absent for none), `content` | a screen was composed and laid out, and again each time it changes. `revision` rises with each `Screen` of a session and may skip numbers. `pending` is true while an app component it shows has no report for what it shows now (rule 3b). Sent only while the window of rule 14 has room. |
 | `ScreenUnavailable` | `screen`, `reason` | no screen is registered under that name for the session's catalog version, the screen placed a component from another catalog version's bridge, the screen holds content a document cannot express or is over the document limit, or the screen's code failed |
 
-In code, `Accepted` and `Refused` are the two cases of the sealed `Answer` in `core`'s handshake package, and the producer message that carries an answer, `ProducerMessage.Answered`, wraps it. On the wire, the JSON codec shows `Accepted` and `Refused` as messages of their own, at the same level as `Screen` and `ScreenUnavailable`:
+In code, `Accepted` and `Refused` are the two cases of the sealed `Answer` in `core`'s handshake package, and the producer message that carries an answer, `ProducerMessage.Answered`, wraps it. On the wire, `Accepted` and `Refused` are messages of their own, at the same level as `Screen` and `ScreenUnavailable`. Written as JSON, which is easier to read than the CBOR of the wire, they are:
 
 ```json
 {"type":"Accepted","contractVersion":1}
@@ -154,6 +154,7 @@ interface MessageCodec {
     fun decodeProducerMessage(frame: ByteArray): ProducerMessage
 
     companion object {
+        fun cbor(): MessageCodec
         fun json(): MessageCodec
     }
 }
@@ -161,4 +162,4 @@ interface MessageCodec {
 class MessageDecodingException(message: String, cause: Throwable? = null) : Exception(message, cause)
 ```
 
-Sketches of the shape, matching the code already written for T011 and T019, before R20 adds `ViewportChanged`, `ComponentMeasured` and the document. Every decoding failure, of a first frame or any other, throws `MessageDecodingException` and nothing else. `decodeConsumerMessage` rejects an `Introduce`, since only the first frame may carry one. `MessageCodec.json()` is the public way to get the JSON codec for contract version 1. No type from a transport or from one encoding appears in these seams. The `core-testing` module has a public `InMemoryConnection` pair for tests. Which `core` types are public is listed once, in [data-model.md](../data-model.md#what-is-public-in-core).
+Sketches of the shape, matching the code already written for T011 and T019, before R20 adds `ViewportChanged`, `ComponentMeasured` and the document. Every decoding failure, of a first frame or any other, throws `MessageDecodingException` and nothing else. `decodeConsumerMessage` rejects an `Introduce`, since only the first frame may carry one. For contract version 1, `MessageCodec.cbor()` gives the codec of the wire and `MessageCodec.json()` the JSON codec for debugging and tests. No type from a transport or from one encoding appears in these seams. The `core-testing` module has a public `InMemoryConnection` pair for tests. Which `core` types are public is listed once, in [data-model.md](../data-model.md#what-is-public-in-core).

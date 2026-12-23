@@ -107,7 +107,7 @@ core/                                # Kotlin Multiplatform: jvm, android
     ├── catalog/                     # CatalogVersion only: a label
     ├── handshake/                   # Introduction, DeviceContext, AppIdentity, Answer
     ├── data/                        # DataValue, ValueKind (the one definition of value kinds)
-    ├── message/                     # messages, MessageFrame, MessageCodec, the JSON codec
+    ├── message/                     # messages, MessageFrame, MessageCodec, the CBOR and JSON codecs
     ├── document/                    # ScreenDocument, DocumentNode and the document values (research.md R20)
     ├── font/                        # FontBundleVersion, the font bundle format and its reader (contracts/font-bundle.md)
     ├── fingerprint/                 # Fingerprint, the SHA-256 of a catalog or font file

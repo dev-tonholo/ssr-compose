@@ -51,4 +51,5 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0039](0039-one-frame-in-flight-and-the-device-confirms.md) | One frame in flight per screen, and the device confirms a pending document | Accepted |
 | [0040](0040-the-consumer-session-is-main-thread-only.md) | The consumer session is main-thread-only | Accepted |
 | [0041](0041-a-scroll-places-only-the-children-near-its-viewport.md) | A scroll places only the children near its viewport | Accepted |
+| [0042](0042-cbor-is-the-wire-codec.md) | CBOR is the wire codec | Accepted |
 | [0043](0043-each-screen-scene-has-its-own-font-resolver.md) | Each screen scene has its own font resolver | Accepted |
