@@ -1,6 +1,6 @@
 # 0030. One font resolver per font bundle version, loaded up front in a fixed order
 
-- Status: Accepted on 2026-11-27 by the owner
+- Status: Replaced in part by [0043](0043-each-screen-scene-has-its-own-font-resolver.md), which replaces the rule for who shares a resolver. Accepted on 2026-11-27 by the owner
 - Date: 2026-11-27
 - Modules: `producer`
 

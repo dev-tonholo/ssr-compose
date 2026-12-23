@@ -4,7 +4,9 @@ Details of [R20, waking and fonts](../research.md#waking-and-fonts-for-live-sess
 
 The owner's go on 2026-11-27: design #241 and #242 together and evaluate one font resolver for all sessions. Decisions accepted by the owner on 2026-11-27: [ADR 0028](../../../docs/adr/0028-live-session-wakes-on-its-own-scene-invalidations.md) for the wake rule and [ADR 0029](../../../docs/adr/0029-one-font-resolver-keyed-by-file-fingerprint.md) for fonts. Probes P39 to P46 ran in a scratch copy of `feat/227/memory-scale-test` (7ac55b61), which holds #227 C1's layout-only scene and #246's scale test. Every number below is from this Mac (M3 Pro) unless it says laptop. Slices S1 to S3 of "8. Slices", the wake rule, and S5, the font resolvers, are built; S4 and S6 are not, so what follows about the `AnnotatedString` node is still design.
 
-Later that day the S5 worker found that one resolver for all sessions lets a session measure with a font another one loaded, on Linux (P48), and the owner replaced ADR 0029 with [ADR 0030](../../../docs/adr/0030-one-font-resolver-per-font-bundle-version.md): one resolver per font bundle version. The figures below for "one font resolver" shared one among all sessions, as sessions with no font bundle still do.
+Later that day the S5 worker found that one resolver for all sessions lets a session measure with a font another one loaded, on Linux (P48), and the owner replaced ADR 0029 with [ADR 0030](../../../docs/adr/0030-one-font-resolver-per-font-bundle-version.md): one resolver per font bundle version. The figures below for "one font resolver" shared one among all sessions.
+
+On 2026-12-22, [ADR 0043](../../../docs/adr/0043-each-screen-scene-has-its-own-font-resolver.md) replaced the sharing rule: each screen scene has the resolver Compose creates. What this page says about shared resolvers, resolvers per version and loading their fonts up front no longer applies.
 
 ## Why one change renders every session (#241)
 

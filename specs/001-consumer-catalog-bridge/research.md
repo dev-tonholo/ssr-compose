@@ -602,7 +602,7 @@ Details: [L2b-3, server text measured by the layoutlib engine](design/R20-text-e
 
 ### Waking and fonts for live sessions (#241, #242)
 
-Decision: A live session renders only when its own screen signals a change: its recomposer, its scene's layout or draw, a semantics change, or a state its last read used. Fonts use one resolver per font bundle version, which replaced one resolver for all sessions, and L2b-3 later replaced the planned `AnnotatedString` node for `String` text.
+Decision: A live session renders only when its own screen signals a change: its recomposer, its scene's layout or draw, a semantics change, or a state its last read used. Each screen scene has its own font resolver ([ADR 0043](../../docs/adr/0043-each-screen-scene-has-its-own-font-resolver.md)), which replaced one resolver for all sessions, and L2b-3 later replaced the planned `AnnotatedString` node for `String` text.
 
 Why: One change rendered every session, and a screen could miss a change it read while placing, in semantics or in the reader. One shared resolver let a session measure with a font that another session had loaded, on Linux.
 

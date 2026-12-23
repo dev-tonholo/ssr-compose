@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
-import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFaces
+import dev.tonholo.ssrcompose.producer.internal.font.RobotoFace
 import dev.tonholo.ssrcompose.producer.testing.OPEN_SANS_FILE
 import dev.tonholo.ssrcompose.producer.testing.ROBOTO_REGULAR_FILE
 import dev.tonholo.ssrcompose.producer.testing.TestFace
@@ -46,7 +46,8 @@ class BundleFamilyReadingTest {
     @Test
     fun `given a text in the bundled Roboto and a session with a bundle, when read, then it names no family`() {
         // Arrange
-        val fonts = testConsumerFonts(version = VERSION, FIRST to FontFamily(bundledRobotoFaces()))
+        val roboto = FontFamily(fonts = RobotoFace.entries.map { face -> face.toFont() })
+        val fonts = testConsumerFonts(version = VERSION, FIRST to roboto)
 
         // Act
         val actual = readText(fonts = fonts, style = robotoStyle(sizeSp = TEXT_SIZE_SP))
