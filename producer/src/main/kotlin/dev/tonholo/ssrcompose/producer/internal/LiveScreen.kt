@@ -23,7 +23,6 @@ import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -67,6 +66,8 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * @param framePause waits between two frames of a screen that keeps asking for frames, 16 ms by default.
  * @param measuringObserver hears about the measurements the screen had to ignore.
  * @param window the frames sent and not yet acknowledged. The screen renders only while it has room.
+ * @param applyContext writes the state that [contextChanged] announced. Called on the scene thread inside one mutable
+ * snapshot, before the reports taken with that announcement.
  */
 internal class LiveScreen(
     private val content: @Composable () -> Unit,
@@ -84,13 +85,13 @@ internal class LiveScreen(
     private val measuringRounds: Int = DEFAULT_MEASURING_ROUNDS,
     private val clock: TimeSource = TimeSource.Monotonic,
     private val window: SendWindow = SendWindow(),
+    private val applyContext: () -> Unit = {},
 ) {
     init {
         require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
     }
     private val latestSetup = MutableStateFlow(value = setup)
     private val events = MeasuringEventQueue()
-    private val measuringContext = AtomicLong()
 
     internal val queuedMeasurementCount: Int get() = events.queuedMeasurements
 
@@ -117,7 +118,7 @@ internal class LiveScreen(
      * Gives the screen the size, density and layout direction of [setup], and keeps its state. Call it from any thread.
      * The screen applies it on its scene thread before it renders again, so of all the setups given before a render, it
      * takes the newest only. Only a new density makes earlier reports stale: for a new layout direction or any other
-     * device value, call [contextChanged] first. A size that Compose cannot hold as constraints fails [frames].
+     * device value, call [contextChanged] too. A size that Compose cannot hold as constraints fails [frames].
      */
     fun resize(setup: SceneSetup) {
         latestSetup.value = setup
@@ -146,12 +147,12 @@ internal class LiveScreen(
     }
 
     /**
-     * Says that a device value or the app's fonts changed, so every report given before is stale. Call it from any
-     * thread, before the scene takes the new values. It raises the measuring context, which is part of every
-     * component's input.
+     * Says that something every component is measured with changed, such as a device value or the app's fonts. Call
+     * it from any thread, after the new values are where `applyContext` reads them. Before it renders again, the
+     * screen raises the measuring context, which is part of every component's input, and calls `applyContext`, so
+     * reports for what it showed before are stale.
      */
     fun contextChanged() {
-        measuringContext.incrementAndGet()
         events.offer(event = MeasuringEvent.ContextChanged)
     }
 
@@ -190,16 +191,17 @@ internal class LiveScreen(
         val numbering = FrameNumbering(revisions = revisions, records = records, rounds = rounds)
         val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds, window = window)
         var markedHoles = emptyList<ComponentHole>()
+        var measuringContext = 0L
         while (true) {
             applier.cacheConfirmedMeasurements()
             markedHoles.requestMeasure()
             val setup = latestSetup.value
-            if (setup.density != scene.density) measuringContext.incrementAndGet()
+            if (setup.density != scene.density) measuringContext++
             scene.applyIfNew(setup = setup) {
-                rounds.startNewChange(records = records, measuringContext = measuringContext.get())
+                rounds.startNewChange(records = records, measuringContext = measuringContext)
             }
             scene.render()
-            val context = measuringContext.get()
+            val context = measuringContext
             val [reading, fontVersion] = reads.readWatched(scene = scene, records = records, context = context)
             numbering.frameToSend(read = reading.outcome, fontVersion = fontVersion)?.let { frame ->
                 if (frame is ScreenFrame.Sent) applier.sent(frame = frame, measuringContext = context)
@@ -209,8 +211,12 @@ internal class LiveScreen(
             awaitWork(
                 changes = changes,
                 applyEvents = { arrived ->
+                    if (MeasuringEvent.ContextChanged in arrived) {
+                        measuringContext++
+                        Snapshot.withMutableSnapshot(block = applyContext)
+                    }
                     val result = applier.apply(
-                        events = arrived, density = scene.density, measuringContext = measuringContext.get(),
+                        events = arrived, density = scene.density, measuringContext = measuringContext,
                     )
                     result.shownRevision?.let { revision -> numbering.deviceShowed(revision = revision) }
                     result.correctionRevision?.let { revision -> numbering.deviceNeedsCorrection(revision = revision) }

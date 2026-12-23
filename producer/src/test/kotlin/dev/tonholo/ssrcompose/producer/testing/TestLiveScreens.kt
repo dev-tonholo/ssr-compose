@@ -27,6 +27,7 @@ internal data class LiveScreenTestOptions(
     val clock: TimeSource? = null,
     val window: SendWindow = unboundedWindow(),
     val fonts: () -> ConsumerFonts = { ConsumerFonts() },
+    val applyContext: () -> Unit = {},
 )
 
 /** A live screen whose scene and snapshot writes run on this test's scheduler. */
@@ -50,4 +51,5 @@ internal fun TestScope.testLiveScreen(
     measuringRounds = options.measuringRounds,
     clock = options.clock ?: testScheduler.timeSource,
     window = options.window,
+    applyContext = options.applyContext,
 )
