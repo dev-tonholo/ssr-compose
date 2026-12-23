@@ -139,7 +139,7 @@ A label the app developer sets: 1 to 64 characters of lowercase ASCII letters, d
 
 ### Font registration (`producer`)
 
-The font versions the producer holds, each with its families, loaded at start from the resources `ssrFontResources` wrote. Giving them by hand is not built yet (T128). Every file is checked against its fingerprint, refused when it is a variable font, read by Skia as a font and loaded into Layoutlib once per distinct file, or `Producer { }` fails at start and names the version, the family and the file. The bundled Roboto is always held as the default family, which server code reaches through `LocalConsumer.current.fonts`; a text with no family, or with `FontFamily.Default`, is refused ([ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md)).
+The font versions the producer holds, each with its families, loaded at start from the resources `ssrFontResources` wrote, or given by hand in the `fonts` block of `Producer { }`. A packaged file is checked against its fingerprint. Every file is refused when it is over 16 MiB, it is a variable font, read by Skia as a font and loaded into Layoutlib once per distinct file, or `Producer { }` fails at start and names the version, the family and the file. The bundled Roboto is always held as the default family, which server code reaches through `LocalConsumer.current.fonts`; a text with no family, or with `FontFamily.Default`, is refused ([ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md)).
 
 ## Registration (`producer`)
 
