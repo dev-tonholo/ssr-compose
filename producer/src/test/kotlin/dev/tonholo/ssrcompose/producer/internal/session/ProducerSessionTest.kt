@@ -388,7 +388,6 @@ class ProducerSessionTest {
             ConsumerMessage.Trigger(action = ActionId(value = "a1"), arguments = emptyList()),
             ConsumerMessage.DeviceChanged(device = testDevice()),
             ConsumerMessage.Switched(switcher = 1, variant = 0),
-            ConsumerMessage.FontVersionChanged(fontVersion = FontBundleVersion(value = "v1")),
             ConsumerMessage.ScreenApplied(revision = 1L, shown = true),
             ConsumerMessage.ComponentMeasured(
                 revision = 1L,
