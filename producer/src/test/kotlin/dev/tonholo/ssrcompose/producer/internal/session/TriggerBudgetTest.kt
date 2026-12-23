@@ -1,8 +1,10 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
@@ -45,5 +47,38 @@ class TriggerBudgetTest {
         assertTrue(actual = first)
         assertFalse(actual = beforeExpiry)
         assertTrue(actual = afterExpiry)
+    }
+
+    @Test
+    fun `given a used up window, when asked for the next one, then the time left in the window is given`() {
+        // Arrange
+        val time = TestTimeSource()
+        val budget = TriggerBudget(perSecond = 1, timeSource = time)
+        budget.tryTake()
+        time += 300.milliseconds
+
+        // Act
+        val actual = budget.untilNextWindow()
+
+        // Assert
+        assertEquals(expected = 700.milliseconds, actual = actual)
+    }
+
+    @Test
+    fun `given a free unit or a past window, when asked for the next one, then there is no wait`() {
+        // Arrange
+        val time = TestTimeSource()
+        val free = TriggerBudget(perSecond = 2, timeSource = time)
+        val past = TriggerBudget(perSecond = 1, timeSource = time)
+        free.tryTake()
+        past.tryTake()
+
+        // Act
+        val whileFree = free.untilNextWindow()
+        time += 1500.milliseconds
+        val actual = listOf(whileFree, past.untilNextWindow())
+
+        // Assert
+        assertEquals(expected = listOf(Duration.ZERO, Duration.ZERO), actual = actual)
     }
 }
