@@ -17,8 +17,8 @@ internal class MemoryRun(
     }
 
     /** Opens, reads the memory, closes, trims, and then repeats opening and closing [cycles] more times. */
-    fun measure(cycles: Int) {
-        scenario.newSessions().use { it.open(count = SCREENS_PER_SMALL_RUN) { true } }
+    suspend fun measure(cycles: Int) {
+        scenario.newSessions().whileOpen(count = SCREENS_PER_SMALL_RUN) {}
         val base = ProcessMemory.settled()
         print("base, after $SCREENS_PER_SMALL_RUN screens opened and closed: $base")
         val skia = SkiaObjects.current()
@@ -44,7 +44,7 @@ internal class MemoryRun(
         )
     }
 
-    private fun open(sessions: MemorySessions, skia: SkiaObjects): Int {
+    private suspend fun open(sessions: MemorySessions, skia: SkiaObjects): Int {
         val startedAt = System.nanoTime()
         val opened = sessions.open(count = screens) { count ->
             if (collectEvery > 0 && count % collectEvery == 0) System.gc()
@@ -63,7 +63,7 @@ internal class MemoryRun(
         return opened
     }
 
-    private fun closeAndTrim(sessions: MemorySessions, base: ProcessMemory, screens: Int) {
+    private suspend fun closeAndTrim(sessions: MemorySessions, base: ProcessMemory, screens: Int) {
         sessions.close()
         val closed = ProcessMemory.settled()
         print("all closed and collected: $closed")
