@@ -6,9 +6,9 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MAX_NESTING_DEPTH
+import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
-import dev.tonholo.ssrcompose.core.message.isNestedTooDeeply
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
@@ -230,7 +230,7 @@ internal class Conversation(
             fontVersion = frame.fontVersion,
         )
         val encoded = codec.encode(message = message)
-        val refusal = refusalFor(encoded = encoded, documentBytes = documentBytes)
+        val refusal = codec.refusalFor(encoded = encoded, documentBytes = documentBytes)
         if (refusal != null) {
             reject(screen = screen, event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = refusal))
             return
@@ -266,7 +266,7 @@ internal data class ConversationSetup(
 private fun ScreenFrame.NotSendable.fullReason(): String =
     listOfNotNull(reason.description, detail).joinToString(separator = DETAIL_SEPARATOR)
 
-private fun refusalFor(encoded: ByteArray, documentBytes: Int): String? = when {
+private fun MessageCodec.refusalFor(encoded: ByteArray, documentBytes: Int): String? = when {
     encoded.size > documentBytes -> "a document larger than $documentBytes bytes"
     isNestedTooDeeply(frame = encoded) ->
         "a document nested deeper than $MAX_NESTING_DEPTH levels; boxes, slots and list values all add levels"

@@ -8,7 +8,8 @@ import dev.tonholo.ssrcompose.core.message.internal.JsonMessageCodec
  * Turns messages into frames and back, for one contract version.
  * `Introduce` is only valid as the consumer's first frame, which has its own pair of functions and starts with the
  * contract version, see [MessageFrame]. Every other frame is the payload alone.
- * Decoding throws [MessageDecodingException] and nothing else.
+ * Decoding throws [MessageDecodingException] and nothing else, and refuses a frame nested deeper than
+ * [MAX_NESTING_DEPTH].
  */
 @InternalSsrComposeApi
 public interface MessageCodec {
@@ -32,6 +33,9 @@ public interface MessageCodec {
     public fun decodeConsumerMessage(frame: ByteArray): ConsumerMessage
 
     public fun decodeProducerMessage(frame: ByteArray): ProducerMessage
+
+    /** Whether an encoded frame without a prefix is nested too deeply for this codec to decode it. */
+    public fun isNestedTooDeeply(frame: ByteArray): Boolean
 
     public companion object {
         /** The JSON codec for contract version 1. */
