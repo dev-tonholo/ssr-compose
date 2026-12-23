@@ -12,7 +12,6 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.core.handshake.Introduction
-import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
@@ -135,32 +134,23 @@ class ProducerStartupTest {
     }
 
     @Test
-    fun `given a packaged font version, when apps connect, then only the app naming no font version is accepted`() =
-        runTest {
-            // Arrange
-            val manifest = FontBundleManifest.sortedOf(version = FontBundleVersion(value = "1"), fonts = emptyList())
-            val bundles = HeldFontsLoader(
-                engine = FakeLoadingTextEngine(),
-                resources = packagedBundle(manifest = FontBundleWriter.write(manifest = manifest)),
-            )
-            val producer = Producer(
-                checkSkiko = {},
-                fonts = packagedFontsOf(loader = bundles),
-            ) {
-                catalog(version = "1") { screen(name = "home") {} }
-            }
-
-            // Act
-            val named = producer.answerTo(fontVersion = FontBundleVersion(value = "1"))
-            val unnamed = producer.answerTo(fontVersion = null)
-
-            // Assert
-            assertEquals(
-                expected = RefusalKind.FontVersionNotSupported,
-                actual = assertIs<Answer.Refused>(value = named).kind,
-            )
-            assertIs<Answer.Accepted>(value = unnamed)
+    fun `given a packaged font version, when an app names no version, then it is accepted`() = runTest {
+        // Arrange
+        val manifest = FontBundleManifest.sortedOf(version = FontBundleVersion(value = "1"), fonts = emptyList())
+        val bundles = HeldFontsLoader(
+            engine = FakeLoadingTextEngine(),
+            resources = packagedBundle(manifest = FontBundleWriter.write(manifest = manifest)),
+        )
+        val producer = Producer(checkSkiko = {}, fonts = packagedFontsOf(loader = bundles)) {
+            catalog(version = "1") { screen(name = "home") {} }
         }
+
+        // Act
+        val unnamed = producer.answerTo(fontVersion = null)
+
+        // Assert
+        assertIs<Answer.Accepted>(value = unnamed)
+    }
 
     @Test
     fun `given two producers with the same packaged fonts, when both start, then each file is loaded once`() {
@@ -216,28 +206,6 @@ class ProducerStartupTest {
 
         // Assert
         assertEquals(expected = 1, actual = engine.loadedFiles.size)
-    }
-
-    @Test
-    fun `given a bundle whose files are loaded, when an app names that version, then it is still refused`() = runTest {
-        // Arrange
-        val engine = FakeLoadingTextEngine()
-        val producer = Producer(
-            checkSkiko = {},
-            fonts = packagedFontsOf(loader = HeldFontsLoader(engine = engine, resources = fontBundle())),
-        ) {
-            catalog(version = "1") { screen(name = "home") {} }
-        }
-
-        // Act
-        val named = producer.answerTo(fontVersion = FontBundleVersion(value = "1"))
-
-        // Assert
-        assertEquals(expected = 1, actual = engine.loadedFiles.size)
-        assertEquals(
-            expected = RefusalKind.FontVersionNotSupported,
-            actual = assertIs<Answer.Refused>(value = named).kind,
-        )
     }
 
     @Test

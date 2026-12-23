@@ -15,11 +15,10 @@ internal sealed interface FontChange {
 /**
  * Turns the font version changes of one session into what to do, each taking one unit of [budget]. Over the limit
  * only the latest change is kept, and it is due when the next window starts. A version is switched to only when it is
- * [held] and in [admitted], the versions an app may introduce. Not safe for concurrent use.
+ * [held]. Not safe for concurrent use.
  */
 internal class FontChanges(
     private val held: HeldFonts,
-    private val admitted: Set<FontBundleVersion>,
     private val budget: TriggerBudget,
 ) {
     private var waiting: Waiting? = null
@@ -37,7 +36,7 @@ internal class FontChanges(
     fun takeDue(): FontChange? {
         val (version) = waiting?.takeIf { budget.tryTake() } ?: return null
         waiting = null
-        val fonts = held.consumerFonts(version = version)?.takeIf { version == null || version in admitted }
+        val fonts = held.consumerFonts(version = version)
         return fonts?.let { FontChange.Switch(fonts = it) }
             ?: version?.let { FontChange.Refuse(version = it) }
     }

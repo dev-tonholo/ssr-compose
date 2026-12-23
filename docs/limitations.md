@@ -12,7 +12,7 @@ When the producer cannot provide a screen, it sends `ScreenUnavailable` and the 
 
 ### Fonts and faces
 
-You cannot omit `fontFamily`, pass `FontFamily.Default`, or use a custom font family in server text. On `main`, the producer accepts only the bundled Roboto family in four faces: weights 400, 500, and 700 upright, and 400 italic. Custom font families are refused ([issue #385](https://github.com/dev-tonholo/ssr-compose/issues/385), see [packaged font bundles](#packaged-font-bundles)).
+You cannot omit `fontFamily` or pass `FontFamily.Default` in server text. You can use the bundled Roboto family in four faces (weights 400, 500, and 700 upright, and 400 italic), or a family of the session's [packaged font bundle](#packaged-font-bundles) in a weight and italic it has a file for. The app library does not send its font version yet ([issue #385](https://github.com/dev-tonholo/ssr-compose/issues/385)), so a session with an app built with it has only Roboto.
 
 Workaround: specify the bundled Roboto family and stick to weights 400, 500, 700, or 400 italic. See [TextReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/TextReading.kt), [ADR 0017](adr/0017-app-fonts-travel-in-a-pinned-font-bundle.md), and [ADR 0020](adr/0020-bundle-roboto-as-the-default-font.md).
 
@@ -20,7 +20,7 @@ You cannot bundle a variable font or a font collection, so use one static file p
 
 ### Packaged font bundles
 
-When it starts, the producer checks the font bundles that the build packed into the server's resources, but it cannot use them yet. An app that names a font version, in its introduction or in `FontVersionChanged` during a session, is refused with `RefusalKind.FontVersionNotSupported`.
+When it starts, the producer checks and loads the font bundles that the build packed into the server's resources. An app that names one of these versions, in its introduction or in `FontVersionChanged` during a session, gets that bundle. An app that names another version is refused with `RefusalKind.FontVersionNotSupported`. The app library does not send a font version yet.
 
 `Producer { }` throws `IllegalStateException` when a packaged bundle is broken, or when there is more than one font versions index on the class path. The same file seen twice counts once, also through a symbolic link. The bundles are read from the folder or jar that holds the index. It looks for bundles only through the class loader that loaded the producer library, so it does not see bundles that only a child class loader has.
 
