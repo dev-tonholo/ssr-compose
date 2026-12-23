@@ -2,6 +2,7 @@
 # Runs the update speed matrix of the update pipeline design (section 10) on one device.
 # Needs ANDROID_SERIAL. Builds the sample server and the release-like sample app, installs the app, runs every
 # case three times (still, then scripted swipes) and prints the median of the runs. Removes the app when done.
+# The SC-018 memory run is CASES="rows-16 rows-1000" STILL_SECONDS=600.
 set -euo pipefail
 
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the device serial}"
@@ -116,6 +117,15 @@ run_once() {
   fi
 }
 
+print_memory_peak() {
+  local label=$1 pid status peak
+  pid=$(device shell pidof "${PACKAGE}" | tr -d '\r') || return 1
+  status=$(device shell cat "/proc/${pid}/status" | tr -d '\r') || return 1
+  peak=$(sed -n 's/^VmHWM:[[:space:]]*//p' <<<"${status}")
+  [[ -n "${peak}" ]] || { echo "no memory peak in ${label}" >&2; return 1; }
+  echo "${label} VmHWM ${peak}"
+}
+
 copy_result() {
   local label=$1
   device shell cat "${FILES_DIR}/${label}.result" | tr -d '\r' >"${OUT}/${label}.result" || return 1
@@ -138,6 +148,7 @@ run_phases() {
   cpu_start=$(server_cpu_millis) || return 1
   wait_for_phase "${label}" scroll || return 1
   cpu_end=$(server_cpu_millis) || return 1
+  print_memory_peak "${label}" || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" framestats >"${OUT}/${label}.still.gfxinfo" || return 1
   device shell dumpsys gfxinfo "${PACKAGE}" reset >/dev/null || return 1
   scripted_swipes || return 1
