@@ -94,13 +94,10 @@ internal class PlacedBoxes(
 ) {
     val size: Int get() = x.size
 
-    fun hasSizesOf(nodes: List<DocumentNode>): Boolean =
-        nodes.size == size && nodes.indices.all { position ->
-            nodes[position].width == width[position] && nodes[position].height == height[position]
-        }
+    fun hasSizeAt(position: Int, node: DocumentNode): Boolean =
+        node.width == width[position] && node.height == height[position]
 
-    fun hasPlacesOf(nodes: List<DocumentNode>): Boolean =
-        nodes.indices.all { position -> nodes[position].x == x[position] && nodes[position].y == y[position] }
+    fun hasPlaceAt(position: Int, node: DocumentNode): Boolean = node.x == x[position] && node.y == y[position]
 
     companion object {
         fun of(nodes: List<DocumentNode>) = PlacedBoxes(
@@ -146,6 +143,8 @@ internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) 
         value = nodes.fastMap { node -> ChildSlot(id = node.id, node = node) }.toImmutableList(),
     )
 
+    private val lastNodes = mutableStateOf(value = nodes, policy = referentialEqualityPolicy())
+
     /** One slot per child, in document order. */
     val slots: ImmutableList<ChildSlot> get() = childSlots.value
 
@@ -155,27 +154,55 @@ internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) 
      * or moved.
      */
     fun update(nodes: List<DocumentNode>, width: Float, height: Float, window: ScrollWindow?) {
-        updateSlots(nodes = nodes)
         val held = Snapshot.withoutReadObservation { placed.value }
+        val changes = updateChildren(nodes = nodes, boxes = held.boxes)
         when {
-            width != held.width || height != held.height || !held.boxes.hasSizesOf(nodes = nodes) -> {
+            width != held.width || height != held.height || changes.resized -> {
                 val geometry = PlacedGeometry.of(nodes = nodes, width = width, height = height, window = window)
                 measured.value = geometry
                 placed.value = geometry
             }
-            !held.boxes.hasPlacesOf(nodes = nodes) ->
+            changes.moved ->
                 placed.value = PlacedGeometry.of(nodes = nodes, width = width, height = height, window = window)
             !held.hasSameWindowAs(other = window) -> placed.value = held.withWindow(window = window)
         }
     }
 
-    private fun updateSlots(nodes: List<DocumentNode>) {
-        val held = Snapshot.withoutReadObservation { childSlots.value }
-        if (held.size == nodes.size && nodes.indices.all { position -> held[position].id == nodes[position].id }) {
-            nodes.fastForEachIndexed { position, node -> held[position].node = node }
-            return
+    private fun updateChildren(nodes: List<DocumentNode>, boxes: PlacedBoxes): ChildChanges {
+        val last = Snapshot.withoutReadObservation { lastNodes.value }
+        if (nodes === last) return ChildChanges(resized = false, moved = false)
+        lastNodes.value = nodes
+        return if (nodes.size == last.size) {
+            updateReplacedNodes(last = last, nodes = nodes, boxes = boxes)
+        } else {
+            replaceSlots(nodes = nodes)
+            ChildChanges(resized = true, moved = true)
         }
-        val byId = held.associateBy { slot -> slot.id }
+    }
+
+    private fun updateReplacedNodes(
+        last: List<DocumentNode>,
+        nodes: List<DocumentNode>,
+        boxes: PlacedBoxes,
+    ): ChildChanges {
+        val held = Snapshot.withoutReadObservation { childSlots.value }
+        var resized = false
+        var moved = false
+        var sameIds = true
+        for (position in nodes.indices) {
+            val node = nodes[position]
+            if (node !== last[position]) {
+                if (!boxes.hasSizeAt(position = position, node = node)) resized = true
+                if (!boxes.hasPlaceAt(position = position, node = node)) moved = true
+                if (held[position].id == node.id) held[position].node = node else sameIds = false
+            }
+        }
+        if (!sameIds) replaceSlots(nodes = nodes)
+        return ChildChanges(resized = resized, moved = moved)
+    }
+
+    private fun replaceSlots(nodes: List<DocumentNode>) {
+        val byId = Snapshot.withoutReadObservation { childSlots.value }.associateBy { slot -> slot.id }
         childSlots.value = nodes.fastMap { node ->
             byId[node.id]?.also { slot -> slot.node = node } ?: ChildSlot(id = node.id, node = node)
         }.toImmutableList()
@@ -190,6 +217,8 @@ internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) 
             slots = childSlots::value,
         )
 }
+
+private class ChildChanges(val resized: Boolean, val moved: Boolean)
 
 /** The measure pass of [PlacedNodes]. */
 internal fun MeasureScope.measurePlacedNodes(
