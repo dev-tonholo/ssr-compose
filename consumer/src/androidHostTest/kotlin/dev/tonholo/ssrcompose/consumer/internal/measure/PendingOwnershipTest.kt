@@ -59,7 +59,7 @@ internal const val EXPANDED = 160
 private const val ROW_HEIGHT = 10
 private const val ROW_WIDTH = 40
 private const val CHANGED_WIDTH = 24f
-private const val FRESH_ROW_WIDTH = 30
+internal const val FRESH_ROW_WIDTH = 30
 
 private val LocalPanel = staticCompositionLocalOf { false }
 
@@ -359,16 +359,20 @@ internal class FakeScreen(
         }
     }
 
-    fun ownerOf(id: Int, pending: ScreenDocument) = ComponentOwners(
-        shown = initial?.applied,
-        latest = DocumentReconciler.reconcile(
+    fun ownerOf(id: Int, pending: ScreenDocument): ComponentOwners.Tree {
+        val latest = DocumentReconciler.reconcile(
             held = initial?.applied,
             received = pending,
             density = density.value.density,
-        ).applied,
-        shownComponentIds = setOf(id),
-        toPixels = { with(density.value) { it.dp.roundToPx() } },
-    ).ownerOf(id = id)
+        ).applied
+        return ComponentOwners(
+            shown = initial?.applied,
+            latest = latest,
+            shownComponentIds = setOf(id),
+            toPixels = { with(density.value) { it.dp.roundToPx() } },
+            changedIds = latest.componentIdsDifferingFrom(shown = initial?.applied),
+        ).ownerOf(id = id)
+    }
 
     fun changeDensity() { density.value = Density(density = UPDATED_DENSITY) }
 
@@ -377,7 +381,8 @@ internal class FakeScreen(
     fun collapse() { livePanel.value = false }
 
     fun hold(document: ScreenDocument, revision: Long = PENDING) {
-        documents.holdAside(document = pendingFrame(revision = revision, document = document))
+        val onScreen = (documents.state.value as? SessionState.Showing)?.applied
+        documents.holdAside(document = pendingFrame(revision = revision, document = document, shown = onScreen))
     }
 
     fun reported(revision: Long = PENDING) = reportBatches.filter { it.first == revision }.flatMap { it.second }

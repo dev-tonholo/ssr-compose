@@ -11,7 +11,7 @@ private const val PENDING_MAX_WIDTH = 40.4f
 
 class PendingCompositionTest {
     @Test
-    fun `given an asked slot row, when pending, then its measured panel hosts only that row`() {
+    fun `given an asked slot row, when pending, then its measured panel hosts every new row`() {
         // Arrange
         val probe = FakeScreen(shown = null, mode = PanelMode.SlotWidth)
         val panel = panelNode(width = COLLAPSED, rows = listOf(changedRow(), rowNode().copy(id = ROW_ID + 1)))
@@ -22,13 +22,13 @@ class PendingCompositionTest {
             frame.measure()
 
             // Assert
-            assertEquals(expected = listOf(true), actual = probe.rowLocals)
+            assertEquals(expected = listOf(true, true), actual = probe.rowLocals)
             assertTrue(actual = probe.reported().any { it.id == ROW_ID })
         }
     }
 
     @Test
-    fun `given unchanged boxes, when device density changes, then no off-screen rows compose`() {
+    fun `given a width change under a pixel, when density shows it, then the row composes off screen`() {
         // Arrange
         val row = rowNode().copy(maxWidth = SHOWN_MAX_WIDTH)
         val shown = documentOf(row)
@@ -49,16 +49,17 @@ class PendingCompositionTest {
             // Assert
             val owner = probe.ownerOf(id = row.id, pending = pending)
             assertEquals(expected = ComponentOwners.Tree.OffScreen, actual = owner)
-            assertTrue(actual = probe.rowLocals.isEmpty())
+            assertEquals(expected = 1, actual = probe.rowLocals.size)
         }
     }
 
     @Test
-    fun `given all asked rows are shown, when pending arrives, then no off-screen rows compose`() {
+    fun `given a new row beside a shown asked row, when pending arrives, then only the new row composes`() {
         // Arrange
         val row = rowNode()
         val probe = FakeScreen(shown = documentOf(row), mode = PanelMode.Size)
-        val pending = documentOf(row.copy(measured = false), row.copy(id = ROW_ID + 1))
+        val added = row.copy(id = ROW_ID + 1, width = FRESH_ROW_WIDTH.toFloat())
+        val pending = documentOf(row.copy(measured = false), added)
 
         probe.compose { frame ->
             frame.measure()
@@ -69,7 +70,7 @@ class PendingCompositionTest {
             frame.measure()
 
             // Assert
-            assertTrue(actual = probe.rowLocals.isEmpty())
+            assertEquals(expected = 1, actual = probe.rowLocals.size)
             assertEquals(expected = ROW_ID, actual = probe.reported().single().id)
         }
     }
@@ -77,11 +78,17 @@ class PendingCompositionTest {
     @Test
     fun `given two hundred rows, when one asks after a change, then only that row composes`() {
         // Arrange
-        val probe = FakeScreen(shown = null, mode = PanelMode.Size)
-        val rows = Array(COMPONENT_COUNT) { index -> rowNode().copy(id = ROW_ID + index) }
+        val rows = Array(COMPONENT_COUNT) { index ->
+            rowNode().copy(id = ROW_ID + index, width = FRESH_ROW_WIDTH.toFloat())
+        }
+        rows[0] = rowNode()
+        val probe = FakeScreen(shown = documentOf(*rows), mode = PanelMode.Size)
         rows[0] = changedRow()
 
         probe.compose { frame ->
+            frame.measure()
+            probe.rowLocals.clear()
+
             // Act
             probe.hold(document = documentOf(*rows))
             frame.measure()

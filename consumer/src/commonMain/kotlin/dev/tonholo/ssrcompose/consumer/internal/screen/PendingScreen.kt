@@ -44,7 +44,7 @@ internal fun PendingScreen(
         return
     }
     val sizes = rememberMeasuredSizes()
-    val owners = rememberOwners(shown = shown, latest = pending.applied, rendering = rendering)
+    val owners = rememberOwners(shown = shown, pending = pending, rendering = rendering)
     val collector = rememberReportingCollector(
         pending = pending,
         owners = owners,
@@ -68,11 +68,11 @@ internal fun PendingScreen(
 @Composable
 private fun rememberOwners(
     shown: AppliedDocument?,
-    latest: AppliedDocument,
+    pending: PendingDocument,
     rendering: ScreenRendering,
 ): State<ComponentOwners> {
     val density = LocalDensity.current
-    return remember(shown, latest, rendering.shownSizes, rendering.stateLed, density) {
+    return remember(shown, pending, rendering.shownSizes, rendering.stateLed, density) {
         derivedStateOf {
             ComponentOwners(
                 shown = ShownComponents(
@@ -80,8 +80,9 @@ private fun rememberOwners(
                     composedIds = rendering.shownSizes.composedIds,
                     stateLedIds = rendering.stateLed?.ids.orEmpty(),
                 ),
-                latest = latest,
+                latest = pending.applied,
                 toPixels = { dp -> with(density) { dp.dp.roundToPx() } },
+                changedIds = pending.changedIds,
             )
         }
     }

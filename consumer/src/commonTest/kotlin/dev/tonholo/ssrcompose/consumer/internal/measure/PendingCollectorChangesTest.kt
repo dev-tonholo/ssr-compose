@@ -73,6 +73,7 @@ private fun TestScope.launchPendingCollector(
         latest = pending,
         shownComponentIds = composedIds,
         toPixels = Float::roundToInt,
+        changedIds = pending.componentIdsDifferingFrom(shown = shown),
     )
     val collector = MeasureCollector(
         applied = pending,

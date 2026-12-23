@@ -86,7 +86,11 @@ class ShownRecompositionCountTest {
                     // Act
                     val asked =
                         componentRows(rows = SMALL_ROWS, updatedRow = CHANGED_ROW_INDEX, isUpdateMeasured = false)
-                    pending.value = pendingFrame(revision = SECOND_REVISION, document = asked)
+                    pending.value = pendingFrame(
+                        revision = SECOND_REVISION,
+                        document = asked,
+                        shown = shown.value.applied,
+                    )
                     scene.settle()
                     val wasHeldTreeComposed = UPDATED in composedLabels
                     pending.value = null

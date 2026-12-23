@@ -97,6 +97,7 @@ class ShownCollectorChangesTest {
                 applied = pending.applied,
                 changes = pending.changes,
                 confirmed = pending.applied,
+                changedIds = pending.applied.componentIdsDifferingFrom(shown = first.applied),
             ),
         )
 
@@ -128,6 +129,7 @@ class ShownCollectorChangesTest {
                 applied = pending.applied,
                 changes = pending.changes,
                 confirmed = pending.applied,
+                changedIds = pending.applied.componentIdsDifferingFrom(shown = first.applied),
             ),
         )
 

@@ -16,6 +16,7 @@ private const val LARGE_COMPONENT_COUNT = 1_000
 private const val SLIGHT_WIDTH_CHANGE = 50.1f
 private const val ASKED_MIN_WIDTH = 5f
 private const val UNRELATED_MIN_WIDTH = 10f
+private const val CHANGED_MAX_WIDTH = 40f
 
 class ComponentOwnersTest {
     @Test
@@ -248,27 +249,32 @@ class ComponentOwnersTest {
     }
 
     @Test
-    fun `given no shown document, when listing off-screen copies, then only asked components are included`() {
+    fun `given no shown document, when listing off-screen copies, then every component is included`() {
         // Arrange
-        val latest = screen(component(), component(id = 2, measured = false))
+        val measured = component()
+        val asked = component(id = 2, measured = false)
+        val latest = screen(measured, asked)
 
         // Act
         val owners = owners(shown = null, latest = latest, composed = emptySet())
 
         // Assert
-        assertEquals(expected = listOf(2), actual = owners.offScreenComponents.map { it.node.id })
+        assertEquals(expected = listOf(measured.id, asked.id), actual = owners.offScreenComponents.map { it.node.id })
     }
 
     @Test
-    fun `given an asked leaf, when listing copies, then only its off-screen chain is kept`() {
+    fun `given a changed leaf in a shown closed panel, when listing copies, then only its chain is kept`() {
         // Arrange
-        val leaf = component(id = 3, measured = false)
+        val leaf = component(id = 3)
         val parent = component(id = 2, slots = mapOf("body" to slot(nodes = listOf(leaf))))
         val grandparent = component(slots = mapOf("body" to slot(nodes = listOf(parent))))
-        val measured = component(id = 4, slots = mapOf("body" to slot(nodes = listOf(component(id = 5)))))
+        val closed = component(id = 4, slots = mapOf("body" to slot(nodes = listOf(component(id = 5)))))
+        val changedLeaf = leaf.copy(values = mapOf("label" to DataValue.Text(value = "changed")))
+        val changedParent = parent.copy(slots = mapOf("body" to slot(nodes = listOf(changedLeaf))))
+        val latest = screen(grandparent.copy(slots = mapOf("body" to slot(nodes = listOf(changedParent)))), closed)
 
         // Act
-        val copies = owners(shown = null, latest = screen(grandparent, measured), composed = emptySet())
+        val copies = owners(shown = screen(grandparent, closed), latest = latest, composed = setOf(closed.id))
             .offScreenComponents
 
         // Assert
@@ -302,10 +308,89 @@ class ComponentOwnersTest {
                 convertedValues.add(element = dp)
                 dp.roundToInt()
             },
+            changedIds = latestApplied.componentIdsDifferingFrom(shown = shownApplied),
         )
 
         // Assert
         assertEquals(expected = ComponentOwners.Tree.Shown, actual = result.ownerOf(id = 1))
+        assertFalse(actual = UNRELATED_MIN_WIDTH in convertedValues)
+    }
+
+    @Test
+    fun `given a new component with slot content, when listing copies, then what is in its slots is listed`() {
+        // Arrange
+        val nested = component(id = 3)
+        val wrapper = DocumentNode.Box(id = 4, x = 0f, y = 0f, width = 20f, height = 20f, children = listOf(nested))
+        val panel = component(id = 2, slots = mapOf("body" to slot(nodes = listOf(wrapper))))
+        val shown = DocumentReconciler.reconcile(held = null, received = screen(nested), density = 1f).applied
+        val latest = DocumentReconciler.reconcile(held = shown, received = screen(panel), density = 1f).applied
+
+        // Act
+        val copies = ComponentOwners(
+            shown = shown,
+            latest = latest,
+            shownComponentIds = emptySet(),
+            toPixels = Float::roundToInt,
+            changedIds = latest.componentIdsDifferingFrom(shown = shown),
+        ).offScreenComponents
+
+        // Assert
+        assertEquals(expected = listOf(panel.id, nested.id), actual = copies.map { it.node.id })
+    }
+
+    @Test
+    fun `given a shown closed panel, when another component changes, then nothing inside the panel is listed`() {
+        // Arrange
+        val inner = component(id = 3, slots = mapOf("body" to slot(nodes = listOf(component(id = 4)))))
+        val panel = component(id = 2, slots = mapOf("body" to slot(nodes = listOf(inner))))
+        val changed = component(id = 1)
+        val latest = screen(changed.copy(values = mapOf("label" to DataValue.Text(value = "changed"))), panel)
+
+        // Act
+        val copies = owners(shown = screen(changed, panel), latest = latest, composed = setOf(changed.id, panel.id))
+            .offScreenComponents
+
+        // Assert
+        assertEquals(expected = listOf(changed.id), actual = copies.map { it.node.id })
+    }
+
+    @Test
+    fun `given one thousand shown components and one changed, when listing copies, then only it is looked at`() {
+        // Arrange
+        val shownNodes = List(size = LARGE_COMPONENT_COUNT) { index ->
+            val minWidth = if (index == 0) ASKED_MIN_WIDTH else UNRELATED_MIN_WIDTH
+            component(id = index + 1).copy(minWidth = minWidth)
+        }
+        val changed = shownNodes.first().copy(maxWidth = CHANGED_MAX_WIDTH)
+        val latestNodes = listOf(changed) + shownNodes.drop(n = 1)
+        val shown = DocumentReconciler.reconcile(
+            held = null,
+            received = screen(*shownNodes.toTypedArray()),
+            density = 1f,
+        ).applied
+        val latest = DocumentReconciler.reconcile(
+            held = shown,
+            received = screen(*latestNodes.toTypedArray()),
+            density = 1f,
+        ).applied
+        val convertedValues = HashSet<Float>()
+
+        // Act
+        val changedIds = latest.componentIdsDifferingFrom(shown = shown)
+        val copies = ComponentOwners(
+            shown = shown,
+            latest = latest,
+            shownComponentIds = shownNodes.mapTo(destination = HashSet()) { it.id },
+            toPixels = { dp ->
+                convertedValues.add(element = dp)
+                dp.roundToInt()
+            },
+            changedIds = changedIds,
+        ).offScreenComponents
+
+        // Assert
+        assertEquals(expected = setOf(changed.id), actual = changedIds)
+        assertEquals(expected = listOf(changed.id), actual = copies.map { it.node.id })
         assertFalse(actual = UNRELATED_MIN_WIDTH in convertedValues)
     }
 
@@ -433,6 +518,7 @@ class ComponentOwnersTest {
             latest = latestApplied,
             shownComponentIds = composed,
             toPixels = Float::roundToInt,
+            changedIds = latestApplied.componentIdsDifferingFrom(shown = shownApplied),
         )
     }
 

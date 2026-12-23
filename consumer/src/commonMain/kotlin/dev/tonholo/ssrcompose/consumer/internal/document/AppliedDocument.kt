@@ -20,6 +20,12 @@ internal class AppliedDocument(
     val scrollIndexes: Map<Int, ScrollIndex>,
     val measurable: MeasurableCheck,
 ) {
+    /** The ids in [drawOrder] that [shown] does not draw, or holds as another node. */
+    fun componentIdsDifferingFrom(shown: AppliedDocument?): Set<Int> =
+        drawOrder.keys.filterTo(destination = HashSet()) { id ->
+            shown == null || id !in shown.drawOrder || componentsById[id] !== shown.componentsById[id]
+        }
+
     /** Returns this document with every component marked measured and [askedIds] cleared. */
     fun asConfirmed(): AppliedDocument {
         if (askedIds.isEmpty()) return this

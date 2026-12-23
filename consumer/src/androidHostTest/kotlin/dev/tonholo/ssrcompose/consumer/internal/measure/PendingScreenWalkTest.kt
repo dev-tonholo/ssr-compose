@@ -57,6 +57,7 @@ class PendingScreenWalkTest {
             applied = reconciled.applied,
             changes = reconciled.changes,
             confirmed = checkNotNull(reconciled.confirmed),
+            changedIds = reconciled.applied.componentIdsDifferingFrom(shown = first.applied),
         )
         val readsBeforeCompose = children.reads
 
@@ -100,6 +101,7 @@ class PendingScreenWalkTest {
                 applied = reconciled.applied,
                 changes = reconciled.changes,
                 confirmed = checkNotNull(reconciled.confirmed),
+                changedIds = reconciled.applied.componentIdsDifferingFrom(shown = null),
             )
             val mismatches = mutableListOf<Pair<Long, String>>()
             val readsBeforeCompose = children.reads

@@ -309,6 +309,7 @@ class PendingConfirmedTest {
                 applied = applied,
                 changes = changes,
                 confirmed = checkNotNull(confirmed),
+                changedIds = applied.componentIdsDifferingFrom(shown = shown.applied),
             )
             val harness = pendingHarness(
                 pending = pending,
@@ -616,6 +617,7 @@ private fun TestScope.pendingHarness(
             ),
             latest = pending.applied,
             toPixels = { dp -> dp.toInt() },
+            changedIds = pending.changedIds,
         ),
     )
     val collector = MeasureCollector(

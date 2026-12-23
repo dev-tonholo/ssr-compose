@@ -117,6 +117,7 @@ class MeasuredTreeTest {
                     pending = pendingFrame(
                         revision = revision,
                         document = documentOf(componentNode(id = BADGE_ID, name = BADGE)),
+                        shown = shown.applied,
                     )
                     recompose()
                 }
