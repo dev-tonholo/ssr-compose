@@ -21,11 +21,13 @@ internal class ScreenOpening(
     private val consumer: Consumer,
     private val environment: ProducerEnvironment,
     private val measuring: ScreenMeasuring,
+    private val wantedFonts: WantedFonts,
 ) {
     private val revisions = Revisions()
 
     /** Opens [request] for this session's catalog, or returns null when the name is absent. */
     fun open(scope: CoroutineScope, request: ConsumerMessage.OpenScreen): OpenedScreen? {
+        wantedFonts.apply()
         val content = screens.screen(catalogVersion = consumer.catalogVersion, name = request.screen) ?: return null
         val setupFor = { viewport: Viewport -> sceneSetup(viewport = viewport, device = consumer.device) }
         val live = LiveScreen(
@@ -47,6 +49,7 @@ internal class ScreenOpening(
             measuringObserver = measuring.observer(screen = request.screen),
             measuringRounds = measuring.extraRounds,
             clock = environment.measuringClock,
+            applyContext = wantedFonts::apply,
         )
         return OpenedScreen(name = request.screen, screen = live, setupFor = setupFor, scope = scope)
     }

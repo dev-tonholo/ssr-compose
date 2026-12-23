@@ -46,6 +46,9 @@ internal class OpenedScreen(
     override fun applied(message: ConsumerMessage.ScreenApplied) =
         screen.applied(revision = message.revision, shown = message.shown)
 
+    /** Tells the hosted screen that something every component is measured with changed. */
+    fun contextChanged() = screen.contextChanged()
+
     /** Stops collecting and waits for the screen to dispose. */
     suspend fun close() {
         collecting.cancelAndJoin()
