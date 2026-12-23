@@ -18,9 +18,13 @@ internal fun shownFrame(
     return SessionState.Showing(revision = revision, applied = applied, changes = changes)
 }
 
-internal fun pendingFrame(revision: Long, document: ScreenDocument): PendingDocument {
+internal fun pendingFrame(
+    revision: Long,
+    document: ScreenDocument,
+    shown: AppliedDocument? = null,
+): PendingDocument {
     (val applied, val changes, val confirmed) = DocumentReconciler.reconcile(
-        held = null,
+        held = shown,
         received = document,
         density = UNIT_DENSITY,
         pending = true,
@@ -30,5 +34,6 @@ internal fun pendingFrame(revision: Long, document: ScreenDocument): PendingDocu
         applied = applied,
         changes = changes,
         confirmed = checkNotNull(confirmed),
+        changedIds = applied.componentIdsDifferingFrom(shown = shown),
     )
 }

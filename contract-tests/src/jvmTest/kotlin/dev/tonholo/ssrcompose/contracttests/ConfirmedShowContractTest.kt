@@ -217,11 +217,6 @@ private fun growingPanelBindings(onDraw: (PanelDraw) -> Unit) = ComponentBinding
     }
 }
 
-private fun RecordingConnection.shownScreens(): List<ProducerMessage.Screen> {
-    val shown = applied.filter { reply -> reply.shown }.mapTo(destination = HashSet()) { reply -> reply.revision }
-    return screens.filter { screen -> screen.revision in shown }
-}
-
 private fun RecordingConnection.lastShown() = shownScreens().lastOrNull()
 
 private fun RecordingConnection.isLastSentShown() = screens.lastOrNull()?.revision == lastShown()?.revision

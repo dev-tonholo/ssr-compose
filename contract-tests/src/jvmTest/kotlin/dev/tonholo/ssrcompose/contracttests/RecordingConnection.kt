@@ -90,3 +90,9 @@ internal class RecordingConnection(
         null
     }
 }
+
+/** The screens that the app says it showed. */
+internal fun RecordingConnection.shownScreens(): List<ProducerMessage.Screen> {
+    val shown = applied.filter { reply -> reply.shown }.mapTo(destination = HashSet()) { reply -> reply.revision }
+    return screens.filter { screen -> screen.revision in shown }
+}

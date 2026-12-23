@@ -45,7 +45,12 @@ class HostedOwnershipTest {
         val isOpen = mutableStateOf(value = true)
         var panels = 0
         val reports = mutableListOf<Pair<Long, Measurement>>()
-        val pending = pendingFrame(revision = PENDING_REVISION, document = documentOf(panel(), row()))
+        val shown = shownFrame(revision = SHOWN_REVISION, document = documentOf(panel()))
+        val pending = pendingFrame(
+            revision = PENDING_REVISION,
+            document = documentOf(panel(), row()),
+            shown = shown.applied,
+        )
         val components = AppComponents(
             bindings = ComponentBindings {
                 bind(name = PANEL) { placed ->
@@ -62,7 +67,7 @@ class HostedOwnershipTest {
         withDesktopScene { scene ->
             scene.setContent {
                 ScreenContent(
-                    shown = shownFrame(revision = SHOWN_REVISION, document = documentOf(panel())),
+                    shown = shown,
                     pending = pending,
                     components = components,
                     reports = ScreenReports(
@@ -129,7 +134,7 @@ class HostedOwnershipTest {
             val answers = (PENDING_REVISION..PENDING_REVISION + 3).map { revision ->
                 val width = if (revision % 2 == 0L) WIDE_DP else SIDE_DP
                 val document = documentOf(panel(width = width).copy(measured = false))
-                pending.value = pendingFrame(revision = revision, document = document)
+                pending.value = pendingFrame(revision = revision, document = document, shown = shown.applied)
                 scene.settle()
                 reports.single { it.first == revision }.second.slots.getValue(key = SLOT).maxWidth
             }

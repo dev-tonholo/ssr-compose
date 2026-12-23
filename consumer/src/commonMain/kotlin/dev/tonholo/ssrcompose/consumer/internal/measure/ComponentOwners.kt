@@ -1,23 +1,31 @@
 package dev.tonholo.ssrcompose.consumer.internal.measure
 
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.allChildren
+import dev.tonholo.ssrcompose.consumer.internal.document.depthFirst
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
-/** Ownership and placement for the components in one latest document. */
+/**
+ * Ownership and placement for the components in one latest document.
+ * [changedIds] are the components of [latest] that differ from the document on screen.
+ */
 internal class ComponentOwners(
     private val shown: ShownComponents,
     private val latest: AppliedDocument,
     private val toPixels: (Float) -> Int,
+    private val changedIds: Set<Int>,
 ) {
     constructor(
         shown: AppliedDocument?,
         latest: AppliedDocument,
         shownComponentIds: Set<Int>,
         toPixels: (Float) -> Int,
+        changedIds: Set<Int>,
     ) : this(
         shown = ShownComponents(applied = shown, composedIds = shownComponentIds),
         latest = latest,
         toPixels = toPixels,
+        changedIds = changedIds,
     )
 
     /** The tree allowed to report a component. */
@@ -67,19 +75,24 @@ internal class ComponentOwners(
     private fun buildOffScreenComponents(): List<OffScreenComponent> {
         val result = ArrayList<OffScreenComponent>()
         val seen = HashSet<Int>()
-        for (askedId in latest.askedIds) {
-            if (askedId !in latest.drawOrder || askedId in seen || ownerOf(id = askedId) == Tree.Shown) continue
-            addOffScreenChain(askedId = askedId, seen = seen, destination = result)
+        latest.askedIds.forEach { id -> addOffScreenChain(id = id, seen = seen, destination = result) }
+        changedIds.forEach { id -> addOffScreenChain(id = id, seen = seen, destination = result) }
+        var next = 0
+        while (next < result.size) {
+            result[next++].node.forEachSlotComponent { child ->
+                addOffScreenChain(id = child.id, seen = seen, destination = result)
+            }
         }
         return result.sortedBy { component -> latest.drawOrder.getValue(key = component.node.id) }
     }
 
     private fun addOffScreenChain(
-        askedId: Int,
+        id: Int,
         seen: MutableSet<Int>,
         destination: MutableList<OffScreenComponent>,
     ) {
-        var currentId: Int? = askedId
+        if (id !in latest.drawOrder || id in seen || ownerOf(id = id) == Tree.Shown) return
+        var currentId: Int? = id
         while (currentId != null && currentId !in seen) {
             val node = latest.componentsById[currentId] ?: break
             val placement = placementOf(id = currentId)
@@ -104,6 +117,17 @@ internal class ShownComponents(
     val composedIds: Set<Int>,
     val stateLedIds: Set<Int> = emptySet(),
 )
+
+/** Calls [action] for each component that a slot of this one holds with no other component in between. */
+private fun DocumentNode.Component.forEachSlotComponent(action: (DocumentNode.Component) -> Unit) {
+    slots.values.forEach { slot ->
+        slot.nodes.forEach { node ->
+            node.depthFirst { child -> if (child is DocumentNode.Component) emptyList() else child.allChildren }
+                .filterIsInstance<DocumentNode.Component>()
+                .forEach(action)
+        }
+    }
+}
 
 private fun DocumentNode.Component.requestsFreshSlotSpace(shown: DocumentNode.Component?): Boolean =
     !measured && shown?.slots?.any { [name, slot] -> slot.space != null && slots[name]?.space == null } == true

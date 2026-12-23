@@ -247,19 +247,26 @@ internal class ConsumerSession(
             val families = drawnWith?.families?.keys.orEmpty()
             while (true) {
                 val held = documents.held
+                val shown = shownDocument
                 val density = sentDevice.density
                 val decoded = withContext(context = decodingContext) {
+                    val result = DocumentReconciler.reconcile(
+                        held = held,
+                        received = message.content,
+                        density = density,
+                        pending = message.pending,
+                    )
                     DecodedScreen(
-                        result = DocumentReconciler.reconcile(
-                            held = held,
-                            received = message.content,
-                            density = density,
-                            pending = message.pending,
-                        ),
+                        result = result,
                         missingFamily = message.content.firstFamilyMissingFrom(families = families),
+                        changedIds = if (message.pending) {
+                            result.applied.componentIdsDifferingFrom(shown = shown)
+                        } else {
+                            emptySet()
+                        },
                     )
                 }
-                if (documents.held === held) return decoded
+                if (documents.held === held && shownDocument === shown) return decoded
             }
         }
 
@@ -338,11 +345,16 @@ internal class ConsumerSession(
             return if (named != null && drawnWith == null) {
                 ScreenProblem.AnswerUnreadable
             } else {
-                (val result, val missingFamily) = decode(message = message, drawnWith = drawnWith)
+                (val result, val missingFamily, val changedIds) = decode(message = message, drawnWith = drawnWith)
                 stateLed.fontsChanged(next = named)
                 when {
-                    message.pending && missingFamily == null ->
-                        documents.holdAside(document = result.pendingAt(revision = message.revision, fonts = drawnWith))
+                    message.pending && missingFamily == null -> documents.holdAside(
+                        document = result.pendingAt(
+                            revision = message.revision,
+                            fonts = drawnWith,
+                            changedIds = changedIds,
+                        ),
+                    )
                     else -> documents.replace(next = result.shownAt(revision = message.revision, fonts = drawnWith))
                 }
                 missingFamily?.let { family -> reportMismatch(revision = message.revision, component = family) }
@@ -359,14 +371,15 @@ internal class ConsumerSession(
     }
 }
 
-private data class DecodedScreen(val result: ReconcileResult, val missingFamily: String?)
+private data class DecodedScreen(val result: ReconcileResult, val missingFamily: String?, val changedIds: Set<Int>)
 
-private fun ReconcileResult.pendingAt(revision: Long, fonts: AppFonts?) = PendingDocument(
+private fun ReconcileResult.pendingAt(revision: Long, fonts: AppFonts?, changedIds: Set<Int>) = PendingDocument(
     revision = revision,
     applied = applied,
     changes = changes,
     confirmed = checkNotNull(confirmed),
     fonts = fonts,
+    changedIds = changedIds,
 )
 
 private fun ReconcileResult.shownAt(revision: Long, fonts: AppFonts?) =
