@@ -70,7 +70,7 @@ class NestingDepthTest {
         val frame = codec.encode(message = message)
 
         // Act
-        val refused = isNestedTooDeeply(frame = frame)
+        val refused = codec.isNestedTooDeeply(frame = frame)
 
         // Assert
         assertFalse(actual = refused)
@@ -83,7 +83,7 @@ class NestingDepthTest {
         val frame = codec.encode(message = screenInside(boxes = BOXES_TO_ONE_LEVEL_OVER, leaf = box()))
 
         // Act
-        val refused = isNestedTooDeeply(frame = frame)
+        val refused = codec.isNestedTooDeeply(frame = frame)
 
         // Assert
         assertTrue(actual = refused)
@@ -100,7 +100,7 @@ class NestingDepthTest {
         val frame = codec.encode(message = message)
 
         // Act
-        val refused = isNestedTooDeeply(frame = frame)
+        val refused = codec.isNestedTooDeeply(frame = frame)
 
         // Assert
         assertFalse(actual = refused)
@@ -117,7 +117,7 @@ class NestingDepthTest {
 
         // Act
         val frames = listOf(shallow, deep).map { codec.encode(message = it) }
-        val refused = frames.map { isNestedTooDeeply(frame = it) }
+        val refused = frames.map { codec.isNestedTooDeeply(frame = it) }
 
         // Assert
         assertEquals(expected = listOf(false, true), actual = refused)
@@ -140,7 +140,7 @@ class NestingDepthTest {
 
         // Act
         val frames = listOf(shallow, deep).map { codec.encode(message = it) }
-        val refused = frames.map { isNestedTooDeeply(frame = it) }
+        val refused = frames.map { codec.isNestedTooDeeply(frame = it) }
 
         // Assert
         assertEquals(expected = listOf(false, true), actual = refused)
