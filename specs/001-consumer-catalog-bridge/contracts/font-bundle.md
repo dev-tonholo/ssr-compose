@@ -52,11 +52,11 @@ ssr/fonts/1/
 
 ## How the two sides agree at run time
 
-The messages carry font versions today: both sides can read and write `Introduce.fontVersion`, `Screen.fontVersion` and `FontVersionChanged`, and the producer refuses an app whose font version it does not hold, at the start and on `FontVersionChanged`. The producer accepts the versions it loaded at start. Not built yet (T128): sending the app's font version. So a session with an app built with the library has only the bundled Roboto.
+The messages carry font versions today: both sides can read and write `Introduce.fontVersion`, `Screen.fontVersion` and `FontVersionChanged`, and the producer refuses an app whose font version it does not hold, at the start and on `FontVersionChanged`. The producer accepts the versions it loaded at start. An app that names no version gets only the bundled Roboto.
 
 - The app sends its font version in `Introduce` (`fontVersion`, absent when the app declares no font). The build writes it into a generated resource, or the app gives it to `SsrScreen` by hand with its `AppFonts`.
 - The producer serves the font versions it loaded. An app whose font version it does not hold is refused with the kind "font version not supported". An app with no font version gets only the default font.
 - Inside a session, `LocalConsumer.current.fonts` holds the families of that session's font bundle and the default family, the bundled Roboto. A text in another family, a text with no family and a text with `FontFamily.Default` stop the screen with `ScreenUnavailable`.
 - A font version change during a session is sent with `FontVersionChanged`: the producer switches to that bundle and lays the screen out again with its state kept, or refuses the session when it does not hold it ([messages.md](messages.md#rules), rule 3e).
-- The consumer draws a text's `family` with the family of that name from its `AppFonts`, built from the same declared files the bundle was made from. A family it does not have makes the screen `ScreenProblem.Mismatch`.
+- The consumer draws a text's `family` with the family of that name from the `AppFonts` of the version its document names, built from the same declared files the bundle was made from. A family it does not have makes the screen `ScreenProblem.Mismatch`.
 - The producer only sends a text whose weight and italic match a file of its family exactly, so neither side picks another weight or fakes one. Any other weight or italic stops the screen with the `ScreenNotSendable` event ([ADR 0020](../../../docs/adr/0020-bundle-roboto-as-the-default-font.md)).
