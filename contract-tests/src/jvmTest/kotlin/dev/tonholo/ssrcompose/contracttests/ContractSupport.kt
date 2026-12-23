@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.tonholo.ssrcompose.consumer.AppFonts
 import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.ScreenSpace
 import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
@@ -50,8 +51,8 @@ internal fun producer(content: @Composable () -> Unit) = Producer {
 
 /**
  * Serves [producer] to a real [ConsumerSession] over an in-memory pair, then runs [verify]. [serverSide] wraps the
- * producer's end, [clientSide] wraps the consumer's end, [clock] paces the consumer's reports, and the device lays out
- * in [layoutDirection].
+ * producer's end, [clientSide] wraps the consumer's end, [clock] paces the consumer's reports, the device lays out
+ * in [layoutDirection], and [fonts] are the app's own.
  */
 internal suspend fun withSession(
     producer: Producer,
@@ -60,6 +61,7 @@ internal suspend fun withSession(
     serverSide: (Connection) -> Connection = { connection -> connection },
     clientSide: (Connection) -> Connection = { connection -> connection },
     screenSpace: ScreenSpace = FakeScreenSpace(),
+    fonts: () -> AppFonts? = { null },
     verify: suspend (ConsumerSession) -> Unit,
 ) = coroutineScope {
     [val server, val client] = InMemoryConnection.pair()
@@ -72,7 +74,7 @@ internal suspend fun withSession(
         openConnection = { clientSide(client) },
         codec = MessageCodec.json(),
         decodingContext = EmptyCoroutineContext,
-        fonts = { null },
+        fonts = fonts,
         mainContext = EmptyCoroutineContext,
         clock = clock,
     )
