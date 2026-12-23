@@ -7,14 +7,21 @@ import java.util.concurrent.TimeoutException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private const val GUARDED_THREAD_NAME = "scene-thread-test"
 private val GUARD_TIMEOUT = 60.seconds
+private val CANCEL_TIMEOUT = 70.seconds
 
-/** Runs [block] on a thread of its own, and fails with every thread's stack if it hangs. */
+/**
+ * Runs [block] on a thread of its own, and fails with every thread's stack if it hangs.
+ * If [block] is still running ten seconds later, `runTest` cancels it.
+ */
 internal fun withGuard(block: suspend CoroutineScope.() -> Unit) {
-    val test = FutureTask { runBlocking(Dispatchers.Default) { block() } }
+    val test = FutureTask {
+        runTest(timeout = CANCEL_TIMEOUT) { withContext(context = Dispatchers.Default) { block() } }
+    }
     Thread(test, GUARDED_THREAD_NAME).apply { isDaemon = true }.start()
     try {
         test.get(GUARD_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
@@ -23,8 +30,6 @@ internal fun withGuard(block: suspend CoroutineScope.() -> Unit) {
         throw timeout
     } catch (failure: ExecutionException) {
         throw failure.cause ?: failure
-    } finally {
-        test.cancel(true)
     }
 }
 
