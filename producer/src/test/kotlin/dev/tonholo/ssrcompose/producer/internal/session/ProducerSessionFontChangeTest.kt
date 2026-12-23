@@ -4,12 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import app.cash.turbine.testIn
+import app.cash.turbine.turbineScope
+import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
+import dev.tonholo.ssrcompose.core.handshake.Answer
+import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.LocalConsumer
+import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.testing.OPEN_SANS_FILE
@@ -25,6 +31,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -41,11 +48,14 @@ private const val WINDOW_MILLIS = 1_000L
 private val VERSION_1 = FontBundleVersion(value = "1")
 private val VERSION_2 = FontBundleVersion(value = "2")
 private val VERSION_3 = FontBundleVersion(value = "3")
+private val UNHELD = FontBundleVersion(value = "unheld")
 private val FILE_OF_VERSION = mapOf(
     VERSION_1 to ROBOTO_REGULAR_FILE,
     VERSION_2 to OPEN_SANS_FILE,
     VERSION_3 to ROBOTO_REGULAR_FILE,
 )
+private const val FONT_REFUSAL_REASON =
+    "This version of the app is no longer supported. Please update the app."
 private val ONE_CHANGE_PER_WINDOW = ProducerLimits(callbacksPerSecond = 1)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -226,12 +236,128 @@ class ProducerSessionFontChangeTest {
         }
     }
 
+    @Test
+    fun `given a version not held, when the app changes to it, then a refusal ends the session and the event names it`() =
+        runTest {
+            // Arrange
+            val producer = fontProducer(HOME to { ShownText(text = TEXT) })
+            turbineScope {
+                val events = producer.events.testIn(scope = backgroundScope)
+                withClient(producer = producer, introduction = versionOne()) { client ->
+                    client.acknowledge(screen = client.open(screen = HOME))
+
+                    // Act
+                    client.changeFonts(version = UNHELD)
+                    val reply = client.awaitReply()
+                    client.awaitServed()
+
+                    // Assert
+                    assertEquals(expected = fontRefusal(), actual = reply)
+                    client.expectNoReply()
+                    val expected = ProducerEvent.Refused(
+                        kind = RefusalKind.FontVersionNotSupported,
+                        introduction = versionOne().copy(fontVersion = UNHELD),
+                    )
+                    assertEquals(expected = expected, actual = events.awaitItem())
+                }
+                events.cancel()
+            }
+        }
+
+    @Test
+    fun `given fonts loaded for a version not admitted, when the app changes to it, then it is refused`() = runTest {
+        // Arrange
+        val producer = fontProducer(HOME to {}, admitted = setOf(VERSION_1))
+        withClient(producer = producer, introduction = versionOne()) { client ->
+            // Act
+            client.changeFonts(version = VERSION_2)
+            val reply = client.awaitReply()
+
+            // Assert
+            assertEquals(expected = fontRefusal(), actual = reply)
+        }
+    }
+
+    @Test
+    fun `given a used up limit, when a version not held waits, then the session is refused later`() = runTest {
+        // Arrange
+        val producer = fontProducer(HOME to {}, limits = ONE_CHANGE_PER_WINDOW)
+        withClient(producer = producer, introduction = versionOne()) { client ->
+            client.changeFonts(version = VERSION_2)
+
+            // Act
+            client.changeFonts(version = UNHELD)
+            runCurrent()
+            client.expectNoReply()
+            val reply = client.awaitReply()
+
+            // Assert
+            assertEquals(expected = fontRefusal(), actual = reply)
+        }
+    }
+
+    @Test
+    fun `given a screen being sent, when the version is not held, then the screen leaves and the refusal follows`() =
+        runTest {
+            // Arrange
+            val producer = fontProducer(HOME to { ShownText(text = TEXT) })
+            val release = CompletableDeferred<Unit>()
+            val blocked = CompletableDeferred<ProducerMessage.Screen>()
+            withClient(
+                producer = producer,
+                introduction = versionOne(),
+                wrapServer = { server -> blockingConnection(server = server, release = release, blocked = blocked) },
+            ) { client ->
+                client.request(screen = HOME)
+                blocked.awaitCompleted()
+
+                // Act
+                client.changeFonts(version = UNHELD)
+                advanceUntilIdle()
+                client.expectNoReply()
+                release.complete(Unit)
+                val screen = client.awaitScreen()
+                val refusal = client.awaitReply()
+                client.awaitServed()
+
+                // Assert
+                assertEquals(expected = VERSION_1, actual = screen.fontVersion)
+                assertEquals(expected = fontRefusal(), actual = refusal)
+            }
+        }
+
+    @Test
+    fun `given a refusal behind a send that hangs, when the app closes, then the session ends`() = runTest {
+        // Arrange
+        val producer = fontProducer(HOME to { ShownText(text = TEXT) })
+        val blocked = CompletableDeferred<ProducerMessage.Screen>()
+        withClient(
+            producer = producer,
+            introduction = versionOne(),
+            wrapServer = { server ->
+                blockingConnection(server = server, release = CompletableDeferred(), blocked = blocked)
+            },
+        ) { client ->
+            client.request(screen = HOME)
+            blocked.awaitCompleted()
+            client.changeFonts(version = UNHELD)
+            advanceUntilIdle()
+
+            // Act
+            client.closeAndJoin()
+
+            // Assert
+            client.awaitComplete()
+        }
+    }
+
     private fun TestScope.fontProducer(
         vararg screens: Pair<String, @Composable () -> Unit>,
         limits: ProducerLimits = ProducerLimits(),
+        admitted: Set<FontBundleVersion> = FILE_OF_VERSION.keys,
     ) = screenProducer(
         screens = screens,
-        fontVersions = FILE_OF_VERSION.keys,
+        fontVersions = admitted,
         limits = limits,
         environment = screenEnvironment(
             virtualScene = true,
@@ -261,3 +387,21 @@ private suspend fun ScreenClient.acknowledge(screen: ProducerMessage.Screen) =
 
 private fun ProducerMessage.Screen.text(): String =
     assertIs<DocumentNode.Text>(value = content.root.children.single()).text
+
+private fun blockingConnection(
+    server: Connection,
+    release: CompletableDeferred<Unit>,
+    blocked: CompletableDeferred<ProducerMessage.Screen>,
+): Connection = FakeConnection(
+    delegate = server,
+    sending = CompletableDeferred(),
+    releaseFirstScreen = release,
+    blockedScreen = blocked,
+)
+
+private fun fontRefusal() = ProducerMessage.Answered(
+    answer = Answer.Refused(
+        kind = RefusalKind.FontVersionNotSupported,
+        reason = FONT_REFUSAL_REASON,
+    ),
+)

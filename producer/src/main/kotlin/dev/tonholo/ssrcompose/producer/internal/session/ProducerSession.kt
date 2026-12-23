@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.producer.internal.session
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
+import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.ProducerEvent
@@ -14,6 +15,7 @@ import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -53,11 +55,8 @@ internal class ProducerSession(
         when (val result = admission.admit(firstFrame = frame)) {
             is AdmissionResult.Refusal -> {
                 events.tryEmit(ProducerEvent.Refused(kind = result.kind, introduction = result.introduction))
-                sendRefusal(
-                    connection = connection,
-                    incoming = incoming,
-                    frame = refusalFrame(result = result),
-                )
+                val frame = refusalCodec.encode(message = refusal(kind = result.kind))
+                connection.sendLast(frame = frame, incoming = incoming)
             }
             is AdmissionResult.Admitted -> Conversation(
                 connection = connection,
@@ -72,29 +71,34 @@ internal class ProducerSession(
             ).run(incoming = incoming)
         }
     }
+}
 
-    private fun refusalFrame(result: AdmissionResult.Refusal): ByteArray {
-        val message = ProducerMessage.Answered(
-            answer = Answer.Refused(kind = result.kind, reason = ReasonTexts.refusal(kind = result.kind)),
-        )
-        return refusalCodec.encode(message = message)
+/** The answer that refuses a session with [kind]. */
+internal fun refusal(kind: RefusalKind): ProducerMessage.Answered = ProducerMessage.Answered(
+    answer = Answer.Refused(kind = kind, reason = ReasonTexts.refusal(kind = kind)),
+)
+
+/**
+ * Sends [frame] as the last message of a session, after the [earlier] send has left, and ignores what still arrives.
+ * Returns when the frame has left or the input has ended.
+ */
+internal suspend fun Connection.sendLast(
+    frame: ByteArray,
+    incoming: ReceiveChannel<ByteArray>,
+    earlier: Job? = null,
+): Unit = coroutineScope {
+    val sending = async(start = CoroutineStart.UNDISPATCHED) {
+        earlier?.join()
+        send(frame = frame)
     }
-
-    private suspend fun sendRefusal(
-        connection: Connection,
-        incoming: ReceiveChannel<ByteArray>,
-        frame: ByteArray,
-    ): Unit = coroutineScope {
-        val sending = async(start = CoroutineStart.UNDISPATCHED) { connection.send(frame = frame) }
-        val reading = async { for (ignored in incoming) continue }
-        try {
-            select<Unit> {
-                sending.onAwait { }
-                reading.onAwait { }
-            }
-        } finally {
-            sending.cancel()
-            reading.cancel()
+    val reading = async { for (ignored in incoming) continue }
+    try {
+        select<Unit> {
+            sending.onAwait { }
+            reading.onAwait { }
         }
+    } finally {
+        sending.cancel()
+        reading.cancel()
     }
 }

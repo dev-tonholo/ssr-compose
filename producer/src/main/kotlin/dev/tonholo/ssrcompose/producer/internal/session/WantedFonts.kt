@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import kotlin.concurrent.Volatile
@@ -15,12 +16,19 @@ internal class WantedFonts(private val consumer: Consumer, initial: ConsumerFont
 
     /**
      * Acts on [change]. Fonts of another version than [latest] become the wanted ones, and the open [screen] is told
-     * to apply them. Without one, the next screen applies them when it opens.
+     * to apply them. Without one, the next screen applies them when it opens. Returns the version the session has to
+     * be refused for, or null.
      */
-    fun follow(change: FontChange?, screen: OpenedScreen?) {
-        if (change !is FontChange.Switch || change.fonts.version == latest.version) return
-        latest = change.fonts
-        screen?.contextChanged()
+    fun follow(change: FontChange?, screen: OpenedScreen?): FontBundleVersion? {
+        when (change) {
+            null -> Unit
+            is FontChange.Refuse -> return change.version
+            is FontChange.Switch -> if (change.fonts.version != latest.version) {
+                latest = change.fonts
+                screen?.contextChanged()
+            }
+        }
+        return null
     }
 
     fun apply() {

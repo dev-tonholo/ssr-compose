@@ -165,6 +165,10 @@ internal class ScreenClient(
         awaitInRealTime { job.join() }
     }
 
+    suspend fun awaitServed() {
+        awaitInRealTime { job.join() }
+    }
+
     suspend fun cancelAndJoin() {
         awaitInRealTime { job.cancelAndJoin() }
     }

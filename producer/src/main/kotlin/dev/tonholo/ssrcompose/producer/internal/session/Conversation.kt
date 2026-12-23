@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.producer.internal.session
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
+import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MAX_NESTING_DEPTH
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
@@ -38,6 +39,7 @@ internal class Conversation(
     environment: ProducerEnvironment,
 ) {
     private val codec = setup.admitted.codec
+    private val introduction = setup.admitted.introduction
     private val documentBytes = setup.limits.documentBytes
     private val consumer = Consumer(
         device = setup.admitted.introduction.device,
@@ -71,13 +73,21 @@ internal class Conversation(
     private var opened: OpenedScreen? = null
     private var sending: Deferred<Unit>? = null
     private var latestOpenWhileSending: ConsumerMessage.OpenScreen? = null
+    private var unheldVersion: FontBundleVersion? = null
 
-    /** Sends acceptance and serves screens until input ends. */
+    /** Sends acceptance and serves screens until input ends or the session is refused. */
     suspend fun run(incoming: ReceiveChannel<ByteArray>): Unit = coroutineScope {
         send(message = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = codec.contractVersion)))
         try {
             while (true) {
                 if (!handleNext(incoming = incoming)) break
+            }
+            unheldVersion?.let { version ->
+                opened?.close()
+                val kind = RefusalKind.FontVersionNotSupported
+                val refused = introduction.copy(fontVersion = version)
+                events.tryEmit(ProducerEvent.Refused(kind = kind, introduction = refused))
+                connection.sendLast(frame = codec.encode(refusal(kind = kind)), incoming = incoming, earlier = sending)
             }
         } finally {
             sending?.cancel()
@@ -102,15 +112,15 @@ internal class Conversation(
         }
         fontChanges.untilDue()?.let { due ->
             onTimeout(timeout = due) {
-                wantedFonts.follow(change = fontChanges.takeDue(), screen = opened)
-                true
+                unheldVersion = wantedFonts.follow(change = fontChanges.takeDue(), screen = opened)
+                unheldVersion == null
             }
         }
         incoming.onReceiveCatching { received ->
             received.exceptionOrNull()?.let { throw it }
             val frame = received.getOrNull() ?: return@onReceiveCatching false
             receive(frame = frame)
-            true
+            unheldVersion == null
         }
         if (sending == null) {
             opened?.let { screen ->
@@ -140,7 +150,8 @@ internal class Conversation(
                 }
             }
             is ConsumerMessage.FontVersionChanged -> {
-                wantedFonts.follow(change = fontChanges.receive(version = message.fontVersion), screen = opened)
+                val change = fontChanges.receive(version = message.fontVersion)
+                unheldVersion = wantedFonts.follow(change = change, screen = opened)
             }
             is ConsumerMessage.DeviceChanged,
             is ConsumerMessage.Introduce,
