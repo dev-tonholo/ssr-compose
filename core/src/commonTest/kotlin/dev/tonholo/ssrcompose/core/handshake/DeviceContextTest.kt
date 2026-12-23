@@ -157,6 +157,20 @@ class DeviceContextTest {
     }
 
     @Test
+    fun `given a density that is not finite, when the context is made, then it is refused`() {
+        // Arrange
+        val densities = listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
+
+        // Act
+        val actual = densities.map { density ->
+            runCatching { TestDevices.portrait.copy(density = density) }.exceptionOrNull()?.let { it::class }
+        }
+
+        // Assert
+        assertEquals(expected = densities.map { IllegalArgumentException::class }, actual = actual)
+    }
+
+    @Test
     fun `given a layout direction other than Ltr or Rtl, when DeviceChanged is decoded, then it is refused`() {
         // Arrange
         val texts = listOf("RTL", "Up").map { direction -> deviceChanged(direction = direction) }

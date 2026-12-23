@@ -13,7 +13,11 @@ public fun textListValue(items: List<String>): DataValue.ListValue =
 public fun wholeListValue(items: List<Long>): DataValue.ListValue =
     DataValue.ListValue(items = items.map(DataValue::WholeNumber))
 
-/** Turns a list of decimal numbers into a [DataValue.ListValue] of [DataValue.DecimalNumber], keeping their order. */
+/**
+ * Turns a list of decimal numbers into a [DataValue.ListValue] of [DataValue.DecimalNumber], keeping their order.
+ *
+ * @throws IllegalArgumentException when a number is not finite.
+ */
 @InternalSsrComposeApi
 public fun decimalListValue(items: List<Double>): DataValue.ListValue =
     DataValue.ListValue(items = items.map(DataValue::DecimalNumber))

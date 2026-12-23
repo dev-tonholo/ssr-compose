@@ -17,9 +17,14 @@ public sealed interface DataValue {
     @SerialName("WholeNumber")
     public data class WholeNumber(val value: Long) : DataValue
 
+    /** @throws IllegalArgumentException when [value] is not finite. */
     @Serializable
     @SerialName("DecimalNumber")
-    public data class DecimalNumber(val value: Double) : DataValue
+    public data class DecimalNumber(val value: Double) : DataValue {
+        init {
+            require(value.isFinite()) { "A decimal number must be finite, was $value" }
+        }
+    }
 
     @Serializable
     @SerialName("Flag")
