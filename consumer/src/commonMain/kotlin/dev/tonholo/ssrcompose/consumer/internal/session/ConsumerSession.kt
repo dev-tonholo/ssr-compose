@@ -58,8 +58,9 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * new room of [screenSpace] once it has settled. It runs until its coroutine is cancelled, which closes the
  * connection.
  * Decoding, and encoding measurement reports, happen in [decodingContext], so large ones do not hold up the caller.
- * A document that names a family [fonts] lacks is held and at once reported as a mismatch. [fonts] is read on the
- * main thread.
+ * [fonts] is read on the main thread. Its version is sent in the introduction, and each change of it after that. Each
+ * document is drawn with the fonts of the version it names, so a version that was never sent ends the conversation,
+ * and a document that names a family those fonts lack is held and at once reported as a mismatch.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
  * [mainContext] itself, whatever context it is called from. The report and retry functions must be called on the main
@@ -213,6 +214,7 @@ internal class ConsumerSession(
         private var accepted = false
         private var sentDevice = device
         private var previousScreenRevision: Long? = null
+        private val announcedFonts = AnnouncedFonts()
 
         /** Returns the problem that ended the conversation, or null when the connection ended by itself. */
         suspend fun talk(): ScreenProblem? {
@@ -221,6 +223,7 @@ internal class ConsumerSession(
                 catalogVersion = catalogVersion,
                 app = app,
                 device = device,
+                fontVersion = announcedFonts.introduce(fonts = fonts()),
             )
             connection.send(
                 frame = codec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
@@ -234,12 +237,15 @@ internal class ConsumerSession(
                 null -> ScreenProblem.AnswerUnreadable
                 is ProducerMessage.Answered -> onAnswer(answer = message.answer)
                 is ProducerMessage.Screen -> whenAccepted { onScreen(message = message) }
-                is ProducerMessage.ScreenUnavailable -> whenAccepted { onUnavailable(message = message) }
+                is ProducerMessage.ScreenUnavailable -> whenAccepted {
+                    onUnavailable(message = message)
+                    null
+                }
             }
         }
 
-        private suspend fun decode(message: ProducerMessage.Screen): DecodedScreen {
-            val families = fonts()?.families?.keys.orEmpty()
+        private suspend fun decode(message: ProducerMessage.Screen, drawnWith: AppFonts?): DecodedScreen {
+            val families = drawnWith?.families?.keys.orEmpty()
             while (true) {
                 val held = documents.held
                 val density = sentDevice.density
@@ -277,6 +283,11 @@ internal class ConsumerSession(
             openScreen()
             scope.launch { documents.viewport.follow(space = screenSpace) }
             scope.launchSending { followDevice() }
+            scope.launchSending {
+                announcedFonts.follow(fonts = fonts) { change ->
+                    connection.send(frame = codec.encode(message = change))
+                }
+            }
             scope.launchSending { answerRetries() }
             scope.launchSending {
                 documents.sendReports { report ->
@@ -317,33 +328,43 @@ internal class ConsumerSession(
             }
         }
 
-        private inline fun whenAccepted(handle: () -> Unit): ScreenProblem? {
-            if (!accepted) return ScreenProblem.AnswerUnreadable
-            handle()
-            return null
-        }
+        private inline fun whenAccepted(handle: () -> ScreenProblem?): ScreenProblem? =
+            if (accepted) handle() else ScreenProblem.AnswerUnreadable
 
-        private suspend fun onScreen(message: ProducerMessage.Screen) {
-            if (message.screen != screen) return
+        private suspend fun onScreen(message: ProducerMessage.Screen): ScreenProblem? {
+            if (message.screen != screen) return null
             previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
-            (val result, val missingFamily) = decode(message = message)
-            (val applied, val changes, val confirmed) = result
-            stateLed.fontsChanged(next = message.fontVersion)
-            when {
-                message.pending && missingFamily == null -> documents.holdAside(
-                    document = PendingDocument(
-                        revision = message.revision,
-                        applied = applied,
-                        changes = changes,
-                        confirmed = checkNotNull(confirmed),
-                    ),
-                )
-                else -> documents.replace(
-                    next = SessionState.Showing(revision = message.revision, applied = applied, changes = changes),
-                )
+            val named = message.fontVersion
+            val drawnWith = named?.let { version -> announcedFonts[version] }
+            return if (named != null && drawnWith == null) {
+                ScreenProblem.AnswerUnreadable
+            } else {
+                (val result, val missingFamily) = decode(message = message, drawnWith = drawnWith)
+                (val applied, val changes, val confirmed) = result
+                stateLed.fontsChanged(next = message.fontVersion)
+                when {
+                    message.pending && missingFamily == null -> documents.holdAside(
+                        document = PendingDocument(
+                            revision = message.revision,
+                            applied = applied,
+                            changes = changes,
+                            confirmed = checkNotNull(confirmed),
+                            fonts = drawnWith,
+                        ),
+                    )
+                    else -> documents.replace(
+                        next = SessionState.Showing(
+                            revision = message.revision,
+                            applied = applied,
+                            changes = changes,
+                            fonts = drawnWith,
+                        ),
+                    )
+                }
+                missingFamily?.let { family -> reportMismatch(revision = message.revision, component = family) }
+                previousScreenRevision = message.revision
+                null
             }
-            missingFamily?.let { family -> reportMismatch(revision = message.revision, component = family) }
-            previousScreenRevision = message.revision
         }
 
         private fun onUnavailable(message: ProducerMessage.ScreenUnavailable) {

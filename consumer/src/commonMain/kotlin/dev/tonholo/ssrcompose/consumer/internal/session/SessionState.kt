@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import dev.tonholo.ssrcompose.consumer.AppFonts
 import dev.tonholo.ssrcompose.consumer.ScreenProblem
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
@@ -8,8 +9,16 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
 internal sealed interface SessionState {
     data object Connecting : SessionState
 
-    /** A screen from the producer, with the [revision] its `Screen` message carried. */
-    data class Showing(val revision: Long, val applied: AppliedDocument, val changes: DocumentChanges) : SessionState {
+    /**
+     * A screen from the producer, with the [revision] its `Screen` message carried, drawn with the app's [fonts] of
+     * the version that message named.
+     */
+    data class Showing(
+        val revision: Long,
+        val applied: AppliedDocument,
+        val changes: DocumentChanges,
+        val fonts: AppFonts? = null,
+    ) : SessionState {
         val document get() = applied.document
     }
 
