@@ -67,7 +67,6 @@ internal class Conversation(
     )
     private val fontChanges = FontChanges(
         held = environment.heldFonts,
-        admitted = setup.fontVersions,
         budget = triggerBudget,
     )
     private var opened: OpenedScreen? = null
@@ -261,7 +260,6 @@ internal class Conversation(
 internal data class ConversationSetup(
     val admitted: AdmissionResult.Admitted,
     val screens: ScreenRegistry,
-    val fontVersions: Set<FontBundleVersion>,
     val limits: ProducerLimits,
 )
 

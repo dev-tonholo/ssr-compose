@@ -265,20 +265,6 @@ class ProducerSessionFontChangeTest {
         }
 
     @Test
-    fun `given fonts loaded for a version not admitted, when the app changes to it, then it is refused`() = runTest {
-        // Arrange
-        val producer = fontProducer(HOME to {}, admitted = setOf(VERSION_1))
-        withClient(producer = producer, introduction = versionOne()) { client ->
-            // Act
-            client.changeFonts(version = VERSION_2)
-            val reply = client.awaitReply()
-
-            // Assert
-            assertEquals(expected = fontRefusal(), actual = reply)
-        }
-    }
-
-    @Test
     fun `given a used up limit, when a version not held waits, then the session is refused later`() = runTest {
         // Arrange
         val producer = fontProducer(HOME to {}, limits = ONE_CHANGE_PER_WINDOW)
@@ -354,10 +340,9 @@ class ProducerSessionFontChangeTest {
     private fun TestScope.fontProducer(
         vararg screens: Pair<String, @Composable () -> Unit>,
         limits: ProducerLimits = ProducerLimits(),
-        admitted: Set<FontBundleVersion> = FILE_OF_VERSION.keys,
     ) = screenProducer(
         screens = screens,
-        fontVersions = admitted,
+        fontVersions = FILE_OF_VERSION.keys,
         limits = limits,
         environment = screenEnvironment(
             virtualScene = true,

@@ -8,8 +8,8 @@ import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 /**
  * Font families available to the open producer screen.
  *
- * [default] is the bundled Roboto family. [family] gives the families of the session's font bundle. A producer does not
- * accept an app that names a font version yet, so no session holds a bundle.
+ * [default] is the bundled Roboto family. [family] gives the families of the session's font bundle. A session has a
+ * bundle when its app names a font version that the producer holds.
  */
 @Immutable
 public class ConsumerFonts internal constructor(

@@ -58,11 +58,12 @@ internal fun Producer(
 
 private fun createProducer(fonts: PackagedFonts, configure: ProducerBuilder.() -> Unit): Producer {
     val builder = ProducerBuilder().apply(configure)
-    val registration = builder.build()
+    val heldFonts = fonts.held()
+    val registration = builder.build(fontVersions = heldFonts.versions)
     return DefaultProducer(
         registration = registration,
         limits = builder.limits,
-        environment = ProducerEnvironment(textLayout = fonts.textLayout(), heldFonts = fonts.held()),
+        environment = ProducerEnvironment(textLayout = fonts.textLayout(), heldFonts = heldFonts),
     )
 }
 
@@ -87,7 +88,6 @@ internal class DefaultProducer(
         val session = ProducerSession(
             admission = admission,
             screens = registration.screens,
-            fontVersions = registration.fontVersions,
             events = eventBuffer,
             environment = environment,
             limits = limits,

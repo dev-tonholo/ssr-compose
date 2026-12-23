@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer
 
 import androidx.compose.runtime.Composable
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.ContractVersion
 import dev.tonholo.ssrcompose.producer.internal.admission.ProducerCodecs
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
@@ -40,7 +41,7 @@ public class ProducerBuilder internal constructor() {
         }
     }
 
-    internal fun build(): Registration {
+    internal fun build(fontVersions: Set<FontBundleVersion>): Registration {
         val unsupported = supportedContractVersions - ProducerCodecs.byContractVersion.keys
         require(value = unsupported.isEmpty()) {
             val versions = unsupported.joinToString { version -> version.value.toString() }
@@ -49,6 +50,7 @@ public class ProducerBuilder internal constructor() {
         return Registration(
             screens = ScreenRegistry(screens = catalogs),
             contractVersions = supportedContractVersions,
+            fontVersions = fontVersions,
         )
     }
 }

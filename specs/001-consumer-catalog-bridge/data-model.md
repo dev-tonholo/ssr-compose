@@ -139,7 +139,7 @@ A label the app developer sets: 1 to 64 characters of lowercase ASCII letters, d
 
 ### Font registration (`producer`)
 
-The font versions the producer holds, each with its families, loaded at start from the resources `ssrFontResources` wrote, or given by hand. Every file is checked against its fingerprint and read by Skia as a font, or `Producer { }` fails at start and names the version, the family and the file. The bundled Roboto is always held as the default family, which server code reaches through `LocalConsumer.current.fonts`; a text with no family, or with `FontFamily.Default`, is refused ([ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md)).
+The font versions the producer holds, each with its families, loaded at start from the resources `ssrFontResources` wrote. Giving them by hand is not built yet (T128). Every file is checked against its fingerprint, refused when it is a variable font, read by Skia as a font and loaded into Layoutlib once per distinct file, or `Producer { }` fails at start and names the version, the family and the file. The bundled Roboto is always held as the default family, which server code reaches through `LocalConsumer.current.fonts`; a text with no family, or with `FontFamily.Default`, is refused ([ADR 0020](../../docs/adr/0020-bundle-roboto-as-the-default-font.md)).
 
 ## Registration (`producer`)
 
@@ -300,7 +300,7 @@ Public only because other modules of this repo use it across the module boundary
 
 The second group carries the opt-in marker `InternalSsrComposeApi` ([ADR 0014](../../docs/adr/0014-one-opt-in-marker-for-internal-api.md)). ADR 0014 has `core`, `consumer`, `producer` and `contract-tests` opt in once in their build files. `catalog-model` and `tooling` do the same since `Fingerprint` moved to `core`. The ADR's test of public signatures does not read those two modules.
 
-`FontBundleManifest`, `FontEntry`, `FontBundleReader`, `FontBundleException`, `FontBundleWriter`, `FontVersionResource` and `FontVersionsIndex` are public too, with no marker, and ADR 0014 does not list them. They are the font bundle format and its [writers and indexes](#writers-and-indexes), public because other modules use them. Today `tooling` does, and so does a `gradle-plugin` test. The readers in `consumer` and `producer` are designed ([contracts/font-bundle.md](contracts/font-bundle.md)) but not built yet.
+`FontBundleManifest`, `FontEntry`, `FontBundleReader`, `FontBundleException`, `FontBundleWriter`, `FontVersionResource` and `FontVersionsIndex` are public too, with no marker, and ADR 0014 does not list them. They are the font bundle format and its [writers and indexes](#writers-and-indexes), public because other modules use them. Today `tooling` does, and so does a `gradle-plugin` test. `producer` reads them at start. The reader in `consumer` is designed ([contracts/font-bundle.md](contracts/font-bundle.md)) but not built yet.
 
 `isKotlinIdentifier`, `isKotlinPackageName` and `MAX_IDENTIFIER_LENGTH` are public too, with no marker: they are the one identifier rule, which `catalog-model` and `compiler-plugin` call and the font bundle reader uses for family names, and `compiler-plugin` does not opt in.
 
