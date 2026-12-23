@@ -1283,6 +1283,32 @@ Limits:
 - No workload adds, removes or moves a row, and no screen has a scroll inside a scroll. The JVM tests check those.
 - SC-017 is still not met: 17.99 ms at the median and 19.33 ms at the 95th percentile per update, against 8 ms and 16 ms. T145 keeps SC-017.
 
+## First screen while the server keeps changing it, Moto G6 (#546)
+
+On 2026-12-23 two apps opened the same screens on the Moto G6 (Android 9) over real Wi-Fi: one from `a451f6f3`, before the app measured every new component of a pending screen, and one from `16b86dee`, with it. Both were the `bench` build of the sample, signed with a debug key and not debuggable. The sample server ran on a Mac on the same network. The phone was idle and on USB power, and the order of the two apps changed from round to round. The time runs from the start of the connection to the end of the first frame that draws the screen.
+
+| Screen | Changes per second | Before (ms) | After (ms) |
+|---|---|---|---|
+| `home-100` | 10 | 4,050 to 7,984 (7 openings) | 1,094 to 1,306 (7 openings) |
+| `home-1000` | 1 | 949 to 2,099 (10 openings) | 978 to 1,031 (9 openings), 4,607 (1 opening) |
+| `rows-100`, 1,000 rows and a changing component on top | 10 | not shown in 80 s (1 opening) | 10,240 to 10,514 (3 openings) |
+| `single-row-100`, one of 1,000 rows changes | 10 | 8,694 and 9,080 | 8,766 and 9,423 |
+
+- The small screen that changes ten times per second now opens as fast as the one that changes once per second.
+- On `home-100` the time from a change to its draw stays the same: 46.4 and 46.9 ms at the median before, 48.5 and 46.5 ms after, in runs of 30 s.
+- The opening of 4,607 ms did not come again in eight more openings. The Wi-Fi can stop for seconds: in one of those, the messages of the phone reached the server 2.7 s late. That is the likely reason, not a proven one.
+
+The 1,000 rows still need about ten seconds. That is the first measuring of 1,000 app components, which this change does not touch.
+
+A second check compared the main thread time of one update, on top of the two changes of #343 (`5e52773b` against `5c277194`). The app was built with R8, the server ran over USB, and each side had three runs of 40 s. The time counts from the decoding of one document to the decoding of the next.
+
+| Screen | Updates counted | Before, median / 95th percentile (ms) | After, median / 95th percentile (ms) |
+|---|---|---|---|
+| `single-row-1000`, one of 1,000 rows changes | 111 / 111 | 10.18 / 13.12 | 10.21 / 13.56 |
+| `rows-1000`, a component above 1,000 rows changes (one run) | 37 / 37 | 23.16 / 31.64 | 23.46 / 32.51 |
+
+The median stays the same. The 95th percentile of the three runs of `single-row-1000` was 13.1, 13.1 and 13.3 ms before, and 13.5, 13.6 and 13.8 ms after, so a small cost there is possible.
+
 ## Pending document measured on arrival, Moto G6 (#346)
 
 Paired check of [measuring a pending document when it arrives](design/R20-measuring-on-arrival.md) on the Moto G6 (Android 9, USB power), run on 2026-12-22. Base is `190bc9e3`, without the change, and head is `64428b11`, with it. The figures are of `64428b11`; no later version was timed. All 119 scored updates of the head were decided on arrival. Both are signed, speed-compiled `currentRelease` apps, non-minified and not debuggable, with the recorder on and no trace, against one server build on another machine behind a tunnel. Base APK SHA-256 `da8c31a60a43e3a8a60dcda7ef26c5cf8a36ee0b96d05b1767bbd6eaa88a42e2`, head APK SHA-256 `491682a4c6a8b2def38c2fe5052c60ed67550e5665d18c1be616ccaef04ba074`.
