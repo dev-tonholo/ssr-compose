@@ -8,7 +8,11 @@ import kotlin.time.Duration
 
 /** Notable events in producer sessions. Screen names and introductions from apps are untrusted. */
 public sealed interface ProducerEvent {
-    /** An app's introduction is refused with [kind] and optional [introduction]. */
+    /**
+     * An app is refused with [kind] and optional [introduction]. Its introduction is refused, or, after acceptance, it
+     * changes to a font version the producer does not accept, which ends the session. [introduction] then names the
+     * version asked for.
+     */
     public data class Refused(public val kind: RefusalKind, public val introduction: Introduction?) : ProducerEvent
 
     /** [screen] placed [component] from [bridge] instead of the session's [session] catalog version. */
