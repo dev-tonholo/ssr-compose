@@ -12,7 +12,7 @@ import dev.tonholo.ssrcompose.core.handshake.DeviceContext
  * The connected app of the current session.
  *
  * [device] is state: when the app reports a change, code that reads [device] recomposes and remembered state stays.
- * [fonts] is state too. It holds the fonts of the version the app introduced, and no session changes it.
+ * [fonts] is state too. It holds the fonts of the version the app introduced, or of the one it changed to since.
  */
 @Stable
 public class Consumer internal constructor(

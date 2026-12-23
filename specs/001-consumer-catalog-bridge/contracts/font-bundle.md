@@ -52,7 +52,7 @@ ssr/fonts/1/
 
 ## How the two sides agree at run time
 
-The messages carry font versions today: both sides can read and write `Introduce.fontVersion`, `Screen.fontVersion` and `FontVersionChanged`, and the producer refuses an app whose font version it does not hold. Not built yet (T128): serving a session with a loaded bundle, sending the app's font version and acting on `FontVersionChanged`. So the only server font is the bundled Roboto.
+The messages carry font versions today: both sides can read and write `Introduce.fontVersion`, `Screen.fontVersion` and `FontVersionChanged`, and the producer refuses an app whose font version it does not hold, at the start and on `FontVersionChanged`. Not built yet (T128): accepting a font version, so the producer refuses every one today, and sending the app's font version. So the only server font is the bundled Roboto.
 
 - The app sends its font version in `Introduce` (`fontVersion`, absent when the app declares no font). The build writes it into a generated resource, or the app gives it to `SsrScreen` by hand with its `AppFonts`.
 - The producer serves the font versions it loaded. An app whose font version it does not hold is refused with the kind "font version not supported". An app with no font version gets only the default font.
