@@ -10,11 +10,14 @@ import dev.tonholo.ssrcompose.core.message.internal.ProducerWireMessage
 import dev.tonholo.ssrcompose.core.message.internal.toWire
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.elementNames
 
 private const val VERY_DEEP = 100_000
+private const val PAYLOAD_BYTES = 3_000
+private const val ENVELOPE_BYTES = 100
 
 class CborMessageCodecTest : MessageCodecContractTest(codec = MessageCodec.cbor()) {
     private val codec = MessageCodec.cbor()
@@ -97,6 +100,20 @@ class CborMessageCodecTest : MessageCodecContractTest(codec = MessageCodec.cbor(
 
         // Assert
         assertEquals(expected = message, actual = actual)
+    }
+
+    @Test
+    fun `given bytes, when encoded with CBOR, then the frame carries them without growing them`() {
+        // Arrange
+        val bytes = ByteArray(size = PAYLOAD_BYTES) { index -> index.toByte() }
+        val message = trigger.copy(arguments = listOf(DataValue.Bytes(value = bytes)))
+
+        // Act
+        val frame = codec.encode(message = message)
+
+        // Assert
+        assertTrue(actual = frame.size < PAYLOAD_BYTES + ENVELOPE_BYTES, message = "was ${frame.size}")
+        assertEquals(expected = message, actual = codec.decodeConsumerMessage(frame = frame))
     }
 
     @Test
