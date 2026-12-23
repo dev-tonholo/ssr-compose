@@ -1306,6 +1306,27 @@ Limits:
 - One more head run was not scored, because Bluetooth used 11.4 % of a core just before it. It drew 53 of 60 updates in the first frame, with a median of 25.0 ms. Two head cold starts were run again, one for the same reason and one because another command reached the phone during it. The median of the cold starts is the same with the first tries in their place.
 - The first screens differ by up to 1.8 s between runs of one app on `rows-1000`, so the check shows no slowdown and not a gain.
 
+## SC-019 at ten changes per second, Moto G6
+
+On 2026-12-23 the small home screen ran on the Moto G6 (Android 9) over real Wi-Fi from main `6e1eb651`. The app was the `bench` build of the sample, signed with a debug key and not debuggable. The sample server ran on a Mac on the same network, without TLS and without `adb reverse`. The phone was idle and on USB power. The time runs from the change on the server to its draw on the phone, after correcting for the difference between the two clocks.
+
+| Screen | Changes per second | Run | Documents received / shown | Change to draw, median (ms) | 95th percentile (ms) |
+|---|---|---|---|---|---|
+| `home-100` | 10 | 1 | 276 / 276 | 49.2 | 104.7 |
+| `home-100` | 10 | 2 | 280 / 280 | 47.3 | 96.8 |
+| `home-100` | 10 | 3 | 281 / 282 | 47.2 | 92.2 |
+| `home-1000` | 1 | 1 | 58 / 58 | 213.8 | 465.9 |
+| `home-1000` | 1 | 2 | 58 / 58 | 183.5 | 413.8 |
+| `home-1000` | 1 | 3 | 59 / 60 | 186.6 | 303.1 |
+
+The runs with ten changes per second lasted 30 s each, the others 60 s. A run can show one document more than it received, because the document from just before the window is drawn inside it.
+
+SC-019 is met: the median is under 100 ms at ten changes per second. The owner decided on 2026-12-23 that this is the rate it counts.
+
+The runs with one change per second are slower because the phone's Wi-Fi sleeps between two messages. A plain ping from the same Mac to the same phone shows it without any of our code: 115.0 ms at the median with one ping per second (25 pings), and 18.4 ms with ten per second (100 pings).
+
+Not covered: a phone on battery, another Wi-Fi network, and a change that changes a size.
+
 ## Device checks of server screens
 
 ### Device checkpoint for story 1 (T148, #374)

@@ -191,6 +191,10 @@ The producer sends one `Screen` and waits until the device says it is done with 
 
 A device that never sends `ScreenApplied` gets no further updates of that screen. There is no timeout, by design ([ADR 0039](adr/0039-one-frame-in-flight-and-the-device-confirms.md)). The producer still takes every other message from the device while it waits. See [SendWindow.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/measuring/SendWindow.kt) and [messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rules 13 and 14.
 
+### Rare changes over Wi-Fi
+
+A phone lets its Wi-Fi sleep when no message comes for a moment, and the next message waits until it is awake again. So a screen that changes once per second shows each change later than a screen that changes ten times per second. On the Moto G6 the small home screen showed a change after 184 to 214 ms (median) at one change per second, and after 47 to 49 ms at ten ([measurements](../specs/001-consumer-catalog-bridge/measurements.md#sc-019-at-ten-changes-per-second-moto-g6)). The library does not keep the Wi-Fi awake, because that costs battery.
+
 ### Viewport
 
 On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifier`, with the window's side for a side that is not bounded, and each side capped at 100,000 dp. When that space changes later, the app tells the server once the size has been steady for 100 ms, and the server lays the screen out again with its state kept ([issue #340](https://github.com/dev-tonholo/ssr-compose/issues/340)):
