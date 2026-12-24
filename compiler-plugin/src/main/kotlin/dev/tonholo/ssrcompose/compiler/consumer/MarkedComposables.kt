@@ -109,7 +109,7 @@ internal class MarkedComposables(private val session: FirSession) {
                 name = function.name.asString(),
                 parameters = mapped.map { it.parameter },
             ),
-            choices = mapped.mapNotNull { it.choice },
+            choices = mapped.flatMap { it.choices },
         )
     }
 
@@ -197,7 +197,7 @@ internal class MarkedComposables(private val session: FirSession) {
                 sourceElement = parameter.source,
             )
             is ParameterMappingResult.Supported -> conflictingChoiceErrorOrNull(
-                choice = result.choice,
+                choices = result.choices,
                 parameter = parameter,
                 composableName = composableName,
                 parameterName = parameterName,
@@ -207,14 +207,17 @@ internal class MarkedComposables(private val session: FirSession) {
         }
 
     private fun conflictingChoiceErrorOrNull(
-        choice: ChoiceList?,
+        choices: List<ChoiceList>,
         parameter: FirValueParameter,
         composableName: String,
         parameterName: String,
         seenChoices: MutableMap<String, ChoiceList>,
     ): UnsupportedParameter? {
-        val previous = choice?.let { seenChoices.putIfAbsent(it.name, it) }
-        return choice?.takeIf { previous != null && previous != it }?.let { conflicting ->
+        val conflictingChoice = choices.firstOrNull { choice ->
+            val previous = seenChoices.putIfAbsent(choice.name, choice)
+            previous != null && previous != choice
+        }
+        return conflictingChoice?.let { conflicting ->
             UnsupportedParameter(
                 composable = composableName,
                 parameter = parameterName,

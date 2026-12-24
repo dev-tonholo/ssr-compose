@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.compiler.consumer.slot
 import dev.tonholo.ssrcompose.catalog.model.Parameter
 import dev.tonholo.ssrcompose.catalog.model.SlotAccepts
 import dev.tonholo.ssrcompose.compiler.SsrNames
+import dev.tonholo.ssrcompose.core.data.ValueKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
@@ -13,6 +14,8 @@ import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.abbreviatedType
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.customAnnotations
+import org.jetbrains.kotlin.fir.types.hasContextParameters
+import org.jetbrains.kotlin.fir.types.isExtensionFunctionType
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.isSomeFunctionType
 import org.jetbrains.kotlin.fir.types.isUnit
@@ -20,7 +23,7 @@ import org.jetbrains.kotlin.fir.types.type
 import org.jetbrains.kotlin.name.ClassId
 
 /**
- * Maps a composable slot parameter (`@Composable () -> Unit`) to [Parameter.Slot], reading
+ * Maps a composable slot parameter, such as `@Composable (A, B) -> Unit`, to [Parameter.Slot], reading
  * `@ConsumerComposable` and `@ProducerComposable` from the slot's type.
  */
 internal object SlotParameterMapper {
@@ -28,7 +31,9 @@ internal object SlotParameterMapper {
         parameter.returnTypeRef.coneType.let { type ->
             !type.isMarkedNullable &&
                 type.isSomeFunctionType(session = session) &&
-                type.isUnitFunction0() &&
+                !type.isExtensionFunctionType &&
+                !type.hasContextParameters &&
+                type.returnsUnit() &&
                 SsrNames.composable in type.annotationClassIds(session = session)
         }
 
@@ -38,10 +43,15 @@ internal object SlotParameterMapper {
         return SsrNames.consumerComposable in annotations && SsrNames.producerComposable in annotations
     }
 
+    /** The types that the slot passes to its content, in order. A star projection is null. */
+    fun passedTypes(parameter: FirValueParameter): List<ConeKotlinType?> =
+        parameter.returnTypeRef.coneType.typeArguments.dropLast(n = 1).map { it.type }
+
     fun toSlot(
         parameter: FirValueParameter,
         session: FirSession,
-        hasDefault: Boolean = parameter.defaultValue != null,
+        hasDefault: Boolean,
+        arguments: List<ValueKind>,
     ): Parameter.Slot {
         val annotations = parameter.returnTypeRef.coneType.annotationClassIds(session = session)
         val accepts = when {
@@ -52,15 +62,12 @@ internal object SlotParameterMapper {
         return Parameter.Slot(
             name = parameter.name.asString(),
             accepts = accepts,
+            arguments = arguments,
             required = !hasDefault,
         )
     }
 
-    private fun ConeKotlinType.isUnitFunction0(): Boolean {
-        val classLike = this as? ConeClassLikeType ?: return false
-        val arguments = classLike.typeArguments
-        return arguments.size == 1 && arguments.first().type?.isUnit == true
-    }
+    private fun ConeKotlinType.returnsUnit(): Boolean = typeArguments.lastOrNull()?.type?.isUnit == true
 
     private fun ConeKotlinType.annotationClassIds(session: FirSession): Set<ClassId> {
         val collected = mutableSetOf<ClassId>()
