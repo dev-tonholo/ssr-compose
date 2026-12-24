@@ -176,14 +176,14 @@ See [ProducerLimits.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/produ
 Configurable `ProducerLimits` defaults:
 
 - `measuringRounds` defaults to 4 extra measuring rounds beyond component nesting depth (with the 128-level decode limit capping slot nesting at 31 levels). If layout still has not settled after those rounds, the producer sends the latest sizes as not pending, emits `ProducerEvent.LayoutNotSettled`, holds later reports for components that already have a size, and applies them once no report arrives for one second ([ADR 0031](adr/0031-app-components-measured-under-the-producers-constraints.md)).
-- `measurementsPerSecond` defaults to 30 measurement and viewport messages per second in all. Messages beyond that budget are coalesced (keeping only the latest viewport, and the latest measurement per shown component with only its shown slots) and applied when the next one-second window starts.
-- `callbacksPerSecond` defaults to 100 per second. Today, only unreadable-frame diagnostics (`ProducerEvent.MessageRefused`) use this budget, because `Trigger` messages are ignored.
+- `measurementsPerSecond` defaults to 30 measurement, viewport and device messages per second in all. Messages beyond that budget are coalesced (keeping only the latest device, the latest viewport, and the latest measurement per shown component with only its shown slots) and applied when the next one-second window starts.
+- `callbacksPerSecond` defaults to 100 per second. Today, only the `ProducerEvent.MessageRefused` reports of an unreadable frame, a font change or a device out of bounds use this budget, because `Trigger` messages are ignored.
 
 Fixed consumer batching and ignored messages:
 
 - On the consumer, `ConsumerSession` batches component measurement reports. Those reports and `ViewportChanged` share one limit of 20 messages per second.
 - When the app cannot show a new `Screen` and shows a problem instead, a measurement report that is already waiting still leaves before `ScreenApplied`. With 20 messages sent in the last second, the producer can wait up to one second before it may send the `Screen` that clears the problem ([messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rule 13).
-- On `main`, the producer ignores `Trigger`, `DeviceChanged`, and `Switched` messages (as well as `Introduce` after the handshake).
+- On `main`, the producer ignores `Trigger` and `Switched` messages (as well as `Introduce` after the handshake).
 
 See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
 
@@ -204,7 +204,6 @@ On `main`, `OpenScreen` carries the space `SsrScreen` gets after its own `modifi
 - Until the new layout arrives, the old one stays in place. In a smaller space it draws past the edge, so clip the parent if that shows. While a person drags a divider, the screen follows when they pause.
 - An Android `View` parent with `wrap_content` can keep the screen small after it shrank once. Give the `ComposeView` a set size or `match_parent`.
 - A space only a few dp wide can make a document too large to send. The screen then becomes unavailable, and its state is lost.
-- Rotation is not supported yet: the server keeps the orientation it got when the app connected.
 - A screen with no space (0 dp on a side), such as one in a collapsed pane, does not connect until it gets space. Only the real layout pass counts. A target that a lookahead pass plans does not open a screen. An open screen whose space becomes empty sends no size for the empty space.
 - A retry of the same screen opens with the room of its own loading layout, or with the last usable space when that room is 0, even if the pane has collapsed since. A different screen, catalog version or app at the same place starts again and waits for space of its own. It never opens with the space of the one before.
 - While `SsrScreen` shows nothing, it reports at least the window's size as its intrinsic size, and the parent's constraints still cap it. A parent that sizes it by `IntrinsicSize.Min` or `IntrinsicSize.Max` therefore gives it room to load, and the screen opens with that room. A parent that gives it no room still gives none, and the screen waits. While it shows a document, it reports the window's size as its intrinsic size. While it shows a problem, its intrinsic size is that of the problem.
