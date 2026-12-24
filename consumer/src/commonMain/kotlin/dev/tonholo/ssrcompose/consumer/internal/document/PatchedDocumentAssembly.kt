@@ -46,6 +46,7 @@ private fun assembled(held: AppliedDocument, patched: PatchedDocument, density: 
             changedNodes = changedNodes,
             nodesById = nodesById,
         ),
+        switchers = null,
     )
     val changes = DocumentChanges(
         changedNodes = changedNodes,
