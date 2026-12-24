@@ -204,7 +204,7 @@ Not checked: a required parameter whose type is nullable in the app, sent as an 
 
 ## R8b. Slots that pass arguments
 
-Decision: such a slot is described in the catalog and cannot be filled until remote composables exist. An optional one gets no bridge parameter. A component with a required one cannot be placed: its bridge function is created so the name resolves, every call and every reference to it is a compile error that names the composable and each such slot and says that slots with arguments are not supported yet, and the function throws the same message if it is ever composed.
+Decision: such a slot is described in the catalog and cannot be filled until remote composables exist. An optional one gets no bridge parameter. A component with a required one cannot be placed: its bridge function is created when the plugin supports the arguments, so the name resolves, every call and every reference to it is a compile error that names the composable and each such slot and says that slots with arguments are not supported yet, and the function throws the same message if it is ever composed.
 
 Consequence for the first samples: the owner's `PaymentSection` and `CameraScanner` examples both have a required slot with arguments, so the samples of this feature use components with values, callbacks and slots without arguments.
 
