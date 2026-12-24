@@ -7,9 +7,16 @@ import java.io.File
 internal class FixtureProject(
     private val directory: File,
     private val buildCacheDirectory: File? = null,
+    private val modulePath: String? = null,
 ) {
+    private val moduleFolder: String =
+        modulePath?.let { path -> path.trim(':').replace(oldChar = ':', newChar = '/') + "/" }.orEmpty()
+
     init {
-        val settings = FixtureSettings.script(buildCacheDirectory = buildCacheDirectory)
+        val settings = listOfNotNull(
+            FixtureSettings.script(buildCacheDirectory = buildCacheDirectory),
+            modulePath?.let { path -> "include(\"$path\")" },
+        ).joinToString(separator = "\n")
         write(relativePath = "settings.gradle.kts", text = settings)
         write(relativePath = "gradle.properties", text = FixtureSettings.GRADLE_JVM_ARGUMENTS_PROPERTY)
     }
@@ -20,7 +27,7 @@ internal class FixtureProject(
         extraBuildScript: String = "",
     ): FixtureProject {
         write(
-            relativePath = "build.gradle.kts",
+            relativePath = moduleFolder + "build.gradle.kts",
             text = buildScript(
                 ssrComposeBlock = ssrComposeBlock,
                 extraPlugins = extraPlugins,
