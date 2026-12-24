@@ -74,3 +74,7 @@ Two tries on the same problem, then write what you saw into the report and go to
 ## Report
 
 As `common.md` says, in `crew/report-scene-index-race`. Start with three sentences: what happens, whether a real server can meet it, and what to do.
+
+# Second start
+
+A run before this one stopped at a usage limit. Its probes are on `crew/scene-index-race` at `175c226a3`. Read them first and go on from there on a new branch, `crew/scene-index-race-2`, so that nothing is done twice. The report goes to `crew/report-scene-index-race`.
