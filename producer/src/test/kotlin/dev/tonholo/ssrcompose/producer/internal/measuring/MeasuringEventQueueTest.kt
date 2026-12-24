@@ -31,6 +31,19 @@ private const val DENSITY_ONE = 1f
 
 class MeasuringEventQueueTest {
     @Test
+    fun `given a queued switch, when the context changes, then it is still there`() {
+        // Arrange
+        val queue = MeasuringEventQueue()
+        queue.switches.offer(variants = mapOf(COMPONENT_A to 1))
+
+        // Act
+        queue.offer(event = MeasuringEvent.ContextChanged)
+
+        // Assert
+        assertEquals(expected = mapOf(COMPONENT_A to 1), actual = queue.switches.take())
+    }
+
+    @Test
     fun `given 40 single-component calls for distinct components, when drained, then all 40 survive`() {
         // Arrange
         val queue = MeasuringEventQueue()
