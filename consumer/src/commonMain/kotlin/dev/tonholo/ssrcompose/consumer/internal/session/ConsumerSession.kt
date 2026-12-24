@@ -18,6 +18,7 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.handshake.Introduction
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
@@ -33,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -57,8 +59,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  *
  * [run] waits for a window size and a usable [screenSpace], opens a connection with [openConnection], introduces
  * the app, opens [screen] and publishes what the producer sends in [state]. While the screen is open, it sends each
- * new room of [screenSpace] once it has settled. It runs until its coroutine is cancelled, which closes the
- * connection.
+ * new room of [screenSpace] once it has settled, and a trigger for each tap on a remote click. It runs until its
+ * coroutine is cancelled, which closes the connection.
  * Frames are taken from the connection and decoded in [decodingContext], and messages are encoded and sent there,
  * one at a time, so large ones do not hold up the caller.
  * [fonts] is read on the main thread. Its version is sent in the introduction, and each change of it after that. Each
@@ -66,8 +68,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * and a document that names a family those fonts lack is held and at once reported as a mismatch.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
- * [mainContext] itself, whatever context it is called from. The report and retry functions must be called on the main
- * thread.
+ * [mainContext] itself, whatever context it is called from. The report, retry and trigger functions must be called on
+ * the main thread.
  */
 @MainThread
 internal class ConsumerSession(
@@ -97,6 +99,7 @@ internal class ConsumerSession(
     /** Each request carries the answer count of the problem it was made for. */
     private val retries = Channel<Long>(capacity = Channel.CONFLATED)
     private val unreadableReports = Channel<Long>(capacity = Channel.CONFLATED)
+    private val taps = WaitingTaps()
 
     /** Tells whether a retry from the problem on screen is welcome, which the screen's retry button asks first. */
     val offersRetry: Boolean get() = documents.offersRetry
@@ -153,6 +156,15 @@ internal class ConsumerSession(
         if (documents.isHolding(revision = revision)) unreadableReports.trySend(element = revision)
     }
 
+    /**
+     * Sends a trigger for [action], which the user tapped. A tap counts only while a screen is shown, and is lost when
+     * too many already wait to leave, or when the conversation ends or the user retries first.
+     */
+    @MainThread
+    fun trigger(action: ActionId) {
+        if (documents.state.value is SessionState.Showing) taps.add(action = action)
+    }
+
     @MainThread
     suspend fun run(): Nothing = withContext(context = mainContext) { converseUntilCancelled() }
 
@@ -195,18 +207,9 @@ internal class ConsumerSession(
     private suspend fun talkOver(connection: Connection, device: DeviceContext) = coroutineScope {
         val conversation = Conversation(connection = connection, device = device, scope = this)
         val talking = async { conversation.talk() }
-        val ending = endingOf(talking = talking)
+        val ending = documents.endingOf(talking = talking, unreadableReports = unreadableReports)
         coroutineContext.cancelChildren()
         ending ?: ScreenProblem.ConnectionEnded
-    }
-
-    /** A report for a screen that is neither shown nor pending is dropped. */
-    private suspend fun endingOf(talking: Deferred<ScreenProblem?>): ScreenProblem? = select {
-        talking.onAwait { problem -> problem }
-        unreadableReports.onReceive { revision ->
-            val stillHeld = documents.isHolding(revision = revision)
-            if (stillHeld) ScreenProblem.AnswerUnreadable else endingOf(talking = talking)
-        }
     }
 
     private inner class Conversation(
@@ -297,12 +300,16 @@ internal class ConsumerSession(
                 announcedFonts.follow(fonts = fonts) { change -> sender.send(message = change) }
             }
             scope.launchSending { answerRetries() }
+            scope.launchSending(context = decodingContext) {
+                taps.sendWith { trigger -> sender.send(message = trigger) }
+            }
             scope.launchSending {
                 documents.sendReports(waitingContext = decodingContext) { report -> sender.send(message = report) }
             }
         }
 
         private suspend fun openScreen() {
+            taps.clear()
             val viewport = checkNotNull(screenSpace.current)
             val openScreen = ConsumerMessage.OpenScreen(screen = screen, viewport = viewport)
             documents.viewport.opening(viewport = viewport) {
@@ -367,6 +374,22 @@ internal class ConsumerSession(
             if (message.screen != screen) return
             val unavailable = SessionState.Problem(problem = ScreenProblem.Unavailable(reason = message.reason))
             documents.replaceWithProblem(problem = unavailable)
+        }
+    }
+}
+
+/** A report for a screen that is neither shown nor pending is dropped. */
+private suspend fun SessionDocuments.endingOf(
+    talking: Deferred<ScreenProblem?>,
+    unreadableReports: ReceiveChannel<Long>,
+): ScreenProblem? = select {
+    talking.onAwait { problem -> problem }
+    unreadableReports.onReceive { revision ->
+        val stillHeld = isHolding(revision = revision)
+        if (stillHeld) {
+            ScreenProblem.AnswerUnreadable
+        } else {
+            endingOf(talking = talking, unreadableReports = unreadableReports)
         }
     }
 }
