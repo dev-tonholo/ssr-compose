@@ -13,6 +13,7 @@ public interface Connection : AutoCloseable {
      */
     public val incoming: Flow<ByteArray>
 
+    /** The app calls it off the main thread, one frame at a time. */
     public suspend fun send(frame: ByteArray)
 
     /** Starts closing the connection without waiting for it to finish. */

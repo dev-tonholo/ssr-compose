@@ -29,11 +29,11 @@ class FakeConnection(
     var closed = false
         private set
 
-    private val offMainSends = AtomicInteger(0)
+    private val mainSends = AtomicInteger(0)
     private val recordedMessages = CopyOnWriteArrayList<ConsumerMessage>()
 
-    /** How many frames the session sent on a thread other than the main thread. */
-    val framesSentOffMain: Int get() = offMainSends.get()
+    /** How many frames the session sent on the main thread. */
+    val framesSentOnMain: Int get() = mainSends.get()
 
     /** The revision of the last document [show] sent, or 0 before the first. */
     val lastRevision: Long get() = revisions.get()
@@ -49,7 +49,7 @@ class FakeConnection(
 
     /** Rejects a frame the codec cannot read by throwing its [MessageDecodingException]. */
     override suspend fun send(frame: ByteArray) {
-        if (Looper.myLooper() != Looper.getMainLooper()) offMainSends.incrementAndGet()
+        if (Looper.myLooper() == Looper.getMainLooper()) mainSends.incrementAndGet()
         beforeSend()
         if (introduced) {
             val decoded = codec.decodeConsumerMessage(frame = frame)

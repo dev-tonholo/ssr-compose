@@ -53,7 +53,8 @@ class ConsumerSessionMainThreadTest {
                 val decodingThread = separate.decodingThread()
                 val threads = ConcurrentLinkedQueue<Thread>()
                 val documentReads = ConcurrentLinkedQueue<Thread>()
-                val connection = FakeConnection().apply { beforeSend = { threads += Thread.currentThread() } }
+                val sends = ConcurrentLinkedQueue<Thread>()
+                val connection = FakeConnection().apply { beforeSend = { sends += Thread.currentThread() } }
                 val queueClock = object : TimeSource {
                     override fun markNow(): TimeMark {
                         threads += Thread.currentThread()
@@ -96,6 +97,7 @@ class ConsumerSessionMainThreadTest {
                 // Assert
                 assertEquals(expected = setOf(mainThread), actual = threads.toSet())
                 assertEquals(expected = setOf(decodingThread), actual = documentReads.toSet())
+                assertEquals(expected = setOf(decodingThread), actual = sends.toSet())
             }
         }
 

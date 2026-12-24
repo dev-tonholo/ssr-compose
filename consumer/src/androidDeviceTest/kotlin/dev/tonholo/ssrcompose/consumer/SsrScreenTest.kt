@@ -155,7 +155,7 @@ class SsrScreenTest {
     }
 
     @Test
-    fun given_screens_decoded_off_the_main_thread__when_they_arrive__then_the_session_continues_on_the_main_thread() {
+    fun given_an_open_screen__when_more_screens_arrive__then_no_message_is_sent_on_the_main_thread() {
         // Arrange
         val connection = FakeConnection(document = documentOf(greeting()))
         composeRule.setContent { robot.Screen(connection = { connection }) }
@@ -168,7 +168,7 @@ class SsrScreenTest {
         robot.waitForText(text = "$SCREEN_TITLE_PREFIX${SCREENS_IN_A_ROW - 1}")
 
         // Assert
-        assertEquals(expected = 0, actual = connection.framesSentOffMain)
+        assertEquals(expected = 0, actual = connection.framesSentOnMain)
     }
 
     @Test
