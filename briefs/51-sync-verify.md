@@ -67,7 +67,7 @@ CatalogStepNames.SYNC                                                           
 | `gradle-plugin/src/functionalTest/kotlin/dev/tonholo/ssrcompose/gradle/ProducerTasksTest.kt` | new |
 | `gradle-plugin/src/functionalTest/kotlin/dev/tonholo/ssrcompose/gradle/testing/FixtureCatalogs.kt` | new: writes a saved or published catalog with `CatalogBundleWriter.write(Catalog(...))` |
 | `gradle-plugin/src/functionalTest/kotlin/dev/tonholo/ssrcompose/gradle/testing/FixtureSources.kt` | `producerBlock` takes a `location`, with today's address as the default |
-| `gradle-plugin/src/functionalTest/kotlin/dev/tonholo/ssrcompose/gradle/SyncHookTest.kt` | three tests run the real sync now (`:51-72`, `:75-90`, `:93-112`). Give them a published catalog by file path, or they go to the network |
+| `gradle-plugin/src/functionalTest/kotlin/dev/tonholo/ssrcompose/gradle/SyncHookTest.kt` | four tests run the real sync now (the ones at `:52`, `:72`, `:92` and `:114`). Give them a published catalog by file path, or they go to the network |
 | `specs/001-consumer-catalog-bridge/research.md` | R6: step 4 of the IDE check names the stand-in message. The task path stays |
 | `specs/001-consumer-catalog-bridge/quickstart.md` | `:5` and `:128` call the sync a stand-in |
 | `docs/limitations.md` | `:146` says the limit is not wired. Sync and verify use it now. The app's steps still write at most 16 MiB |
