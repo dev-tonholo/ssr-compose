@@ -176,7 +176,7 @@ Can change during a session.
 
 ### AppIdentity
 
-Fixed for a session. Self-declared and not proven. `version`, `variant`, `flavor`: each at most 64 characters, `flavor` may be empty.
+Fixed for a session. Self-declared and not proven. `version`, `variant`, `flavor`: each at most 64 characters with no control characters, `flavor` may be empty.
 
 ### Introduction
 

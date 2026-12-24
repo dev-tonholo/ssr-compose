@@ -13,9 +13,10 @@ public data class AppIdentity(
     val variant: String,
     val flavor: String = "",
 ) {
-    /** Returns whether each app identity field is within its supported length. */
+    /** Returns whether each app identity field is within its supported length and holds no control character. */
     public fun isWithinBounds(): Boolean =
-        version.length <= MAX_APP_FIELD_LENGTH &&
-            variant.length <= MAX_APP_FIELD_LENGTH &&
-            flavor.length <= MAX_APP_FIELD_LENGTH
+        version.isSupportedAppField() && variant.isSupportedAppField() && flavor.isSupportedAppField()
+
+    private fun String.isSupportedAppField(): Boolean =
+        length <= MAX_APP_FIELD_LENGTH && none { character -> character.isISOControl() }
 }
