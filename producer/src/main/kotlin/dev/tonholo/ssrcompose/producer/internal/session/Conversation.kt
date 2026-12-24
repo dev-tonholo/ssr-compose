@@ -27,6 +27,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 
 private const val UNREADABLE_FRAME_REASON = "a frame that cannot be decoded"
@@ -51,21 +52,18 @@ internal class Conversation(
         },
     )
     private val wantedFonts = WantedFonts(consumer = consumer, initial = consumer.fonts)
+    private val taskWatch = SceneTaskWatch(
+        limit = setup.limits.sceneTaskLimit,
+        clock = environment.measuringClock,
+        report = { event -> events.tryEmit(event) },
+    )
     private val opening = ScreenOpening(
         screens = setup.screens,
         consumer = consumer,
         environment = environment,
         measuring = ScreenMeasuring(limits = setup.limits, events = events),
         wantedFonts = wantedFonts,
-        taskWatch = { screen, scope ->
-            SceneTaskWatch(
-                screen = screen,
-                limit = setup.limits.sceneTaskLimit,
-                scope = scope,
-                clock = environment.measuringClock,
-                report = { event -> events.tryEmit(event) },
-            )
-        },
+        taskWatch = taskWatch,
     )
     private val measurements = Measurements(
         perSecond = setup.limits.measurementsPerSecond,
@@ -87,6 +85,7 @@ internal class Conversation(
     /** Sends acceptance and serves screens until input ends or the session is refused. */
     suspend fun run(incoming: ReceiveChannel<ByteArray>): Unit = coroutineScope {
         send(message = ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = codec.contractVersion)))
+        val watching = launch { taskWatch.reportLongTasks() }
         try {
             while (true) {
                 if (!handleNext(incoming = incoming)) break
@@ -99,6 +98,7 @@ internal class Conversation(
                 connection.sendLast(frame = codec.encode(refusal(kind = kind)), incoming = incoming, earlier = sending)
             }
         } finally {
+            watching.cancel()
             sending?.cancel()
             opened?.cancel()
         }

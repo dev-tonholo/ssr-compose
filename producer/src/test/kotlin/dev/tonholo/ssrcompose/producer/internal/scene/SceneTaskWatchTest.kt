@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.scene
 
 import dev.tonholo.ssrcompose.producer.ProducerEvent
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
@@ -25,13 +26,15 @@ private val PAST_LIMIT = LIMIT * 2
 class SceneTaskWatchTest {
     private val events = mutableListOf<ProducerEvent.SceneThreadHeld>()
 
-    private fun TestScope.watch() = SceneTaskWatch(
-        screen = SCREEN,
-        limit = LIMIT,
-        scope = backgroundScope,
-        clock = testScheduler.timeSource,
-        report = { event -> events.add(event) },
-    )
+    private fun TestScope.watch(): CoroutineContext {
+        val watch = SceneTaskWatch(
+            limit = LIMIT,
+            clock = testScheduler.timeSource,
+            report = { event -> events.add(event) },
+        )
+        backgroundScope.launch { watch.reportLongTasks() }
+        return watch.marksTasksOf(screen = SCREEN)
+    }
 
     @Test
     fun `given a task that passes the limit, when it still runs, then one event names the screen and the time`() =
@@ -142,4 +145,18 @@ class SceneTaskWatchTest {
         // Assert
         assertEquals(expected = emptyList(), actual = whileWorking)
     }
+
+    @Test
+    fun `given a short task right before a long one, when the long one passes the limit, then one event is reported`() =
+        runTest {
+            // Arrange
+            val watch = watch()
+            withContext(context = watch) { }
+
+            // Act
+            withContext(context = watch) { advanceTimeBy(delayTime = PAST_LIMIT) }
+
+            // Assert
+            assertEquals(expected = 1, actual = events.size)
+        }
 }
