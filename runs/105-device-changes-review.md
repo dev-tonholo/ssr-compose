@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `105-device-changes.md`
    - work branch: `feat/105/device-changes`
-   - head: HEAD_COMMIT
+   - head: c154dd2180840cade0fc8262422359d76760dd41
    - base: fb75ea90 on `main`
    - review name: `105-device-changes-review`, so your report branch is `crew/report-105-device-changes-review`
 
