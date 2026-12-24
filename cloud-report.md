@@ -24,3 +24,7 @@ The init script lives outside the repository. It only adds a Google mirror of Ma
 Exit 0 for every run. 110 classes, 3829 member references. Problems: 2.5.0: 0, 2.4.0: 5, 2.4.10: 5, 2.4.20: 1, 2.4.21: 1, 2.5.20-Beta1: 26.
 
 Tables follow.
+
+## Steps 3b and 4, test runs
+
+Main classes on 2.5.0, test class path forced to the version: 2.4.0 and 2.4.10 fail 103 of 287, 2.4.20 and 2.4.21 fail 8 (7 are a test fixture that needs language version 2.5), 2.5.20-Beta1 fails 87. Everything on 2.5.20-Beta1: 287 tests, 0 failures, exit 0.
