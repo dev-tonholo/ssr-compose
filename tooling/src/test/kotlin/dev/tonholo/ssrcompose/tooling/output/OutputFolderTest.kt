@@ -5,6 +5,9 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /** Writing outputs by relative path, clearing a folder, and replacing a folder whole. */
 class OutputFolderTest {
@@ -121,7 +124,88 @@ class OutputFolderTest {
         }
     }
 
+    private fun leftover(name: String, age: Duration): File = root.resolve(name).apply {
+        mkdirs()
+        resolve("fonts.json").writeText(text = CONTENT)
+        setLastModified(System.currentTimeMillis() - age.inWholeMilliseconds)
+    }
+
+    @Test
+    fun `given two runs that write one folder, when the first ends last, then the folder holds one whole result`() {
+        // Arrange
+        val target = root.resolve("saved")
+        val bytes = CONTENT.encodeToByteArray()
+
+        // Act
+        OutputFolder.replace(target = target) { first ->
+            first.write(path = RelativePath(value = "first/a.ttf"), bytes = bytes)
+            OutputFolder.replace(target = target) { second ->
+                second.write(path = RelativePath(value = "second/a.ttf"), bytes = bytes)
+            }
+            first.write(path = RelativePath(value = "first/b.ttf"), bytes = bytes)
+        }
+
+        // Assert
+        assertEquals(expected = listOf("first/a.ttf", "first/b.ttf"), actual = filesUnder(folder = target))
+        assertEquals(expected = listOf("saved"), actual = root.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `given another run that ends between the two moves, when folders swap, then the later swap wins whole`() {
+        // Arrange
+        val target = root.resolve("saved").apply { mkdirs() }
+        val staging = root.resolve("staging").apply { mkdirs() }
+        staging.resolve("later.ttf").writeText(text = CONTENT)
+        var otherRuns = 1
+
+        // Act
+        OutputFolder.swap(staging = staging, target = target) { from, to ->
+            if (from == staging && otherRuns-- > 0) {
+                OutputFolder.replace(target = target) { other ->
+                    other.write(path = RelativePath(value = NESTED), bytes = CONTENT.encodeToByteArray())
+                }
+            }
+            from.renameTo(to)
+        }
+
+        // Assert
+        assertEquals(expected = listOf("later.ttf"), actual = filesUnder(folder = target))
+        assertEquals(expected = listOf("saved"), actual = root.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `given folders left over for more than an hour, when a folder is replaced, then they are deleted`() {
+        // Arrange
+        listOf(".saved.$RUN.staging", ".saved.$RUN.previous").forEach { name -> leftover(name = name, age = 2.hours) }
+
+        // Act
+        OutputFolder.replace(target = root.resolve("saved")) { staged ->
+            staged.write(path = RelativePath(value = NESTED), bytes = CONTENT.encodeToByteArray())
+        }
+
+        // Assert
+        assertEquals(expected = listOf("saved"), actual = root.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `given a recent or unrelated hidden folder, when a folder is replaced, then it is kept`() {
+        // Arrange
+        val recent = ".saved.$RUN.staging"
+        val otherTarget = ".saved.1.$RUN.staging"
+        leftover(name = recent, age = 1.minutes)
+        leftover(name = otherTarget, age = 2.hours)
+
+        // Act
+        OutputFolder.replace(target = root.resolve("saved")) { staged ->
+            staged.write(path = RelativePath(value = NESTED), bytes = CONTENT.encodeToByteArray())
+        }
+
+        // Assert
+        assertEquals(expected = listOf(recent, otherTarget, "saved"), actual = root.list().orEmpty().sorted())
+    }
+
     private companion object {
+        const val RUN = "0b7e1c52-6a4f-4f0e-9d53-2f1a8c9b7e10"
         const val NESTED = "brand/400-normal.ttf"
         const val CONTENT = "bytes"
     }

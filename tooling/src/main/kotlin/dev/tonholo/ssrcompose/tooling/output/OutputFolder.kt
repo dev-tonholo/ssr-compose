@@ -8,11 +8,33 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.UUID
 import kotlin.io.path.exists
+import kotlin.time.Duration.Companion.hours
 
 private const val HIDDEN_PREFIX = "."
 private const val STAGING_SUFFIX = ".staging"
 private const val BACKUP_SUFFIX = ".previous"
+private const val MAXIMUM_SWAP_ATTEMPTS = 100
+private val LEFTOVER_AGE = 1.hours
+
+/** A staging or backup folder of one run. The name of its [target] starts with a dot, which no version does. */
+private fun runFolder(target: File, suffix: String): File =
+    target.resolveSibling(HIDDEN_PREFIX + target.name + "." + UUID.randomUUID() + suffix)
+
+/**
+ * Deletes the staging and backup folders of [target] that a run left behind more than [LEFTOVER_AGE] ago. A folder
+ * that cannot be deleted now is left for a later run.
+ */
+private fun deleteLeftovers(target: File) {
+    val run = """(\.\p{XDigit}{8}(-\p{XDigit}{4}){3}-\p{XDigit}{12})?"""
+    val suffix = "(${Regex.escape(STAGING_SUFFIX)}|${Regex.escape(BACKUP_SUFFIX)})"
+    val leftover = Regex(Regex.escape(HIDDEN_PREFIX + target.name) + run + suffix)
+    val oldest = System.currentTimeMillis() - LEFTOVER_AGE.inWholeMilliseconds
+    target.absoluteFile.parentFile.listFiles().orEmpty()
+        .filter { leftover.matches(it.name) && it.lastModified() < oldest }
+        .forEach { runCatching { deleteWithoutFollowingLinks(folder = it) } }
+}
 
 private object LinkSafeDeletion : SimpleFileVisitor<Path>() {
     override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
@@ -57,32 +79,46 @@ public class OutputFolder(public val root: File) {
         /**
          * Replaces [target] whole: [fill] writes the new content into a staging folder next to it, and only when it
          * returns does the staging folder take the target's place. When [fill] throws, [target] is kept as it was.
-         * The staging and backup folders start with a dot, which no output folder name such as a version does.
+         * Runs that replace one target at the same time each have their own folders, and the last one to end wins.
+         * Folders that a run left behind more than an hour ago are deleted.
          *
          * @throws IOException when the staging folder cannot take the target's place.
          */
         public fun replace(target: File, fill: (OutputFolder) -> Unit) {
-            val staging = target.resolveSibling(HIDDEN_PREFIX + target.name + STAGING_SUFFIX)
+            deleteLeftovers(target = target)
+            val staging = runFolder(target = target, suffix = STAGING_SUFFIX)
             val staged = OutputFolder(root = staging).apply { clear() }
-            var filled = false
+            var swapped = false
             try {
                 fill(staged)
-                filled = true
+                swap(staging = staging, target = target)
+                swapped = true
             } finally {
-                if (!filled) deleteWithoutFollowingLinks(folder = staging)
+                if (!swapped) deleteWithoutFollowingLinks(folder = staging)
             }
-            swap(staging = staging, target = target)
         }
 
-        private fun swap(staging: File, target: File) {
-            val backup = target.resolveSibling(HIDDEN_PREFIX + target.name + BACKUP_SUFFIX)
-            deleteWithoutFollowingLinks(folder = backup)
-            if (target.exists() && !target.renameTo(backup)) throw IOException("Cannot move aside $target")
-            if (!staging.renameTo(target)) {
-                backup.renameTo(target)
+        /** [move] renames a folder, and returns whether it did. */
+        internal fun swap(staging: File, target: File, move: (File, File) -> Boolean = File::renameTo) {
+            repeat(times = MAXIMUM_SWAP_ATTEMPTS) {
+                if (trySwap(staging = staging, target = target, move = move)) return
+            }
+            throw IOException("Cannot replace $target while other runs keep replacing it")
+        }
+
+        /** @return false when another run put its folder at [target] between the two moves. */
+        private fun trySwap(staging: File, target: File, move: (File, File) -> Boolean): Boolean {
+            val backup = runFolder(target = target, suffix = BACKUP_SUFFIX)
+            val movedAside = move(target, backup)
+            if (!movedAside && target.exists()) throw IOException("Cannot move aside $target")
+            if (movedAside) backup.setLastModified(System.currentTimeMillis())
+            val moved = move(staging, target)
+            if (!moved && !target.exists()) {
+                if (movedAside) move(backup, target)
                 throw IOException("Cannot move the new content into $target")
             }
             deleteWithoutFollowingLinks(folder = backup)
+            return moved
         }
     }
 }
