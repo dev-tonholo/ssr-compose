@@ -291,7 +291,7 @@ Alternatives considered: one bridge, automatic adaptation of a screen to an olde
 
 Decision: the producer runs a callback's lambda so that what it writes to the screen's state is kept only when it finishes. If it throws, those writes are thrown away, the screen is not recomposed, the session carries on, and the observer is told. The Compose runtime's snapshots allow this: the lambda runs in a snapshot that is applied on success and dropped on failure.
 
-Not checked: that a dropped snapshot leaves the live composition untouched in every case, for example when the lambda also changed something outside snapshot state. A test in the callbacks story settles the first part. The second is a documented limit: only snapshot state is protected.
+A test (`RemoteClicksTest`) now checks that a failed run leaves the state and the document as they were. Not checked: that a dropped snapshot leaves the live composition untouched in every case, for example when the lambda also changed something outside snapshot state. That is a documented limit: only snapshot state is protected.
 
 ## R10b. Callbacks that arrive too often
 
