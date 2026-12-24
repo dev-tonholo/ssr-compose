@@ -6,6 +6,8 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DocumentChanges
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -142,14 +144,21 @@ internal class SessionDocuments(
         reports.add(revision = revision, components = components)
     }
 
-    /** Sends the queued reports and acknowledgements with [send], paced, until cancelled. */
-    suspend fun sendReports(send: suspend (ConsumerMessage) -> Unit): Nothing =
+    /**
+     * Sends the queued reports and acknowledgements with [send], paced, until cancelled. [waitingContext] is where an
+     * acknowledgement waits to leave.
+     */
+    suspend fun sendReports(
+        waitingContext: CoroutineContext = EmptyCoroutineContext,
+        send: suspend (ConsumerMessage) -> Unit,
+    ): Nothing =
         reports.sendPaced(
             isPending = { revision ->
                 pending.value?.revision == revision ||
                     (revision == confirmedRevision && revision == handledFrames.unansweredRevision)
             },
             isCurrent = { revision -> latestRevision == revision },
+            waitingContext = waitingContext,
             send = { message ->
                 if (message is ConsumerMessage.ComponentMeasured) sentSizes.send(components = message.components)
                 send(message)

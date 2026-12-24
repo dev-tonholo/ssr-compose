@@ -9,18 +9,21 @@ import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -223,6 +226,30 @@ class ConsumerSessionMainThreadTest {
 
         // Assert
         assertEquals(expected = ScreenProblem.ConnectionEnded, actual = harness.problem())
+    }
+
+    @Test
+    fun `given an acknowledgement on its way, when it has left, then the main thread is not woken`() = runTest {
+        // Arrange
+        val main = HeldDispatcher()
+        val harness = Harness(scope = this, mainContext = main)
+        harness.start()
+        runCurrent()
+        harness.accept()
+        harness.deliverScreen(revision = REVISION)
+        val released = CompletableDeferred<Unit>()
+        harness.connection.beforeSend = { released.await() }
+        harness.handle(revision = REVISION, shown = true)
+        main.hold()
+
+        // Act
+        released.complete(value = Unit)
+        runCurrent()
+
+        // Assert
+        val sent = harness.connection.messagesAfterIntroduction().filterIsInstance<ConsumerMessage.ScreenApplied>()
+        assertEquals(expected = listOf(ConsumerMessage.ScreenApplied(revision = REVISION, shown = true)), actual = sent)
+        assertFalse(actual = main.releaseNext())
     }
 }
 
