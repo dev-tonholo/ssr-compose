@@ -27,7 +27,7 @@ The case against this finding: an ADR states its decision in the present tense, 
 
 # The changed sentences
 
-`docs/116`, the five ADRs of the first round and ADR 0003. Read against the code and the record. Apart from the finding, nothing is wrong today.
+`docs/116`, all six ADRs, 0003 to 0008 (the run brief says five). Read against the code and the record. Apart from the finding, nothing is wrong today.
 
 - ADR 0003: created functions are internal (`BridgeDeclarationGenerator.kt:51`), only named components are created (`NamedBridgeComponents.kt`), the Gradle plugin passes the order flag (`SsrComposePlugin.kt`, `runBeforeComposeCompiler`).
 - ADR 0004: fragments are the only built step. The follow-up says so. T045, T047, T105 and T114 are open in `tasks.md`.
