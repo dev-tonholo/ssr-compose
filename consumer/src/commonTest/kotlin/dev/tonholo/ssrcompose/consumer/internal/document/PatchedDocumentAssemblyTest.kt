@@ -128,6 +128,26 @@ class PatchedDocumentAssemblyTest {
     }
 
     @Test
+    fun `given a component with two empty slots, when a patch changes their order, then it is in the changes`() {
+        // Arrange
+        val held = held(document = documentOf(card(id = 2, "header" to emptyList(), "footer" to emptyList())))
+        val reordered = card(id = 2, "footer" to emptyList(), "header" to emptyList())
+        val patch = DocumentPatch(nodes = listOf(reordered))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(
+            held = held,
+            received = documentOf(reordered),
+            density = PLAIN_DENSITY,
+        )
+        assertEquals(expected = expected.changes, actual = result.changes)
+        assertTrue(actual = 2 in result.changes.changedComponentIds)
+    }
+
+    @Test
     fun `given a patch of one text, when assembled, then no child list of another box is read`() {
         // Arrange
         val counted = CountingChildren(children = listOf(text(id = 4), card(id = 5)))

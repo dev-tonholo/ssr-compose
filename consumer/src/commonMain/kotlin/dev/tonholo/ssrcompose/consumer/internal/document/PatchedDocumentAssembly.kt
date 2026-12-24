@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.DocumentPatch
+import dev.tonholo.ssrcompose.core.document.PatchDoesNotFitException
 import dev.tonholo.ssrcompose.core.document.PatchedDocument
 
 /**
@@ -9,7 +10,7 @@ import dev.tonholo.ssrcompose.core.document.PatchedDocument
  * [DocumentReconciler] gives for the whole document, except that the order of the asked ids may differ.
  */
 internal object PatchedDocumentAssembly {
-    /** @throws dev.tonholo.ssrcompose.core.document.PatchDoesNotFitException when [patch] does not fit [held]. */
+    /** @throws PatchDoesNotFitException when [patch] does not fit [held]. */
     fun assemble(
         held: AppliedDocument,
         patch: DocumentPatch,

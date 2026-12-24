@@ -5,7 +5,7 @@ import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 
 /**
- * Result of reconciling a received [ScreenDocument] against the held [AppliedDocument].
+ * Result of putting a received screen or patch on the held [AppliedDocument].
  * [confirmed] is the document to show once a pending screen is confirmed, and null for a screen that is not pending.
  */
 internal data class ReconcileResult(

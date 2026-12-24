@@ -8,7 +8,6 @@ import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 
 /**
  * A reconciled document with prebuilt indexes for O(1) lookup by id. Compared by object identity.
- * Only the reconciler builds instances.
  */
 internal class AppliedDocument(
     val indexed: IndexedDocument,
