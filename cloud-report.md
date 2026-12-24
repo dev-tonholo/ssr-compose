@@ -1,10 +1,8 @@
-UNFINISHED
-
 # Run report: 382-send-patches-session
 
 ## Result
 
-The producer's session sends patches and handles `PatchNotApplied`. The work is on `feat/382/send-patches`. The last code commit is `069a158`. The full build is still running.
+The producer's session sends patches and handles `PatchNotApplied`. The work is on `feat/382/send-patches`. The last code commit is `069a158`.
 
 Commits, from base `b83e9bb`:
 
@@ -24,8 +22,27 @@ Every Gradle command ran with `--init-script` for an init script outside the rep
 | the same before commit 2 (first two tries: detekt `TooManyFunctions`, then `MaxLineLength`) | 1, 1, 0 |
 | the same before commit 3 | 0 |
 | `./gradlew :producer:test --tests '*ProducerSessionPatchTest' --rerun`, 20 times | 0, 20 times |
+| `./gradlew build -x functionalTest --continue --configuration-cache` on `069a158` | 1 |
+| `./gradlew :contract-tests:jvmTest --rerun --no-build-cache`, with `ScreenOutbox` changed to always send whole, then undone | 0, 26 tests, 0 failed |
+| `python3 .ai/scripts/check-links.py` | 0 |
+| `python3 .ai/scripts/sync-agents.py --check` | 0 |
 
 `:producer:check` runs `loadHarnessTest`, which compiles `src/loadTest`, so no other task was needed.
+
+## The full build
+
+It failed in two tasks only. `:producer-text-layoutlib:test` has the one known failure of a run as root, `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache". `:contract-tests:jvmTest` has 8 red tests of 26. The consumer of the base cannot read a patch. All 26 pass when the producer sends whole screens. The first line of every one of the 8 is `UncompletedCoroutinesError: After waiting for 1m, the test body did not run to completion`.
+
+| Class | Test |
+|---|---|
+| `ChangingScreenContractTest` | given a shown screen, when a component enters while another always changes, then it is shown |
+| `ChangingScreenContractTest` | given a shown screen, when a component changes once while another always changes, then it is shown |
+| `ConfirmedShowContractTest` | given a slot component that grows from an effect, when its value changes, then content below is under it |
+| `ConfirmedSizeOrderContractTest` | given a confirming size still waiting, when a newer one is measured, then it follows the acknowledgement |
+| `DeclinedUpdateContractTest` | given a ticker that changes size on every update, when the consumer declines, then one correction is shown |
+| `DeclinedUpdateContractTest` | given a declined pending frame, when the correction is shown, then the prepared form is not the shown one |
+| `UpdateWindowContractTest` | given a report held on a shown frame, when it is handled, then the acknowledgement follows the report |
+| `UpdateWindowContractTest` | given a producer that changes faster than a slow frame clock, when frames flow, then two never wait |
 
 ## Red before the code
 
