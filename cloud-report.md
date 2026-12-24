@@ -76,14 +76,14 @@ With a throwaway file in `core-testing`, `PublicSignatureMarkerTest` went red fo
 
 ## The stack
 
-The four groups are a good cut, with two changes to make it work. The commit `feat(core): apply a patch to an indexed document` is 1,437 lines, over 1,200, so the tests of the limits (`NodeNestingTest`, `NestedDocuments`, `PatchLimitsTest`, about 300 lines) must become their own commit. `refactor(core): let core build a document it already checked` (36 lines) goes with applying. The other groups are about 430 and 970 lines.
+The four groups are a good cut, with two changes to make it work. The commit `feat(core): apply a patch to an indexed document` is 1,437 lines, over 1,200, so the tests of the limits (`NodeNestingTest`, `NestedDocuments`, `PatchLimitsTest`, about 300 lines) must become their own commit. `refactor(core): let core build a document it already checked` (36 lines) goes with applying. Applying is then about 1,170 lines, the other groups about 430 and 970.
 
 ## Checks
 
 1. Item brief: done, except test 7 (finding 2). No worker report is on origin (`git fetch origin crew/report-382-patch-in-core`: no such ref), so no red output and no break of the worker could be checked. Changes outside the file list are the scanner, its fixtures and three spec lines, which follow from the decisions named in the prompt.
 2. What the change makes wrong: findings 1 and 3. Chained patches, empty patches, the largest numbers and deep trees behave.
 3. Probes: all throwaway, none committed.
-4. Breaks: each of the 14 design tests, each check in `PatchChecks` and each misfit in `core` (35 breaks in one run), and 17 more for the other new tests. All red for the reason in the test name, except test 7 and finding 5.
+4. Breaks: each of the 14 design tests, each check in `PatchChecks` and each misfit in `core` (36 breaks in one run), and 17 more for the other new tests. All red for the reason in the test name, except test 7 and finding 5.
 5. Each commit alone, `832deebfe`, `8bf8b7f1c`, `7921e9a28`, `ef6da1992`: `./gradlew :core:check :core-testing:check :consumer:jvmTest :contract-tests:jvmTest --continue --configuration-cache` exit 0, and `./gradlew :consumer:detekt :contract-tests:testAndroidHostTest --continue` exit 0.
 6. Rules: no `!!`, wildcard import, `@Suppress`, `synchronized` or `java.util.concurrent` in added lines. Commit messages are one line with no trailer.
 7. Documents: the status line of R20 and the lines in `plan.md`, `tasks.md` and `R20-server-rendered-content.md` match the code. No text still names `DocumentGenerator`.
