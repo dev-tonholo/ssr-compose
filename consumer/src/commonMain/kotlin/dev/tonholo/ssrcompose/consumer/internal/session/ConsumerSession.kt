@@ -8,7 +8,6 @@ import dev.tonholo.ssrcompose.consumer.internal.device.DeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.device.ScreenSpace
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
-import dev.tonholo.ssrcompose.consumer.internal.document.ReconcileResult
 import dev.tonholo.ssrcompose.consumer.internal.document.firstFamilyMissingFrom
 import dev.tonholo.ssrcompose.consumer.internal.measure.StateLedMeasurementState
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
@@ -64,6 +63,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * [fonts] is read on the main thread. Its version is sent in the introduction, and each change of it after that. Each
  * document is drawn with the fonts of the version it names, so a version that was never sent ends the conversation,
  * and a document that names a family those fonts lack is held and at once reported as a mismatch.
+ * A patch is put on the shown document it starts from and is drawn with its fonts. One that cannot be is answered
+ * with `PatchNotApplied`, and the screen stays.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
  * [mainContext] itself, whatever context it is called from. The report and retry functions must be called on the main
@@ -241,9 +242,9 @@ internal class ConsumerSession(
             null -> ScreenProblem.AnswerUnreadable
             is ProducerMessage.Answered -> onAnswer(answer = message.answer)
             is ProducerMessage.Screen -> whenAccepted { onScreen(message = message) }
-            is ProducerMessage.ScreenPatch -> ScreenProblem.AnswerUnreadable
+            is ProducerMessage.ScreenPatch -> whenAccepted { onPatch(message = message) }
             is ProducerMessage.ScreenUnavailable -> whenAccepted {
-                onUnavailable(message = message)
+                if (message.screen == screen) documents.showUnavailable(reason = message.reason)
                 null
             }
         }
@@ -346,45 +347,45 @@ internal class ConsumerSession(
             return if (named != null && drawnWith == null) {
                 ScreenProblem.AnswerUnreadable
             } else {
-                (val result, val missingFamily, val changedIds) = decode(message = message, drawnWith = drawnWith)
+                val decoded = decode(message = message, drawnWith = drawnWith)
                 stateLed.fontsChanged(next = named)
-                when {
-                    message.pending && missingFamily == null -> documents.holdAside(
-                        document = result.pendingAt(
-                            revision = message.revision,
-                            fonts = drawnWith,
-                            changedIds = changedIds,
-                        ),
-                    )
-                    else -> documents.replace(next = result.shownAt(revision = message.revision, fonts = drawnWith))
-                }
-                missingFamily?.let { family -> reportMismatch(revision = message.revision, component = family) }
+                documents.publish(
+                    revision = message.revision,
+                    pending = message.pending,
+                    decoded = decoded,
+                    fonts = drawnWith,
+                )
                 previousScreenRevision = message.revision
                 null
             }
         }
 
-        private fun onUnavailable(message: ProducerMessage.ScreenUnavailable) {
-            if (message.screen != screen) return
-            val unavailable = SessionState.Problem(problem = ScreenProblem.Unavailable(reason = message.reason))
-            documents.replaceWithProblem(problem = unavailable)
+        /** A patch that cannot be put on the shown document is answered, and changes nothing else. */
+        private suspend fun onPatch(message: ProducerMessage.ScreenPatch): ScreenProblem? {
+            previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
+            val shown = (documents.state.value as? SessionState.Showing)
+                ?.takeIf { showing -> showing.revision == message.base }
+            val density = sentDevice.density
+            val patched = shown?.let { base ->
+                withContext(context = decodingContext) {
+                    patchedScreen(shown = base, patch = message, density = density)
+                }
+            }
+            if (patched == null || shownDocument !== shown.applied) {
+                documents.refusePatch(revision = message.revision)
+            } else {
+                documents.publish(
+                    revision = message.revision,
+                    pending = message.pending,
+                    decoded = patched,
+                    fonts = shown.fonts,
+                )
+                previousScreenRevision = message.revision
+            }
+            return null
         }
     }
 }
-
-private data class DecodedScreen(val result: ReconcileResult, val missingFamily: String?, val changedIds: Set<Int>)
-
-private fun ReconcileResult.pendingAt(revision: Long, fonts: AppFonts?, changedIds: Set<Int>) = PendingDocument(
-    revision = revision,
-    applied = applied,
-    changes = changes,
-    confirmed = checkNotNull(confirmed),
-    fonts = fonts,
-    changedIds = changedIds,
-)
-
-private fun ReconcileResult.shownAt(revision: Long, fonts: AppFonts?) =
-    SessionState.Showing(revision = revision, applied = applied, changes = changes, fonts = fonts)
 
 private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): ProducerMessage? = try {
     decodeProducerMessage(frame = frame)
@@ -411,6 +412,11 @@ private suspend fun Connection.firstProblem(
             .filterNotNull()
             .firstOrNull()
     }
+}
+
+private fun SessionDocuments.showUnavailable(reason: String) {
+    val unavailable = SessionState.Problem(problem = ScreenProblem.Unavailable(reason = reason))
+    replaceWithProblem(problem = unavailable)
 }
 
 /** Rethrows only the cancellation of the session itself. Any other failure means the connection ended. */
