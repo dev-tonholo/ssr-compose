@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
 import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
@@ -31,10 +32,11 @@ class SsrComposeModuleNameInputsTest {
     }
 
     @Test
-    fun `given no set name, when two builds run in two folders, then the option is the same`() {
+    fun `given a nested module with no name set, when built in two folders, then its path gives the name`() {
         // Arrange
         val fixtures = listOf("first", "second").map { folder ->
-            FixtureProject(projectDir.resolve(folder)).configure(ssrComposeBlock = FixtureSources.producerBlock())
+            FixtureProject(directory = projectDir.resolve(folder), modulePath = NESTED_MODULE_PATH)
+                .configure(ssrComposeBlock = FixtureSources.producerBlock())
         }
 
         // Act
@@ -43,7 +45,7 @@ class SsrComposeModuleNameInputsTest {
         }
 
         // Assert
-        assertEquals(expected = List(size = 2) { listOf(ROOT_MODULE_NAME) }, actual = names)
+        assertEquals(expected = List(size = 2) { listOf(NESTED_MODULE_NAME) }, actual = names)
     }
 
     @Test
@@ -63,11 +65,31 @@ class SsrComposeModuleNameInputsTest {
         assertContains(charSequence = result.output, other = "producer { moduleName = \"...\" }")
     }
 
+    @Test
+    fun `given a built module, when its bridge module name changes, then it is compiled again`() {
+        // Arrange
+        val fixture = FixtureProject(directory = projectDir)
+            .configure(ssrComposeBlock = FixtureSources.producerBlock(moduleName = SET_MODULE_NAME))
+            .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
+            .addFile(relativePath = FixtureSources.indexPath(), bytes = emptyIndex())
+        fixture.compile()
+        fixture.configure(ssrComposeBlock = FixtureSources.producerBlock(moduleName = CHANGED_MODULE_NAME))
+
+        // Act
+        val result = fixture.compile()
+
+        // Assert
+        val outcome = result.task(":compileKotlin")?.outcome
+        assertEquals(expected = TaskOutcome.SUCCESS, actual = outcome, message = result.output)
+    }
+
     private fun emptyIndex(): ByteArray = FixtureIndexes.withoutComponents(marker = "Content")
 
     private companion object {
         const val SET_MODULE_NAME = "server"
         const val COMMA_MODULE_NAME = "a,b"
-        const val ROOT_MODULE_NAME = "root"
+        const val CHANGED_MODULE_NAME = "backend"
+        const val NESTED_MODULE_PATH = ":feature:checkout"
+        const val NESTED_MODULE_NAME = "feature_checkout"
     }
 }
