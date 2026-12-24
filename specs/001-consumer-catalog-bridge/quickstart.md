@@ -210,6 +210,8 @@ Not built yet (T047): the same check for a server that uses saved catalogs. Expe
 systemd-run --user --scope -p MemoryMax=<limit> -p MemorySwapMax=0 ./gradlew --no-daemon :producer:loadTest -PloadHeap=10g -PloadArgs="sessions=10000 stage=1000"
 ```
 
+With `rate=<sessions per second>`, a run then opens `arrivals=<count>` more sessions at that rate (ten seconds of them by default), each at its planned time, and prints one line with their first screen times from those times, the screens made a second and whether SC-005 is met for the server's share: no first screen over 1 second. For example, `./gradlew :producer:loadTest -PloadArgs="sessions=60 stage=20 rate=20"`.
+
 When the full run goes over the limit, Linux kills it: the command ends with exit code 143, Gradle prints no error and `journalctl --user` says `oom-kill`.
 
 Not built yet (T103). Expected then: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
