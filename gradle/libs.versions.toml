@@ -3,6 +3,7 @@ activity-compose = "1.13.0"
 kotlin = "2.5.0"
 agp = "9.5.3"
 compose-multiplatform = "1.13.0"
+compose-runtime-annotation = "1.13.0"
 ph-fonts-roboto = "6.1.1"
 ph-fonts-open-sans = "6.1.1"
 kotlinx-serialization = "1.13.0"
@@ -48,6 +49,7 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 kotlin-compile-testing = { module = "dev.zacsweers.kctfork:core", version.ref = "kctfork" }
 
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
+compose-runtime-annotation = { module = "androidx.compose.runtime:runtime-annotation", version.ref = "compose-runtime-annotation" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
 compose-ui-util = { module = "org.jetbrains.compose.ui:ui-util", version.ref = "compose-multiplatform" }

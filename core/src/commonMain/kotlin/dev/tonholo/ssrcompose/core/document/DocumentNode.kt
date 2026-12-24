@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.core.document
 
+import androidx.compose.runtime.Immutable
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
 import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.internal.requireMinWithinMax
@@ -45,6 +46,7 @@ public sealed interface DocumentNode {
     }
 
     /** [maxLines], when given, is at least 1. */
+    @Immutable
     @Serializable
     @SerialName("Text")
     public data class Text(

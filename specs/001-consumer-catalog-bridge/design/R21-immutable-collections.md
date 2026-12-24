@@ -10,6 +10,10 @@ Checked on 2026-11-30:
 - `org.jetbrains.compose.runtime:runtime:1.12.2` depends on `androidx.compose.runtime:runtime:1.12.1`.
 - `androidx.compose.runtime:runtime-annotation:1.12.1` publishes `jvm` and `android` variants.
 
+Checked again on 2026-12-23, after the repository moved to Compose Multiplatform 1.13.0:
+
+- `org.jetbrains.compose.runtime:runtime:1.13.0` resolves to `androidx.compose.runtime:runtime:1.13.0`, which requires `runtime-annotation:1.13.0`.
+
 Not checked, and slice A proves both:
 
 - that the Compose compiler reads `@Immutable` on a class from a module it did not compile;
@@ -57,7 +61,7 @@ Core's `PlacedComponent` is left as it is. [R20 slice 10](T125-app-components.md
 
 - The catalog gets two entries:
   - `kotlinx-collections-immutable = "0.5.2"`, for `org.jetbrains.kotlinx:kotlinx-collections-immutable`;
-  - `compose-runtime-annotation = "1.12.1"`, for `androidx.compose.runtime:runtime-annotation`.
+  - `compose-runtime-annotation = "1.13.0"`, for `androidx.compose.runtime:runtime-annotation`.
 - `core` declares both as `api` in `commonMain`.
 - `producer` and `consumer` (`commonMain`) declare `kotlinx-collections-immutable` as `api`, because their own public signatures show it.
 - The annotation version is the AndroidX runtime that `compose-multiplatform` resolves to, and a person moves it with `compose-multiplatform`. A pin older than that runtime loses in `producer` and `consumer`. A newer pin wins, and through AndroidX's atomic group it raises the runtime there with no warning, as [ADR 0027](../../../docs/adr/0027-compose-decides-the-versions-of-libraries-tied-to-it.md) found for Skiko. So slice A adds a Dependabot `ignore` entry for `androidx.compose.runtime:runtime-annotation`. The `kotlin-and-compose` group alone does not stop it from moving ahead of `compose-multiplatform`.
