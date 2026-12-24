@@ -15,6 +15,6 @@ internal fun requireSize(value: Float, what: String) {
     require(value.isFinite() && value >= 0f) { "A $what must be finite and not negative, was $value" }
 }
 
-private fun requirePosition(value: Float, what: String) {
+internal fun requirePosition(value: Float, what: String) {
     require(value in -MAX_POSITION..MAX_POSITION) { "An $what must be within $MAX_POSITION dp either way, was $value" }
 }
