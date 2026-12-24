@@ -2,7 +2,7 @@
 
 Details of [Sending only what changed](../research.md#sending-only-what-changed-t143-t144-345).
 
-Built so far: `core` has `DocumentPatch`, `IndexedDocument` and the rules of a patch ([slice 1](#slice-1-a-patch-and-how-it-is-applied)), and the messages `ScreenPatch` and `PatchNotApplied` ([slice 3](#slice-3-the-messages-and-the-consumers-session), first pull request). No producer sends a patch and no consumer applies one, so every update still sends the whole `Screen`. The [phone run](../measurements.md#decoding-and-applying-a-patch-moto-g6-382) of slice 1 passed. The system-architect wrote the design on 2026-12-22. The owner approved its seven choices the same day. Facts about the code were checked on `main` at `9aaa610a`.
+Built so far: `core` has `DocumentPatch`, `IndexedDocument` and the rules of a patch ([slice 1](#slice-1-a-patch-and-how-it-is-applied)), the consumer builds its indexes from a patch, which only tests ask for ([slice 2](#slice-2-the-devices-indexes)), and `core` has the messages `ScreenPatch` and `PatchNotApplied` ([slice 3](#slice-3-the-messages-and-the-consumers-session), first pull request). No producer sends a patch and no consumer applies one, so every update still sends the whole `Screen`. The [phone run](../measurements.md#decoding-and-applying-a-patch-moto-g6-382) of slice 1 passed. The system-architect wrote the design on 2026-12-22. The owner approved its seven choices the same day. Facts about the code were checked on `main` at `9aaa610a`.
 
 No slice starts before the [start condition](#start-condition) holds.
 
