@@ -8,6 +8,8 @@ import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.MessageFrame
 import dev.tonholo.ssrcompose.producer.internal.registry.Registration
 
+private const val MAX_FIRST_FRAME_BYTES = 8_192
+
 /**
  * Validates a consumer's first frame against [registration] using [codecs].
  */
@@ -25,6 +27,8 @@ internal class Admission(
         return when {
             prefixVersion == null -> AdmissionResult.Refusal(kind = RefusalKind.IntroductionNotValid)
             prefixVersion !in registration.contractVersions -> refuseUnsupportedContract(prefixVersion = prefixVersion)
+            firstFrame.size > MAX_FIRST_FRAME_BYTES ->
+                AdmissionResult.Refusal(kind = RefusalKind.IntroductionNotValid)
             else -> decodeAndValidate(prefixVersion = prefixVersion, firstFrame = firstFrame)
         }
     }
