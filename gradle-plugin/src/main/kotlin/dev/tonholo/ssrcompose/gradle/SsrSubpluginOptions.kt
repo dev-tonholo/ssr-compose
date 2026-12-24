@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.gradle
 import dev.tonholo.ssrcompose.catalog.options.CatalogOptionValue
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginMode
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
+import dev.tonholo.ssrcompose.catalog.options.defaultBridgeModuleName
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.plugin.CompositeSubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.InternalSubpluginOption
@@ -19,7 +20,8 @@ internal class SsrSubpluginOptions(
         val modeOption = SubpluginOption(key = CompilerPluginOptions.MODE, value = mode.optionValue)
         return when (mode) {
             CompilerPluginMode.Consumer -> listOf(modeOption, fragmentsDirOption(compilation))
-            CompilerPluginMode.Producer -> listOf(modeOption) + catalogOptions() + sourceFolderOptions(compilation)
+            CompilerPluginMode.Producer ->
+                listOf(modeOption, bridgeModuleOption()) + catalogOptions() + sourceFolderOptions(compilation)
             CompilerPluginMode.Check -> listOf(modeOption)
         }
     }
@@ -31,6 +33,11 @@ internal class SsrSubpluginOptions(
             .asFile
             .absolutePath
         return InternalSubpluginOption(key = CompilerPluginOptions.FRAGMENTS_DIR, value = fragmentsDir)
+    }
+
+    private fun bridgeModuleOption(): SubpluginOption {
+        val name = extension.producerSettings.moduleName.orNull ?: defaultBridgeModuleName(text = project.path)
+        return SubpluginOption(key = CompilerPluginOptions.BRIDGE_MODULE, value = name)
     }
 
     private fun catalogOptions(): List<SubpluginOption> =
