@@ -56,7 +56,7 @@ internal class BenchmarkRun(
     private suspend fun measure(phase: BenchmarkPhase, seconds: Int, offset: ClockOffset): PhaseMeasurement {
         tools.frames.clear()
         tools.ticks.reset()
-        val wireBefore = tools.wire.received()
+        val wireBefore = tools.wire.received
         val garbageBefore = GarbageCollections.now()
         writeStatus(phase = phase)
         val heapPeakKilobytes = peakHeapKilobytes(interval = HeapSampleInterval) { delay(seconds.seconds) }
@@ -64,7 +64,7 @@ internal class BenchmarkRun(
             frames = tools.frames.statistics(),
             droppedReports = tools.frames.droppedReports(),
             latenciesMillis = tools.ticks.latenciesMillis(offset = offset),
-            received = tools.wire.received() - wireBefore,
+            received = tools.wire.received - wireBefore,
             garbage = GarbageCollections.now() - garbageBefore,
             heapEndKilobytes = usedHeapKilobytes(),
             heapPeakKilobytes = heapPeakKilobytes,
