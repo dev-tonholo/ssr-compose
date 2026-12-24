@@ -47,3 +47,24 @@ Checks:
 7. See the finding above.
 
 No device test ran.
+
+## Row 80: `test/80/two-level-slot-contract` at `9a7e0d9`
+
+PASS
+
+Findings:
+
+- minor, `specs/001-consumer-catalog-bridge/tasks.md:258`: T073 still says it waits "once T072 and T074 land". With T072 and T074 ticked, that sentence is stale. It is harmless until both branches are merged.
+- nit, `contract-tests/src/jvmTest/kotlin/dev/tonholo/ssrcompose/contracttests/SlotContractTest.kt:79`: when the nesting is lost, the test fails only after the one minute `runTest` timeout, with no hint of what is missing. The brief expects this. A bounded wait that reports the last pending document would say more.
+
+Is all of T074 built? Yes. The file is at the named path, the screen has two levels of slots, each slot holds one server text and one app component, and the test compares nesting and positions on the consumer's side.
+
+Checks:
+
+1. Brief: one new test file and one tick, in one commit with the asked message. Nothing outside the scope changed.
+2. and 3. No product code changed.
+4. `./gradlew :contract-tests:jvmTest --tests '*SlotContractTest'`. `SlotLayout.kt` with `place(x = 0, y = 1)`: exit 1, `Outer text expected 0.0 but was 0.2`. `ScreenReader.kt` dropping components from `slotNodes`: exit 1, `runTest` timeout after 1 minute. My break, slot nodes positioned from the screen root and not from their slot: exit 1, `Outer text expected 8.0 but was 24.0`. All undone.
+- Expected values: the positions are constants that follow from the paddings and heights of the screen. Nothing is read from the output.
+5. One commit. `./gradlew :contract-tests:jvmTest :contract-tests:detekt` on the head exit 0.
+6. No finding.
+7. See the first finding.
