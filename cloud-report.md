@@ -10,8 +10,9 @@ Branch `docs/116/catalog-adrs`, last code commit `5cebae0` (`docs(adr): record t
 |---|---|
 | `python3 .ai/scripts/check-links.py` (313 links, 0 broken) | 0 |
 | `python3 .ai/scripts/sync-agents.py --check` | 0 |
+| `./gradlew build -x functionalTest --continue --configuration-cache` | 1, only the known `LayoutlibRuntimeUnpackTest` failure |
 
-No tests and no Gradle build. The brief asks for documents only.
+No new tests, as the brief says. The full check ran last, on `5cebae0`, with a local init script, kept outside the repository, that reads Maven Central through Google's public mirror, since Maven Central rate limited the machine (HTTP 429).
 
 ## Choices
 
