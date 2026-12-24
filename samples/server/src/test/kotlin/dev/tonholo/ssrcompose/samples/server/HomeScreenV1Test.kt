@@ -49,7 +49,8 @@ class HomeScreenV1Test {
                 }
             }
         }
-        [val server, val client] = InMemoryConnection.pair()
+        [val server, val appEnd] = InMemoryConnection.pair()
+        val client = WholeScreenConnection(delegate = appEnd)
         backgroundScope.launch { server.use { producer.serve(connection = it) } }
 
         client.use {
