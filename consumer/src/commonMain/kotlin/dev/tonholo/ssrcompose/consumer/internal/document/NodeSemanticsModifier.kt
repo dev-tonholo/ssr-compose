@@ -19,7 +19,7 @@ internal fun Modifier.nodeSemantics(semantics: NodeSemantics?): Modifier {
     }
 }
 
-private fun NodeRole.toRole(): Role = when (this) {
+internal fun NodeRole.toRole(): Role = when (this) {
     NodeRole.Button -> Role.Button
     NodeRole.Checkbox -> Role.Checkbox
     NodeRole.Switch -> Role.Switch
