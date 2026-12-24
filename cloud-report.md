@@ -1,10 +1,8 @@
-UNFINISHED
-
 # Cloud run report: the verify step of saved catalogs (#50, #39)
 
 ## Result
 
-`CatalogVerify.run` is built and the font check is shared with it. The last code commit is on `feat/50/catalog-verify`. The full check is still running.
+`CatalogVerify.run` is built and the font check is shared with it. The last code commit on `feat/50/catalog-verify` is `e00831f`. The full check has only the known root user failure.
 
 ## Commits
 
@@ -32,6 +30,11 @@ Every Gradle command ran with `-I <mirror.gradle>`, an init script outside the r
 | `./gradlew :tooling:test --tests '*CatalogVerifyTest'` against an empty `run` | 1, 16 tests, 15 failed |
 | the four tasks on the feature commit | 0, tooling 118 tests and catalog-model 194 tests, no failure |
 | `./gradlew :gradle-plugin:detekt :gradle-plugin:test` | 0 |
+| `./gradlew build -x functionalTest --continue --configuration-cache` on `e00831f` | 1, only the failure below |
+| `python3 .ai/scripts/check-links.py` | 0 |
+| `python3 .ai/scripts/sync-agents.py --check` | 0 |
+
+The one failing test of the full check is `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache". It fails because the run is root. It is ignored, as the common rules say.
 
 ## Red runs
 
