@@ -14,7 +14,7 @@ Complex, about 550 changed lines, never more than 600, tests included. It crosse
 
 # Facts and decisions
 
-Base: the commit your prompt names. Branch: `feat/387/session-trigger`. The base must hold three things. Check each one first and stop if one is missing:
+Base: commit d71d576c, the head of `crew/base-387-trigger` on origin. It holds #486, #105 and `feat/387/read-remote-clicks`, joined on `main`. Branch: `feat/387/session-trigger`. The base must hold three things. Check each one first and stop if one is missing:
 
 - #486: `git grep -l SceneTaskWatch producer/src/main` finds files.
 - #105: `git grep -l DeviceChanges producer/src/main` finds files.
