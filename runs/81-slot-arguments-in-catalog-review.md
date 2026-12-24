@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `81-slot-arguments-in-catalog.md`
    - work branch: `feat/81/slot-arguments-in-catalog`
-   - head: HEAD_COMMIT
+   - head: ce2cb4e9024728607392451c8d1bf01d6d69ddcb
    - base: fb75ea90 on `main`
    - review name: `81-slot-arguments-in-catalog-review`, so your report branch is `crew/report-81-slot-arguments-in-catalog-review`
 
