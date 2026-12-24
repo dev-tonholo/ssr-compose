@@ -223,7 +223,7 @@ Each `SsrScreen` requires its own `Connection` because one conversation serves o
 
 ### Single scene thread
 
-The producer runs all scenes on a single `ssr-compose-scene` thread ([ADR 0021](adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). A composable that blocks during composition stalls every screen in that producer process.
+The producer runs all scenes on a single `ssr-compose-scene` thread ([ADR 0021](adr/0021-producer-runs-every-scene-on-one-scene-thread.md)). A composable that blocks during composition stalls every screen in that producer process. The producer reports a task that holds the thread longer than `ProducerLimits.sceneTaskLimit` with `ProducerEvent.SceneThreadHeld`, but it cannot take the thread back.
 
 Workaround: keep composition non-blocking and run I/O or heavy work inside `LaunchedEffect` with `withContext(Dispatchers.IO)`. Do not measure text there ([producer API](../specs/001-consumer-catalog-bridge/contracts/producer-api.md)).
 

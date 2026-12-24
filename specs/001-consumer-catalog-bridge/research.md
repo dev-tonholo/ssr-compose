@@ -536,7 +536,7 @@ Details: [Owner decisions of the second round](design/R20-server-rendered-conten
 
 ### Scenes and threads
 
-Decision: The producer runs every scene of a process on one scene thread, guarded by a process lock, with a watchdog that reports a task that holds the thread too long. The owner accepted this on 2026-12-21 (ADR 0021). The watchdog is not built yet (#486). Scale beyond one core comes from running more producer processes.
+Decision: The producer runs every scene of a process on one scene thread, guarded by a process lock, with a watchdog that reports a task that holds the thread too long. The owner accepted this on 2026-12-21 (ADR 0021). Each session runs the watchdog, which emits `ProducerEvent.SceneThreadHeld` (#486). Scale beyond one core comes from running more producer processes.
 
 Why: Compose UI keeps process-wide state with no lock, so scenes built on several threads at once corrupt it.
 
