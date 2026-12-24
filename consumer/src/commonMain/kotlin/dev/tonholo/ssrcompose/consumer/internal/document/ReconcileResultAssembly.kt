@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.consumer.internal.document
 
 import androidx.compose.ui.unit.Density
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.IndexedDocument
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
 internal data class PendingEntry(
@@ -21,7 +22,6 @@ internal data class ReconciledTreeState(
 )
 
 private class IndexedNodes(
-    val nodesById: Map<Int, DocumentNode>,
     val componentsById: Map<Int, DocumentNode.Component>,
     val slotParents: Map<Int, SlotParent>,
     val askedIds: List<Int>,
@@ -31,18 +31,18 @@ private class IndexedNodes(
 
 internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResult {
     val indexed = indexNodes(held = state.held, preOrder = state.preOrder, reconciledById = state.reconciledById)
-    val document = selectDocument(held = state.held, received = state.received, nodesById = indexed.nodesById)
+    val document = selectDocument(held = state.held, received = state.received, nodesById = state.reconciledById)
+    val indexedDocument = state.held?.indexed?.takeIf { it.document === document } ?: IndexedDocument.of(document)
     val measurable = checkMeasurable(
         held = state.held,
         density = state.density,
         changedNodes = state.changedNodes,
-        nodesById = indexed.nodesById,
+        nodesById = indexedDocument.nodesById,
     )
     val leftComponentIds = departedComponents(held = state.held, componentsById = indexed.componentsById)
     return ReconcileResult(
         applied = AppliedDocument(
-            document = document,
-            nodesById = indexed.nodesById,
+            indexed = indexedDocument,
             componentsById = indexed.componentsById,
             slotParents = indexed.slotParents,
             askedIds = indexed.askedIds,
@@ -63,7 +63,6 @@ private fun indexNodes(
     preOrder: List<PendingEntry>,
     reconciledById: Map<Int, DocumentNode>,
 ): IndexedNodes {
-    val nodesById = LinkedHashMap<Int, DocumentNode>(preOrder.size)
     val componentsById = LinkedHashMap<Int, DocumentNode.Component>()
     val slotParents = HashMap<Int, SlotParent>()
     val askedIds = ArrayList<Int>()
@@ -71,7 +70,6 @@ private fun indexNodes(
     val scrollIndexes = HashMap<Int, ScrollIndex>()
     for ((val receivedNode = node, val slotParent, val onDrawPath) in preOrder) {
         val node = reconciledById.getValue(key = receivedNode.id)
-        nodesById[node.id] = node
         if (node is DocumentNode.Component) {
             componentsById[node.id] = node
             if (slotParent != null) slotParents[node.id] = slotParent
@@ -83,7 +81,6 @@ private fun indexNodes(
         }
     }
     return IndexedNodes(
-        nodesById = nodesById,
         componentsById = componentsById,
         slotParents = slotParents,
         askedIds = askedIds,
@@ -92,7 +89,7 @@ private fun indexNodes(
     )
 }
 
-private fun AppliedDocument.reusableScrollIndex(node: DocumentNode.Scroll): ScrollIndex? =
+internal fun AppliedDocument.reusableScrollIndex(node: DocumentNode.Scroll): ScrollIndex? =
     scrollIndexes[node.id]?.takeIf { index -> nodesById[node.id] === node || index.matches(scroll = node) }
 
 private fun selectDocument(
@@ -117,7 +114,7 @@ private fun departedComponents(
     held.componentsById.keys.filterTo(destination = HashSet()) { id -> id !in componentsById }
 }
 
-private fun checkMeasurable(
+internal fun checkMeasurable(
     held: AppliedDocument?,
     density: Float,
     changedNodes: Set<Int>,
