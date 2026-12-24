@@ -44,8 +44,11 @@ class ProducerLimitsTest {
 
     @Test
     fun `given a limit of zero, when the limits are made, then they are refused`() {
-        // Arrange & Act
-        val error = assertFailsWith<IllegalArgumentException> { ProducerLimits(sceneTaskLimit = Duration.ZERO) }
+        // Arrange
+        val limit = Duration.ZERO
+
+        // Act
+        val error = assertFailsWith<IllegalArgumentException> { ProducerLimits(sceneTaskLimit = limit) }
 
         // Assert
         assertTrue(actual = error.message?.contains(other = "sceneTaskLimit") == true)

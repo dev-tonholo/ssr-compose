@@ -31,6 +31,7 @@ import dev.tonholo.ssrcompose.producer.testing.testServerTextLayout
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ private const val EXAMPLE_WIDTH_DP = 411.4f
 private const val EXAMPLE_HEIGHT_DP = 843.4f
 private const val EXAMPLE_DENSITY = 5f
 private val TEST_TIMEOUT = 5.seconds
+internal val UNWATCHED_SCENE_TASKS = Duration.INFINITE
 internal val VIEWPORT = Viewport(width = EXAMPLE_WIDTH_DP, height = EXAMPLE_HEIGHT_DP)
 private val CONTRACT = ContractVersion(value = 1)
 internal val CATALOG = CatalogVersion(value = "1")
@@ -59,7 +61,7 @@ internal const val SCREEN_UNAVAILABLE_REASON = "This screen cannot be shown righ
 internal fun TestScope.screenProducer(
     vararg screens: Pair<String, @Composable () -> Unit>,
     fontVersions: Set<FontBundleVersion> = emptySet(),
-    limits: ProducerLimits = ProducerLimits(),
+    limits: ProducerLimits = ProducerLimits(sceneTaskLimit = UNWATCHED_SCENE_TASKS),
     environment: ProducerEnvironment = screenEnvironment(),
 ): Producer = createProducer(
     screens = mapOf(CATALOG to screens.toMap()),
@@ -71,7 +73,7 @@ internal fun TestScope.screenProducer(
 internal fun TestScope.createProducer(
     screens: Map<CatalogVersion, Map<String, @Composable () -> Unit>>,
     fontVersions: Set<FontBundleVersion> = emptySet(),
-    limits: ProducerLimits = ProducerLimits(),
+    limits: ProducerLimits = ProducerLimits(sceneTaskLimit = UNWATCHED_SCENE_TASKS),
     environment: ProducerEnvironment = screenEnvironment(),
 ): Producer =
     DefaultProducer(
@@ -138,6 +140,8 @@ internal class ScreenClient(
             actual = awaitReply(),
         )
     }
+
+    suspend fun leave() = connection.close()
 
     suspend fun request(screen: String) {
         connection.send(frame = CODEC.encode(message = ConsumerMessage.OpenScreen(screen = screen, viewport = VIEWPORT)))
