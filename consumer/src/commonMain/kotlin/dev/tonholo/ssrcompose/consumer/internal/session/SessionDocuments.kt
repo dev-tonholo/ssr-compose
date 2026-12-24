@@ -50,9 +50,10 @@ internal class SessionDocuments(
         get() = pending.value?.revision ?: (state.value as? SessionState.Showing)?.revision
 
     /**
-     * Drops the pending document, publishes [next], then drops the waiting reports and the acknowledgement. With
-     * [keepAcknowledgement], the acknowledgement stays, and so do the reports it waits behind. A shown [next] is the
-     * frame to wait for; anything else gives up the wait. [isPatched] says that a patch made [next].
+     * Drops the pending document, publishes [next], then drops the waiting reports, the acknowledgement and a waiting
+     * `PatchNotApplied`. With [keepAcknowledgement], the acknowledgement and `PatchNotApplied` stay, and so do the
+     * reports the acknowledgement waits behind. A shown [next] is the frame to wait for; anything else gives up the
+     * wait. [isPatched] says that a patch made [next].
      */
     fun replace(next: SessionState, keepAcknowledgement: Boolean = false, isPatched: Boolean = false) {
         if (next !is SessionState.Connecting) answers++
@@ -94,9 +95,9 @@ internal class SessionDocuments(
     }
 
     /**
-     * Keeps [document] aside, as the frame to wait for, and drops the waiting reports and acknowledgement, leaving
-     * the state as it is. It publishes the document last, so a collector that resumes at once can report on it and
-     * confirm it. [isPatched] says that a patch made it.
+     * Keeps [document] aside, as the frame to wait for, and drops the waiting reports, the acknowledgement and a
+     * waiting `PatchNotApplied`, leaving the state as it is. It publishes the document last, so a collector that
+     * resumes at once can report on it and confirm it. [isPatched] says that a patch made it.
      */
     fun holdAside(document: PendingDocument, isPatched: Boolean = false) {
         answers++
