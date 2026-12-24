@@ -382,12 +382,12 @@ Validation limits, all configurable: introduction frame at most 8 KB; density ab
 
 ## R15. Decisions that become ADRs
 
-- The compiler creates one bridge per held catalog, with the plugin order rule (R1, R2, R9).
-- The catalog is a bundle: fragments per source file, a part per module and a manifest (R4).
-- Build-tool plugins over one shared tooling library (R5).
-- Catalogs are fetched at sync and pinned (R6).
-- Module layout and targets, with the build-time `catalog-model` library (R11, R17).
-- Screens per catalog version, and the guard (R10).
+- The compiler creates one bridge per held catalog, with the plugin order rule (R1, R2, R9), in [ADR 0003](../../docs/adr/0003-compiler-created-bridge-per-catalog.md).
+- The catalog is a bundle: fragments per source file, a part per module and a manifest (R4), in [ADR 0004](../../docs/adr/0004-catalog-bundle-with-parts-and-manifest.md).
+- Build-tool plugins over one shared tooling library (R5), in [ADR 0005](../../docs/adr/0005-build-tool-plugins-over-shared-tooling.md).
+- Catalogs are fetched at sync and pinned (R6), in [ADR 0006](../../docs/adr/0006-catalogs-fetched-at-sync-and-pinned.md).
+- Module layout and targets, with the build-time `catalog-model` library (R11, R17), in [ADR 0007](../../docs/adr/0007-module-layout-and-targets.md).
+- Screens per catalog version, and the guard (R10), in [ADR 0008](../../docs/adr/0008-screens-per-catalog-version.md).
 - Text the user reads (R19), in [ADR 0011](../../docs/adr/0011-replaceable-text-through-a-string-manager.md), and the look of the problem message (R19), in [ADR 0012](../../docs/adr/0012-problem-message-style-parameters.md).
 
 ## R16. Scale and build performance

@@ -18,6 +18,12 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 |--------|-------|--------|
 | [0001](0001-keep-the-poc-in-a-folder.md) | Keep the proof of concept in a folder and build the library from a clean root | Accepted |
 | [0002](0002-ksp-for-tests-only.md) | Use KSP in tests only | Accepted |
+| [0003](0003-compiler-created-bridge-per-catalog.md) | The compiler creates one bridge for each held catalog | Accepted |
+| [0004](0004-catalog-bundle-with-parts-and-manifest.md) | The catalog is a bundle with a part per module and a manifest | Accepted |
+| [0005](0005-build-tool-plugins-over-shared-tooling.md) | Thin build-tool plugins over one shared tooling library | Accepted |
+| [0006](0006-catalogs-fetched-at-sync-and-pinned.md) | Catalogs are fetched at sync and pinned | Accepted |
+| [0007](0007-module-layout-and-targets.md) | Module layout, targets and a build time catalog model | Accepted |
+| [0008](0008-screens-per-catalog-version.md) | Screens are registered per catalog version | Accepted |
 | [0009](0009-androidx-compose-test-libraries-for-device-tests.md) | Use the AndroidX Compose test libraries for consumer device tests | Superseded by 0027 |
 | [0010](0010-per-module-choice-enums-in-bridge-subpackage.md) | Place per-module choice enums in a bridge subpackage | Accepted |
 | [0011](0011-replaceable-text-through-a-string-manager.md) | Replace the consumer's text through a string manager | Accepted |
