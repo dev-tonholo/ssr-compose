@@ -178,7 +178,7 @@ Restart the server without the version 1 registration and reopen the older app. 
 
 ## 6. Story 6: a screen follows the device
 
-Not built yet (T097, T099, T100): the producer ignores a device change, and there is no adaptive sample screen.
+Not built yet (T099, T100): there is no adaptive sample screen.
 
 With the adaptive sample screen open and its counter above zero:
 
