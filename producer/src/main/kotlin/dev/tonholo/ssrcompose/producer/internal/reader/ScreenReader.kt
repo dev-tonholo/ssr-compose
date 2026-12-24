@@ -21,6 +21,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
 import dev.tonholo.ssrcompose.producer.internal.hole.toHoleMeasurementOrNull
 import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherKey
+import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherToken
 
 private const val ROOT_SLOT_LEVEL = 1
 
@@ -29,8 +30,8 @@ private const val ROOT_SLOT_LEVEL = 1
  * under [roots], one per window. A screen that opens a popup or a dialog has several, and is not sendable. A node with
  * nothing to draw, no click and no semantics is left out, and its children are placed in the node it would have been
  * sent in. A switcher is sent with every variant. A click on a box or a text that is not disabled is sent as a remote
- * click; a scroll or an app component sends none. A hole at any depth from a bridge of a version other than
- * [catalogVersion] gives [ScreenRead.OtherCatalog].
+ * click, or as a local one for a `switchTo`; a scroll or an app component sends none. A hole at any depth from a bridge
+ * of a version other than [catalogVersion] gives [ScreenRead.OtherCatalog].
  *
  * A text must have been laid out by `ScaledBasicText` on [fontScaleCurve] at [density].
  */
@@ -76,9 +77,11 @@ private class NodeReader(
     private val isMeasured: (id: Int, input: ComponentInput) -> Boolean,
 ) {
     val components: MutableList<ReadComponent> = mutableListOf()
+    private var switcherIds: Map<SwitcherToken, Int> = emptyMap()
 
     fun readRoot(root: SemanticsNode): DocumentNode.Box {
         val box = root.ownBox()
+        switcherIds = root.switcherIds(density = density)
         return box.toBox(
             id = root.id,
             parent = box,
@@ -153,7 +156,7 @@ private class NodeReader(
     ): DocumentNode.Component {
         val info = config[ComponentHoleKey]
         val constraints = info.hole.constraints ?: Constraints()
-        val reportedSlots = info.hole.measurement?.toHoleMeasurementOrNull(density = density)?.slots.orEmpty()
+        val reportedSlots = info.reportedSlots(density = density)
         val slotContents = readSlots(reportedSlots = reportedSlots, level = level, inUnspacedSlot = inUnspacedSlot)
         val input = buildComponentInput(info = info, constraints = constraints, slotContents = slotContents)
         val measured = isMeasured(id, input)
@@ -250,7 +253,7 @@ private class NodeReader(
             fontScaleCurve = fontScaleCurve,
             density = density,
             fonts = fonts,
-        ).copy(click = readClick())
+        ).copy(click = readClick(switcherIds = switcherIds))
     }
 
     private fun SemanticsNode.readScrollIn(
@@ -290,7 +293,7 @@ private class NodeReader(
             children = readChildren(node = this, parent = box, level = level, inUnspacedSlot = inUnspacedSlot),
         )
         val semantics = readSemantics()
-        val click = readClick()
+        val click = readClick(switcherIds = switcherIds)
         return documentValue { sent.copy(decoration = decorated?.decoration, click = click, semantics = semantics) }
     }
 
@@ -308,6 +311,9 @@ private class NodeReader(
         }
     }
 }
+
+internal fun HoleInfo.reportedSlots(density: Density): Map<String, Constraints> =
+    hole.measurement?.toHoleMeasurementOrNull(density = density)?.slots.orEmpty()
 
 private fun SemanticsNode.isSent(): Boolean = SemanticsActions.OnClick in config || readSemantics() != null
 
