@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -19,7 +20,7 @@ internal class HeldSessions(
     private val problems: Problems,
     private val timeSource: TimeSource.WithComparableMarks,
 ) {
-    private val held = mutableListOf<Pair<LoadClient, Job>>()
+    private val held = mutableListOf<Pair<HeldSession, Job>>()
 
     val openedCount: Int get() = held.size
 
@@ -55,8 +56,23 @@ internal class HeldSessions(
         )
     }
 
+    /**
+     * Writes with [write], which returns the new count, and waits until every session has a frame with it. Returns
+     * the wait of each one from the write to that frame, or null after a problem.
+     */
+    suspend fun timeWrite(write: () -> Int): List<Duration>? {
+        val sessions = held.map { it.first }
+        val start = timeSource.markNow()
+        val count = write()
+        awaitEach(sessions = sessions, wanted = "new count", isThere = { it.hasCount(count = count) }) {
+            it.awaitCount(count = count)
+        }
+        if (problems.first != null) return null
+        return sessions.mapNotNull { session -> session.awaitCount(count = count)?.let { it - start } }
+    }
+
     fun closeClients() {
-        held.forEach { [client, _] -> client.close() }
+        held.forEach { [session, _] -> session.client.close() }
     }
 
     private suspend fun openNext() {
@@ -70,13 +86,22 @@ internal class HeldSessions(
             problems = problems,
             timeSource = timeSource,
         )
-        held.add(element = session.client to session.serveIn(scope = scope, producer = producer))
+        held.add(element = session to session.serveIn(scope = scope, producer = producer))
         return session
     }
 
     private suspend fun awaitScreens(sessions: List<HeldSession>) {
-        if (withTimeoutOrNull(timeout = answerLimit) { sessions.forEach { it.answered.join() } } != null) return
-        val missing = sessions.first { !it.answered.isCompleted }
-        problems.report(problem = "session ${missing.number} got no screen within $answerLimit")
+        awaitEach(sessions = sessions, wanted = "screen", isThere = { it.answered.isCompleted }) { it.answered.join() }
+    }
+
+    private suspend fun awaitEach(
+        sessions: List<HeldSession>,
+        wanted: String,
+        isThere: (HeldSession) -> Boolean,
+        await: suspend (HeldSession) -> Unit,
+    ) {
+        if (withTimeoutOrNull(timeout = answerLimit) { sessions.forEach { await(it) } } != null) return
+        val missing = sessions.firstOrNull { !isThere(it) } ?: return
+        problems.report(problem = "session ${missing.number} got no $wanted within $answerLimit")
     }
 }
