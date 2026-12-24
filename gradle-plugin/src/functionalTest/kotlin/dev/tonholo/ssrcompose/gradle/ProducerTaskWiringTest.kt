@@ -54,10 +54,29 @@ class ProducerTaskWiringTest {
         assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(":ssrCatalogVerify")?.outcome)
     }
 
+    @Test
+    fun `given a server with kapt, when only the stubs are generated, then the index is there`() {
+        // Arrange
+        val server = server()
+            .configure(
+                ssrComposeBlock = FixtureSources.producerBlock(),
+                extraPlugins = listOf("""kotlin("kapt") version libs.versions.kotlin.get()"""),
+                extraBuildScript = """dependencies { "kapt"(files()) }""",
+            )
+            .saveVersion()
+
+        // Act
+        val result = server.run(task = "kaptGenerateStubsKotlin")
+
+        // Assert
+        assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(INDEX_2)?.outcome)
+    }
+
     private companion object {
         const val COMPILE_TASK = "compileKotlin"
         const val COMPILE = ":$COMPILE_TASK"
         const val SYNC_TASK = "ssrCatalogSync"
+        const val INDEX_2 = ":ssrCatalogIndex2"
         const val CONFIGURATION_CACHE = "--configuration-cache"
         const val MARKER = "CatalogContent"
         const val UNSET_VARIABLE = "SSR_COMPOSE_FIXTURE_UNSET_LOCATION"

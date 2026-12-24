@@ -2,14 +2,13 @@ package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginBuildConfig
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginMode
-import dev.tonholo.ssrcompose.gradle.tasks.CatalogIndexTask
 import org.gradle.api.Project
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.PathSensitivity
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerPluginSupportPlugin
 import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
+import org.jetbrains.kotlin.gradle.tasks.KaptGenerateStubs
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool
 
 internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
@@ -18,6 +17,8 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
     override fun apply(target: Project) {
         val extension = target.extensions.create(EXTENSION_NAME, SsrComposeExtension::class.java)
         AndroidFontVersions(project = target, extension = extension).registerWhenAndroid()
+        val indexInputs = CatalogIndexInputs(project = target, extension = extension)
+        target.tasks.withType(KaptGenerateStubs::class.java).configureEach { indexInputs.declareOn(task = it) }
         target.afterEvaluate {
             if (extension.isProducerConfigured()) {
                 val fontSync = ServerFontTasks.register(project = target, settings = extension.fontSettings)
@@ -46,7 +47,8 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
         val extension = project.extensions.getByType(SsrComposeExtension::class.java)
         addCoreToImplementation(kotlinCompilation)
         runBeforeComposeCompiler(kotlinCompilation)
-        declareIndexesAsInputs(kotlinCompilation = kotlinCompilation, extension = extension)
+        val indexInputs = CatalogIndexInputs(project = project, extension = extension)
+        kotlinCompilation.compileTaskProvider.configure { indexInputs.declareOn(task = it) }
         listExcludedSources(kotlinCompilation = kotlinCompilation, extension = extension)
         val subpluginOptions = SsrSubpluginOptions(project = project, extension = extension)
         return project.provider { subpluginOptions.forCompilation(kotlinCompilation) }
@@ -61,24 +63,6 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
     private fun runBeforeComposeCompiler(kotlinCompilation: KotlinCompilation<*>) {
         kotlinCompilation.compileTaskProvider.configure { compileTask ->
             compileTask.compilerOptions.freeCompilerArgs.add(PluginOrder.FLAG)
-        }
-    }
-
-    private fun declareIndexesAsInputs(
-        kotlinCompilation: KotlinCompilation<*>,
-        extension: SsrComposeExtension,
-    ) {
-        val project = kotlinCompilation.project
-        val indexes = project.provider {
-            extension.producerSettings.heldCatalogs.map { held ->
-                val name = CatalogServerTasks.indexTaskName(version = held.version)
-                project.tasks.named(name, CatalogIndexTask::class.java).flatMap { task -> task.indexFile }
-            }
-        }
-        kotlinCompilation.compileTaskProvider.configure { compileTask ->
-            compileTask.inputs.files(indexes)
-                .withPropertyName(INDEXES_INPUT_NAME)
-                .withPathSensitivity(PathSensitivity.RELATIVE)
         }
     }
 
@@ -108,6 +92,5 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
 
     private companion object {
         const val EXTENSION_NAME = "ssrCompose"
-        const val INDEXES_INPUT_NAME = "ssrCatalogIndexes"
     }
 }
