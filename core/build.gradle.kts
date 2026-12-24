@@ -15,4 +15,8 @@ kotlin {
         implementation(libs.kotlinx.serialization.cbor)
         implementation(libs.kotlinx.serialization.json)
     }
+
+    sourceSets.commonTest.dependencies {
+        implementation(projects.coreTesting)
+    }
 }

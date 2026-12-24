@@ -115,7 +115,7 @@ core/                                # Kotlin Multiplatform: jvm, android
 
 core-testing/                        # Kotlin Multiplatform: jvm, android. Published test support for core
 └── src/
-    ├── commonMain/kotlin/dev/tonholo/ssrcompose/core/testing/   # InMemoryConnection and its pair()
+    ├── commonMain/kotlin/dev/tonholo/ssrcompose/core/testing/   # InMemoryConnection and RandomDocuments
     └── commonTest/kotlin/dev/tonholo/ssrcompose/core/testing/   # InMemoryConnectionTest
 
 catalog-model/                       # Kotlin JVM, build time only
