@@ -20,6 +20,8 @@ import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringEventQueue
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringRounds
 import dev.tonholo.ssrcompose.producer.internal.measuring.ReportApplier
+import dev.tonholo.ssrcompose.producer.internal.measuring.ScreenInput
+import dev.tonholo.ssrcompose.producer.internal.measuring.ScreenInputQueue
 import dev.tonholo.ssrcompose.producer.internal.measuring.SendWindow
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenReading
 import dev.tonholo.ssrcompose.producer.internal.reader.readScreen
@@ -42,7 +44,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
@@ -106,7 +107,7 @@ internal class LiveScreen(
     init {
         require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
     }
-    private val latestSetup = MutableStateFlow(value = setup)
+    private val inputs = ScreenInputQueue(initial = setup)
     private val events = MeasuringEventQueue()
 
     internal val queuedMeasurementCount: Int get() = events.queuedMeasurements
@@ -121,8 +122,9 @@ internal class LiveScreen(
      * frame when the document, whether it is pending or its font version differs, or a component it shows changed
      * in a way no frame has shown, as after [contextChanged]. Another screen's change renders this one only if this
      * one reads it. A trigger given to [trigger] runs without waiting for [applied], and the screen renders before it
-     * when something changed. While an effect keeps asking for frames, such as an animation, the scene renders at most
-     * one frame per 16 ms. By default, a collector that falls behind gets the latest frame only.
+     * when something changed. A setup given to [resize] is applied without waiting for [applied] too. While an effect
+     * keeps asking for frames, such as an animation, the scene renders at most one frame per 16 ms. By default, a
+     * collector that falls behind gets the latest frame only.
      * The flow fails with the error of a composition or an effect that throws. The scene is closed when the flow
      * ends, however it ends.
      */
@@ -133,13 +135,11 @@ internal class LiveScreen(
 
     /**
      * Gives the screen the size, density, layout direction and device of [setup], and keeps its state. Call it from any
-     * thread. The screen applies it whole on its scene thread before it renders again, so of all the setups given
-     * before a render, it takes the newest only. Another device makes earlier reports stale. A size that Compose
-     * cannot hold as constraints fails [frames].
+     * thread. The screen applies it whole on its scene thread, in the order of this call among the calls to
+     * [trigger], so of the setups given with no trigger between them, it takes the newest only. Another device makes
+     * earlier reports stale. A size that Compose cannot hold as constraints fails [frames].
      */
-    fun resize(setup: SceneSetup) {
-        latestSetup.value = setup
-    }
+    fun resize(setup: SceneSetup) = inputs.offerSetup(setup = setup)
 
     /**
      * Gives the screen what the device measured in the document it holds at [revision]. Call it from any thread. The
@@ -175,19 +175,18 @@ internal class LiveScreen(
 
     /**
      * Runs the remote click of [action] on the scene thread, when the latest frame sent offers it. Call it from any
-     * thread. Triggers run in the order they are given.
+     * thread. Triggers run in the order they are given, each with the setup given to [resize] before it.
      *
      * @return false when too many triggers wait, and this one is dropped.
      */
-    fun trigger(action: ActionId): Boolean = events.offerTrigger(action = action)
+    fun trigger(action: ActionId): Boolean = inputs.offerTap(action = action)
 
     private suspend fun ProducerScope<ScreenFrame>.host() {
         val changes = Channel<Unit>(capacity = Channel.CONFLATED)
         launch(start = CoroutineStart.UNDISPATCHED) { notifier.applyWritesWhileWaiting() }
         val failEffects = CoroutineExceptionHandler { _, error -> changes.close(cause = error) }
         val wake: () -> Unit = { changes.trySend(Unit) }
-        launch { latestSetup.collect { wake() } }
-        val setup = latestSetup.value
+        val setup = inputs.takeNewestSetup()
         Snapshot.withMutableSnapshot { applyDevice(setup.device) }
         ScreenScene(
             setup = setup,
@@ -223,14 +222,6 @@ internal class LiveScreen(
         while (true) {
             applier.cacheConfirmedMeasurements()
             markedHoles.requestMeasure()
-            val setup = latestSetup.value
-            if (setup.device != scene.setup.device) {
-                measuringContext++
-                Snapshot.withMutableSnapshot { applyDevice(setup.device) }
-            }
-            scene.applyIfNew(setup = setup) {
-                rounds.startNewChange(records = records, measuringContext = measuringContext)
-            }
             scene.render()
             val context = measuringContext
             val [reading, fontVersion] = reads.readWatched(scene = scene, records = records, context = context)
@@ -242,27 +233,35 @@ internal class LiveScreen(
                 send(element = frame)
             }
             markedHoles = reading.markedHoles
+            val applySetup: (SceneSetup) -> Boolean = { setup ->
+                if (setup.device != scene.setup.device) {
+                    measuringContext++
+                    Snapshot.withMutableSnapshot { applyDevice(setup.device) }
+                }
+                scene.applyIfNew(setup = setup) {
+                    rounds.startNewChange(records = records, measuringContext = measuringContext)
+                }
+            }
             awaitWork(
                 changes = changes,
-                applyEvents = { arrived ->
+                takeWork = {
+                    val arrived = events.takeAll()
                     if (MeasuringEvent.ContextChanged in arrived) {
                         measuringContext++
                         Snapshot.withMutableSnapshot(block = applyContext)
+                    }
+                    val tookInputs = takeInputs(arrived = inputs.takeAll(), applySetup = applySetup) { action ->
+                        scene.runClick(action = action, offered = offered, observer = measuringObserver)
                     }
                     val result = applier.apply(
                         events = arrived, density = scene.density, measuringContext = measuringContext,
                     )
                     result.shownRevision?.let { revision -> numbering.deviceShowed(revision = revision) }
                     result.correctionRevision?.let { revision -> numbering.deviceNeedsCorrection(revision = revision) }
-                    result.needsARead
-                },
-                runTriggers = {
-                    scene.runClicks(actions = events.takeTriggers(), offered = offered, observer = measuringObserver)
+                    tookInputs || result.needsARead
                 },
                 untilHoldRelease = rounds::untilRelease,
-                hasOtherWork = {
-                    reads.haveChanged || scene.hasInvalidations() || scene.setup != latestSetup.value
-                },
+                hasOtherWork = { reads.haveChanged || scene.hasInvalidations() || inputs.hasSetupWaiting },
             )
         }
     }
@@ -294,8 +293,7 @@ internal class LiveScreen(
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun awaitWork(
         changes: Channel<Unit>,
-        applyEvents: (List<MeasuringEvent>) -> Boolean,
-        runTriggers: suspend () -> Boolean,
+        takeWork: suspend () -> Boolean,
         untilHoldRelease: () -> Duration?,
         hasOtherWork: () -> Boolean,
     ) {
@@ -303,13 +301,14 @@ internal class LiveScreen(
         if (hasOtherWork()) framePause()
         var readOwed = false
         while (true) {
-            readOwed = applyEvents(events.takeAll()) || readOwed
-            readOwed = runTriggers() || readOwed
-            if (window.hasRoom && (readOwed || hasOtherWork())) return
+            readOwed = takeWork() || readOwed
+            val canRead = window.hasRoom && !inputs.hasSetupWaiting
+            if (canRead && (readOwed || hasOtherWork())) return
             val releaseAfter = untilHoldRelease()
             select {
                 changes.onReceive { }
                 events.onWake { }
+                inputs.onWake { }
                 if (releaseAfter != null) onTimeout(timeout = releaseAfter) { }
             }
         }
@@ -320,26 +319,34 @@ private fun Channel<Unit>.dropLeftoverSignal() {
     tryReceive()
 }
 
-private inline fun ScreenScene.applyIfNew(setup: SceneSetup, onNewSetup: () -> Unit) {
-    if (setup == this.setup) return
+private inline fun ScreenScene.applyIfNew(setup: SceneSetup, onNewSetup: () -> Unit): Boolean {
+    if (setup == this.setup) return false
     onNewSetup()
     resize(setup = setup)
+    return true
 }
 
 /**
- * Runs each action on the screen as the ones before it left it, and says whether there was any. After each one the
- * other work of the scene thread gets its turn.
+ * Takes each input on the screen as the ones before it left it, and says whether the screen has to be read again. After
+ * each tap the other work of the scene thread gets its turn.
  */
-private suspend fun ScreenScene.runClicks(
-    actions: List<ActionId>,
-    offered: Set<ActionId>,
-    observer: MeasuringObserver,
+private suspend fun takeInputs(
+    arrived: List<ScreenInput>,
+    applySetup: (SceneSetup) -> Boolean,
+    runTap: (ActionId) -> Unit,
 ): Boolean {
-    actions.forEach { action ->
-        runClick(action = action, offered = offered, observer = observer)
-        yield()
+    var readOwed = false
+    arrived.forEach { input ->
+        when (input) {
+            is ScreenInput.Resize -> readOwed = applySetup(input.setup) || readOwed
+            is ScreenInput.Tap -> {
+                runTap(input.action)
+                readOwed = true
+                yield()
+            }
+        }
     }
-    return actions.isNotEmpty()
+    return readOwed
 }
 
 private fun ScreenScene.runClick(action: ActionId, offered: Set<ActionId>, observer: MeasuringObserver) {
