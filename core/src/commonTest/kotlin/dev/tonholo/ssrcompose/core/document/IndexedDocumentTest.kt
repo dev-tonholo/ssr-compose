@@ -186,7 +186,7 @@ class IndexedDocumentTest {
     }
 
     @Test
-    fun `given a patch of one text in 10,000 rows, when applied, then no other row is read`() {
+    fun `given a patch of one text in 10,000 rows, when applied, then no other row's children are read`() {
         // Arrange
         val counted = (0 until ROWS).map { index ->
             val id = FIRST_ROW_ID + 2 * index
