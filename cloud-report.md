@@ -56,3 +56,9 @@ The five briefs change different files, so they can run at the same time. Only `
 
 - No build and no test ran. The briefs say what to run.
 - The branches of #49, #50 and #486 were listed by file name only. None of the five briefs touches a file they change. #52 and #59 have no branch on the remote, so their files were taken from design/T048-server-bridge-kinds.md.
+
+## Run record
+
+- Work: read the tasks, the issues and the code, and wrote this report and five briefs. There is no work branch and no code commit. The report branch starts at `fb75ea90`.
+- Commands: `git fetch`, `git show`, searches in the tree, reads of the public GitHub API and `git push`. No Gradle command and no check script ran, so there is no test output.
+- Each question above was left open by writing no brief for the part it covers.
