@@ -2,6 +2,8 @@ package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.bundle.CatalogBundleReader
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
+import dev.tonholo.ssrcompose.gradle.testing.KmpAndroidFixtureProject
+import dev.tonholo.ssrcompose.gradle.testing.KmpAndroidSources
 import dev.tonholo.ssrcompose.gradle.testing.consumerFixture
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
@@ -134,6 +136,29 @@ class CatalogBundleTasksTest {
         assertEquals(expected = List(size = outcomes.size) { TaskOutcome.SKIPPED }, actual = outcomes)
     }
 
+    @Test
+    fun `given a library with two variants and the configuration cache, when both are dumped, then one at a time`() {
+        // Arrange
+        val project = KmpAndroidFixtureProject(directory = projectDir, extraBuildScript = SLOW_LOGGED_DUMPS)
+        KmpAndroidSources.ALL.forEach { [path, text] -> project.addFile(relativePath = path, text = text) }
+
+        // Act
+        project.run(
+            "ssrCatalogDumpAndroidFreeDebug",
+            "ssrCatalogDumpAndroidPaidDebug",
+            "--configuration-cache",
+            "--max-workers=4",
+        )
+
+        // Assert
+        val events = project.file(relativePath = DUMP_LOG).readLines()
+        assertEquals(expected = listOf("start", "end", "start", "end"), actual = events)
+        val saved = project.file(relativePath = "ssr/catalogs/1")
+        val manifest = CatalogBundleReader.readManifest(File(saved, "manifest.json").readBytes())
+        val expected = manifest.parts.map { "${it.name.value}.part.json" } + "manifest.json"
+        assertEquals(expected = expected.sorted(), actual = saved.list().orEmpty().sorted())
+    }
+
     private fun savedFiles(folder: String): List<String> =
         File(projectDir, folder).list().orEmpty().sorted()
 
@@ -146,5 +171,18 @@ class CatalogBundleTasksTest {
         const val DUMP_MAIN_TASK = "ssrCatalogDumpMain"
         val SAVED_FILES = listOf("manifest.json", "root.part.json")
         const val MANIFEST_PATH = "build/ssr/bundle/main/manifest.json"
+        const val DUMP_LOG = "build/dumps.log"
+
+        // language=kotlin
+        val SLOW_LOGGED_DUMPS = """
+            tasks.matching { it.name.startsWith("ssrCatalogDumpAndroid") }.configureEach {
+                val log = layout.buildDirectory.file("dumps.log").get().asFile
+                doFirst {
+                    log.appendText("start\n")
+                    Thread.sleep(2000)
+                }
+                doLast { log.appendText("end\n") }
+            }
+        """.trimIndent()
     }
 }

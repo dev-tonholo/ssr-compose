@@ -8,10 +8,13 @@ import java.io.File
  * A Kotlin Multiplatform module with an Android target and two product flavors, `free` and `paid`. AGP 9 refuses
  * flavors next to the Kotlin Multiplatform plugin unless its built-in Kotlin and new DSL are both turned off.
  */
-internal class KmpAndroidFixtureProject(private val directory: File) {
+internal class KmpAndroidFixtureProject(
+    private val directory: File,
+    extraBuildScript: String = "",
+) {
     init {
         write(relativePath = "settings.gradle.kts", text = FixtureSettings.script())
-        write(relativePath = "build.gradle.kts", text = BUILD_SCRIPT)
+        write(relativePath = "build.gradle.kts", text = BUILD_SCRIPT + "\n\n" + extraBuildScript)
         write(relativePath = "gradle.properties", text = GRADLE_PROPERTIES)
     }
 
@@ -22,10 +25,12 @@ internal class KmpAndroidFixtureProject(private val directory: File) {
 
     fun file(relativePath: String): File = File(directory, relativePath)
 
-    fun compile(task: String): BuildResult =
+    fun compile(task: String): BuildResult = run(task)
+
+    fun run(vararg arguments: String): BuildResult =
         GradleRunner.create()
             .withProjectDir(directory)
-            .withArguments(task, "--stacktrace")
+            .withArguments(arguments.toList() + "--stacktrace")
             .build()
 
     private fun write(relativePath: String, text: String) {
