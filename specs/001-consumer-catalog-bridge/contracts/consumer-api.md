@@ -22,7 +22,7 @@ fun PaymentSection(
 
 - `@ConsumerComposable` on a function puts it in the consumer catalog. Only a top-level composable function with no type parameters can be marked. A member, an extension or a generic one fails the build at that function.
 - `@ConsumerComposable` or `@ProducerComposable` on a slot's type says what the slot accepts. With neither, it accepts either. Having both on the same slot type fails the build. What a slot accepts is recorded in the catalog and not checked in this feature.
-- A parameter must be a kind the catalog can describe, or the build fails at that parameter. See [catalog-bundle.md](catalog-bundle.md). Callback parameters are not built yet (T064), so marking `PaymentSection` above fails the build today. `ImmutableList` parameters are not built yet either (#294).
+- A parameter must be a kind the catalog can describe, or the build fails at that parameter. See [catalog-bundle.md](catalog-bundle.md). A callback is a function type of none to four arguments that returns `Unit`, is not nullable and has no receiver, context parameter, `suspend` or `@Composable`. `ImmutableList` parameters are not built yet either (#294).
 - The marked composable and its parameters must have names that are plain Kotlin identifiers of at most 64 characters, or the build fails.
 - A modifier parameter is left out of the catalog and gets its default.
 

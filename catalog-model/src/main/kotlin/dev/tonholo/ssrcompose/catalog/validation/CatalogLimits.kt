@@ -9,6 +9,8 @@ public object CatalogLimits {
     /** Maximum length in characters for a component, parameter, or choice list identifier. */
     public const val MAX_NAME_LENGTH: Int = MAX_IDENTIFIER_LENGTH
 
-    internal const val MAX_CALLBACK_ARGUMENTS: Int = 4
+    /** The most arguments a callback parameter can have. */
+    public const val MAX_CALLBACK_ARGUMENTS: Int = 4
+
     internal const val MAX_FRAGMENT_FILE_NAME_BYTES: Int = 255
 }
