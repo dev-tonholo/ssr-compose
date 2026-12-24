@@ -26,7 +26,7 @@ internal object CatalogServerTasks {
         val lockFile = project.layout.projectDirectory.file(LOCK_FILE)
         val sync = project.tasks.register(CatalogStepNames.SYNC, CatalogSyncTask::class.java) { task ->
             task.describe(text = "Fetches, checks and pins the held catalogs.", hasCatalogs = hasCatalogs)
-            task.catalogs.set(held.associate { catalog -> catalog.version to catalog.location.get() })
+            held.forEach { task.catalogs.put(it.version, it.location) }
             task.fileSizeLimit.set(extension.catalogFileSizeLimit)
             task.baseFolder.set(project.layout.projectDirectory)
             task.savedRoot.set(savedRoot)
