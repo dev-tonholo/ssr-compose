@@ -60,7 +60,7 @@ Every node has an `id`, unique in the document, and `x`, `y`, `width` and `heigh
 
 A slot of a `Component` holds a `SlotContent`: `width`, `height`, `nodes`, positioned from the slot's top-left corner and laid out by the producer in the space the device reported for that slot, and `space`, that space (absent when the device reported none: not measured yet, or the app does not show the slot). A slot given but not laid out yet is present with no nodes and no `space`, so "absent" still means the screen did not give it. Slot content can hold app components again.
 
-A `click` is `Remote` (`action`, `label`, `role`), which sends `Trigger` with no arguments, or `Local` (`switcher`, `variant`), which shows that variant on the device at once and sends `Switched`. Colors are `"#AARRGGBB"`. Not built yet (T126, T127): the producer sends no click and no switcher, and a tap on a server node with a `click` does nothing. Taps inside an app component are handled by the app.
+A `click` is `Remote` (`action`, `label`, `role`), which sends `Trigger` with no arguments, or `Local` (`switcher`, `variant`), which shows that variant on the device at once and sends `Switched`. Colors are `"#AARRGGBB"`. The producer sends remote clicks. Not built yet (T126, T127): it sends no local click and no switcher, and a tap on a server node with a `click` still does nothing. Taps inside an app component are handled by the app.
 
 A `Switcher` node's box is the size of its `selected` variant, the one the producer laid the screen out with, and `largestWidth` and `largestHeight` give the size of its largest variant. A tap on a `Local` click shows the chosen variant at once, in a fixed box of the largest variant's size anchored at the switcher's top-left corner and drawn above the nodes after it, and sends `Switched(switcher, variant)`. The producer makes that variant the selected one, lays the screen out again and sends a new revision in which the switcher's box and the content around it are placed for that variant. Until that revision arrives, a larger variant can cover the content below it and a smaller one leaves a gap: the device moves nothing on its own. The device keeps its choice by switcher id across updates, also when a revision still names the older selected variant.
 
@@ -79,7 +79,7 @@ An app component, after the device reported its size, and its slot holding serve
 
 An app component on the wire carries no catalog version. The producer keeps the version of the bridge that placed each component, for the guard, and never sends it. An absent `values`, `callbacks` or `slots` is empty, and a parameter the screen did not give is absent.
 
-An action ID is a short text the producer assigns. It is unique inside a session and means nothing outside it. Not built yet (T067): the producer assigns no action ID today.
+An action ID is a short text the producer assigns. It is unique inside a session and means nothing outside it. The producer assigns an action ID to each remote click on a server node. App component callbacks get none yet (T067).
 
 ## Sending only what changed
 
