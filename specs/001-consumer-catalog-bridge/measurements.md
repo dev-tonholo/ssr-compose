@@ -1507,3 +1507,33 @@ What passed:
 One limit: TalkBack does not announce a text update by itself. The new value is read when focus returns to the node.
 
 The earlier notes in this section stay as they were recorded.
+
+## SC-017 checkpoint, Moto G6 (#343)
+
+SC-017 is met when the median and the 95th percentile count all updates of a case, over its three runs. With one change a second the median is 7.68 ms. With one every 16 ms, the fastest rate the spec names, it is 7.8 ms, and one of those three runs alone has 8.12 ms, over the limit of 8 ms. The margin is small.
+
+Measured on 2026-12-23 and 2026-12-24 on the Moto G6 (Android 9, USB power, idle), with the `bench` build of the sample: not debuggable, compiled ahead with `speed`, signed with a debug key. R8 was turned on for these runs with a local change, `isMinifyEnabled = true` for `bench` in `samples/app/build.gradle.kts`, because SC-017 speaks of a release build. The repository keeps it off, and the T150, T151 and T152 results in this file come from apps without R8, so do not compare them with the figures here. The sample server ran on a Mac over USB. Each row is three runs of 40 s, and in the comparison the order of the two apps changed from run to run. The time is the running time of the main thread from the decoding of one document to the decoding of the next, read from a trace.
+
+| App, one of 1,000 rows changes once a second (`single-row-1000`) | Updates | Median (ms) | 95th percentile (ms) | Longest frame (ms) |
+|---|---|---|---|---|
+| Visiting only changed rows and two frames per update (#554) | 111 | 8.59 | 11.29 | 12.6 |
+| Also sending off the main thread | 111 | 7.68 | 10.27 | 13.3 |
+| Limit | | 8 | 16 | 33 |
+
+The medians of the three runs with sending off the main thread are 7.62, 7.75 and 7.69 ms. A build of `main` before #554 had 10.23 ms at the median and 13.43 ms at the 95th percentile in another session of the same day, with three frames per update instead of two.
+
+The work follows the change and not the screen. The same app ran the same change on other screens:
+
+| Screen | Updates | Medians of the runs (ms) | 95th percentiles (ms) | Longest frame (ms) |
+|---|---|---|---|---|
+| 1,000 rows, once a second, second session | 111 | 7.68, 7.64, 7.73 | 10.4, 10.1, 10.7 | 12.1 |
+| 1,000 rows, every 16 ms (`single-row-16`) | 300 | 7.57, 7.87, 8.12 | 10.1, 10.0, 10.2 | 16.2 |
+| 100 rows, once a second | 110 | 9.92, 10.06, 10.20 | 19.4, 19.3, 19.9 | 25.4 |
+
+The small screen takes more time because the phone runs slower there: it kept the processor at 652 and 1,401 MHz, and at 1,804 MHz with 1,000 rows, where the decoding keeps it busy. The mean time multiplied by the clock is 14 to 15 million cycles per update on both screens.
+
+Limits:
+
+- About 0.6 ms of the last step comes from the sample app, which counted its bytes on the main thread until now. An app that uses the library alone never paid for that.
+- A screen where a component above 1,000 rows changes (`rows-1000`) stays at 22.4 ms at the median and 31.1 ms at the 95th percentile. That change asks for a new measurement of the component, and SC-017 does not name it.
+- No update in these runs adds, removes or moves a row.
