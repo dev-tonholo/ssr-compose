@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.consumer.internal.document.DocumentReconciler
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.message.BuiltBytes
 
 private const val UNIT_DENSITY = 1f
 
@@ -15,7 +16,12 @@ internal fun shownFrame(
     density: Float = UNIT_DENSITY,
 ): SessionState.Showing {
     (val applied, val changes) = DocumentReconciler.reconcile(held = held, received = document, density = density)
-    return SessionState.Showing(revision = revision, applied = applied, changes = changes)
+    return SessionState.Showing(
+        revision = revision,
+        applied = applied,
+        changes = changes,
+        builtBytes = BuiltBytes(screen = 0),
+    )
 }
 
 internal fun pendingFrame(
@@ -34,6 +40,7 @@ internal fun pendingFrame(
         applied = applied,
         changes = changes,
         confirmed = checkNotNull(confirmed),
+        builtBytes = BuiltBytes(screen = 0),
         changedIds = applied.componentIdsDifferingFrom(shown = shown),
     )
 }

@@ -7,13 +7,19 @@ import dev.tonholo.ssrcompose.consumer.internal.document.ReconcileResult
 import dev.tonholo.ssrcompose.consumer.internal.document.firstFamilyMissingFrom
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.PatchDoesNotFitException
+import dev.tonholo.ssrcompose.core.message.BuiltBytes
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 
 /**
  * A received document, ready to be shown or held aside. [changedIds] are the components of a pending one that differ
- * from the document on screen.
+ * from the document on screen. [builtBytes] are the bytes of the frames it was built from.
  */
-internal data class DecodedScreen(val result: ReconcileResult, val missingFamily: String?, val changedIds: Set<Int>)
+internal data class DecodedScreen(
+    val result: ReconcileResult,
+    val missingFamily: String?,
+    val changedIds: Set<Int>,
+    val builtBytes: BuiltBytes,
+)
 
 /**
  * Holds [decoded] aside when it is [pending], else shows it. A missing font family is at once reported as a mismatch.
@@ -26,12 +32,26 @@ internal fun SessionDocuments.publish(
     fonts: AppFonts?,
     isPatched: Boolean = false,
 ) {
-    (val result, val missingFamily, val changedIds) = decoded
+    (val result, val missingFamily, val changedIds, val builtBytes) = decoded
     if (pending && missingFamily == null) {
-        val document = result.pendingAt(revision = revision, fonts = fonts, changedIds = changedIds)
+        val document = PendingDocument(
+            revision = revision,
+            applied = result.applied,
+            changes = result.changes,
+            confirmed = checkNotNull(result.confirmed),
+            builtBytes = builtBytes,
+            fonts = fonts,
+            changedIds = changedIds,
+        )
         holdAside(document = document, isPatched = isPatched)
     } else {
-        val showing = result.shownAt(revision = revision, fonts = fonts)
+        val showing = SessionState.Showing(
+            revision = revision,
+            applied = result.applied,
+            changes = result.changes,
+            builtBytes = builtBytes,
+            fonts = fonts,
+        )
         replace(next = showing, isPatched = isPatched)
     }
     missingFamily?.let { family ->
@@ -39,22 +59,27 @@ internal fun SessionDocuments.publish(
     }
 }
 
-/** Puts [patch] on the document of [shown] at [density], or returns null when it does not fit. */
+/**
+ * Puts [patch], which came in a frame of [frameBytes], on the document of [shown] at [density]. Returns null when it
+ * does not fit, or the document would break the size rule of [BuiltBytes].
+ */
 internal fun patchedScreen(
     shown: SessionState.Showing,
     patch: ProducerMessage.ScreenPatch,
+    frameBytes: Int,
     density: Float,
 ): DecodedScreen? {
+    val builtBytes = shown.builtBytes.plusPatch(frameBytes = frameBytes)
     val result = try {
-        PatchedDocumentAssembly.assemble(
+        PatchedDocumentAssembly.takeIf { builtBytes.isWithinLimit }?.assemble(
             held = shown.applied,
             patch = patch.content,
             density = density,
             pending = patch.pending,
         )
     } catch (_: PatchDoesNotFitException) {
-        return null
-    }
+        null
+    } ?: return null
     return DecodedScreen(
         result = result,
         missingFamily = result.familyMissingAfterPatch(families = shown.fonts?.families?.keys.orEmpty()),
@@ -63,6 +88,7 @@ internal fun patchedScreen(
         } else {
             emptySet()
         },
+        builtBytes = builtBytes,
     )
 }
 
@@ -74,15 +100,3 @@ private fun ReconcileResult.familyMissingAfterPatch(families: Set<String>): Stri
     }
     return if (isAnyMissing) applied.document.firstFamilyMissingFrom(families = families) else null
 }
-
-private fun ReconcileResult.pendingAt(revision: Long, fonts: AppFonts?, changedIds: Set<Int>) = PendingDocument(
-    revision = revision,
-    applied = applied,
-    changes = changes,
-    confirmed = checkNotNull(confirmed),
-    fonts = fonts,
-    changedIds = changedIds,
-)
-
-private fun ReconcileResult.shownAt(revision: Long, fonts: AppFonts?) =
-    SessionState.Showing(revision = revision, applied = applied, changes = changes, fonts = fonts)
