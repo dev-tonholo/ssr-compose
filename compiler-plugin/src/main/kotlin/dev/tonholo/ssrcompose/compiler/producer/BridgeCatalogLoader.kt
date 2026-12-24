@@ -19,6 +19,7 @@ internal data class BridgeCatalogLoad(
 internal class BridgeCatalogLoader(
     private val nameSource: ComponentNameSource,
     moduleName: String,
+    private val bridgeModule: String,
 ) {
     private val classRule = BridgeClassRule(moduleName = moduleName)
     private val namedComponents = NamedBridgeComponents(classRule = classRule)
@@ -30,7 +31,12 @@ internal class BridgeCatalogLoader(
         val results = opened.map { result -> catalogOf(opened = result, named = named) }
         return BridgeCatalogLoad(
             catalogs = results.mapNotNull { it.catalog },
-            problems = BridgeLimits.sharedPackageProblems(options = options) + results.flatMap { it.problems },
+            problems = listOfNotNull(BridgeLimits.moduleNameProblem(name = bridgeModule)) +
+                BridgeLimits.sharedPackageProblems(
+                    options = options,
+                    enumPackageRule = BridgeEnumPackageRule(bridgeModule = bridgeModule),
+                ) +
+                results.flatMap { it.problems },
         )
     }
 
