@@ -52,7 +52,7 @@ The brief accepts that the last variant wins. It does not accept a crash or half
 ## The check list
 
 1. Every line of both briefs is done or explained. The deviations (new `CatalogBundleTasks.kt` and test file, the reader in four files, size over 600) are reported. Nothing outside the scope changed.
-2. and 3. See the findings. Every finding was reproduced with a throwaway fixture build outside the repository.
+2. and 3. See the findings. Every finding except the nit on descriptions was reproduced with a throwaway fixture build outside the repository.
 4. Every new test failed for a break of the code it protects. No test pins a constant of the source.
 5. `:tooling:test :tooling:detekt :gradle-plugin:detekt :gradle-plugin:test` on `ce28b79`, `731ece4`, `1037c06`, `0f9a157`, `545c186`: exit 0 each.
 6. Commit messages are one line with no trailer, author and committer are the owner. I saw no `!!`, wildcard import or `java.util.concurrent` in the difference.
