@@ -77,7 +77,7 @@ class TwoModuleBridgeTest {
             options = producerOptions(catalog(catalog = held, bridgePackage = BRIDGE_PACKAGE)),
             friendPaths = listOf(producerClasses()),
             moduleName = moduleName,
-            fixtures = listOf(TEXT_ENGINE_FIXTURE),
+            fixtures = listOf(SCENE_FIXTURE, TEXT_ENGINE_FIXTURE),
         )
         assertEquals(expected = ExitCode.OK, actual = result.exitCode, message = result.messages)
         return result
@@ -87,59 +87,17 @@ class TwoModuleBridgeTest {
         File(Class.forName(PRODUCER_CLASS).protectionDomain.codeSource.location.toURI())
 
     private fun runnerSource(callerPackage: String): String =
-        listOf(runnerHeaderSource(callerPackage = callerPackage), runnerFunctionSource())
-            .joinToString(separator = SOURCE_PART_SEPARATOR)
-
-    private fun runnerHeaderSource(callerPackage: String): String =
         // language=kotlin
         """
         @file:JvmName("$RUNNER_CLASS")
 
         package $callerPackage
 
-        import androidx.compose.ui.unit.Density
-        import androidx.compose.ui.unit.LayoutDirection
         import app.bridge.$COMPONENT
-        import app.fixture.FixtureTextEngine
-        import dev.tonholo.ssrcompose.core.handshake.FontScaleCurve
-        import dev.tonholo.ssrcompose.core.handshake.FontScalePoint
+        import app.fixture.fixtureScene
         import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
-        import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
-        import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
-        import dev.tonholo.ssrcompose.producer.internal.text.EngineFonts
-        import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
-        import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
-        import kotlinx.coroutines.Dispatchers
 
-        private const val SCENE_WIDTH_PX = 400
-        private const val SCENE_HEIGHT_PX = 800
-        private const val DEFAULT_DENSITY = 1f
-        private const val DEFAULT_FONT_SCALE = 1f
-        """.trimIndent()
-
-    private fun runnerFunctionSource(): String =
-        // language=kotlin
-        """
-        fun $RUNNER_FUNCTION(): String = ScreenScene(
-            setup = SceneSetup(
-                widthPx = SCENE_WIDTH_PX,
-                heightPx = SCENE_HEIGHT_PX,
-                density = Density(density = DEFAULT_DENSITY, fontScale = DEFAULT_FONT_SCALE),
-                layoutDirection = LayoutDirection.Ltr,
-            ),
-            coroutineContext = Dispatchers.Unconfined,
-            textLayout = ServerTextLayout(engine = FixtureTextEngine, fonts = EngineFonts.empty()),
-            readScaledTextScene = {
-                ScaledTextScene(
-                    curve = FontScaleCurve(
-                        points = FontScaleCurve.SAMPLED_SIZES.map { sp ->
-                            FontScalePoint(sp = sp, dp = sp * DEFAULT_FONT_SCALE)
-                        },
-                    ),
-                    fontScale = DEFAULT_FONT_SCALE,
-                )
-            },
-        ).use { scene ->
+        fun $RUNNER_FUNCTION(): String = fixtureScene().use { scene ->
             scene.setContent { $COMPONENT(title = "text") }
             scene.render()
             scene.read { roots -> holeCalls(roots = roots).single().catalogVersion.value }
@@ -171,6 +129,7 @@ class TwoModuleBridgeTest {
         const val FIRST_CALLER = "module.one"
         const val SECOND_CALLER = "module.two"
         const val RUNNER_FILE = "Runner.kt"
+        const val SCENE_FIXTURE = "FixtureScene"
         const val TEXT_ENGINE_FIXTURE = "FixtureTextEngine"
         const val RUNNER_CLASS = "ModuleRunner"
         const val RUNNER_FUNCTION = "placedVersion"
@@ -178,8 +137,6 @@ class TwoModuleBridgeTest {
         val ALPHA_COMPONENT = ComponentDescriptor(name = COMPONENT, parameters = listOf(TestCatalogs.requiredTitle))
         val CATALOG = TestCatalogs.catalogOf(version = "1", ALPHA_COMPONENT)
         val SECOND_CATALOG = TestCatalogs.catalogOf(version = "2", ALPHA_COMPONENT)
-
-        const val SOURCE_PART_SEPARATOR = "\n\n"
 
         // language=kotlin
         val CALLER_SOURCE = """
