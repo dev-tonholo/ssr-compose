@@ -143,7 +143,7 @@ Then break each of these in the sample server, one at a time, and build: a compo
 
 ## 3. Story 3: a tap runs a lambda on the server
 
-Not built yet (T067 to T070): no tap reaches the server.
+Not built yet: the sample server has no screen for this step, and callbacks of app components are not built (T067 to T070).
 
 ```sh
 android input --device=<serial> tap 'text=Add one'
