@@ -1,5 +1,7 @@
 package dev.tonholo.ssrcompose.contracttests.signature
 
+import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
+import kotlin.metadata.ExperimentalAnnotationsInMetadata
 import kotlin.metadata.KmClass
 import kotlin.metadata.KmPackage
 import kotlin.metadata.KmType
@@ -10,9 +12,13 @@ import kotlin.metadata.visibility
 /**
  * Reads the Kotlin metadata of compiled classes and reports every public declaration whose signature names a marked
  * type, at any depth of type arguments. Metadata keeps type arguments and tells `internal` from public, which the JVM
- * signature does not.
+ * signature does not. With [skipsMarkedClasses], the declarations of a class that carries the marker itself are not
+ * reported.
  */
-internal class PublicSignatureScanner(private val markedTypes: MarkedTypes) {
+internal class PublicSignatureScanner(
+    private val markedTypes: MarkedTypes,
+    private val skipsMarkedClasses: Boolean = false,
+) {
     fun violationsIn(classes: List<Class<*>>): List<Violation> {
         val declared = classes.mapNotNull(::declaredOf)
         val kmClasses = declared
@@ -37,7 +43,8 @@ internal class PublicSignatureScanner(private val markedTypes: MarkedTypes) {
         kmClass: KmClass,
         kmClasses: Map<String, KmClass>,
     ): List<Violation> {
-        if (!isExposed(owner = declared.owner, kmClasses = kmClasses)) return emptyList()
+        val isSkipped = skipsMarkedClasses && carriesMarker(kmClass = kmClass)
+        if (isSkipped || !isExposed(owner = declared.owner, kmClasses = kmClasses)) return emptyList()
         val owner = declared.owner
         val constructors = kmClass.constructors.filter { it.visibility in EXPOSED }.map { constructor ->
             val types = constructor.valueParameters.flatMap(SignatureTypes::of)
@@ -59,6 +66,10 @@ internal class PublicSignatureScanner(private val markedTypes: MarkedTypes) {
         )
         return (constructors + functions + properties + shape).flatMap(::violationsOf)
     }
+
+    @OptIn(ExperimentalAnnotationsInMetadata::class)
+    private fun carriesMarker(kmClass: KmClass): Boolean =
+        kmClass.annotations.any { annotation -> annotation.className == MARKER }
 
     private fun packageViolations(owner: String, kmPackage: KmPackage): List<Violation> {
         val functions = kmPackage.functions.filter { it.visibility in EXPOSED }.map { function ->
@@ -97,6 +108,7 @@ internal class PublicSignatureScanner(private val markedTypes: MarkedTypes) {
     }
 
     private companion object {
+        val MARKER = InternalSsrComposeApi::class.java.name.replace(oldChar = '.', newChar = '/')
         const val CONSTRUCTOR = "<init>"
         const val SUPERTYPES = "<supertypes>"
         const val TYPE_PARAMETERS = "<type parameters>"

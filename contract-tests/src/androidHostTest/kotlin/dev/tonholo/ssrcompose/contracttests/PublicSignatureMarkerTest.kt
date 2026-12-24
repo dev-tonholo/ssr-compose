@@ -45,19 +45,19 @@ class PublicSignatureMarkerTest {
     }
 
     @Test
-    fun `given the compiled core-testing classes, when public signatures are scanned, then none names a marked type`() {
+    fun `given the core-testing classes, when scanned, then only marked classes name a marked type`() {
         // Arrange
         val packageName = CORE_TESTING_PACKAGE
 
         // Act
-        val violations = publicViolationsIn(packageName = packageName)
+        val violations = publicViolationsIn(packageName = packageName, skipsMarkedClasses = true)
 
         // Assert
         assertEquals(expected = emptyList(), actual = violations)
     }
 
-    private fun publicViolationsIn(packageName: String): List<Violation> =
-        PublicSignatureScanner(markedTypes = coreMarkedTypes())
+    private fun publicViolationsIn(packageName: String, skipsMarkedClasses: Boolean = false): List<Violation> =
+        PublicSignatureScanner(markedTypes = coreMarkedTypes(), skipsMarkedClasses = skipsMarkedClasses)
             .violationsIn(classes = CompiledClasses.inPackage(packageName = packageName))
 
     private fun coreMarkedTypes(): MarkedTypes {
