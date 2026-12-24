@@ -60,6 +60,7 @@ import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.runUntilIdle
 import dev.tonholo.ssrcompose.producer.testing.shown
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.testing.testServerTextLayout
 import dev.tonholo.ssrcompose.producer.testing.textX
 import dev.tonholo.ssrcompose.producer.testing.unboundedWindow
@@ -577,6 +578,7 @@ class LiveScreenTest {
         heightPx = DEFAULT_SCENE_HEIGHT_PX,
         density = Density(density = TEST_DENSITY, fontScale = LIVE_FONT_SCALE),
         layoutDirection = LayoutDirection.Ltr,
+        device = testDevice(density = TEST_DENSITY, fontScale = LIVE_FONT_SCALE),
     )
 
     private fun TestScope.testScreen(
