@@ -6,8 +6,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
 import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
@@ -57,10 +59,10 @@ internal fun documentOf(
 internal fun robotoStyle(sizeSp: Int, weight: FontWeight = FontWeight.Normal): TextStyle =
     TextStyle(fontFamily = bundledRobotoFamily(), fontSize = sizeSp.sp, fontWeight = weight)
 
-/** Semantics ids are unique in the whole process, so tests compare documents with every id set to 0. */
+/** Semantics ids are unique in the whole process, so tests compare documents with every id set to 0 or empty. */
 internal fun DocumentNode.withoutIds(): DocumentNode = when (this) {
-    is DocumentNode.Box -> copy(id = 0, children = children.map { it.withoutIds() })
-    is DocumentNode.Text -> copy(id = 0)
+    is DocumentNode.Box -> copy(id = 0, click = click?.withoutId(), children = children.map { it.withoutIds() })
+    is DocumentNode.Text -> copy(id = 0, click = click?.withoutId())
     is DocumentNode.Scroll -> copy(id = 0, children = children.map { it.withoutIds() })
     is DocumentNode.Switcher -> copy(id = 0, variants = variants.map { variant -> variant.map { it.withoutIds() } })
     is DocumentNode.Component -> copy(
@@ -69,4 +71,9 @@ internal fun DocumentNode.withoutIds(): DocumentNode = when (this) {
             slot.copy(nodes = slot.nodes.map { it.withoutIds() })
         },
     )
+}
+
+private fun Click.withoutId(): Click = when (this) {
+    is Click.Remote -> copy(action = ActionId(""))
+    is Click.Local -> this
 }
