@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `386-load-arrivals.md`
    - work branch: `test/386/state-write-cost`
-   - head: HEAD_COMMIT
+   - head: 15e3e97350970ed823bcb93b46f1ef0ae145e3f4
    - base: fb75ea90 on `main`
    - review name: `386-load-arrivals-review`, so your report branch is `crew/report-386-load-arrivals-review`
 
