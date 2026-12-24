@@ -27,7 +27,7 @@ private class IndexedNodes(
     val askedIds: List<Int>,
     val drawOrder: Map<Int, Int>,
     val scrollIndexes: Map<Int, ScrollIndex>,
-    val holdsSwitcher: Boolean,
+    val switcherIds: Set<Int>,
 )
 
 internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResult {
@@ -49,8 +49,9 @@ internal fun assembleReconcileResult(state: ReconciledTreeState): ReconcileResul
             askedIds = indexed.askedIds,
             drawOrder = indexed.drawOrder,
             scrollIndexes = indexed.scrollIndexes,
+            switcherIds = indexed.switcherIds,
             measurable = measurable,
-            switchers = if (indexed.holdsSwitcher) SwitcherDescription.of(root = document.root) else null,
+            switchers = if (indexed.switcherIds.isNotEmpty()) SwitcherDescription.of(root = document.root) else null,
         ),
         changes = DocumentChanges(
             changedNodes = state.changedNodes,
@@ -71,11 +72,11 @@ private fun indexNodes(
     val askedIds = ArrayList<Int>()
     val drawOrder = LinkedHashMap<Int, Int>()
     val scrollIndexes = HashMap<Int, ScrollIndex>()
-    var holdsSwitcher = false
+    val switcherIds = HashSet<Int>()
     for ((val receivedNode = node, val slotParent, val onDrawPath) in preOrder) {
         val node = reconciledById.getValue(key = receivedNode.id)
         nodesById[node.id] = node
-        if (node is DocumentNode.Switcher) holdsSwitcher = true
+        if (node is DocumentNode.Switcher) switcherIds.add(element = node.id)
         if (node is DocumentNode.Component) {
             componentsById[node.id] = node
             if (slotParent != null) slotParents[node.id] = slotParent
@@ -93,7 +94,7 @@ private fun indexNodes(
         askedIds = askedIds,
         drawOrder = drawOrder,
         scrollIndexes = scrollIndexes,
-        holdsSwitcher = holdsSwitcher,
+        switcherIds = switcherIds,
     )
 }
 

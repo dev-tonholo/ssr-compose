@@ -18,6 +18,8 @@ internal class AppliedDocument(
     val drawOrder: Map<Int, Int>,
     /** The index of each scroll that is not inside a component slot, by node id. */
     val scrollIndexes: Map<Int, ScrollIndex>,
+    /** The ids of the switchers at every depth, also inside variants that are not selected. */
+    val switcherIds: Set<Int>,
     val measurable: MeasurableCheck,
     /** The switchers, or null when the document holds none. */
     val switchers: SwitcherDescription?,
@@ -49,6 +51,7 @@ internal class AppliedDocument(
             askedIds = emptyList(),
             drawOrder = drawOrder,
             scrollIndexes = scrollIndexes,
+            switcherIds = switcherIds,
             measurable = measurable,
             switchers = switchers,
         )
