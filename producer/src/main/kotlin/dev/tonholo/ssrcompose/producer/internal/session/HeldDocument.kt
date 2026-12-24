@@ -10,13 +10,15 @@ internal class HeldDocument {
     /** The document a patch starts from, or null when the whole screen has to be sent. */
     var base: HeldScreen? = null
         private set
-    private var latest: EncodedScreen.Sendable? = null
-    private var isLatestPatch = false
+    private var latest: Unanswered? = null
 
     /** [screen] left for the device and waits for its acknowledgement. */
     fun sent(screen: EncodedScreen.Sendable) {
-        latest = screen
-        isLatestPatch = screen is EncodedScreen.Patch
+        latest = Unanswered(
+            screen = screen.screen,
+            pending = screen.pending,
+            isPatch = screen is EncodedScreen.Patch,
+        )
     }
 
     /** The device answered the screen sent last. It is the base from now on only when the device [shown] it. */
@@ -31,8 +33,8 @@ internal class HeldDocument {
      * was not a patch or this was already answered.
      */
     fun patchNotApplied(): ScreenFrame.Sent? {
-        val refused = latest.takeIf { isLatestPatch } ?: return null
-        isLatestPatch = false
+        val refused = latest?.takeIf { it.isPatch } ?: return null
+        latest = refused.copy(isPatch = false)
         base = null
         return ScreenFrame.Sent(
             revision = refused.screen.revision,
@@ -47,6 +49,8 @@ internal class HeldDocument {
         base = null
         latest = null
     }
+
+    private data class Unanswered(val screen: HeldScreen, val pending: Boolean, val isPatch: Boolean)
 }
 
 /** This screen with every component measured, as the device shows a pending one. */
