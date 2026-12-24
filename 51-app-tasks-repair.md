@@ -50,7 +50,7 @@ Each test failed before its fix, and the report shows how. The commands pass. Th
 
 ## What could go stale
 
-`specs/001-consumer-catalog-bridge/contracts/gradle-plugin.md` and `tasks.md` T047 describe the tasks. Read both, and correct a sentence only if your change makes it wrong.
+`specs/001-consumer-catalog-bridge/contracts/build-tooling.md` and `tasks.md` T047 describe the tasks. Read both, and correct a sentence only if your change makes it wrong.
 
 ## Out of scope
 
