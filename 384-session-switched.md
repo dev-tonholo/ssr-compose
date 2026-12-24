@@ -14,7 +14,7 @@ Complex, about 500 changed lines, never more than 600. A rate limit that must no
 
 # Facts and decisions
 
-Base: commit 1563576a, the head of `crew/base-384-session` on origin. It joins the coming `main` with #486, #105, the reading of remote clicks, the server side trigger and the producer switcher. Branch: `feat/384/session-switched`. It must hold both, check first and stop if one is missing:
+Base: commit 5c00de5be, the head of `crew/base-384-session` on origin. It joins the coming `main` with #486, #105, the reading of remote clicks, the server side trigger and the producer switcher. Branch: `feat/384/session-switched`. It must hold both, check first and stop if one is missing:
 
 - the producer switcher: `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/LocalSwitcher.kt`
 - the trigger handling: `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Triggers.kt`
@@ -30,6 +30,7 @@ Paths below start at `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/`
 - The producer switcher brief added a semantics property on the switcher node with the number of variants and `select(variant: Int)`. Its node id is `SemanticsNode.id`, the same as `DocumentNode.Switcher.id`.
 
 - `LiveScreen` and `MeasuringEventQueue` are at the detekt limit of 11 functions in a class. A helper goes outside the class or into its own file. `internal/DocumentNodes.kt` has `selfAndDescendants()`, a walk with an explicit stack through scrolls, slots and variants. Use it.
+- Since the review of the trigger part, `LiveScreen.awaitWork` takes a suspending `runTriggers`, and `runClicks` calls `yield()` after each trigger, so that other work of the scene thread gets its turn. Keep that. `Triggers` checks the length of an action ID before it takes a unit of the budget.
 - `SwitcherSemantics.select` does not check its argument. `Switches` checks the range against the latest frame, and the scene thread checks it again with the `variants` of the node it finds, because the screen may have changed since.
 
 Decisions:
