@@ -27,6 +27,7 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
             }
             if (extension.isConsumerConfigured()) {
                 AppFontTasks.register(project = target, settings = extension.fontSettings)
+                CatalogAppTasks.registerAggregates(project = target)
             }
         }
     }
@@ -50,6 +51,8 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
         val indexInputs = CatalogIndexInputs(project = project, extension = extension)
         kotlinCompilation.compileTaskProvider.configure { indexInputs.declareOn(task = it) }
         listExcludedSources(kotlinCompilation = kotlinCompilation, extension = extension)
+        declareFragmentsAsOutput(kotlinCompilation = kotlinCompilation, extension = extension)
+        CatalogAppTasks.register(compilation = kotlinCompilation, extension = extension)
         val subpluginOptions = SsrSubpluginOptions(project = project, extension = extension)
         return project.provider { subpluginOptions.forCompilation(kotlinCompilation) }
     }
@@ -63,6 +66,19 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
     private fun runBeforeComposeCompiler(kotlinCompilation: KotlinCompilation<*>) {
         kotlinCompilation.compileTaskProvider.configure { compileTask ->
             compileTask.compilerOptions.freeCompilerArgs.add(PluginOrder.FLAG)
+        }
+    }
+
+    private fun declareFragmentsAsOutput(kotlinCompilation: KotlinCompilation<*>, extension: SsrComposeExtension) {
+        val fragments = kotlinCompilation.project.provider {
+            if (extension.isConsumerConfigured()) {
+                listOf(fragmentsFolderOf(compilation = kotlinCompilation).get())
+            } else {
+                emptyList()
+            }
+        }
+        kotlinCompilation.compileTaskProvider.configure { compileTask ->
+            compileTask.outputs.dirs(fragments).withPropertyName(FRAGMENTS_OUTPUT_NAME)
         }
     }
 
@@ -92,5 +108,6 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
 
     private companion object {
         const val EXTENSION_NAME = "ssrCompose"
+        const val FRAGMENTS_OUTPUT_NAME = "ssrCatalogFragments"
     }
 }
