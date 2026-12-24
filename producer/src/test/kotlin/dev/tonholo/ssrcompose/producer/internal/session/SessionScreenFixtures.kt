@@ -16,6 +16,7 @@ import dev.tonholo.ssrcompose.core.handshake.Introduction
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.core.testing.FakeDeviceDocuments
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.DefaultProducer
 import dev.tonholo.ssrcompose.producer.Producer

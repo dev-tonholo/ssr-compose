@@ -2,10 +2,10 @@ package dev.tonholo.ssrcompose.producer.animation
 
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.core.testing.FakeDeviceDocuments
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.internal.session.CODEC
-import dev.tonholo.ssrcompose.producer.internal.session.FakeDeviceDocuments
 import dev.tonholo.ssrcompose.producer.internal.session.VIEWPORT
 import dev.tonholo.ssrcompose.producer.internal.session.screenIntroduction
 import kotlin.time.Duration
