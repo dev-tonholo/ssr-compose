@@ -91,6 +91,28 @@ class ProducerSessionWindowTest {
     }
 
     @Test
+    fun `given a frame out, when PatchNotApplied names it, then nothing changes until it is acknowledged`() = runTest {
+        // Arrange
+        var counter by mutableIntStateOf(value = 0)
+        val producer = windowProducer(HOME to { ShownText(text = "$counter") })
+
+        withClient(producer = producer) { client ->
+            val first = client.open(screen = HOME)
+            counter++
+            advanceUntilIdle()
+
+            // Act
+            client.send(message = ConsumerMessage.PatchNotApplied(revision = first.revision))
+            advanceUntilIdle()
+
+            // Assert
+            client.expectNoReply()
+            client.send(message = ConsumerMessage.ScreenApplied(revision = first.revision, shown = true))
+            assertEquals(expected = "1", actual = client.awaitScreen().text())
+        }
+    }
+
+    @Test
     fun `given a screen with no app component, when each frame is acknowledged, then the next one follows`() =
         runTest {
             // Arrange
