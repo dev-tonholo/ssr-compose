@@ -147,7 +147,7 @@ internal class LiveScreen(
      * layout. A report that is applied to no component costs no layout. [components] is kept and read later on that
      * thread, so the caller must not change it. Only one collector of [frames] at a time takes the reports.
      *
-     * @param revision at most the latest revision the session gave a `Screen`.
+     * @param revision at most the latest revision the session gave a `Screen` or a `ScreenPatch`.
      */
     fun measured(revision: Long, components: List<Measurement>) {
         events.offer(event = MeasuringEvent.Reported(revision = revision, components = components))

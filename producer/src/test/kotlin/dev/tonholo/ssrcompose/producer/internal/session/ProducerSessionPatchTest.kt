@@ -6,6 +6,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import dev.tonholo.ssrcompose.core.connection.Connection
+import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.ProducerLimits
@@ -13,10 +15,10 @@ import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.testing.texts
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
@@ -27,6 +29,7 @@ private const val SMALL_DOCUMENT_BYTES = 4_096
 private const val FIRST_ROWS = 8
 private const val MOST_UPDATES = 80
 private const val STATE_WRITES = 10
+private const val OTHER_REVISION_OFFSET = 99L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProducerSessionPatchTest {
@@ -152,6 +155,149 @@ class ProducerSessionPatchTest {
     }
 
     @Test
+    fun `given PatchNotApplied, when received, then the same revision is sent whole, and once`() = runTest {
+        // Arrange
+        var counter by mutableIntStateOf(value = 0)
+        val producer = patchProducer(HOME to { Counter(value = counter) })
+
+        withClient(producer = producer) { client ->
+            val patch = patchAfter(client = client) { counter++ }
+
+            // Act
+            client.refused(revision = patch.revision)
+            advanceUntilIdle()
+            val whole = assertIs<ProducerMessage.Screen>(value = client.awaitReply())
+            client.refused(revision = patch.revision)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = patch.revision, actual = whole.revision)
+            assertEquals(expected = listOf("1"), actual = whole.content.root.texts())
+            client.expectNoReply()
+            client.shown(revision = whole.revision)
+            counter++
+            advanceUntilIdle()
+            val next = assertIs<ProducerMessage.ScreenPatch>(value = client.awaitReply())
+            assertEquals(expected = whole.revision, actual = next.base)
+        }
+    }
+
+    @Test
+    fun `given a patch that is still leaving, when PatchNotApplied names it, then the whole screen follows it`() =
+        runTest {
+            // Arrange
+            var counter by mutableIntStateOf(value = 0)
+            val producer = patchProducer(HOME to { Counter(value = counter) })
+            val held = HeldPatch()
+
+            withClient(producer = producer, wrapServer = held::wrap) { client ->
+                val first = client.open(screen = HOME)
+                client.shown(revision = first.revision)
+                counter++
+                advanceUntilIdle()
+
+                // Act
+                client.refused(revision = first.revision + 1)
+                advanceUntilIdle()
+                client.expectNoReply()
+                held.release()
+                advanceUntilIdle()
+
+                // Assert
+                val patch = assertIs<ProducerMessage.ScreenPatch>(value = client.awaitReply())
+                val whole = assertIs<ProducerMessage.Screen>(value = client.awaitReply())
+                assertEquals(expected = patch.revision, actual = whole.revision)
+            }
+        }
+
+    @Test
+    fun `given PatchNotApplied and then shown for a patch that is still leaving, when it left, then a whole screen follows`() =
+        runTest {
+            // Arrange
+            var counter by mutableIntStateOf(value = 0)
+            val producer = patchProducer(HOME to { Counter(value = counter) })
+            val held = HeldPatch()
+
+            withClient(producer = producer, wrapServer = held::wrap) { client ->
+                val first = client.open(screen = HOME)
+                client.shown(revision = first.revision)
+                counter++
+                advanceUntilIdle()
+                client.refused(revision = first.revision + 1)
+                client.shown(revision = first.revision + 1)
+                advanceUntilIdle()
+
+                // Act
+                held.release()
+                advanceUntilIdle()
+
+                // Assert
+                assertIs<ProducerMessage.ScreenPatch>(value = client.awaitReply())
+                assertIs<ProducerMessage.Screen>(value = client.awaitReply())
+            }
+        }
+
+    @Test
+    fun `given a whole screen that waits for the connection, when OpenScreen arrives, then only the new screen is sent`() =
+        runTest {
+            // Arrange
+            var counter by mutableIntStateOf(value = 0)
+            val producer = patchProducer(
+                HOME to { Counter(value = counter) },
+                DETAILS to { ShownText(text = DETAILS) },
+            )
+            val held = HeldPatch()
+
+            withClient(producer = producer, wrapServer = held::wrap) { client ->
+                val first = client.open(screen = HOME)
+                client.shown(revision = first.revision)
+                counter++
+                advanceUntilIdle()
+                client.refused(revision = first.revision + 1)
+
+                // Act
+                client.request(screen = DETAILS)
+                advanceUntilIdle()
+                held.release()
+                advanceUntilIdle()
+
+                // Assert
+                assertIs<ProducerMessage.ScreenPatch>(value = client.awaitReply())
+                val whole = assertIs<ProducerMessage.Screen>(value = client.awaitReply())
+                assertEquals(expected = DETAILS, actual = whole.screen)
+                client.expectNoReply()
+            }
+        }
+
+    @Test
+    fun `given PatchNotApplied for a whole screen or another revision, when received, then nothing is sent`() =
+        runTest {
+            // Arrange
+            var counter by mutableIntStateOf(value = 0)
+            val producer = patchProducer(HOME to { Counter(value = counter) })
+
+            withClient(producer = producer) { client ->
+                val first = client.open(screen = HOME)
+
+                // Act
+                client.refused(revision = first.revision)
+                advanceUntilIdle()
+                client.expectNoReply()
+                client.shown(revision = first.revision)
+                counter++
+                advanceUntilIdle()
+                val patch = assertIs<ProducerMessage.ScreenPatch>(value = client.awaitReply())
+                client.refused(revision = patch.revision + OTHER_REVISION_OFFSET)
+                advanceUntilIdle()
+
+                // Assert
+                client.expectNoReply()
+                client.refused(revision = patch.revision)
+                assertEquals(expected = patch.revision, actual = client.awaitReply().revision())
+            }
+        }
+
+    @Test
     fun `given a patch that waits for its answer, when the server changes ten times, then the screen is not rendered until the answer`() =
         runTest {
             // Arrange
@@ -187,7 +333,9 @@ class ProducerSessionPatchTest {
                 // Assert
                 assertEquals(expected = renderedBefore, actual = renderedWhileWaiting)
                 assertEquals(expected = renderedBefore + counter, actual = rendered)
-                assertContains(charSequence = assertIs<ProducerMessage.ScreenPatch>(next).toString(), other = "$counter")
+                val patch = assertIs<ProducerMessage.ScreenPatch>(value = next)
+                val text = assertIs<DocumentNode.Text>(value = patch.content.nodes.single())
+                assertEquals(expected = "$counter", actual = text.text)
                 client.expectNoReply()
             }
         }
@@ -222,6 +370,34 @@ private fun Rows(count: Int) {
 
 private suspend fun ScreenClient.shown(revision: Long) =
     send(message = ConsumerMessage.ScreenApplied(revision = revision, shown = true))
+
+private suspend fun ScreenClient.refused(revision: Long) =
+    send(message = ConsumerMessage.PatchNotApplied(revision = revision))
+
+/** Opens the home screen, shows it, and gives the patch that [change] leads to. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun TestScope.patchAfter(client: ScreenClient, change: () -> Unit): ProducerMessage.ScreenPatch {
+    client.shown(revision = client.open(screen = HOME).revision)
+    change()
+    advanceUntilIdle()
+    return assertIs<ProducerMessage.ScreenPatch>(value = client.awaitReply())
+}
+
+/** Keeps the first patch from leaving until [release]. */
+private class HeldPatch {
+    private val released = CompletableDeferred<Unit>()
+
+    fun wrap(server: Connection): Connection = object : Connection by server {
+        override suspend fun send(frame: ByteArray) {
+            if (CODEC.decodeProducerMessage(frame = frame) is ProducerMessage.ScreenPatch) released.await()
+            server.send(frame = frame)
+        }
+    }
+
+    fun release() {
+        released.complete(value = Unit)
+    }
+}
 
 private fun ProducerMessage.revision(): Long = when (this) {
     is ProducerMessage.Screen -> revision
