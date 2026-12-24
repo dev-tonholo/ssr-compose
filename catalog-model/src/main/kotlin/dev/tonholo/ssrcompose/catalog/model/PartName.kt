@@ -5,9 +5,6 @@ import dev.tonholo.ssrcompose.catalog.validation.cutForMessage
 import kotlin.jvm.JvmInline
 
 private const val HYPHEN = '-'
-private const val LAST_DEVICE_PORT = 9
-private val RESERVED_DEVICE_NAMES = setOf("con", "prn", "aux", "nul") +
-    (1..LAST_DEVICE_PORT).flatMap { port -> listOf("com$port", "lpt$port") }
 
 /**
  * The name of one part of a catalog. The part's file name is built from it, so it is always a plain file name.
@@ -25,7 +22,7 @@ public value class PartName(public val value: String) {
         require(value.all { it.isAllowed() }) {
             "A part name must hold only lowercase letters, digits and hyphens, was \"${value.cutForMessage()}\""
         }
-        require(value !in RESERVED_DEVICE_NAMES) {
+        require(!isWindowsDeviceName(name = value)) {
             "The part name \"$value\" is a name Windows keeps for a device, so set another one"
         }
     }
