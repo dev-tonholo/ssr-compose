@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
 import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
+import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -54,9 +55,10 @@ class SyncHookTest {
         // Arrange
         val fixture = FixtureProject(projectDir)
             .configure(ssrComposeBlock = publishedCatalogBlock(folder = projectDir))
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CATALOG_MARKER))
             .addFile(
                 relativePath = FixtureSources.indexPath(),
-                bytes = FixtureIndexes.withoutComponents(marker = INDEX_MARKER),
+                bytes = FixtureIndexes.withoutComponents(marker = CATALOG_MARKER),
             )
             .addFile(relativePath = PRODUCER_SOURCE_PATH, text = PRODUCER_SOURCE)
 
@@ -142,7 +144,10 @@ class SyncHookTest {
     }
 
     private fun publishedCatalogBlock(folder: File): String {
-        FixtureCatalogs.write(folder = folder.resolve(PUBLISHED_FOLDER), markers = listOf(CATALOG_MARKER))
+        FixtureCatalogs.write(
+            folder = folder.resolve(PUBLISHED_FOLDER),
+            catalog = FixtureCatalogs.withoutComponents(marker = CATALOG_MARKER),
+        )
         return FixtureSources.producerBlock(location = "$PUBLISHED_FOLDER/manifest.json")
     }
 
@@ -170,7 +175,6 @@ class SyncHookTest {
         const val IDEA_EXT_PLUGIN_ID = "org.jetbrains.gradle.plugin.idea-ext"
         const val MISSING_TRIGGER_API_WARNING = "its taskTriggers API was not found"
         const val CONFIGURATION_CACHE_FLAG = "--configuration-cache"
-        const val INDEX_MARKER = "IndexContent"
         const val CATALOG_MARKER = "CatalogContent"
         const val PUBLISHED_FOLDER = "published"
         const val PRODUCER_SOURCE_PATH = "src/main/kotlin/ServerScreen.kt"

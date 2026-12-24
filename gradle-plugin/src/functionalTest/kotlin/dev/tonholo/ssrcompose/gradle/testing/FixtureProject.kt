@@ -5,7 +5,7 @@ import org.gradle.testkit.runner.GradleRunner
 import java.io.File
 
 internal class FixtureProject(
-    private val directory: File,
+    val directory: File,
     private val buildCacheDirectory: File? = null,
 ) {
     init {

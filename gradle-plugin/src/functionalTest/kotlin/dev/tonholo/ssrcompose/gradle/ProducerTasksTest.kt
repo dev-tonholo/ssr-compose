@@ -40,7 +40,7 @@ class ProducerTasksTest {
     @Test
     fun `given a part over catalogFileSizeLimit, when synced, then it fails and saves nothing`() {
         // Arrange
-        val partName = fixture.publish(markers = manyMarkers).parts.keys.single()
+        val partName = fixture.publish(fillers = manyMarkers).parts.keys.single()
         val server = fixture.server(extensionLine = "catalogFileSizeLimit = ${SMALL_LIMIT}L")
 
         // Act
@@ -84,7 +84,7 @@ class ProducerTasksTest {
         val first = fixture.publish()
         val server = fixture.server()
         server.run(task = SYNC)
-        val changed = fixture.publish(markers = listOf("changed"))
+        val changed = fixture.publish(marker = "changed")
 
         // Act
         val kept = server.run(task = SYNC)
@@ -117,7 +117,7 @@ class ProducerTasksTest {
     @Test
     fun `given a saved part over catalogFileSizeLimit, when verified, then it fails`() {
         // Arrange
-        val partName = fixture.publish(markers = manyMarkers).parts.keys.single()
+        val partName = fixture.publish(fillers = manyMarkers).parts.keys.single()
         fixture.server().run(task = SYNC)
         val server = fixture.server(extensionLine = "catalogFileSizeLimit = ${SMALL_LIMIT}L")
 

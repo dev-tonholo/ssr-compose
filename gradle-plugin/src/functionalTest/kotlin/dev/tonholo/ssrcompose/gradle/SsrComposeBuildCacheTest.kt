@@ -1,9 +1,11 @@
 package dev.tonholo.ssrcompose.gradle
 
+import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
 import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import dev.tonholo.ssrcompose.gradle.testing.NamedBridgeFixture
+import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -93,6 +95,7 @@ class SsrComposeBuildCacheTest {
         FixtureProject(directory = folder, buildCacheDirectory = cacheFolder)
             .configure(ssrComposeBlock = FixtureSources.producerBlock())
             .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = INDEX_MARKER))
             .addFile(
                 relativePath = FixtureSources.indexPath(),
                 bytes = FixtureIndexes.withoutComponents(marker = INDEX_MARKER),

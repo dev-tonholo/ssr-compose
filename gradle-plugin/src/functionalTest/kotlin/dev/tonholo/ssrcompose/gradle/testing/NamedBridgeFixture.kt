@@ -15,6 +15,7 @@ internal class NamedBridgeFixture(
             extraPlugins = listOf(COMPOSE_PLUGIN),
             extraBuildScript = PRODUCER_DEPENDENCY + extraBuildScript,
         )
+        .saveCatalog(catalog = FixtureCatalogs.withComponents(names = COMPONENTS))
         .addFile(
             relativePath = FixtureSources.indexPath(),
             bytes = FixtureIndexes.withComponents(names = COMPONENTS),

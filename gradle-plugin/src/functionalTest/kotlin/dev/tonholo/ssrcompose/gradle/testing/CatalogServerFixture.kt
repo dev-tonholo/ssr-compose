@@ -5,8 +5,11 @@ import java.io.File
 
 /** A server in [root] that holds one catalog, published in its `published` folder. */
 internal class CatalogServerFixture(private val root: File) {
-    fun publish(markers: List<String> = listOf(MARKER)): CatalogBundleFiles =
-        FixtureCatalogs.write(folder = root.resolve(PUBLISHED_FOLDER), markers = markers)
+    fun publish(marker: String = MARKER, fillers: List<String> = emptyList()): CatalogBundleFiles =
+        FixtureCatalogs.write(
+            folder = root.resolve(PUBLISHED_FOLDER),
+            catalog = FixtureCatalogs.withoutComponents(marker = marker, fillers = fillers),
+        )
 
     fun server(extensionLine: String = ""): FixtureProject = FixtureProject(directory = root)
         .configure(

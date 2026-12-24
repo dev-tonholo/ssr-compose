@@ -1,9 +1,11 @@
 package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
+import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
 import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
+import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
@@ -59,6 +61,9 @@ class SsrComposeCompileInputsTest {
     fun `given a compiled catalog, when only its version changes, then the compile runs again`() {
         // Arrange
         val fixture = compiledFixtureWith(producerBlock = FixtureSources.producerBlock(version = "2"))
+        fixture.saveCatalog(
+            catalog = FixtureCatalogs.withoutComponents(marker = INDEX_MARKER, version = CHANGED_VERSION),
+        )
         fixture.addFile(
             relativePath = FixtureSources.indexPath(version = CHANGED_VERSION),
             bytes = FixtureIndexes.withoutComponents(marker = INDEX_MARKER, version = CHANGED_VERSION),
@@ -102,6 +107,7 @@ class SsrComposeCompileInputsTest {
     fun `given a compiled catalog, when the content of its index changes, then the compile runs again`() {
         // Arrange
         val fixture = compiledFixtureWith(producerBlock = FixtureSources.producerBlock())
+        fixture.saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CHANGED_INDEX_MARKER))
         fixture.addFile(
             relativePath = FixtureSources.indexPath(),
             bytes = FixtureIndexes.withoutComponents(marker = CHANGED_INDEX_MARKER),
@@ -118,6 +124,7 @@ class SsrComposeCompileInputsTest {
         val fixture = FixtureProject(projectDir)
             .configure(ssrComposeBlock = producerBlock)
             .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = INDEX_MARKER))
             .addFile(relativePath = FixtureSources.indexPath(), bytes = firstIndex())
         fixture.compile()
         return fixture

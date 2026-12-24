@@ -1,9 +1,11 @@
 package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.testing.measure.SCALE_TAG
+import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
 import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
+import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -20,6 +22,7 @@ class CatalogRebuildScopeTest {
     fun `given a compiled module, when only its index changes, then the whole module is rebuilt`() {
         // Arrange
         val fixture = compiledSingleModule()
+        fixture.saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CHANGED_INDEX))
         fixture.addFile(
             relativePath = FixtureSources.indexPath(),
             bytes = FixtureIndexes.withoutComponents(marker = CHANGED_INDEX),
@@ -53,6 +56,7 @@ class CatalogRebuildScopeTest {
             .configure(ssrComposeBlock = FixtureSources.producerBlock())
             .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
             .addFile(relativePath = OTHER_SOURCE_PATH, text = OTHER_SOURCE)
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = FIRST_INDEX))
             .addFile(
                 relativePath = FixtureSources.indexPath(),
                 bytes = FixtureIndexes.withoutComponents(marker = FIRST_INDEX),
