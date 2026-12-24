@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 /**
  * The measurements waiting to be sent, the latest one of each component, and the acknowledgement of the latest handled
  * frame. After [confirmWaiting], the measurements added later form a second group. A new [viewport] is sent here too,
- * since it shares their limit, and dropping the reports leaves it waiting. They live on the main thread, with no locks.
+ * since it shares their limit, and dropping the reports leaves it waiting. The answer to the latest refused patch goes
+ * out first, outside the limit, and only [clear] drops it. They live on the main thread, with no locks.
  * Only the wait for an acknowledgement to leave may end elsewhere, where it does no more than [QueueProgress.settle].
  */
 @MainThread
@@ -35,10 +36,14 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
     private val progress = QueueProgress()
     private var acknowledgement: QueuedAcknowledgement? = null
     val viewport = ViewportReports(onDue = { changed.trySend(element = Unit) })
+    val refusal = PatchRefusal(onDue = { changed.trySend(element = Unit) })
 
     /** A viewport waits for the acknowledgement queued now, and for the one of a confirmed document. */
     private val isViewportNext: Boolean
         get() = viewport.isDue && acknowledgement == null && waiting.confirmedThrough == null
+
+    private val isAnythingDue: Boolean
+        get() = refusal.isDue || waiting.hasNext || acknowledgement != null || isViewportNext
 
     fun add(revision: Long, components: List<Measurement>) {
         this.revision = revision
@@ -69,9 +74,10 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         return waiting.confirm(through = progress.queued)
     }
 
-    /** Drops the waiting reports and the acknowledgement, and ends every wait for them. */
+    /** Drops the waiting reports, the acknowledgement and the refusal, and ends every wait for them. */
     fun clear() {
         acknowledgement = null
+        refusal.drop()
         clearKeepingAcknowledgement()
     }
 
@@ -108,10 +114,11 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
     ): Nothing = coroutineScope {
         var leaving: Job? = null
         while (isActive) {
-            while (!waiting.hasNext && acknowledgement == null && !isViewportNext) changed.receive()
+            while (!isAnythingDue) changed.receive()
             val unsent = leaving?.takeIf { job -> job.isActive }
             when {
                 unsent != null -> unsent.join()
+                refusal.isDue -> send(refusal.take())
                 acknowledgement != null && !isAcknowledgementHeld() ->
                     leaving = sendAcknowledgement(waitingContext = waitingContext, send = send)
                 acknowledgement == null && waiting.hasNext && !isCurrent(revision) -> dropWaiting()
