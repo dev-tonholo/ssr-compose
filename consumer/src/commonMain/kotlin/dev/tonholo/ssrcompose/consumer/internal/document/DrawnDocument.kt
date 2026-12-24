@@ -58,10 +58,11 @@ internal fun DrawnNode(
             height = node.height,
             modifier = modifier
                 .decorated(decoration = node.decoration)
-                .nodeSemantics(semantics = node.semantics),
+                .nodeSemantics(semantics = node.semantics)
+                .remoteClick(click = node.click),
             drawing = children,
         )
-        is DocumentNode.Text -> NodeBox(modifier = modifier) {
+        is DocumentNode.Text -> NodeBox(modifier = modifier.remoteClick(click = node.click)) {
             DocumentText(
                 node = node,
                 fonts = fonts,
