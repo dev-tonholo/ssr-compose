@@ -16,6 +16,7 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
 
     override fun apply(target: Project) {
         val extension = target.extensions.create(EXTENSION_NAME, SsrComposeExtension::class.java)
+        extension.consumerSettings.catalogDir.convention(target.layout.projectDirectory.dir(SAVED_CATALOGS_FOLDER))
         AndroidFontVersions(project = target, extension = extension).registerWhenAndroid()
         target.afterEvaluate {
             if (extension.isProducerConfigured()) {
@@ -121,6 +122,7 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
 
     private companion object {
         const val EXTENSION_NAME = "ssrCompose"
+        const val SAVED_CATALOGS_FOLDER = "ssr/catalogs"
         const val INDEXES_INPUT_NAME = "ssrCatalogIndexes"
         const val FRAGMENTS_OUTPUT_NAME = "ssrCatalogFragments"
     }
