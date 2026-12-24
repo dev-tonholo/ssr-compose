@@ -1,12 +1,17 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
+import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import dev.tonholo.ssrcompose.producer.Consumer
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.TestTimeSource
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 private const val MEASUREMENTS_PER_SECOND = 10
 private const val FIRST_REVISION = 1L
@@ -14,7 +19,19 @@ private const val SECOND_REVISION = 2L
 private const val SIDE = 10f
 
 class MeasurementsAcknowledgementTest {
-    private val measurements = Measurements(perSecond = MEASUREMENTS_PER_SECOND, clock = TestTimeSource())
+    private val measurements = Measurements(
+        perSecond = MEASUREMENTS_PER_SECOND,
+        clock = TestTimeSource(),
+        deviceChanges = DeviceChanges(
+            consumer = Consumer(
+                device = testDevice(),
+                app = AppIdentity(version = "1.0.0", variant = "release"),
+                catalogVersion = CatalogVersion(value = "1"),
+            ),
+            events = MutableSharedFlow(),
+            budget = TriggerBudget(perSecond = MEASUREMENTS_PER_SECOND, timeSource = TestTimeSource()),
+        ),
+    )
     private val screen = FakeAcknowledgementTarget()
 
     @Test

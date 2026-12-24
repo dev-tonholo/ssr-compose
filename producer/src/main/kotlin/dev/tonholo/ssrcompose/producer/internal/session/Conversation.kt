@@ -65,13 +65,14 @@ internal class Conversation(
         wantedFonts = wantedFonts,
         taskWatch = taskWatch,
     )
-    private val measurements = Measurements(
-        perSecond = setup.limits.measurementsPerSecond,
-        clock = environment.measuringClock,
-    )
     private val triggerBudget = TriggerBudget(
         perSecond = setup.limits.callbacksPerSecond,
         timeSource = environment.measuringClock,
+    )
+    private val measurements = Measurements(
+        perSecond = setup.limits.measurementsPerSecond,
+        clock = environment.measuringClock,
+        deviceChanges = DeviceChanges(consumer = consumer, events = events, budget = triggerBudget),
     )
     private val fontChanges = FontChanges(
         held = environment.heldFonts,
@@ -162,7 +163,7 @@ internal class Conversation(
                 val change = fontChanges.receive(version = message.fontVersion)
                 unheldVersion = wantedFonts.follow(change = change, screen = opened)
             }
-            is ConsumerMessage.DeviceChanged,
+            is ConsumerMessage.DeviceChanged -> measurements.receive(screen = opened, message = message)
             is ConsumerMessage.Introduce,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
@@ -194,7 +195,7 @@ internal class Conversation(
             screen.close()
         }
         measurements.openingScreen()
-        opened = opening.open(scope = this, request = request)
+        opened = opening.open(scope = this, request = request)?.also { it.viewport = request.viewport }
         if (opened != null) return
         events.tryEmit(
             ProducerEvent.ScreenNotRegistered(screen = request.screen, catalogVersion = consumer.catalogVersion),
