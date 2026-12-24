@@ -6,8 +6,9 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Per-session limits for a [Producer].
  *
- * @property callbacksPerSecond Maximum triggers, font changes, and reports of an unreadable frame or a device out of
- * bounds, per second. Must be at least 1.
+ * @property callbacksPerSecond Maximum triggers, switches, font changes, and reports of an unreadable frame or a device
+ * out of bounds, per second. A switch over it waits for a later second and is not dropped; the waiting ones are merged
+ * and count as one. Must be at least 1.
  * @property measuringRounds Maximum extra measuring rounds beyond component nesting depth. Must be at least 0.
  * @property measurementsPerSecond Maximum measurement, viewport and device messages applied per second, where those
  * held back are merged and count as one. Must be at least 1.
