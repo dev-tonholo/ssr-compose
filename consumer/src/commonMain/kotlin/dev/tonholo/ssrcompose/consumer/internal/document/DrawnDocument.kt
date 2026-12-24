@@ -5,9 +5,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
@@ -23,15 +23,18 @@ internal fun DrawnDocument(
     fonts: DocumentFonts,
     modifier: Modifier = Modifier,
     scrollIndexes: ScrollIndexes? = null,
+    switcherRaising: SwitcherRaising? = null,
     component: @Composable (node: DocumentNode.Component) -> Unit,
 ) {
-    DrawnNode(
-        node = document.root,
-        fonts = fonts,
-        component = component,
-        modifier = modifier,
-        scrollIndexes = scrollIndexes,
-    )
+    CompositionLocalProvider(LocalSwitcherRaising provides switcherRaising) {
+        DrawnNode(
+            node = document.root,
+            fonts = fonts,
+            component = component,
+            modifier = modifier,
+            scrollIndexes = scrollIndexes,
+        )
+    }
 }
 
 @Composable
@@ -52,15 +55,17 @@ internal fun DrawnNode(
             insideScroll = childrenInsideScroll,
         )
     }
+    val raising = LocalSwitcherRaising.current
     when (node) {
         is DocumentNode.Box -> PlacedNodes(
             nodes = node.children,
             width = node.width,
             height = node.height,
             modifier = modifier
+                .raisedBy(raised = raising?.raisedStateOf(id = node.id))
                 .decorated(decoration = node.decoration)
                 .nodeSemantics(semantics = node.semantics)
-                .remoteClick(click = node.click),
+                .nodeClick(click = node.click),
             drawing = children,
         )
         is DocumentNode.Text -> DrawnText(node = node, fonts = fonts, modifier = modifier)
@@ -71,22 +76,21 @@ internal fun DrawnNode(
             drawing = children,
             insideScroll = insideScroll,
         )
-        is DocumentNode.Switcher -> PlacedNodes(
-            nodes = node.variants[node.selected],
-            width = node.width,
-            height = node.height,
-            modifier = modifier,
+        is DocumentNode.Switcher -> SwitcherNodes(
+            node = node,
+            modifier = modifier.raisedBy(raised = raising?.raisedStateOf(id = node.id)),
             drawing = children,
         )
-        is DocumentNode.Component -> NodeBox(modifier = modifier) { component(node) }
+        is DocumentNode.Component ->
+            NodeBox(modifier = modifier.raisedBy(raised = raising?.raisedStateOf(id = node.id))) { component(node) }
     }
 }
 
 /** A tappable text gives its semantics to the box that takes the tap, so a screen reader finds one node and not two. */
 @Composable
 private fun DrawnText(node: DocumentNode.Text, fonts: DocumentFonts, modifier: Modifier = Modifier) {
-    if (node.click is Click.Remote) {
-        NodeBox(modifier = modifier.nodeSemantics(semantics = node.semantics).remoteClick(click = node.click)) {
+    if (node.click != null) {
+        NodeBox(modifier = modifier.nodeSemantics(semantics = node.semantics).nodeClick(click = node.click)) {
             DocumentText(node = node, fonts = fonts)
         }
     } else {
@@ -112,6 +116,19 @@ private class DrawnChildren(
             insideScroll = insideScroll,
         )
     }
+}
+
+/** Draws the variant of [node] that the user chose, or the selected one. */
+@Composable
+private fun SwitcherNodes(node: DocumentNode.Switcher, drawing: NodeDrawing, modifier: Modifier = Modifier) {
+    val choices = LocalSwitcherChoices.current
+    PlacedNodes(
+        nodes = node.variants[choices?.variantOf(node = node) ?: node.selected],
+        width = node.width,
+        height = node.height,
+        modifier = modifier,
+        drawing = drawing,
+    )
 }
 
 /** Draws the children of [node] in a scroll, and places only those near its viewport when it has an index. */
