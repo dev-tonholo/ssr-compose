@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 
@@ -58,16 +59,11 @@ internal fun DrawnNode(
             height = node.height,
             modifier = modifier
                 .decorated(decoration = node.decoration)
-                .nodeSemantics(semantics = node.semantics),
+                .nodeSemantics(semantics = node.semantics)
+                .remoteClick(click = node.click),
             drawing = children,
         )
-        is DocumentNode.Text -> NodeBox(modifier = modifier) {
-            DocumentText(
-                node = node,
-                fonts = fonts,
-                modifier = Modifier.nodeSemantics(semantics = node.semantics),
-            )
-        }
+        is DocumentNode.Text -> DrawnText(node = node, fonts = fonts, modifier = modifier)
         is DocumentNode.Scroll -> ScrolledNodes(
             node = node,
             scrollIndexes = scrollIndexes,
@@ -83,6 +79,20 @@ internal fun DrawnNode(
             drawing = children,
         )
         is DocumentNode.Component -> NodeBox(modifier = modifier) { component(node) }
+    }
+}
+
+/** A tappable text gives its semantics to the box that takes the tap, so a screen reader finds one node and not two. */
+@Composable
+private fun DrawnText(node: DocumentNode.Text, fonts: DocumentFonts, modifier: Modifier = Modifier) {
+    if (node.click is Click.Remote) {
+        NodeBox(modifier = modifier.nodeSemantics(semantics = node.semantics).remoteClick(click = node.click)) {
+            DocumentText(node = node, fonts = fonts)
+        }
+    } else {
+        NodeBox(modifier = modifier) {
+            DocumentText(node = node, fonts = fonts, modifier = Modifier.nodeSemantics(semantics = node.semantics))
+        }
     }
 }
 
