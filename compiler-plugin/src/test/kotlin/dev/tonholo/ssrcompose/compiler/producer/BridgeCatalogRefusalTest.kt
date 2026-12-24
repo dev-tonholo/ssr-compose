@@ -195,7 +195,6 @@ class BridgeCatalogRefusalTest {
             Parameter.Callback(name = "onCancel", arguments = listOf(ValueKind.Text), required = false),
             Parameter.Callback(name = "onTap", required = true),
             Parameter.Callback(name = "onPair", arguments = listOf(ValueKind.Text, ValueKind.Text), required = true),
-            Parameter.Slot(name = "optionalRow", arguments = listOf(ValueKind.Text), required = false),
             Parameter.Slot(name = "wholeRow", arguments = listOf(ValueKind.Whole), required = true),
         )
     }
