@@ -54,12 +54,13 @@ internal enum class ProbeShape(val prefix: String) {
     RowsPanel(prefix = "rows-panel"),
     SingleRow(prefix = "single-row"),
     SingleRowSmall(prefix = "single-row-of-100rows"),
+    RowOnTop(prefix = "row-on-top"),
 }
 
 /**
  * One measurement screen. [period] is the time between ticks, or null for a screen that never changes.
- * The first ticker is the one that changes, except on [ProbeShape.SingleRow] and
- * [ProbeShape.SingleRowSmall], which have no ticker above their rows.
+ * The first ticker is the one that changes, except on [ProbeShape.SingleRow], [ProbeShape.SingleRowSmall]
+ * and [ProbeShape.RowOnTop], which have no ticker above their rows.
  */
 internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
     val name: String get() = "${shape.prefix}-${period?.inWholeMilliseconds ?: NO_TICKS_LABEL}"
@@ -91,6 +92,7 @@ internal data class ProbeScreen(val shape: ProbeShape, val period: Duration?) {
                 waitForTick = waitForTick,
                 tickValue = tickValue,
             )
+            ProbeShape.RowOnTop -> RowOnTopScreen(rowCount = ROW_COUNT, period = period, waitForTick = waitForTick)
         }
     }
 
@@ -116,6 +118,8 @@ internal val ProbeScreens = listOf(
     ProbeScreen(shape = ProbeShape.SingleRowSmall, period = SlowTick),
     ProbeScreen(shape = ProbeShape.SingleRowSmall, period = FastTick),
     ProbeScreen(shape = ProbeShape.SingleRowSmall, period = FrameTick),
+    ProbeScreen(shape = ProbeShape.RowOnTop, period = SlowTick),
+    ProbeScreen(shape = ProbeShape.RowOnTop, period = FrameTick),
 )
 
 internal fun CatalogScope.probeScreens() {
@@ -189,7 +193,7 @@ private fun ChangingRow(readCount: () -> Long, font: FontFamily, modifier: Modif
 }
 
 @Composable
-private fun CounterRow(index: Int, font: FontFamily, modifier: Modifier = Modifier, suffix: String = "") {
+internal fun CounterRow(index: Int, font: FontFamily, modifier: Modifier = Modifier, suffix: String = "") {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(space = CellSpacing)) {
         BasicText(
             text = "Row $index ${Words[index % Words.size]}$suffix",
