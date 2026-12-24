@@ -41,6 +41,16 @@ internal fun Harness.deliverPatch(
     pending: Boolean = false,
 ) {
     handleLastFrame()
+    offerPatch(revision = revision, base = base, content = content, pending = pending)
+}
+
+/** Delivers a `ScreenPatch` without handling the frame before it, so it waits until the session takes it. */
+internal fun Harness.offerPatch(
+    revision: Long = PATCH_REVISION,
+    base: Long = BASE_REVISION,
+    content: DocumentPatch = textPatch(value = "After"),
+    pending: Boolean = false,
+) {
     val patch = ProducerMessage.ScreenPatch(revision = revision, base = base, pending = pending, content = content)
     connection.deliver(message = patch)
     scope.runCurrent()
