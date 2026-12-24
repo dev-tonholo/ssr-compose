@@ -439,7 +439,8 @@ private suspend fun TestScope.withSession(
             screen(name = screen.name) { content() }
         }
     }
-    [val server, val client] = InMemoryConnection.pair()
+    [val server, val appEnd] = InMemoryConnection.pair()
+    val client = WholeScreenConnection(delegate = appEnd)
     backgroundScope.launch { server.use { producer.serve(connection = it) } }
     client.use {
         client.incoming.test(timeout = SETTLE_TIMEOUT) {

@@ -42,7 +42,8 @@ class EmptyCatalogScreenTest {
         runTest(context = StandardTestDispatcher()) {
             // Arrange
             val producer = sampleProducer(waitForTick = { awaitCancellation() })
-            [val server, val client] = InMemoryConnection.pair()
+            [val server, val appEnd] = InMemoryConnection.pair()
+            val client = WholeScreenConnection(delegate = appEnd)
             backgroundScope.launch { server.use { producer.serve(connection = it) } }
 
             client.use {
@@ -81,7 +82,8 @@ class EmptyCatalogScreenTest {
                     delay(period)
                 }
             })
-            [val server, val client] = InMemoryConnection.pair()
+            [val server, val appEnd] = InMemoryConnection.pair()
+            val client = WholeScreenConnection(delegate = appEnd)
             backgroundScope.launch { server.use { producer.serve(connection = it) } }
 
             client.use {
