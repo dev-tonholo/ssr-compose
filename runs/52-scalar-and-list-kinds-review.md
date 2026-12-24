@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `52-scalar-and-list-kinds.md`
    - work branch: `feat/52/scalar-and-list-kinds`
-   - head: HEAD_COMMIT
+   - head: 80cde360c5141522aeac912fa8ab534803d167a9
    - base: fb75ea90 on `main`
    - review name: `52-scalar-and-list-kinds-review`, so your report branch is `crew/report-52-scalar-and-list-kinds-review`
 
