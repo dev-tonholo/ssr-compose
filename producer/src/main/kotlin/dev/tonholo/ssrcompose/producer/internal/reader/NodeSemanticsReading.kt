@@ -20,7 +20,7 @@ internal fun SemanticsNode.readSemantics(): NodeSemantics? {
     return semantics.takeUnless { it == NodeSemantics() }
 }
 
-private fun Role.toNodeRole(): NodeRole? = when (this) {
+internal fun Role.toNodeRole(): NodeRole? = when (this) {
     Role.Button -> NodeRole.Button
     Role.Checkbox -> NodeRole.Checkbox
     Role.Switch -> NodeRole.Switch
