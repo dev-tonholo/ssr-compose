@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.catalog.options.CatalogOptionValue
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginMode
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
 import dev.tonholo.ssrcompose.catalog.options.defaultBridgeModuleName
+import dev.tonholo.ssrcompose.catalog.options.unusableBridgeModuleName
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.plugin.CompositeSubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.InternalSubpluginOption
@@ -37,6 +38,7 @@ internal class SsrSubpluginOptions(
 
     private fun bridgeModuleOption(): SubpluginOption {
         val name = extension.producerSettings.moduleName.orNull ?: defaultBridgeModuleName(text = project.path)
+        require(OPTION_SEPARATOR !in name) { unusableBridgeModuleName(name = name) }
         return SubpluginOption(key = CompilerPluginOptions.BRIDGE_MODULE, value = name)
     }
 
@@ -74,6 +76,8 @@ internal class SsrSubpluginOptions(
     }
 
     private companion object {
+        /** The compiler splits plugin options at this character, before the compiler plugin reads them. */
+        const val OPTION_SEPARATOR = ','
         const val FRAGMENTS_FOLDER = "ssr/fragments"
         const val VERSION_KEY = "version"
         const val BRIDGE_PACKAGE_KEY = "bridgePackage"
