@@ -76,6 +76,7 @@ internal class Conversation(
         clock = environment.measuringClock,
         deviceChanges = deviceChanges,
     )
+    private val triggers = Triggers(budget = triggerBudget, events = events)
     private val fontChanges = FontChanges(
         held = environment.heldFonts,
         budget = triggerBudget,
@@ -167,9 +168,9 @@ internal class Conversation(
                 unheldVersion = wantedFonts.follow(change = change, screen = opened)
             }
             is ConsumerMessage.DeviceChanged -> measurements.receive(screen = opened, message = message)
+            is ConsumerMessage.Trigger -> triggers.receive(screen = opened, message = message)
             is ConsumerMessage.Introduce,
             is ConsumerMessage.Switched,
-            is ConsumerMessage.Trigger,
             null,
             -> Unit
         }

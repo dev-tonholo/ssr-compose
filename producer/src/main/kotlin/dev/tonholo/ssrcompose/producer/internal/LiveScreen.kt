@@ -6,7 +6,12 @@ import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
+import dev.tonholo.ssrcompose.producer.internal.action.ActionRun
+import dev.tonholo.ssrcompose.producer.internal.action.findRemoteClick
+import dev.tonholo.ssrcompose.producer.internal.action.remoteActions
+import dev.tonholo.ssrcompose.producer.internal.action.runInSnapshot
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
 import dev.tonholo.ssrcompose.producer.internal.measuring.FrameNumbering
@@ -44,6 +49,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.yield
 
 private val FRAME_INTERVAL = 16.milliseconds
 private const val DEFAULT_MEASURING_ROUNDS = 4
@@ -67,8 +73,9 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * @param revisions numbers the documents sent.
  * @param frameTime gives the scene the time of each frame it renders.
  * @param framePause waits between two frames of a screen that keeps asking for frames, 16 ms by default.
- * @param measuringObserver hears about the measurements the screen had to ignore.
- * @param window the frames sent and not yet acknowledged. The screen renders only while it has room.
+ * @param measuringObserver hears about the measurements and triggers the screen had to ignore, and about the calls
+ * that failed.
+ * @param window the frames sent and not yet acknowledged. The screen reads and sends only while it has room.
  * @param applyContext writes the state that [contextChanged] announced. Called on the scene thread inside one mutable
  * snapshot, before the reports taken with that announcement.
  * @param applyDevice writes the device of a new setup where the screen reads it. Called on the scene thread inside one
@@ -113,8 +120,9 @@ internal class LiveScreen(
      * [applied] to name that frame, takes reports meanwhile, and then renders once with the latest state. It emits a
      * frame when the document, whether it is pending or its font version differs, or a component it shows changed
      * in a way no frame has shown, as after [contextChanged]. Another screen's change renders this one only if this
-     * one reads it. While an effect keeps asking for frames, such as an animation, the scene renders at most one frame
-     * per 16 ms. By default, a collector that falls behind gets the latest frame only.
+     * one reads it. A trigger given to [trigger] runs without waiting for [applied], and the screen renders before it
+     * when something changed. While an effect keeps asking for frames, such as an animation, the scene renders at most
+     * one frame per 16 ms. By default, a collector that falls behind gets the latest frame only.
      * The flow fails with the error of a composition or an effect that throws. The scene is closed when the flow
      * ends, however it ends.
      */
@@ -165,6 +173,14 @@ internal class LiveScreen(
         events.offer(event = MeasuringEvent.ContextChanged)
     }
 
+    /**
+     * Runs the remote click of [action] on the scene thread, when the latest frame sent offers it. Call it from any
+     * thread. Triggers run in the order they are given.
+     *
+     * @return false when too many triggers wait, and this one is dropped.
+     */
+    fun trigger(action: ActionId): Boolean = events.offerTrigger(action = action)
+
     private suspend fun ProducerScope<ScreenFrame>.host() {
         val changes = Channel<Unit>(capacity = Channel.CONFLATED)
         launch(start = CoroutineStart.UNDISPATCHED) { notifier.applyWritesWhileWaiting() }
@@ -203,6 +219,7 @@ internal class LiveScreen(
         val applier = ReportApplier(records = records, observer = measuringObserver, rounds = rounds, window = window)
         var markedHoles = emptyList<ComponentHole>()
         var measuringContext = 0L
+        var offered = emptySet<ActionId>()
         while (true) {
             applier.cacheConfirmedMeasurements()
             markedHoles.requestMeasure()
@@ -218,7 +235,10 @@ internal class LiveScreen(
             val context = measuringContext
             val [reading, fontVersion] = reads.readWatched(scene = scene, records = records, context = context)
             numbering.frameToSend(read = reading.outcome, fontVersion = fontVersion)?.let { frame ->
-                if (frame is ScreenFrame.Sent) applier.sent(frame = frame, measuringContext = context)
+                if (frame is ScreenFrame.Sent) {
+                    applier.sent(frame = frame, measuringContext = context)
+                    offered = frame.document.remoteActions()
+                }
                 send(element = frame)
             }
             markedHoles = reading.markedHoles
@@ -235,6 +255,9 @@ internal class LiveScreen(
                     result.shownRevision?.let { revision -> numbering.deviceShowed(revision = revision) }
                     result.correctionRevision?.let { revision -> numbering.deviceNeedsCorrection(revision = revision) }
                     result.needsARead
+                },
+                runTriggers = {
+                    scene.runClicks(actions = events.takeTriggers(), offered = offered, observer = measuringObserver)
                 },
                 untilHoldRelease = rounds::untilRelease,
                 hasOtherWork = {
@@ -272,6 +295,7 @@ internal class LiveScreen(
     private suspend fun awaitWork(
         changes: Channel<Unit>,
         applyEvents: (List<MeasuringEvent>) -> Boolean,
+        runTriggers: suspend () -> Boolean,
         untilHoldRelease: () -> Duration?,
         hasOtherWork: () -> Boolean,
     ) {
@@ -280,6 +304,7 @@ internal class LiveScreen(
         var readOwed = false
         while (true) {
             readOwed = applyEvents(events.takeAll()) || readOwed
+            readOwed = runTriggers() || readOwed
             if (window.hasRoom && (readOwed || hasOtherWork())) return
             val releaseAfter = untilHoldRelease()
             select {
@@ -289,14 +314,42 @@ internal class LiveScreen(
             }
         }
     }
+}
 
-    private fun Channel<Unit>.dropLeftoverSignal() {
-        tryReceive()
-    }
+private fun Channel<Unit>.dropLeftoverSignal() {
+    tryReceive()
 }
 
 private inline fun ScreenScene.applyIfNew(setup: SceneSetup, onNewSetup: () -> Unit) {
     if (setup == this.setup) return
     onNewSetup()
     resize(setup = setup)
+}
+
+/**
+ * Runs each action on the screen as the ones before it left it, and says whether there was any. After each one the
+ * other work of the scene thread gets its turn.
+ */
+private suspend fun ScreenScene.runClicks(
+    actions: List<ActionId>,
+    offered: Set<ActionId>,
+    observer: MeasuringObserver,
+): Boolean {
+    actions.forEach { action ->
+        runClick(action = action, offered = offered, observer = observer)
+        yield()
+    }
+    return actions.isNotEmpty()
+}
+
+private fun ScreenScene.runClick(action: ActionId, offered: Set<ActionId>, observer: MeasuringObserver) {
+    Snapshot.sendApplyNotifications()
+    if (hasInvalidations()) render()
+    val call = read { roots -> findRemoteClick(roots = roots, action = action, offered = offered) }
+    if (call == null) {
+        observer.onActionIgnored(action = action)
+        return
+    }
+    val run = runInSnapshot(call = call)
+    if (run is ActionRun.Failed) observer.onActionFailed(action = action, cause = run.cause)
 }
