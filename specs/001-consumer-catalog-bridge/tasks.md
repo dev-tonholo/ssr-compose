@@ -310,12 +310,12 @@ The device checkpoint for US2 is T058. A placed app composable appears inside se
 ### Tests for User Story 6 (write first, see them fail)
 
 - [ ] T095 [P] [US6] Test device changes on the producer in `producer/src/test/kotlin/dev/tonholo/ssrcompose/producer/DeviceChangeTest.kt`: a `DeviceChanged` recomposes the open screen with the new `LocalConsumer.current.device`; a value held with `remember` survives; a burst of changes ends with a screen for the last values; an invalid `DeviceChanged` is ignored and reported; it cannot change `app`, `catalogVersion` or the contract version; a callback trigger and a `DeviceChanged` sent one after the other are handled one at a time, in the order they arrive (FR-054).
-- [ ] T096 [P] [US6] Test change reporting on the consumer in `consumer/src/commonTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/DeviceChangeReportingTest.kt` and `consumer/src/androidDeviceTest/kotlin/dev/tonholo/ssrcompose/consumer/DeviceChangeTest.kt`: each change sends one `DeviceChanged` after `Accepted`; a change during the introduction is sent once accepted; an unchanged value sends nothing; a configuration change on a device sends one.
+- [ ] T096 [P] [US6] Test change reporting on the consumer in `consumer/src/commonTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/DeviceChangeReportingTest.kt` and `consumer/src/androidDeviceTest/kotlin/dev/tonholo/ssrcompose/consumer/DeviceChangeTest.kt`: each change sends one `DeviceChanged` after `Accepted`; a change during the introduction is sent once accepted; an unchanged value sends nothing; a configuration change on a device sends one. The common tests are built; `DeviceChangeTest.kt` on a device is open.
 
 ### Implementation for User Story 6
 
 - [ ] T097 [US6] Hold `DeviceContext` as state in the session and handle `DeviceChanged` with validation and conflation in `<producer>/internal/session/Conversation.kt`.
-- [ ] T098 [US6] Observe the device values and send `DeviceChanged` in `<consumer>/internal/session/ConsumerSession.kt` and `<consumer>/internal/device/DeviceValues.kt`.
+- [x] T098 [US6] Observe the device values and send `DeviceChanged` in `<consumer>/internal/session/ConsumerSession.kt` and `<consumer>/internal/device/DeviceValues.kt`. Built in `ConsumerSession.kt` and `ComposeDeviceValues.kt`.
 - [ ] T099 [US6] Add an `AdaptiveScreen.kt` in `samples/server/.../`, registered under the `current` flavor's catalog version, that picks its text by theme and orientation and holds a counter with `remember`, and a way to open it in `samples/app/.../MainActivity.kt`.
 - [ ] T100 [US6] Run quickstart.md step 6 on an emulator (dark theme with `adb -s <serial> shell cmd uimode night yes`, then rotate), look at the screenshots, and report their paths and the time from each change to the updated screen from the session log (SC-007).
 
