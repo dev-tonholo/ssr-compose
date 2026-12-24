@@ -241,6 +241,7 @@ internal class ConsumerSession(
             null -> ScreenProblem.AnswerUnreadable
             is ProducerMessage.Answered -> onAnswer(answer = message.answer)
             is ProducerMessage.Screen -> whenAccepted { onScreen(message = message) }
+            is ProducerMessage.ScreenPatch -> ScreenProblem.AnswerUnreadable
             is ProducerMessage.ScreenUnavailable -> whenAccepted {
                 onUnavailable(message = message)
                 null

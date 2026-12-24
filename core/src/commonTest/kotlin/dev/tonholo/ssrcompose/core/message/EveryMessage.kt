@@ -2,16 +2,20 @@ package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.data.DataValue
+import dev.tonholo.ssrcompose.core.document.ChildListPatch
 import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.DocumentPatch
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.NodeRole
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
+import dev.tonholo.ssrcompose.core.document.Places
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
+import dev.tonholo.ssrcompose.core.document.Splice
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
@@ -174,10 +178,29 @@ internal object EveryMessage {
         ),
     )
 
+    private val screenPatch = ProducerMessage.ScreenPatch(
+        revision = 5,
+        base = 4,
+        pending = true,
+        content = DocumentPatch(
+            nodes = listOf(DocumentNode.Box(id = 2, x = 1f, y = 2f, width = 3f, height = 4f)),
+            lists = listOf(
+                ChildListPatch(
+                    parent = 7,
+                    slot = "content",
+                    splices = listOf(Splice(at = 1, remove = 1, insert = listOf(scroll))),
+                    places = listOf(Places(from = 2, x = listOf(1f), y = listOf(2f))),
+                ),
+                ChildListPatch(parent = 5, variant = 1, splices = listOf(Splice(at = 0, remove = 1))),
+            ),
+        ),
+    )
+
     val producer: List<ProducerMessage> = listOf(
         ProducerMessage.Answered(answer = Answer.Accepted(contractVersion = ContractVersion(value = 1))),
         ProducerMessage.Answered(answer = Answer.Refused(kind = RefusalKind.IntroductionNotValid, reason = "No")),
         screen,
+        screenPatch,
         ProducerMessage.ScreenUnavailable(screen = "home", reason = "Not available"),
     )
 }
