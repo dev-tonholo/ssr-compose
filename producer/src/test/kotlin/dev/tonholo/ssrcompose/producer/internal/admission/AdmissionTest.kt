@@ -110,6 +110,20 @@ class AdmissionTest {
     }
 
     @Test
+    fun `given a screen width above 100000 pixels, when admitted, then returns IntroductionNotValid`() {
+        // Arrange
+        val introduction = createIntroduction(device = testDevice().copy(screenWidthPx = 100_001))
+
+        // Act
+        val result = createAdmission().admit(
+            firstFrame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
+        )
+
+        // Assert
+        assertInvalidIntroduction(result = result)
+    }
+
+    @Test
     fun `given a device language over 35 characters, when admitted, then returns IntroductionNotValid`() {
         // Arrange
         val introduction = createIntroduction(device = testDevice().copy(language = "l".repeat(36)))
