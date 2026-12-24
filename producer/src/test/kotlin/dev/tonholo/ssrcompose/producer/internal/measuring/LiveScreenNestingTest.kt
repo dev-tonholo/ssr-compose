@@ -26,6 +26,7 @@ import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.reportUnmeasured
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import dev.tonholo.ssrcompose.producer.testing.sent
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
 import dev.tonholo.ssrcompose.producer.testing.unmeasuredNames
 import kotlin.test.Test
@@ -258,6 +259,7 @@ class LiveScreenNestingTest {
         heightPx = SCREEN_HEIGHT_PX,
         density = Density(density = EXAMPLE_DENSITY, fontScale = 1f),
         layoutDirection = LayoutDirection.Ltr,
+        device = testDevice(density = EXAMPLE_DENSITY),
     )
 
     private fun siblingReport(frame: ScreenFrame, name: String, height: Float) =

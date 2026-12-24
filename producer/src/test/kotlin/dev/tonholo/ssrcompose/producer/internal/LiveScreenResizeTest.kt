@@ -37,6 +37,7 @@ import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.shown
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
+import dev.tonholo.ssrcompose.producer.testing.withDensity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -292,7 +293,7 @@ class LiveScreenResizeTest {
                 awaitItem()
 
                 // Act
-                screen.resize(setup = liveSetup().copy(density = Density(density = DENSE_DENSITY)))
+                screen.resize(setup = liveSetup().withDensity(density = DENSE_DENSITY))
                 val dense = awaitItem()
 
                 // Assert
@@ -390,7 +391,7 @@ class LiveScreenResizeTest {
             awaitItem()
 
             // Act
-            screen.resize(setup = liveSetup().copy(density = Density(density = 1f, fontScale = LARGE_FONT_SCALE)))
+            screen.resize(setup = liveSetup().withDensity(density = 1f, fontScale = LARGE_FONT_SCALE))
             val scaled = awaitItem()
 
             // Assert
@@ -479,10 +480,10 @@ class LiveScreenResizeTest {
     }
 
     private fun oddSetup(): SceneSetup = resizedSetup(widthPx = ODD_WIDTH_PX, heightPx = ODD_HEIGHT_PX)
-        .copy(density = Density(density = ODD_DENSITY))
+        .withDensity(density = ODD_DENSITY)
 
     private fun denseSetup(): SceneSetup = resizedSetup(widthPx = DENSE_WIDTH_PX, heightPx = DENSE_HEIGHT_PX)
-        .copy(density = Density(density = DENSE_DENSITY))
+        .withDensity(density = DENSE_DENSITY)
 
     private fun resizedSetup(widthPx: Int = RESIZED_WIDTH_PX, heightPx: Int = RESIZED_HEIGHT_PX): SceneSetup =
         liveSetup().copy(widthPx = widthPx, heightPx = heightPx)

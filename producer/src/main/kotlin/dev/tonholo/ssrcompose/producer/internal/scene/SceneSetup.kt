@@ -10,13 +10,15 @@ import dev.tonholo.ssrcompose.core.handshake.LayoutDirection as DeviceLayoutDire
 private const val MIN_SIDE_PX = 1
 
 /**
- * What a screen's scene is created with, or resized to: its size in pixels, its density and its layout direction.
+ * What a screen's scene is created with, or resized to: its size in pixels, its density and its layout direction, and
+ * the [device] the screen reads.
  */
 internal data class SceneSetup(
     val widthPx: Int,
     val heightPx: Int,
     val density: Density,
     val layoutDirection: LayoutDirection,
+    val device: DeviceContext,
 )
 
 /**
@@ -27,6 +29,7 @@ internal fun sceneSetup(viewport: Viewport, device: DeviceContext): SceneSetup =
     heightPx = viewport.height.toPixels(density = device.density),
     density = sceneDensity(device = device),
     layoutDirection = device.layoutDirection.toCompose(),
+    device = device,
 )
 
 private fun Float.toPixels(density: Float): Int =

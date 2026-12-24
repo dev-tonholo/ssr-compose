@@ -9,6 +9,7 @@ import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 
 private const val SHOWN_TEXT_SIZE_SP = 14
+private const val LIVE_DENSITY = 1f
 
 /** A text a test screen shows, in the bundled Roboto so the reader can send it. */
 @Composable
@@ -19,8 +20,15 @@ internal fun ShownText(text: String) {
 internal fun liveSetup(layoutDirection: LayoutDirection = LayoutDirection.Ltr): SceneSetup = SceneSetup(
     widthPx = DEFAULT_SCENE_WIDTH_PX,
     heightPx = DEFAULT_SCENE_HEIGHT_PX,
-    density = Density(density = 1f, fontScale = LIVE_FONT_SCALE),
+    density = Density(density = LIVE_DENSITY, fontScale = LIVE_FONT_SCALE),
     layoutDirection = layoutDirection,
+    device = testDevice(density = LIVE_DENSITY, fontScale = LIVE_FONT_SCALE),
+)
+
+/** This setup on a device with another [density] and [fontScale]. */
+internal fun SceneSetup.withDensity(density: Float, fontScale: Float = LIVE_FONT_SCALE): SceneSetup = copy(
+    density = Density(density = density, fontScale = fontScale),
+    device = device.copy(density = density, fontScale = fontScale),
 )
 
 /** The first text of a sent frame, in document order. */

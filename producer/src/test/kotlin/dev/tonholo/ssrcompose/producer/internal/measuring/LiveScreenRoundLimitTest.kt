@@ -24,6 +24,7 @@ import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
 import dev.tonholo.ssrcompose.producer.testing.component
 import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.sent
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,6 +71,7 @@ class LiveScreenRoundLimitTest {
                 heightPx = DENSE_SCREEN_PX,
                 density = Density(density = DENSE_DENSITY, fontScale = 1f),
                 layoutDirection = LayoutDirection.Ltr,
+                device = testDevice(density = DENSE_DENSITY),
             )
             val screen = testLiveScreen(
                 setup = setup,
@@ -287,6 +289,7 @@ class LiveScreenRoundLimitTest {
                 heightPx = DENSE_SCREEN_PX,
                 density = Density(density = DENSE_DENSITY, fontScale = 1f),
                 layoutDirection = LayoutDirection.Ltr,
+                device = testDevice(density = DENSE_DENSITY),
             )
             val screen = testLiveScreen(
                 setup = setup,
