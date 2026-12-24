@@ -21,6 +21,10 @@ Run the full check once on the head: `./gradlew build --continue --configuration
 - A node that sits in a slot or variant which `nodes` takes away counts as removed, so its id can come back in the same patch in another place.
 - The size of the delivery is known to be over 1,200 lines. It becomes a stack of pull requests, one for each group of commits. Say if a cut you can see is better than: types, random documents, applying a patch, the tests of the limits.
 
+# Known already, being fixed
+
+`PatchChecks` and `ChildListKey` use hash keys that are not `Comparable`, so a crafted patch with one hash for all keys costs quadratic time (100,000 entries took 130 s). The fix comes in a new commit. Do not report it again. Do look for the same thing in other places: any `HashMap` or `HashSet` whose key a sender chooses and that is neither an `Int` nor a `String`.
+
 # Look at these points first
 
 1. The design `specs/001-consumer-catalog-bridge/design/R20-sending-only-what-changed.md`, sections "`ScreenPatch`, producer to consumer", "What counts as one change", "The device's indexes", "Limits" and "Slice 1": does the code do each sentence of them that belongs to `core`? Name each one it does not.
