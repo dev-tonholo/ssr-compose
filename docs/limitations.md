@@ -159,6 +159,7 @@ In consumer mode, the build rejects `choice` and `choiceOrNull` calls when the e
 
 Fixed wire and protocol limits:
 
+- The producer refuses an app's introduction with `RefusalKind.IntroductionNotValid` when its first frame is over 8,192 bytes, or when the app version, variant or flavor is over 64 characters or holds a control character.
 - A screen cannot have more than 10,000 app components or more than 10,000 slots given to them. A single measurement message is capped at 10,000 measurements, 10,000 slot spaces, 118 slots per component, and 64-character slot names.
 - Document bounds require finite, non-negative sizes (such as node dimensions, border widths, corner radii, scroll content sizes, component bounds, and slot sizes), positions within 100,000 dp either way, font sizes and line heights up to 1,000, and font weights in 1..1,000. A decimal value and a device density must be finite. On the consumer, `isMeasurableAt` also checks that Compose can hold every node, scroll content side, component bound, and slot size in pixels at the device density (`ScreenProblem.AnswerUnreadable`).
 - Measurement reports, slot spaces, and viewports cap each side at 100,000 dp (with viewport sides above 0 dp). Documents outside document bounds are refused on the producer (`ProducerEvent.ScreenNotSendable` and `ScreenProblem.Unavailable`) or rejected on the consumer (`ScreenProblem.AnswerUnreadable`). A measurement above 100,000 dp fails decoding instead: the producer ignores the frame, may emit `ProducerEvent.MessageRefused`, and does not send `ScreenUnavailable`.
