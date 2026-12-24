@@ -6,7 +6,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 2. Read the common rules with `git show origin/crew/cloud-briefs:common.md` and your task with `git show origin/crew/cloud-briefs:review-delivery.md`. Follow both exactly, with the changes below.
 3. The values your task needs:
    - work branch: `docs/372/acceptance-results`
-   - head: HEAD_COMMIT
+   - head: a5c50c27fd6fedef875f2813acd85416fdd68dc8
    - base: 725bf09b2 on `main`
    - review name: `372-acceptance-review`, so your report branch is `crew/report-372-acceptance-review`
 
