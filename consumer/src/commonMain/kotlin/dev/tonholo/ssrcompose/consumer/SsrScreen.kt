@@ -19,7 +19,10 @@ import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.LocalRemoteClick
+import dev.tonholo.ssrcompose.consumer.internal.document.LocalSwitched
+import dev.tonholo.ssrcompose.consumer.internal.document.LocalSwitcherChoices
 import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
+import dev.tonholo.ssrcompose.consumer.internal.document.SwitcherChoices
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberSwitcherRaising
@@ -43,6 +46,7 @@ import dev.tonholo.ssrcompose.consumer.internal.session.ConsumerSession
 import dev.tonholo.ssrcompose.consumer.internal.session.PendingDocument
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionState
 import dev.tonholo.ssrcompose.consumer.internal.session.SessionTiming
+import dev.tonholo.ssrcompose.consumer.internal.session.switched
 import dev.tonholo.ssrcompose.consumer.problem.ScreenProblemMessage
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.connection.Connection
@@ -177,6 +181,8 @@ private fun rememberScreenReports(session: ConsumerSession): ScreenReports = rem
         onHandled = session::reportHandled,
         onConfirmed = session::confirmPending,
         onRemoteClick = session::trigger,
+        switcherChoices = session.switches.choices,
+        onSwitched = session::switched,
         stateLed = session.stateLed,
     )
 }
@@ -206,6 +212,8 @@ internal class ScreenReports(
     val onHandled: (Long, Boolean) -> Unit = { _, _ -> },
     val onConfirmed: (Long) -> Unit = {},
     val onRemoteClick: (ActionId) -> Unit = {},
+    val switcherChoices: SwitcherChoices? = null,
+    val onSwitched: (Int, Int) -> Unit = { _, _ -> },
     val stateLed: StateLedMeasurementState? = null,
 )
 
@@ -296,8 +304,12 @@ private fun ShownScreen(
     }
     val scrollIndexes = remember { ScrollIndexes() }
     scrollIndexes.update(indexes = shown.applied.scrollIndexes)
-    val switcherRaising = rememberSwitcherRaising(document = shown.applied)
-    CompositionLocalProvider(LocalRemoteClick provides rendering.reports.onRemoteClick) {
+    CompositionLocalProvider(
+        LocalRemoteClick provides rendering.reports.onRemoteClick,
+        LocalSwitcherChoices provides rendering.reports.switcherChoices,
+        LocalSwitched provides rendering.reports.onSwitched,
+    ) {
+        val switcherRaising = rememberSwitcherRaising(document = shown.applied)
         DrawnDocument(
             document = shown.document,
             fonts = components.fonts,
