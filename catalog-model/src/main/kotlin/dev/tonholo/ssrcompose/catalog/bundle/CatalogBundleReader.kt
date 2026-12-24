@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.catalog.bundle.io.MANIFEST_SUBJECT
 import dev.tonholo.ssrcompose.catalog.bundle.io.partSubject
 import dev.tonholo.ssrcompose.catalog.bundle.serialization.describe
 import dev.tonholo.ssrcompose.catalog.model.Catalog
+import dev.tonholo.ssrcompose.catalog.model.CatalogManifest
 import dev.tonholo.ssrcompose.catalog.model.CatalogPart
 import dev.tonholo.ssrcompose.catalog.model.PartEntry
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
@@ -62,6 +63,16 @@ public object CatalogBundleReader {
             sizeCap.read(stream = stream, subject = partSubject(name = entry.name))
         }
     }
+
+    /**
+     * Reads and checks the manifest alone, for a caller that needs its entries and not the parts.
+     *
+     * @param manifest the bytes of the whole manifest file.
+     * @param sizeCap the most bytes the manifest may have.
+     * @throws CatalogFileException when the manifest is not valid or is over [sizeCap].
+     */
+    public fun readManifest(manifest: ByteArray, sizeCap: SizeCap = SizeCap.DEFAULT): CatalogManifest =
+        CatalogManifestReader.read(bytes = manifest, sizeCap = sizeCap)
 
     private inline fun readFromBytes(
         manifestBytes: ByteArray,
