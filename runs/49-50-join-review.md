@@ -14,7 +14,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 | 3 | `crew/catalog-chain-3-sync` | bb26e30138b944701a2f8d3176a8b77c547548c9 |
 | 4 | `crew/catalog-chain-4-verify` | 0c60b932a5f220377634f74c4984eaa5c43f4048 |
 
-Each delivery was reviewed on its own before the join: `crew/report-49-catalog-part-and-bundle-review`, `crew/report-49-check-and-dump-review`, `crew/report-50-catalog-sync-review` and `crew/report-50-catalog-verify-review`. Do not repeat that work. Review what the join changed: `git range-diff` between each delivery and its joined branch is in the report of the join.
+Each delivery was reviewed on its own before the join: `crew/report-49-part-and-bundle-review`, `crew/report-49-check-and-dump-review`, `crew/report-50-catalog-sync-review` and `crew/report-50-catalog-verify-review`. Do not repeat that work. Review what the join changed: `git range-diff` between each delivery and its joined branch is in the report of the join.
 
 If Maven Central answers with 403 or 429, wait a minute and try again, or use its Google mirror https://maven-central.storage-download.googleapis.com/maven2/ through an init script outside the repository, never in a commit.
 
