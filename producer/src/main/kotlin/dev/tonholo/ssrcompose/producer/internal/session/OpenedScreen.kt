@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.document.Viewport
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
@@ -57,6 +58,9 @@ internal class OpenedScreen(
 
     /** Tells the hosted screen that something every component is measured with changed. */
     fun contextChanged() = screen.contextChanged()
+
+    /** Queues a trigger for the hosted screen. False when its queue is full. */
+    fun trigger(action: ActionId): Boolean = screen.trigger(action = action)
 
     /** Stops collecting and waits for the screen to dispose. */
     suspend fun close() {

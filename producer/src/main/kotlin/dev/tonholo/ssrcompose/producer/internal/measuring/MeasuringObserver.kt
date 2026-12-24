@@ -1,6 +1,8 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
-/** What a live screen had to ignore in the measurements it was given. Each call runs on the scene thread. */
+import dev.tonholo.ssrcompose.core.message.ActionId
+
+/** What a live screen had to ignore or could not do with what it was given. Each call runs on the scene thread. */
 internal interface MeasuringObserver {
     /**
      * A report named the latest revision and an id that is no component of it. Called once for such a report, however
@@ -19,4 +21,10 @@ internal interface MeasuringObserver {
      * not pending and holds further reports until quiet.
      */
     fun onLayoutNotSettled() = Unit
+
+    /** A trigger named [action], which no click the screen offers holds now. */
+    fun onActionIgnored(action: ActionId) = Unit
+
+    /** The call of [action] failed with [cause], and what it wrote was thrown away. */
+    fun onActionFailed(action: ActionId, cause: Throwable) = Unit
 }
