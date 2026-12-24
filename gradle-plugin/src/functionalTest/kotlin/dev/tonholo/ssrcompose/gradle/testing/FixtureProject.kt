@@ -42,8 +42,8 @@ internal class FixtureProject(
         return this
     }
 
-    fun readCompilerSetup(): CompilerSetup {
-        val output = run(task = PRINT_TASK).output
+    fun readCompilerSetup(compileTask: String = COMPILE_TASK): CompilerSetup {
+        val output = run(PRINT_TASK, "-P$COMPILE_TASK_PROPERTY=$compileTask").output
         return CompilerSetup(
             pluginOptions = output.linesTagged(tag = PLUGIN_OPTION_TAG),
             freeCompilerArguments = output.linesTagged(tag = FREE_ARGUMENT_TAG),
@@ -100,6 +100,7 @@ internal class FixtureProject(
         const val EXTRA_BUILD_SCRIPT_PLACEHOLDER = "EXTRA_BUILD_SCRIPT"
         const val PRINT_TASK = "printCompilerSetup"
         const val COMPILE_TASK = "compileKotlin"
+        const val COMPILE_TASK_PROPERTY = "ssrFixtureCompileTask"
         const val BUILD_CACHE_FLAG = "--build-cache"
         const val SEPARATOR = "|"
         const val PLUGIN_OPTION_TAG = "PLUGIN_OPTION"
@@ -129,7 +130,9 @@ internal class FixtureProject(
             $EXTRA_BUILD_SCRIPT_PLACEHOLDER
 
             tasks.register("$PRINT_TASK") {
-                val compile = tasks.named<KotlinCompile>("compileKotlin")
+                val compileTask = providers.gradleProperty("$COMPILE_TASK_PROPERTY").get()
+                val compile = tasks.named<KotlinCompile>(compileTask)
+                if (compileTask != "$COMPILE_TASK") dependsOn("jar")
                 val pluginClasspath = configurations.named("kotlinCompilerPluginClasspathMain")
                 val implementation = configurations.named("implementation")
                 doLast {
