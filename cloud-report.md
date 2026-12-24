@@ -1,6 +1,13 @@
-UNFINISHED
+CHANGES REQUESTED
 
 # Review of five small deliveries (small-second-wave-review)
+
+| Row | Head | Verdict |
+|---|---|---|
+| 78 | `5c9c638` | PASS |
+| 79 | `d28a036` | PASS |
+| 80 | `9a7e0d9` | PASS |
+| 82 | `2c7fb14` | CHANGES REQUESTED |
 
 Base of every row: `fb75ea90`. The brief's title says five deliveries, but its table has four rows. All four rows are reviewed.
 
@@ -68,3 +75,33 @@ Checks:
 5. One commit. `./gradlew :contract-tests:jvmTest :contract-tests:detekt` on the head exit 0.
 6. No finding.
 7. See the first finding.
+
+## Row 82: `fix/82/name-every-required-slot` at `2c7fb14`
+
+CHANGES REQUESTED
+
+Findings:
+
+- medium, `compiler-plugin/src/test/kotlin/dev/tonholo/ssrcompose/compiler/producer/BridgeSlotsTest.kt:35`: the test passes with the feature taken out. It calls `Panel(content = {})`, and an empty lambda also fits a callback. Case: in `BridgeParameterMapping.kt`, add `accepts == SlotAccepts.Producer -> BridgeParameterKind.ActionOfText` to the slot branch. The bridge then takes a remote action, and a server cannot put any content in the slot. Proof: with that change `./gradlew :compiler-plugin:test` exits 0, so no test of the module catches it. Fix: give the slot composable content, for example `Panel(content = { Panel(content = {}) })`. I tried that line: it passes on the head (exit 0) and fails under the change (exit 1, `COMPILATION_ERROR`). The brief gave the weak source, so the worker followed the brief.
+- nit, `specs/001-consumer-catalog-bridge/spec.md:265` and `research.md:207`: both still say the message names "the composable and the slot". `producer-api.md` now says "each such slot".
+
+With one slot, is the message word for word what it was? Yes. The new code builds `slot 'x' receives` inside the same two halves of the sentence. `UnplaceableExpectation.kt` pins the full text, it is unchanged, and `UnplaceableComponentTest` passed.
+
+Checks:
+
+1. Brief: the two commits, the two tests and the two documents are there. The added test for two slots is inside the brief's text. Nothing outside the scope changed.
+2. `messageOf` has two callers, `UnplaceableBridgeMarker.kt` and `BridgeBodyGenerator.kt`. Both only pass the text on. With no required slot with arguments it still returns null. Many slots make a long message, which is bounded by the component's parameters.
+3. The finding has its proof above.
+4. `UnplaceableMessageTest`, `BridgeSlotsTest` and `UnplaceableComponentTest` on the head: exit 0. `.take(n = 1)`: exit 1, both message tests fail. My break, names sorted: exit 1, both fail. `accepts == SlotAccepts.Producer -> null`: exit 1, `BridgeSlotsTest` fails. The change to `ActionOfText`: exit 0, the finding. All undone.
+- Expected values: the messages are written by hand in the tests.
+5. `./gradlew :compiler-plugin:test :compiler-plugin:detekt` on `cdf2550` exit 0 and on `2c7fb14` exit 0.
+6. No finding. Both commit messages are one line with no trailer.
+7. See the nit.
+
+Full check on `2c7fb14`: `./gradlew build -x functionalTest --continue --configuration-cache` exit 1, with one failure, `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache" (the run is root). `check-links.py` exit 0, `sync-agents.py --check` exit 0.
+
+## All four together
+
+They fit. The five commits of the four branches cherry-pick onto `fb75ea90` with no conflict, also the two ticks in `tasks.md`. The full check on that throwaway branch exits 1 with only the same root failure. `check-links.py` and `sync-agents.py --check` exit 0. The branch was not pushed.
+
+`main` has moved past `fb75ea90`. I did not try the branches on the new `main`.
