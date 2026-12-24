@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
+import dev.tonholo.ssrcompose.core.handshake.LayoutDirection as DeviceLayoutDirection
 
 private const val SHOWN_TEXT_SIZE_SP = 14
 private const val LIVE_DENSITY = 1f
@@ -22,14 +23,27 @@ internal fun liveSetup(layoutDirection: LayoutDirection = LayoutDirection.Ltr): 
     heightPx = DEFAULT_SCENE_HEIGHT_PX,
     density = Density(density = LIVE_DENSITY, fontScale = LIVE_FONT_SCALE),
     layoutDirection = layoutDirection,
-    device = testDevice(density = LIVE_DENSITY, fontScale = LIVE_FONT_SCALE),
+    device = testDevice(
+        density = LIVE_DENSITY,
+        fontScale = LIVE_FONT_SCALE,
+        layoutDirection = layoutDirection.toDevice(),
+    ),
 )
 
 /** This setup on a device with another [density] and [fontScale]. */
 internal fun SceneSetup.withDensity(density: Float, fontScale: Float = LIVE_FONT_SCALE): SceneSetup = copy(
     density = Density(density = density, fontScale = fontScale),
-    device = device.copy(density = density, fontScale = fontScale),
+    device = device.copy(
+        density = density,
+        fontScale = fontScale,
+        fontScaleCurve = linearCurve(scale = fontScale),
+    ),
 )
+
+private fun LayoutDirection.toDevice(): DeviceLayoutDirection = when (this) {
+    LayoutDirection.Ltr -> DeviceLayoutDirection.Ltr
+    LayoutDirection.Rtl -> DeviceLayoutDirection.Rtl
+}
 
 /** The first text of a sent frame, in document order. */
 internal fun ScreenFrame.sentText(): DocumentNode.Text = (this as ScreenFrame.Sent).document.root.firstText()
