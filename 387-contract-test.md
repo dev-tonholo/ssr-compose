@@ -14,7 +14,7 @@ Small, about 200 changed lines. Tests and texts only.
 
 # Facts and decisions
 
-Base: the commit your prompt names. Branch: `test/387/remote-click-contract`. It must hold both parts. Check first and stop if one is missing:
+Base: commit 779b3ff6, the head of `crew/base-387-contract` on origin. It joins the coming `main` with #486, #105, the reading of remote clicks, the server side trigger, the drawing and the sending. Your work is the one commit after it. Branch: `test/387/remote-click-contract`. It must hold both parts. Check first and stop if one is missing:
 
 - `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Triggers.kt` exists.
 - `git grep -n "fun trigger" consumer/src/commonMain` finds `ConsumerSession.trigger(action)`.
@@ -69,6 +69,8 @@ Under `specs/001-consumer-catalog-bridge/`:
 - `tasks.md`, the T129 line: "with example 1's click left out until T126 adds it" is no longer needed.
 - `contracts/messages.md` (the `Trigger` row, line 61, rules 4, 5, 7a, 7b) and `contracts/producer-api.md` (the `clickable` bullet and the lambda bullet): no text may still say that a tap on a server node does nothing. Keep "not built yet" for callbacks of app components.
 - `README.md` status and `docs/limitations.md`: search `tap`, `click`, `Trigger`.
+
+The join already changed the `Trigger` row and the "A `click` is" paragraph of `messages.md`, and removed "the consumer does not send `Trigger` yet" from `docs/limitations.md`. Check them and correct only what is still wrong.
 
 # Out of scope
 

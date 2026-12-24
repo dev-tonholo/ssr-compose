@@ -14,7 +14,7 @@ Complex, about 500 changed lines, never more than 600. A rate limit that must no
 
 # Facts and decisions
 
-Base: the commit your prompt names. Branch: `feat/384/session-switched`. It must hold both, check first and stop if one is missing:
+Base: commit 1563576a, the head of `crew/base-384-session` on origin. It joins the coming `main` with #486, #105, the reading of remote clicks, the server side trigger and the producer switcher. Branch: `feat/384/session-switched`. It must hold both, check first and stop if one is missing:
 
 - the producer switcher: `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/LocalSwitcher.kt`
 - the trigger handling: `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Triggers.kt`
@@ -28,6 +28,9 @@ Paths below start at `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/`
 - `internal/session/TriggerBudget.kt`: `tryTake()`, `untilNextWindow()`.
 - The trigger brief added to `internal/measuring/MeasuringEventQueue.kt` a queue of triggers that a context change and compaction leave alone, and to `internal/LiveScreen.kt` a loop that runs them on the scene thread. Read both first.
 - The producer switcher brief added a semantics property on the switcher node with the number of variants and `select(variant: Int)`. Its node id is `SemanticsNode.id`, the same as `DocumentNode.Switcher.id`.
+
+- `LiveScreen` and `MeasuringEventQueue` are at the detekt limit of 11 functions in a class. A helper goes outside the class or into its own file. `internal/DocumentNodes.kt` has `selfAndDescendants()`, a walk with an explicit stack through scrolls, slots and variants. Use it.
+- `SwitcherSemantics.select` does not check its argument. `Switches` checks the range against the latest frame, and the scene thread checks it again with the `variants` of the node it finds, because the screen may have changed since.
 
 Decisions:
 
