@@ -7,7 +7,7 @@ import kotlin.time.TimeSource
 
 private val WINDOW = 1.seconds
 
-/** Counts trigger and unreadable-frame reports within a session. */
+/** Counts what a session acts on in each second: triggers, refusal reports and font changes. */
 internal class TriggerBudget(private val perSecond: Int, private val timeSource: TimeSource) {
     private var windowStart: TimeMark? = null
     private var taken = 0

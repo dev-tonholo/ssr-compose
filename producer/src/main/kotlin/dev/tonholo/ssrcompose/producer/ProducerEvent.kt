@@ -35,7 +35,7 @@ public sealed interface ProducerEvent {
     /** A trigger for [action] on [screen] fails argument validation or conversion. */
     public data class TriggerRefused(public val action: ActionId, public val screen: String) : ProducerEvent
 
-    /** A trigger for [action] on [screen] is dropped due to the callback rate limit. */
+    /** A trigger for [action] on [screen] is dropped: over the callback rate limit, or with too many waiting to run. */
     public data class TriggerDropped(public val action: ActionId, public val screen: String) : ProducerEvent
 
     /** Running the callback for [action] on [screen] throws [cause]. */

@@ -15,7 +15,7 @@ The session's `when` over `ConsumerMessage` and over the open screen's events is
 | `OpenScreen` | T051 slice 3; its rate limit is decided later | handled with no rate limit |
 | `ViewportChanged` | #340 slice 2 (live resize, [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340)), ahead of T097 and T128 | applied by the server since slice 2; the app sends it once a new room of an open screen has settled |
 | `ComponentMeasured` | T125 slice 11 part A | ignored |
-| `Trigger` | T067 | ignored; the session goes on |
+| `Trigger` | T067 | remote clicks run on the open screen; app callbacks and arguments are not built yet |
 | `DeviceChanged` | T097 and T125 slice 11 part B | applied by the server since T097, under [messages.md](../contracts/messages.md#rules) rule 5b |
 | `FontVersionChanged` | T128 and T125 slice 11 part B | ignored |
 | `Switched` | T127 | ignored |

@@ -30,7 +30,7 @@ What limits the answer:
 
 ## Decision
 
-Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/messages.md](../../specs/001-consumer-catalog-bridge/contracts/messages.md#rules): the consumer handles one `Screen` at a time and sends `ScreenApplied(revision, shown)` when it is done with it (rule 13), the producer keeps at most `FRAMES_IN_FLIGHT` frames unacknowledged and renders only when it may send (rule 14), and the consumer shows a confirmed pending document (rules 3b and 3f).
+Options 4 and 7, chosen by the owner on 2026-12-09. The rules are in [contracts/messages.md](../../specs/001-consumer-catalog-bridge/contracts/messages.md#rules): the consumer handles one `Screen` at a time and sends `ScreenApplied(revision, shown)` when it is done with it (rule 13), the producer keeps at most `FRAMES_IN_FLIGHT` frames unacknowledged and renders only when it may send (rule 14, with one exception since 2026-12-24: it also renders what changed before it runs a tap, and sends no frame for that), and the consumer shows a confirmed pending document (rules 3b and 3f).
 
 - The window size is a named internal constant of the producer, 1 today. It is not public API, not a `ProducerLimits` value and not on the wire, so a later probe can try 2 or 3 without a change to the rules. The confirm rule is defined only at 1.
 - The window was run on the device, and it is what ended the crash (P62).
