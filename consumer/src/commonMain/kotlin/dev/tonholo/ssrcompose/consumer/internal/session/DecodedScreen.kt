@@ -17,18 +17,22 @@ internal data class DecodedScreen(val result: ReconcileResult, val missingFamily
 
 /**
  * Holds [decoded] aside when it is [pending], else shows it. A missing font family is at once reported as a mismatch.
+ * [isPatched] says that a patch made it.
  */
 internal fun SessionDocuments.publish(
     revision: Long,
     pending: Boolean,
     decoded: DecodedScreen,
     fonts: AppFonts?,
+    isPatched: Boolean = false,
 ) {
     (val result, val missingFamily, val changedIds) = decoded
     if (pending && missingFamily == null) {
-        holdAside(document = result.pendingAt(revision = revision, fonts = fonts, changedIds = changedIds))
+        val document = result.pendingAt(revision = revision, fonts = fonts, changedIds = changedIds)
+        holdAside(document = document, isPatched = isPatched)
     } else {
-        replace(next = result.shownAt(revision = revision, fonts = fonts))
+        val showing = result.shownAt(revision = revision, fonts = fonts)
+        replace(next = showing, isPatched = isPatched)
     }
     missingFamily?.let { family ->
         replaceWithProblem(problem = SessionState.Problem(problem = ScreenProblem.Mismatch(component = family)))

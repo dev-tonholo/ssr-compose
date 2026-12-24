@@ -379,6 +379,7 @@ internal class ConsumerSession(
                     pending = message.pending,
                     decoded = patched,
                     fonts = shown.fonts,
+                    isPatched = true,
                 )
                 previousScreenRevision = message.revision
             }
