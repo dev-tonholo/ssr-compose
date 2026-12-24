@@ -181,9 +181,3 @@ private class ChangingServer {
 
 private fun ProducerMessage.Screen.component(name: String): DocumentNode.Component? =
     content.root.components().firstOrNull { component -> component.name == name }
-
-private fun DocumentNode.components(): List<DocumentNode.Component> = when (this) {
-    is DocumentNode.Box -> children.flatMap { child -> child.components() }
-    is DocumentNode.Component -> listOf(this)
-    else -> emptyList()
-}
