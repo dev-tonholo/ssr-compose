@@ -2,7 +2,7 @@
 
 Details of [Sending only what changed](../research.md#sending-only-what-changed-t143-t144-345).
 
-Only [slice 1](#slice-1-a-patch-and-how-it-is-applied) is built: `core` has `DocumentPatch`, `IndexedDocument` and the rules of a patch, and nothing outside `core` calls them. Its phone run is not done. The rest is missing. There is no `ScreenPatch` and no `PatchNotApplied` in the code, the [contracts](../contracts/messages.md) do not name them, and every update still sends the whole `Screen`. The system-architect wrote the design on 2026-12-22. The owner approved its seven choices the same day. Facts about the code were checked on `main` at `9aaa610a`.
+Only [slice 1](#slice-1-a-patch-and-how-it-is-applied) is built: `core` has `DocumentPatch`, `IndexedDocument` and the rules of a patch, and nothing outside `core` calls them. Its [phone run](../measurements.md#decoding-and-applying-a-patch-moto-g6-382) passed. The rest is missing. There is no `ScreenPatch` and no `PatchNotApplied` in the code, the [contracts](../contracts/messages.md) do not name them, and every update still sends the whole `Screen`. The system-architect wrote the design on 2026-12-22. The owner approved its seven choices the same day. Facts about the code were checked on `main` at `9aaa610a`.
 
 No slice starts before the [start condition](#start-condition) holds.
 

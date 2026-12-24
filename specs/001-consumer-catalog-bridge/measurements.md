@@ -1598,3 +1598,22 @@ A screen that gets a new row on top every 16 ms (`row-on-top-16`) was not shown 
 ### Server CPU (SC-021)
 
 `rows-1000` used 1,570, 1,250 and 1,230 ms of CPU for about 60 shown updates in each of three runs, so 21 to 26 ms each. The limit was set on a slower laptop, so this result does not say how much room is left there. The second half of SC-021, no rendering without an answer from the device, is held by `LiveScreenWindowTest`.
+
+## Decoding and applying a patch, Moto G6 (#382)
+
+The [gate of slice 1](design/R20-sending-only-what-changed.md#slice-1-a-patch-and-how-it-is-applied) is passed: a patch of one changed text on a screen of 1,000 rows takes 8.11 ms at the 95th percentile, and the limit to go on is 30 ms.
+
+Measured on 2026-12-24 on the Moto G6 (Android 9, USB power, idle), with the `bench` build of the sample: not debuggable, with R8, compiled ahead with `speed`, signed with a debug key. A throwaway screen held the document and hand-made CBOR frames. It had no server and drew nothing. Each case ran 60 times as a warmup and then 200 times with a pause of 100 ms, on a background thread.
+
+| Case | Frame (bytes) | Median (ms) | 95th percentile (ms) | Longest (ms) |
+|---|---|---|---|---|
+| Patch, one text | 123 | 6.21 | 8.11 | 15.77 |
+| Patch, one row added on top and the last one removed | 10,322 | 23.94 | 40.67 | 43.46 |
+| Patch, one pending component and its confirmation | 150 | 11.78 | 24.55 | 26.87 |
+| Whole screen, decode only | 248,589 | 104.81 | 114.02 | 115.16 |
+| Whole screen, decode and index | 248,589 | 108.45 | 115.98 | 117.55 |
+
+- The time covers the decoding of the frame and all checks and indexes in `core`. The indexes of the consumer are not in it, since slice 2 adds them.
+- A row on top moves 1,998 nodes, so its frame carries a new place for each. The gate does not count this case.
+- The same app as Android compiles it at the install (`speed-profile`) had 10.93 ms at the 95th percentile for one text, and 103.04 ms for the whole screen.
+- Later changes are not in these figures: the check for repeated child lists keeps one set per parent, runs of places are in rising order, and a child list without a change is no longer copied.
