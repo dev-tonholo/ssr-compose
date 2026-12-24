@@ -4,6 +4,7 @@ import android.os.Looper
 import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.handshake.Answer
+import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
@@ -23,6 +24,11 @@ class FakeConnection(
     private val codec = MessageCodec.cbor()
     private val inbox = Channel<ByteArray>(capacity = Channel.UNLIMITED)
     private var introduced = false
+
+    /** The device in the introduction, or null before one is decoded. */
+    @Volatile
+    var introducedDevice: DeviceContext? = null
+        private set
     private val revisions = AtomicLong(0)
 
     @Volatile
@@ -61,7 +67,7 @@ class FakeConnection(
     }
 
     private fun introduce(firstFrame: ByteArray) {
-        codec.decodeFirstFrame(frame = firstFrame)
+        introducedDevice = codec.decodeFirstFrame(frame = firstFrame).introduction.device
         introduced = true
         val accepted = Answer.Accepted(contractVersion = codec.contractVersion)
         deliver(message = ProducerMessage.Answered(answer = refusal ?: accepted))
