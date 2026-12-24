@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.ActionId
 import java.util.TreeSet
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.selects.SelectClause1
@@ -9,6 +10,7 @@ private const val MAX_QUEUED_MEASUREMENTS = 300_000
 private const val MAX_QUEUED_SLOT_SPACES = 300_000
 private const val MAX_QUEUED_EVENTS = 64
 private const val MAX_FOLDED_REVISIONS = 1_000
+private const val MAX_QUEUED_TRIGGERS = 100
 
 /**
  * Thread-safe queue of [MeasuringEvent]s from any caller thread to the scene thread, bounded by measurement and slot
@@ -16,13 +18,14 @@ private const val MAX_FOLDED_REVISIONS = 1_000
  * dropping earlier stale reports. When the bound is exceeded while the scene thread is held, reports coalesce per
  * component id while preserving folded revisions and per-id call counts for round counting and observer warnings.
  * It keeps only the latest [MeasuringEvent.Applied], which comes after the other events and survives every collapse
- * and compaction.
+ * and compaction. Triggers wait apart from the events, so no collapse or compaction drops one.
  */
 internal class MeasuringEventQueue(
     private val maxMeasurements: Int = MAX_QUEUED_MEASUREMENTS,
     private val maxSlotSpaces: Int = MAX_QUEUED_SLOT_SPACES,
     private val maxEvents: Int = MAX_QUEUED_EVENTS,
     private val maxFoldedRevisions: Int = MAX_FOLDED_REVISIONS,
+    private val maxTriggers: Int = MAX_QUEUED_TRIGGERS,
 ) {
     private data class CoalescedEntry(
         val revision: Long,
@@ -34,6 +37,7 @@ internal class MeasuringEventQueue(
     private val events = ArrayDeque<MeasuringEvent>()
     private var latestApplied: MeasuringEvent.Applied? = null
     private val wake = Channel<Unit>(capacity = Channel.CONFLATED)
+    private val triggers = Channel<ActionId>(capacity = maxTriggers)
     private var measurementsCount: Int = 0
     private var slotSpacesCount: Int = 0
 
@@ -60,7 +64,7 @@ internal class MeasuringEventQueue(
                     events.addLast(event)
                     measurementsCount += event.components.size
                     slotSpacesCount += event.slotSpaces()
-                    if (isOverBound()) compact()
+                    if (isOverBound) compact()
                 }
                 is MeasuringEvent.FoldedRevisions -> events.addLast(event)
                 is MeasuringEvent.Applied -> latestApplied = event
@@ -68,6 +72,17 @@ internal class MeasuringEventQueue(
         }
         wake.trySend(Unit)
     }
+
+    /** Queues a trigger for [action] and wakes the scene thread. False when the queue of triggers is full. */
+    fun offerTrigger(action: ActionId): Boolean {
+        val queued = triggers.trySend(action).isSuccess
+        if (queued) wake.trySend(Unit)
+        return queued
+    }
+
+    /** Takes the queued triggers in the order they arrived. */
+    fun takeTriggers(): List<ActionId> =
+        generateSequence { triggers.tryReceive().getOrNull() }.take(n = maxTriggers).toList()
 
     /** Drains all waiting events in order and clears the payload counts. */
     fun takeAll(): List<MeasuringEvent> {
@@ -83,8 +98,8 @@ internal class MeasuringEventQueue(
         }
     }
 
-    private fun isOverBound(): Boolean =
-        measurementsCount > maxMeasurements || slotSpacesCount > maxSlotSpaces || events.size > maxEvents
+    private val isOverBound: Boolean
+        get() = measurementsCount > maxMeasurements || slotSpacesCount > maxSlotSpaces || events.size > maxEvents
 
     private fun compact() {
         val lastContextIndex = events.indexOfLast { event -> event is MeasuringEvent.ContextChanged }
@@ -95,7 +110,7 @@ internal class MeasuringEventQueue(
         val contextSlots = if (lastContextIndex >= 0) 1 else 0
         val maxGroups = (maxEvents - contextSlots - 1).coerceAtLeast(minimumValue = 1)
         val boundedGroups = mergeOverflowGroups(coalesced = coalesced, revisions = revisions, maxGroups = maxGroups)
-        capRevisions(revisions = revisions)
+        revisions.keepLatest(count = maxFoldedRevisions)
         events.clear()
         if (lastContextIndex >= 0) events.addLast(MeasuringEvent.ContextChanged)
         if (revisions.isNotEmpty()) events.addLast(MeasuringEvent.FoldedRevisions(revisions = revisions.toList()))
@@ -142,12 +157,6 @@ internal class MeasuringEventQueue(
             }
         }
         return revisions
-    }
-
-    private fun capRevisions(revisions: TreeSet<Long>) {
-        while (revisions.size > maxFoldedRevisions) {
-            revisions.pollFirst()
-        }
     }
 
     private fun coalesceReported(fromIndex: Int): List<MeasuringEvent.Reported> {
@@ -223,3 +232,9 @@ internal class MeasuringEventQueue(
 
 private fun MeasuringEvent.Reported.slotSpaces(): Int =
     components.sumOf { measurement -> measurement.slots.size }
+
+private fun TreeSet<Long>.keepLatest(count: Int) {
+    while (size > count) {
+        pollFirst()
+    }
+}
