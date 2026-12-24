@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Run report: 52 bridge module option
 
 ## Result
@@ -30,7 +28,7 @@ Commits:
 | `./gradlew :compiler-plugin:test :compiler-plugin:detekt --continue` | 0 |
 | `./gradlew :gradle-plugin:test :gradle-plugin:detekt` | 0 |
 | `./gradlew :gradle-plugin:functionalTest --tests '*SsrComposeCompileInputs*' --tests '*SsrComposeModuleName*'` | 0 (9 tests) |
-| `./gradlew build -x functionalTest --continue --configuration-cache` | still running |
+| `./gradlew build -x functionalTest --continue --configuration-cache` | 1, only `LayoutlibRuntimeUnpackTest` "given a read-only home with no cache" failed, because the run is root |
 | `python3 .ai/scripts/check-links.py` | 0 |
 | `python3 .ai/scripts/sync-agents.py --check` | 0 |
 
