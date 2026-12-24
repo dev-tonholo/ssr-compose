@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.compiler.producer
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import dev.tonholo.ssrcompose.catalog.model.Catalog
+import dev.tonholo.ssrcompose.catalog.model.ChoiceList
 import dev.tonholo.ssrcompose.catalog.model.ComponentDescriptor
 import dev.tonholo.ssrcompose.catalog.model.Parameter
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
@@ -84,7 +85,12 @@ class NamedBridgeCreationTest {
         UNCREATABLE_COMPONENTS.map { component ->
             dynamicTest(component.name) {
                 // Arrange
-                val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, component)
+                val held = TestCatalogs.catalogOf(
+                    version = VERSION,
+                    GREETING_COMPONENT,
+                    component,
+                    choices = listOf(TONE),
+                )
 
                 // Act
                 val result = compile(source = callerOf(component = GREETING), held = held)
@@ -100,7 +106,12 @@ class NamedBridgeCreationTest {
         FALSE_MATCHES.map { [shape, sources] ->
             dynamicTest(shape) {
                 // Arrange
-                val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, UNSUPPORTED_COMPONENT)
+                val held = TestCatalogs.catalogOf(
+                    version = VERSION,
+                    GREETING_COMPONENT,
+                    UNSUPPORTED_COMPONENT,
+                    choices = listOf(TONE),
+                )
                 val files = writeSources(shape = shape, sources = sources)
 
                 // Act
@@ -119,7 +130,12 @@ class NamedBridgeCreationTest {
         REAL_USES.map { [shape, source] ->
             dynamicTest(shape) {
                 // Arrange
-                val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, UNSUPPORTED_COMPONENT)
+                val held = TestCatalogs.catalogOf(
+                    version = VERSION,
+                    GREETING_COMPONENT,
+                    UNSUPPORTED_COMPONENT,
+                    choices = listOf(TONE),
+                )
 
                 // Act
                 val result = compile(source = source, held = held)
@@ -136,7 +152,12 @@ class NamedBridgeCreationTest {
         KOTLIN_ONLY_ERRORS.map { [shape, sources, kotlinError] ->
             dynamicTest(shape) {
                 // Arrange
-                val held = TestCatalogs.catalogOf(version = VERSION, GREETING_COMPONENT, UNSUPPORTED_COMPONENT)
+                val held = TestCatalogs.catalogOf(
+                    version = VERSION,
+                    GREETING_COMPONENT,
+                    UNSUPPORTED_COMPONENT,
+                    choices = listOf(TONE),
+                )
                 val files = writeSources(shape = shape, sources = sources)
 
                 // Act
@@ -334,9 +355,12 @@ class NamedBridgeCreationTest {
 
         val GREETING_COMPONENT = ComponentDescriptor(name = GREETING, parameters = listOf(TestCatalogs.requiredTitle))
         val CARD_COMPONENT = ComponentDescriptor(name = CARD, parameters = listOf(TestCatalogs.requiredTitle))
+        val TONE = ChoiceList(name = "Tone", entries = listOf("Warm"))
         val UNSUPPORTED_COMPONENT = ComponentDescriptor(
             name = UNSUPPORTED,
-            parameters = listOf(Parameter.Value(name = "count", kind = ValueKind.Whole, required = true)),
+            parameters = listOf(
+                Parameter.Value(name = "count", kind = ValueKind.Choice(listName = TONE.name), required = true),
+            ),
         )
         val OVER_LIMIT_COMPONENT = ComponentDescriptor(
             name = OVER_LIMIT,

@@ -10,12 +10,20 @@ internal data class BridgeParameter(
     val name: String,
     val kind: BridgeParameterKind,
     val isRequired: Boolean,
+    val sendsNullAsNone: Boolean = false,
 )
 
 /** The parameter shapes the plugin can create so far. Every other shape in a catalog is a compile error. */
-internal enum class BridgeParameterKind {
+internal sealed interface BridgeParameterKind {
+    data class Value(val type: BridgeValueType) : BridgeParameterKind
+    data object ActionOfText : BridgeParameterKind
+    data object Slot : BridgeParameterKind
+    data object SlotOfText : BridgeParameterKind
+}
+
+internal enum class BridgeValueType {
     Text,
-    ActionOfText,
-    Slot,
-    SlotOfText,
+    Whole,
+    Decimal,
+    Flag,
 }
