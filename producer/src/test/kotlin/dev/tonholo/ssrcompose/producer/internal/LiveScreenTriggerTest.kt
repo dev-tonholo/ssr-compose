@@ -15,12 +15,15 @@ import app.cash.turbine.test
 import dev.tonholo.ssrcompose.producer.internal.measuring.SendWindow
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
 import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
+import dev.tonholo.ssrcompose.producer.testing.ShownText
 import dev.tonholo.ssrcompose.producer.testing.TapCounter
 import dev.tonholo.ssrcompose.producer.testing.Tappable
+import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.shown
 import dev.tonholo.ssrcompose.producer.testing.tapActions
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
+import dev.tonholo.ssrcompose.producer.testing.texts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
@@ -30,6 +33,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 private const val SIZE_DP = 100
+private const val NARROW_PX = 321
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveScreenTriggerTest {
@@ -128,6 +132,36 @@ class LiveScreenTriggerTest {
                 assertEquals(expected = listOf("tap", "other work", "tap", "other work"), actual = ran)
             }
         }
+
+    @Test
+    fun `given a setup that arrives while a tap runs, when the next frame leaves, then it has both`() = runTest {
+        // Arrange
+        var taps by mutableIntStateOf(value = 0)
+        lateinit var screen: LiveScreen
+        screen = testLiveScreen(options = options) {
+            Tappable {
+                taps++
+                backgroundScope.launch { screen.resize(setup = liveSetup().copy(widthPx = NARROW_PX)) }
+            }
+            ShownText(text = "$taps")
+        }
+
+        screen.frames().test {
+            val first = awaitItem().sent()
+            screen.applied(revision = first.revision, shown = true)
+
+            // Act
+            screen.trigger(action = first.document.root.tapActions().single())
+            val next = awaitItem().sent()
+
+            // Assert
+            assertEquals(expected = listOf("1"), actual = next.document.root.texts())
+            assertEquals(expected = NARROW_PX.toFloat(), actual = next.document.root.width)
+            screen.applied(revision = next.revision, shown = true)
+            advanceUntilIdle()
+            expectNoEvents()
+        }
+    }
 
     @Test
     fun `given an effect changed a lambda, when triggered, then the newest lambda runs`() = runTest {
