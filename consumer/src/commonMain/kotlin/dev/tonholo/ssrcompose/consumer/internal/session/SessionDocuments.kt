@@ -52,12 +52,21 @@ internal class SessionDocuments(
     /**
      * Drops the pending document, publishes [next], then drops the waiting reports and the acknowledgement. With
      * [keepAcknowledgement], the acknowledgement stays, and so do the reports it waits behind. A shown [next] is the
-     * frame to wait for; anything else gives up the wait.
+     * frame to wait for; anything else gives up the wait. [isPatched] says that a patch made [next].
      */
-    fun replace(next: SessionState, keepAcknowledgement: Boolean = false) {
+    fun replace(next: SessionState, keepAcknowledgement: Boolean = false, isPatched: Boolean = false) {
         if (next !is SessionState.Connecting) answers++
         val shown = (next as? SessionState.Showing)?.let { showing ->
-            pendingChanges?.let { changes -> showing.copy(changes = changes + showing.changes) } ?: showing
+            val changes = if (isPatched) {
+                showing.changes.countedFromShown(
+                    declined = pendingChanges,
+                    aside = pending.value?.applied,
+                    patched = showing.applied,
+                )
+            } else {
+                pendingChanges?.plus(showing.changes) ?: showing.changes
+            }
+            showing.copy(changes = changes)
         }
         when (shown) {
             null -> stateLed.components.clear()
@@ -87,15 +96,25 @@ internal class SessionDocuments(
     /**
      * Keeps [document] aside, as the frame to wait for, and drops the waiting reports and acknowledgement, leaving
      * the state as it is. It publishes the document last, so a collector that resumes at once can report on it and
-     * confirm it.
+     * confirm it. [isPatched] says that a patch made it.
      */
-    fun holdAside(document: PendingDocument) {
+    fun holdAside(document: PendingDocument, isPatched: Boolean = false) {
         answers++
-        pendingChanges = pendingChanges?.plus(document.changes) ?: document.changes
+        val aside = if (isPatched) {
+            val changes = document.changes.countedFromShown(
+                declined = pendingChanges,
+                aside = pending.value?.applied,
+                patched = document.applied,
+            )
+            document.copy(changes = changes)
+        } else {
+            document
+        }
+        pendingChanges = if (isPatched) aside.changes else pendingChanges?.plus(aside.changes) ?: aside.changes
         confirmedRevision = null
         clearReports()
         handledFrames.expect(revision = document.revision)
-        pending.update { document }
+        pending.update { aside }
     }
 
     /** Promotes [revision] from pending to shown. Does nothing if it is no longer pending or was already answered. */
@@ -177,4 +196,17 @@ internal class SessionDocuments(
 
     fun isHolding(revision: Long): Boolean =
         (state.value as? SessionState.Showing)?.revision == revision || pending.value?.revision == revision
+}
+
+/**
+ * The changes of a document a patch made. They count from the shown one, so those of declined documents stay out.
+ * A component that only a declined document had still counts as left, so that it is forgotten.
+ */
+private fun DocumentChanges.countedFromShown(
+    declined: DocumentChanges?,
+    aside: AppliedDocument?,
+    patched: AppliedDocument,
+): DocumentChanges {
+    val leftDeclined = declined?.leftComponentIds.orEmpty() + aside?.componentsById?.keys.orEmpty()
+    return copy(leftComponentIds = leftComponentIds + (leftDeclined - patched.componentsById.keys))
 }
