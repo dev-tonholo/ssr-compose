@@ -17,6 +17,7 @@ private const val INDENT = "  "
 internal fun ProducerMessage.contract(): String = when (this) {
     is ProducerMessage.Answered -> "answered ${if (answer is Answer.Accepted) "accepted" else "refused"}"
     is ProducerMessage.ScreenUnavailable -> "unavailable $screen"
+    is ProducerMessage.ScreenPatch -> "patch pending=$pending"
     is ProducerMessage.Screen -> (listOf("screen $screen pending=$pending") + content.root.contractLines(indent = ""))
         .joinToString(separator = "\n")
 }
