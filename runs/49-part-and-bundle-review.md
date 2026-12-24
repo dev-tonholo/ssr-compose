@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `49-part-and-bundle.md`
    - work branch: `feat/49/catalog-part-and-bundle`
-   - head: HEAD_COMMIT
+   - head: 52d52a5f
    - base: fb75ea90 on `main`
    - review name: `49-part-and-bundle-review`, so your report branch is `crew/report-49-part-and-bundle-review`
 
