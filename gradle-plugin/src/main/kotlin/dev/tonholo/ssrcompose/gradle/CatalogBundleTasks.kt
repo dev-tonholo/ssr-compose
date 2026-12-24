@@ -99,13 +99,13 @@ internal object CatalogBundleTasks {
         val check = registerAggregate(
             project = project,
             name = CatalogStepNames.CHECK,
-            text = "Compares every catalog bundle with the saved one of its version.",
+            text = "Compares the bundle of every compilation with the saved bundle of the version.",
             type = CatalogCheckTask::class.java,
         )
         registerAggregate(
             project = project,
             name = CatalogStepNames.DUMP,
-            text = "Saves the catalog bundle of every compilation.",
+            text = "Saves the bundle of each compilation in turn as the saved bundle of the version.",
             type = CatalogDumpTask::class.java,
         )
         project.addToCheck(task = check)
