@@ -4,7 +4,9 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.DeviceChanged
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -55,7 +57,7 @@ class ReportLimiterTest {
     fun `given a held value is overdue, when a new message arrives, then the held one comes out first`() {
         // Arrange
         limiter.showing(components = withoutSlots(FIRST_ID))
-        repeat(MESSAGES_PER_SECOND) {
+        repeat(times = MESSAGES_PER_SECOND) {
             limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat())))
         }
         val held = measured(revision = REVISION, size(id = FIRST_ID, height = OTHER_HEIGHT))
@@ -94,7 +96,7 @@ class ReportLimiterTest {
         clock += WINDOW
         limiter.takeDue()
         clock += WINDOW / 2
-        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = message) }
+        repeat(times = MESSAGES_PER_SECOND) { limiter.offer(message = message) }
         clock += WINDOW / 2
 
         // Act
@@ -421,6 +423,62 @@ class ReportLimiterTest {
     }
 
     @Test
+    fun `given a held device and viewport, when they are released, then the device comes first`() {
+        // Arrange
+        useUpTheLimit()
+        val device = testDevice()
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+        limiter.offer(message = DeviceChanged(device = device))
+
+        // Act
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(
+            expected = listOf(
+                LimitedReport.DeviceSet(device = device),
+                LimitedReport.ViewportSet(viewport = viewport(height = LATEST_HEIGHT)),
+            ),
+            actual = atNextWindow,
+        )
+    }
+
+    @Test
+    fun `given a held device that was given out, when a window passes, then it does not come out again`() {
+        // Arrange
+        repeat(times = MESSAGES_PER_SECOND) { limiter.offer(message = DeviceChanged(device = testDevice())) }
+        limiter.offer(message = DeviceChanged(device = testDevice()))
+        clock += WINDOW
+        limiter.takeDue()
+
+        // Act
+        val untilNext = limiter.untilDue()
+        clock += WINDOW
+        val afterwards = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = null, actual = untilNext)
+        assertEquals(expected = emptyList(), actual = afterwards)
+    }
+
+    @Test
+    fun `given a held device, when the viewport is dropped, then the device stays`() {
+        // Arrange
+        useUpTheLimit()
+        val device = testDevice()
+        limiter.offer(message = DeviceChanged(device = device))
+
+        // Act
+        limiter.dropViewport()
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = listOf<LimitedReport>(LimitedReport.DeviceSet(device = device)), actual = atNextWindow)
+    }
+
+    @Test
     fun `given the limit is used up, when a frame is shown, then the next message is still over the limit`() {
         // Arrange
         useUpTheLimit()
@@ -496,7 +554,7 @@ class ReportLimiterTest {
         val steppingClock = SteppingTimeSource(clock = clock)
         val limiter = ReportLimiter(perSecond = MESSAGES_PER_SECOND, clock = steppingClock)
         limiter.showing(components = withoutSlots(FIRST_ID))
-        repeat(MESSAGES_PER_SECOND) {
+        repeat(times = MESSAGES_PER_SECOND) {
             limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = it.toFloat())))
         }
         limiter.offer(message = measured(revision = REVISION, size(id = FIRST_ID, height = OTHER_HEIGHT)))
@@ -514,7 +572,7 @@ class ReportLimiterTest {
     }
 
     private fun useUpTheLimit() {
-        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
+        repeat(times = MESSAGES_PER_SECOND) { limiter.offer(message = viewportChanged(height = OTHER_HEIGHT + it)) }
     }
 
     private fun viewport(height: Float) = Viewport(width = WIDTH, height = height)

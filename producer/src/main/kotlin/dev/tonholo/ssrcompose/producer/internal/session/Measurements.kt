@@ -60,6 +60,7 @@ internal class Measurements(perSecond: Int, clock: TimeSource) {
             when (report) {
                 is LimitedReport.Measured -> screen.measured(report = report)
                 is LimitedReport.ViewportSet -> screen.resize(report = report)
+                is LimitedReport.DeviceSet -> Unit
             }
         }
     }
