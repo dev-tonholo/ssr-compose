@@ -67,8 +67,10 @@ internal object CatalogBundleTasks {
     }
 
     private fun registerDump(project: Project, name: String, inputs: SavedBundleInputs, isApp: Provider<Boolean>) {
+        val lock = CatalogDumpLock.of(project = project)
         project.tasks.register(name, CatalogDumpTask::class.java) { task ->
             task.describe(text = "Saves the catalog bundle as the saved one of its version.", isApp = isApp)
+            task.usesService(lock)
             task.catalogVersion.set(inputs.catalogVersion)
             task.bundleFolder.set(inputs.bundleFolder)
             task.savedRoot.set(inputs.savedRoot)
