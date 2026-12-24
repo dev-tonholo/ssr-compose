@@ -11,7 +11,7 @@ import java.io.File
 
 /**
  * The smallest merge of the fragments of one compilation into the module's part. The real merge is the
- * `ssrCatalogPart` step of a later task; this one lets a test compare parts byte for byte.
+ * `ssrCatalogPart` step; this one lets a test compare the parts of compiled fragments byte for byte.
  */
 internal object VariantPart {
     private const val PART_NAME = "fixture"

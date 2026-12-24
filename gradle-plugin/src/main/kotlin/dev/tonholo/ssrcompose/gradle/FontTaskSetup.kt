@@ -5,13 +5,13 @@ import org.gradle.api.Task
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 
-private const val GROUP = "ssr"
+internal const val SSR_GROUP = "ssr"
 
 internal const val SAVED_FONTS_FOLDER = "ssr/fonts"
 
 /** Describes a font step. */
 internal fun Task.describeFontStep(text: String) {
-    group = GROUP
+    group = SSR_GROUP
     description = text
 }
 

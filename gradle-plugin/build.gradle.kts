@@ -67,6 +67,7 @@ val androidShardClasses: List<String> = listOf(
     "AndroidFontVersionTest",
     "KmpAndroidFragmentsTest",
     "FontAppTasksTest",
+    "CatalogVariantPartTest",
 )
 
 val functionalTestShard: String? = providers.gradleProperty("ssrcompose.functionalTestShard").orNull

@@ -25,11 +25,7 @@ internal class SsrSubpluginOptions(
     }
 
     private fun fragmentsDirOption(compilation: KotlinCompilation<*>): SubpluginOption {
-        val fragmentsDir = project.layout.buildDirectory
-            .dir("$FRAGMENTS_FOLDER/${compilation.target.targetName}/${compilation.name}")
-            .get()
-            .asFile
-            .absolutePath
+        val fragmentsDir = fragmentsFolderOf(compilation = compilation).get().asFile.absolutePath
         return InternalSubpluginOption(key = CompilerPluginOptions.FRAGMENTS_DIR, value = fragmentsDir)
     }
 
@@ -67,7 +63,6 @@ internal class SsrSubpluginOptions(
     }
 
     private companion object {
-        const val FRAGMENTS_FOLDER = "ssr/fragments"
         const val VERSION_KEY = "version"
         const val BRIDGE_PACKAGE_KEY = "bridgePackage"
         const val INDEX_PATH_KEY = "indexPath"
