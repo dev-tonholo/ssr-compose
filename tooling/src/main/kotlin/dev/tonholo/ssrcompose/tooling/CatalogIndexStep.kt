@@ -18,8 +18,8 @@ public object CatalogIndexStep {
      * @param sizeCap the most bytes the manifest and each part of the saved catalog may have.
      * @throws CatalogFileException when the saved catalog is not valid, or its index is over the cap the compiler
      * plugin reads with, [CatalogIndexReader.DEFAULT_SIZE_CAP]. No index is written then.
-     * @throws IOException when a file of the saved catalog is missing or cannot be read, or the index cannot be
-     * written.
+     * @throws IndexNotWrittenException when the index cannot be written.
+     * @throws IOException when a file of the saved catalog is missing or cannot be read.
      */
     public fun run(catalogFolder: File, indexFile: File, sizeCap: SizeCap = SizeCap.DEFAULT) {
         writeIndex(
@@ -39,7 +39,15 @@ public object CatalogIndexStep {
             )
         }
         val index = CatalogIndexWriter.write(catalog = catalog, sizeCap = indexSizeCap)
-        indexFile.parentFile?.mkdirs()
-        indexFile.writeBytes(array = index)
+        writeBytes(indexFile = indexFile, index = index)
+    }
+
+    private fun writeBytes(indexFile: File, index: ByteArray) {
+        try {
+            indexFile.parentFile?.mkdirs()
+            indexFile.writeBytes(array = index)
+        } catch (failure: IOException) {
+            throw IndexNotWrittenException(cause = failure)
+        }
     }
 }

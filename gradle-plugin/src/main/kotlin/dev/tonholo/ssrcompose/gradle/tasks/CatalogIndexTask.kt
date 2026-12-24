@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.catalog.model.CatalogManifest
 import dev.tonholo.ssrcompose.gradle.CatalogSizeCaps
 import dev.tonholo.ssrcompose.tooling.CatalogIndexStep
 import dev.tonholo.ssrcompose.tooling.CatalogStepNames
+import dev.tonholo.ssrcompose.tooling.IndexNotWrittenException
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
@@ -35,8 +36,7 @@ internal abstract class CatalogIndexTask : DefaultTask() {
     @get:OutputFile
     abstract val indexFile: RegularFileProperty
 
-    /** Not an input: a missing input folder fails with a message that does not say how to get the catalog. */
-    @get:Internal
+    @get:Internal("As an input, a missing folder would fail without naming the step that saves the catalog.")
     abstract val catalogFolder: DirectoryProperty
 
     @get:Internal
@@ -61,11 +61,28 @@ internal abstract class CatalogIndexTask : DefaultTask() {
                 sizeCap = CatalogSizeCaps.of(limit = fileSizeLimit.get()),
             )
         } catch (failure: CatalogFileException) {
-            throw notValid(cause = failure)
+            throw notIndexed(cause = failure)
         } catch (failure: IOException) {
-            throw notValid(cause = failure)
+            throw notIndexed(cause = failure)
         }
     }
+
+    private fun notIndexed(cause: Exception): GradleException = when {
+        cause is IndexNotWrittenException -> notWritten(cause = cause)
+        cause is CatalogFileException && isOverSizeLimit() -> overSizeLimit(cause = cause)
+        else -> notValid(cause = cause)
+    }
+
+    private fun isOverSizeLimit(): Boolean = catalogFiles.any { it.length() > fileSizeLimit.get() }
+
+    private fun overSizeLimit(cause: Exception): GradleException = GradleException(
+        "The saved catalog of version ${version.get()} cannot be indexed: ${cause.message}. " +
+            "Raise ssrCompose.catalogFileSizeLimit.",
+        cause,
+    )
+
+    private fun notWritten(cause: Exception): GradleException =
+        GradleException("The index of catalog version ${version.get()} cannot be written: ${cause.message}", cause)
 
     private fun notValid(cause: Exception): GradleException = GradleException(
         "The saved catalog of version ${version.get()} is not valid: ${cause.message}. " +

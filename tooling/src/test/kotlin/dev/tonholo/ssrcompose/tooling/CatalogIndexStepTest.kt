@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.core.data.ValueKind
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -152,6 +153,21 @@ class CatalogIndexStepTest {
         // Assert
         assertTrue(actual = failure.message.orEmpty().contains(LARGER_THAN_CAP), message = failure.message)
         assertFalse(actual = indexFile.exists())
+    }
+
+    @Test
+    fun `given an index file that cannot be written, when the step runs, then the failure is about the index`() {
+        // Arrange
+        saveCatalog(folder = firstFolder)
+        val indexFile = firstFolder.resolve(INDEX_FILE).apply { resolve("occupied").mkdirs() }
+
+        // Act
+        val failure = assertFailsWith<IndexNotWrittenException> {
+            CatalogIndexStep.run(catalogFolder = firstFolder, indexFile = indexFile)
+        }
+
+        // Assert
+        assertContains(charSequence = failure.message.orEmpty(), other = indexFile.path)
     }
 
     private fun largestSavedFile(): Int {

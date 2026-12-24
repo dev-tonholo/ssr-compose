@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** `ssrCatalogIndex<version>`, which makes the index the compile reads from the saved catalog. */
 class ProducerIndexTasksTest {
@@ -81,7 +82,7 @@ class ProducerIndexTasksTest {
     }
 
     @Test
-    fun `given a saved part edited by hand, when compiled again, then the failure names the file`() {
+    fun `given a saved part edited by hand, when compiled again, then the failure names the part`() {
         // Arrange
         val server = server()
         val catalog = FixtureCatalogs.withoutComponents(marker = MARKER)
@@ -110,6 +111,8 @@ class ProducerIndexTasksTest {
 
         // Assert
         assertContains(charSequence = result.output, other = PART)
+        assertContains(charSequence = result.output, other = "Raise ssrCompose.catalogFileSizeLimit.")
+        assertFalse(actual = "ssrCatalogSync --update" in result.output)
     }
 
     @Test
