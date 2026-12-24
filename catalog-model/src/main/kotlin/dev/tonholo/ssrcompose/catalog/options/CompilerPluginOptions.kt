@@ -10,4 +10,5 @@ public object CompilerPluginOptions {
     public const val CATALOG: String = "catalog"
     public const val SOURCE_FOLDER: String = "sourceFolder"
     public const val EXCLUDED_SOURCES: String = "excludedSources"
+    public const val BRIDGE_MODULE: String = "bridgeModule"
 }
