@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
+import dev.tonholo.ssrcompose.core.message.BuiltBytes
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -97,6 +98,7 @@ class ShownCollectorChangesTest {
                 applied = pending.applied,
                 changes = pending.changes,
                 confirmed = pending.applied,
+                builtBytes = BuiltBytes(screen = 0),
                 changedIds = pending.applied.componentIdsDifferingFrom(shown = first.applied),
             ),
         )
@@ -129,6 +131,7 @@ class ShownCollectorChangesTest {
                 applied = pending.applied,
                 changes = pending.changes,
                 confirmed = pending.applied,
+                builtBytes = BuiltBytes(screen = 0),
                 changedIds = pending.applied.componentIdsDifferingFrom(shown = first.applied),
             ),
         )

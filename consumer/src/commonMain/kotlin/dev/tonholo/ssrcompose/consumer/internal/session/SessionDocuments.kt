@@ -127,6 +127,7 @@ internal class SessionDocuments(
             revision = revision,
             applied = confirmedPending.confirmed,
             changes = pendingChanges ?: confirmedPending.changes,
+            builtBytes = confirmedPending.builtBytes,
             fonts = confirmedPending.fonts,
         )
         stateLed.components.forget(leftIds = shown.changes.leftComponentIds)

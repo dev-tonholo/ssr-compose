@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.consumer.testing.documentOf
 import dev.tonholo.ssrcompose.consumer.testing.shownFrame
 import dev.tonholo.ssrcompose.consumer.testing.unhosted
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.message.BuiltBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,6 +58,7 @@ class PendingScreenWalkTest {
             applied = reconciled.applied,
             changes = reconciled.changes,
             confirmed = checkNotNull(reconciled.confirmed),
+            builtBytes = BuiltBytes(screen = 0),
             changedIds = reconciled.applied.componentIdsDifferingFrom(shown = first.applied),
         )
         val readsBeforeCompose = children.reads
@@ -101,6 +103,7 @@ class PendingScreenWalkTest {
                 applied = reconciled.applied,
                 changes = reconciled.changes,
                 confirmed = checkNotNull(reconciled.confirmed),
+                builtBytes = BuiltBytes(screen = 0),
                 changedIds = reconciled.applied.componentIdsDifferingFrom(shown = null),
             )
             val mismatches = mutableListOf<Pair<Long, String>>()

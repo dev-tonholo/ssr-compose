@@ -18,6 +18,7 @@ import dev.tonholo.ssrcompose.core.data.DataValue
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
+import dev.tonholo.ssrcompose.core.message.BuiltBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -309,6 +310,7 @@ class PendingConfirmedTest {
                 applied = applied,
                 changes = changes,
                 confirmed = checkNotNull(confirmed),
+                builtBytes = BuiltBytes(screen = 0),
                 changedIds = applied.componentIdsDifferingFrom(shown = shown.applied),
             )
             val harness = pendingHarness(
