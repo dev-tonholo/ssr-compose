@@ -17,7 +17,6 @@ internal class LoadProducer {
         }
     }
 
-    fun countUp() {
-        Snapshot.withMutableSnapshot { counter.intValue++ }
-    }
+    /** Writes the counter once and returns the value it has then. */
+    fun countUp(): Int = Snapshot.withMutableSnapshot { ++counter.intValue }
 }

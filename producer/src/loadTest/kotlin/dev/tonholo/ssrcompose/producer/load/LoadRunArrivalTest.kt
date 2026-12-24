@@ -152,5 +152,6 @@ class LoadRunArrivalTest {
         print = { lines.add(element = it) },
         stages = stagesReading(memory(heapUsedKb = 1_000), memory(heapUsedKb = 1_200)),
         timeSource = clock,
+        write = producer::countUp,
     )
 }

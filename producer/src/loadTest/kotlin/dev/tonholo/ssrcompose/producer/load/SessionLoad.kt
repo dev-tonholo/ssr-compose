@@ -9,10 +9,12 @@ import kotlinx.coroutines.withContext
  * with the `loadTest` task, which fixes the heap and touches it up front.
  */
 suspend fun main(arguments: Array<String>) {
+    val load = LoadProducer()
     val run = LoadRun(
         settings = LoadSettings.parse(arguments = arguments.toList()),
-        producer = LoadProducer().producer,
+        producer = load.producer,
         print = ::printNow,
+        write = load::countUp,
     )
     exitProcess(withContext(context = Dispatchers.Default) { run.run() })
 }
