@@ -59,3 +59,4 @@ How to write one: [.ai/blueprints/adr.md](../../.ai/blueprints/adr.md).
 | [0041](0041-a-scroll-places-only-the-children-near-its-viewport.md) | A scroll places only the children near its viewport | Accepted |
 | [0042](0042-cbor-is-the-wire-codec.md) | CBOR is the wire codec | Accepted |
 | [0043](0043-each-screen-scene-has-its-own-font-resolver.md) | Each screen scene has its own font resolver | Accepted |
+| [0044](0044-an-update-carries-only-what-changed.md) | An update carries only what changed | Proposed |
