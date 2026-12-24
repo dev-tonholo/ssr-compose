@@ -10,6 +10,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
+import dev.tonholo.ssrcompose.core.testing.RandomDocuments
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -581,9 +582,9 @@ class DocumentReconcilerTest {
     @Test
     fun `given random and probe screen documents, when reconciled, then reconciled document equals decoded`() {
         // Arrange
-        val generator = DocumentGenerator(seed = RANDOM_SEED)
+        val generator = RandomDocuments(seed = RANDOM_SEED)
         val documents = buildList<ScreenDocument> {
-            repeat(times = RANDOM_COUNT) { add(element = generator.randomDocument()) }
+            repeat(times = RANDOM_COUNT) { add(element = generator.document()) }
             add(element = rowsProbeDocument(tick = 1L))
             add(element = rowsProbeDocument(tick = 2L))
             add(element = nodesProbeDocument(tick = 1L))
