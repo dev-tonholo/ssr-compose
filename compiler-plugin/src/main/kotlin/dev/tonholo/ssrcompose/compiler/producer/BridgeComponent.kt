@@ -15,7 +15,9 @@ internal data class BridgeParameter(
 
 /** The parameter shapes the plugin can create so far. Every other shape in a catalog is a compile error. */
 internal sealed interface BridgeParameterKind {
-    data class Value(val type: BridgeValueType) : BridgeParameterKind
+    sealed interface Data : BridgeParameterKind
+    data class Value(val type: BridgeValueType) : Data
+    data class ValueList(val element: BridgeValueType) : Data
     data object ActionOfText : BridgeParameterKind
     data object Slot : BridgeParameterKind
     data object SlotOfText : BridgeParameterKind

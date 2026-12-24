@@ -190,7 +190,7 @@ class BridgeCatalogRefusalTest {
 
         val REFUSED_PARAMETERS: List<Parameter> = listOf(
             Parameter.Value(name = "tone", kind = TONE_CHOICE, required = true),
-            Parameter.Value(name = "tags", kind = ValueKind.ListOf(element = ValueKind.Text), required = true),
+            Parameter.Value(name = "tones", kind = ValueKind.ListOf(element = TONE_CHOICE), required = true),
             Parameter.Value(name = "nullableTone", kind = TONE_CHOICE, required = true, nullable = true),
             Parameter.Callback(name = "onCancel", arguments = listOf(ValueKind.Text), required = false),
             Parameter.Callback(name = "onTap", required = true),
