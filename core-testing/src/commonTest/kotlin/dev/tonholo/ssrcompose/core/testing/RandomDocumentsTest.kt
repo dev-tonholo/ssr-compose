@@ -32,7 +32,7 @@ private enum class Seen {
     OnlyMoved,
 }
 
-private data class Held(val node: DocumentNode, val parent: Int, val list: String, val index: Int)
+internal data class Held(val node: DocumentNode, val parent: Int, val list: String, val index: Int)
 
 class RandomDocumentsTest {
     @Test
@@ -153,7 +153,7 @@ private fun seenOfComponent(old: DocumentNode.Component, new: DocumentNode.Compo
     )
 }
 
-private fun heldById(document: ScreenDocument): Map<Int, Held> {
+internal fun heldById(document: ScreenDocument): Map<Int, Held> {
     val held = mutableMapOf<Int, Held>()
     val pending = ArrayDeque(elements = listOf(Held(node = document.root, parent = 0, list = "", index = 0)))
     while (pending.isNotEmpty()) {
