@@ -18,6 +18,7 @@ internal fun ExtensionStorage.registerBridgeExtensions(request: BridgeRequest, m
     val loader = BridgeCatalogLoader(
         nameSource = SourceNameScan(roots = request.sourceRoots, excluded = request.excludedSources),
         moduleName = request.moduleName,
+        bridgeModule = request.bridgeModule,
     )
     val load = loader.load(options = request.catalogs)
     if (load.problems.isNotEmpty()) {

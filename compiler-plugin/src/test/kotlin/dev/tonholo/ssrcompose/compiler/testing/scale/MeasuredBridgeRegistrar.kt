@@ -3,6 +3,7 @@
 package dev.tonholo.ssrcompose.compiler.testing.scale
 
 import dev.tonholo.ssrcompose.catalog.options.CatalogOptionValue
+import dev.tonholo.ssrcompose.catalog.options.defaultBridgeModuleName
 import dev.tonholo.ssrcompose.compiler.producer.BridgeCatalog
 import dev.tonholo.ssrcompose.compiler.producer.BridgeCatalogLoader
 import dev.tonholo.ssrcompose.compiler.producer.fir.BridgeDeclarationGenerator
@@ -52,9 +53,11 @@ internal class MeasuredBridgeRegistrar(
             sourceFolders = listOf(sourceFolder),
             compilerRoots = configuration.kotlinSourceRoots.map { root -> File(root.path) },
         )
+        val moduleName = checkNotNull(configuration[CommonConfigurationKeys.MODULE_NAME])
         val loader = BridgeCatalogLoader(
             nameSource = MeasuredNameSource(delegate = SourceNameScan(roots = roots), clock = clock),
-            moduleName = checkNotNull(configuration[CommonConfigurationKeys.MODULE_NAME]),
+            moduleName = moduleName,
+            bridgeModule = defaultBridgeModuleName(text = moduleName),
         )
         clock.start(step = PluginStep.ReadIndexes)
         val load = loader.load(options = catalogs)

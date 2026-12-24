@@ -16,4 +16,6 @@ internal object SsrConfigurationKeys {
         CompilerConfigurationKey.create(CompilerPluginOptions.SOURCE_FOLDER)
     val EXCLUDED_SOURCES: CompilerConfigurationKey<String> =
         CompilerConfigurationKey.create(CompilerPluginOptions.EXCLUDED_SOURCES)
+    val BRIDGE_MODULE: CompilerConfigurationKey<String> =
+        CompilerConfigurationKey.create(CompilerPluginOptions.BRIDGE_MODULE)
 }
