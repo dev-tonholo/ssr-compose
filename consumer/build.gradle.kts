@@ -48,7 +48,10 @@ kotlin {
     val sharedTestSources = "src/sharedTest/kotlin"
     sourceSets.commonTest {
         kotlin.srcDir(sharedTestSources)
-        dependencies { implementation(libs.kotlinx.serialization.json) }
+        dependencies {
+            implementation(projects.coreTesting)
+            implementation(libs.kotlinx.serialization.json)
+        }
     }
     sourceSets.getByName("androidDeviceTest").kotlin.srcDir(sharedTestSources)
 
