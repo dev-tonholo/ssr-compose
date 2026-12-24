@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `50-catalog-verify.md`
    - work branch: `feat/50/catalog-verify`
-   - head: HEAD_COMMIT
+   - head: e00831f9
    - base: fb75ea90 on `main`
    - review name: `50-catalog-verify-review`, so your report branch is `crew/report-50-catalog-verify-review`
 
