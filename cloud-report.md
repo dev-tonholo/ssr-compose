@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Triage of user story 4 and the rest of user story 2
 
 Base: `main` at `fb75ea90`. This was a reading run. No Gradle command ran and no product file changed.
