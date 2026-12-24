@@ -63,3 +63,33 @@ internal fun scroll(id: Int, children: List<DocumentNode> = emptyList()) = Docum
 
 internal fun documentOf(vararg children: DocumentNode) =
     ScreenDocument(root = box(id = ROOT_NODE_ID, children = children.toList()))
+
+internal fun ScreenDocument.patched(patch: DocumentPatch): ScreenDocument =
+    IndexedDocument.of(document = this).patched(patch = patch).indexed.document
+
+internal fun inserting(parent: Int, vararg nodes: DocumentNode, at: Int = 0) = DocumentPatch(
+    lists = listOf(ChildListPatch(parent = parent, splices = listOf(Splice(at = at, insert = nodes.toList())))),
+)
+
+internal fun removing(parent: Int, at: Int = 0, remove: Int = 1) = DocumentPatch(
+    lists = listOf(ChildListPatch(parent = parent, splices = listOf(Splice(at = at, remove = remove)))),
+)
+
+/** The slot names of every component of a document, in the order the document has them. */
+internal fun ScreenDocument.slotNames(): List<Pair<Int, List<String>>> {
+    val names = mutableListOf<Pair<Int, List<String>>>()
+    val pending = ArrayDeque<DocumentNode>(listOf(root))
+    while (pending.isNotEmpty()) {
+        when (val node = pending.removeFirst()) {
+            is DocumentNode.Text -> Unit
+            is DocumentNode.Box -> pending.addAll(node.children)
+            is DocumentNode.Scroll -> pending.addAll(node.children)
+            is DocumentNode.Switcher -> node.variants.forEach { pending.addAll(it) }
+            is DocumentNode.Component -> {
+                names += node.id to node.slots.keys.toList()
+                node.slots.values.forEach { pending.addAll(it.nodes) }
+            }
+        }
+    }
+    return names
+}
