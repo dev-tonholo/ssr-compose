@@ -2,7 +2,7 @@
 
 How to prove the feature end to end once it is built. Types are in [data-model.md](data-model.md) and the [contracts](contracts/).
 
-The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. Of the `ssrCatalog*` Gradle tasks, the server has `ssrCatalogSync`; `ssrCatalogDump` is not built yet.
+The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. Of the `ssrCatalog*` Gradle tasks, the server has `ssrCatalogSync` and `ssrCatalogVerify`; `ssrCatalogDump` is not built yet.
 
 ## Before you start
 

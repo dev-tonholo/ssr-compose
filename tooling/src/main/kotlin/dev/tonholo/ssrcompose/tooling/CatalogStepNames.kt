@@ -5,4 +5,5 @@ public object CatalogStepNames {
     public const val BUNDLE: String = "ssrCatalogBundle"
     public const val DUMP: String = "ssrCatalogDump"
     public const val SYNC: String = "ssrCatalogSync"
+    public const val VERIFY: String = "ssrCatalogVerify"
 }
