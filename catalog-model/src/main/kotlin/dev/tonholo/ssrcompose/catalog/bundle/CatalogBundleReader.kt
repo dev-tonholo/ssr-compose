@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.catalog.bundle.io.MANIFEST_SUBJECT
 import dev.tonholo.ssrcompose.catalog.bundle.io.partSubject
 import dev.tonholo.ssrcompose.catalog.bundle.serialization.describe
 import dev.tonholo.ssrcompose.catalog.model.Catalog
+import dev.tonholo.ssrcompose.catalog.model.CatalogManifest
 import dev.tonholo.ssrcompose.catalog.model.CatalogPart
 import dev.tonholo.ssrcompose.catalog.model.PartEntry
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
@@ -15,6 +16,15 @@ import java.io.InputStream
  * Reads a catalog from its manifest and its part files, and checks all of it before giving anything back.
  */
 public object CatalogBundleReader {
+    /**
+     * Reads and checks a manifest alone, for a caller that needs the parts' fingerprints before it has the parts.
+     * A catalog is still checked whole only by [read].
+     *
+     * @throws CatalogFileException when the manifest is not valid or is over [sizeCap].
+     */
+    public fun readManifest(manifest: ByteArray, sizeCap: SizeCap = SizeCap.DEFAULT): CatalogManifest =
+        CatalogManifestReader.read(bytes = manifest, sizeCap = sizeCap)
+
     /**
      * The manifest is read and checked first, and [readPart] is called only for the file names it lists, in its
      * order. Nothing is read for a manifest that fails. A part is refused when it is over [sizeCap], when its
