@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 private const val AMPLE_DOCUMENT_BYTES = 1024 * 1024
 private const val SMALL_DOCUMENT_BYTES = 2_400
@@ -41,6 +42,20 @@ class HeldDocumentTest {
         assertEquals(expected = bytes, actual = third.screen.builtBytes)
         held.acknowledged(shown = true)
         assertEquals(expected = LAST_REVISION, actual = held.base?.revision)
+    }
+
+    @Test
+    fun `given a patch that was sent, when it is shown, then the base holds the new document itself`() {
+        // Arrange
+        shownFirst(document = screenOf(rows = textRows()))
+        val document = changedRow(text = "Second")
+        assertIs<EncodedScreen.Patch>(value = send(document = document, revision = NEXT_REVISION))
+
+        // Act
+        held.acknowledged(shown = true)
+
+        // Assert
+        assertSame(expected = document, actual = held.base?.indexed?.document)
     }
 
     @Test

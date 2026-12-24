@@ -58,19 +58,12 @@ internal class ScreenEncoding(
 
     private fun patch(frame: ScreenFrame.Sent, base: HeldScreen): EncodedScreen.Patch? {
         if (frame.fontVersion != base.fontVersion) return null
-        val patch = findChanges(base.indexed.document, frame.document)?.let { changes ->
-            checked(base = base.indexed, changes = changes, expected = frame.document)
-                ?.let { patched -> encoded(frame = frame, base = base, changes = changes, patched = patched) }
-        }
-        return patch?.takeIf { mayCarry(encoded = it.frame, builtBytes = it.screen.builtBytes) }
+        return findChanges(base.indexed.document, frame.document)
+            ?.takeIf { changes -> rebuilds(base = base.indexed, changes = changes, expected = frame.document) }
+            ?.let { changes -> encoded(frame = frame, base = base, changes = changes) }
     }
 
-    private fun encoded(
-        frame: ScreenFrame.Sent,
-        base: HeldScreen,
-        changes: DocumentPatch,
-        patched: IndexedDocument,
-    ): EncodedScreen.Patch {
+    private fun encoded(frame: ScreenFrame.Sent, base: HeldScreen, changes: DocumentPatch): EncodedScreen.Patch? {
         val message = ProducerMessage.ScreenPatch(
             revision = frame.revision,
             base = base.revision,
@@ -78,25 +71,25 @@ internal class ScreenEncoding(
             content = changes,
         )
         val encoded = codec.encode(message = message)
+        val builtBytes = base.builtBytes.plusPatch(frameBytes = encoded.size)
+        if (!mayCarry(encoded = encoded, builtBytes = builtBytes)) return null
         val screen = HeldScreen(
             revision = frame.revision,
-            indexed = patched,
-            builtBytes = base.builtBytes.plusPatch(frameBytes = encoded.size),
+            indexed = IndexedDocument.of(document = frame.document),
+            builtBytes = builtBytes,
             fontVersion = frame.fontVersion,
         )
         return EncodedScreen.Patch(frame = encoded, screen = screen, pending = frame.pending)
     }
 
-    /** [base] with [changes] put on it, or null when that is not [expected]. */
-    private fun checked(base: IndexedDocument, changes: DocumentPatch, expected: ScreenDocument): IndexedDocument? {
+    /** Whether [base] with [changes] put on it is [expected]. */
+    private fun rebuilds(base: IndexedDocument, changes: DocumentPatch, expected: ScreenDocument): Boolean {
         val result = try {
-            base.patched(patch = changes).indexed
+            base.patched(patch = changes).indexed.document
         } catch (_: PatchDoesNotFitException) {
-            null
+            return false
         }
-        return result?.takeIf {
-            it.document == expected && slotOrders(root = it.document.root) == slotOrders(root = expected.root)
-        }
+        return result == expected && slotOrders(root = result.root) == slotOrders(root = expected.root)
     }
 
     private fun mayCarry(encoded: ByteArray, builtBytes: BuiltBytes): Boolean = builtBytes.isWithinLimit &&
