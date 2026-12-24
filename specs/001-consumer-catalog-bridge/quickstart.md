@@ -2,7 +2,7 @@
 
 How to prove the feature end to end once it is built. Types are in [data-model.md](data-model.md) and the [contracts](contracts/).
 
-The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. The Gradle tasks `ssrCatalogPart`, `ssrCatalogBundle`, `ssrCatalogCheck` and `ssrCatalogDump` work in a module that applies the plugin. `ssrCatalogSync` exists today as a stand-in that only logs, and the real task is not built yet.
+The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. The Gradle tasks `ssrCatalogPart`, `ssrCatalogBundle`, `ssrCatalogCheck` and `ssrCatalogDump` work in a module that applies the plugin and has a `consumer { }` block, and bundle, check and dump also need `catalogVersion`. There, `check` compiles every variant and fails until `ssrCatalogDump` has saved a bundle. `ssrCatalogSync` exists today as a stand-in that only logs, and the real task is not built yet.
 
 ## Before you start
 
