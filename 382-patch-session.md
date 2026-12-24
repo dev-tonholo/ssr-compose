@@ -16,7 +16,7 @@ Complex. The rules about the document aside, the waiting answer and the count of
 
 ## Facts and decisions
 
-- Base: commit BASE_COMMIT on branch `feat/383/device-indexes`. Your branch: `feat/383/patch-session`. The base has the two messages, `BuiltBytes`, `IndexedDocument` and the assembly that gives a `ReconcileResult` from the held `AppliedDocument`, a `DocumentPatch`, the density and `pending` (`PatchedDocumentAssembly.kt`).
+- Base: commit `b83e9bbe0de1b73dab62ee4f021b909da5963c85` on branch `crew/base-383` (`git fetch origin crew/base-383:refs/remotes/origin/crew/base-383`). Your branch: `feat/383/patch-session`. The base has the two messages, `BuiltBytes`, `IndexedDocument` and the assembly that gives a `ReconcileResult` from the held `AppliedDocument`, a `DocumentPatch`, the density and `pending` (`PatchedDocumentAssembly.assemble` in `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/PatchedDocumentAssembly.kt`; it throws `PatchDoesNotFitException`). Another worker makes the producer send patches at the same time, so stay out of `producer`.
 - The design is `specs/001-consumer-catalog-bridge/design/R20-sending-only-what-changed.md`. The owner approved it. Read whole: "Consumer" under "Data flow" with "While `PatchNotApplied` waits", "What the device holds", "The size rule", "Slice 3". The design decides. If the code cannot follow it, stop and report.
 - All paths below are under `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/`.
 - `ConsumerSession.kt`: `Conversation.receive` gets only the message today. `Connection.firstProblem` has the frame as a `ByteArray` and maps it, so the length has to travel with the message from there. `onScreen` waits for the frame before with `awaitHandled(previousScreenRevision)`, decodes and then calls `holdAside` or `replace`. `decode` repeats its work when `documents.held` or `shownDocument` changed meanwhile.
@@ -34,7 +34,8 @@ Complex. The rules about the document aside, the waiting answer and the count of
 
 - `ConsumerSession.kt`, `SessionState.kt`, `PendingDocument.kt`, `SessionDocuments.kt`, `ReportQueue.kt`. Put the step from a patch to a result in a file of its own when `ConsumerSession.kt` would grow by more than about 60 lines.
 - New test: `consumer/src/commonTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSessionPatchTest.kt`, and a second file if it gets long. Use `Harness.kt`, `FakeConnection.kt`, `HeldDispatcher.kt` and `SessionTestValues.kt` there.
-- `specs/001-consumer-catalog-bridge/contracts/messages.md`: the mark "Not built yet (T144)." of rule 17 becomes "The producer's part is not built yet (T143).".
+- `specs/001-consumer-catalog-bridge/contracts/messages.md`: rule 17 loses "Not built yet (T144)." and keeps "The producer's part is not built yet (T143).". The row of `PatchNotApplied` loses "Not built yet (T144): no consumer sends it.". The line under "Sending only what changed" becomes "Not built yet (T143): the consumer applies the message, and no producer sends it.". The sentence before rule 15 ends with "Not built yet (T143)." in place of "Not built yet (T143, T144).".
+- `specs/001-consumer-catalog-bridge/design/R20-sending-only-what-changed.md`, first paragraph after the title: say that the consumer applies a patch and that no producer sends one yet.
 
 ## Example
 
