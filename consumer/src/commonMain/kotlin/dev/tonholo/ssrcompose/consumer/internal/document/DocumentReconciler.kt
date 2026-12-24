@@ -188,19 +188,22 @@ private fun reconcileNodeList(
     heldNodes: List<DocumentNode>?,
     reconciledById: Map<Int, DocumentNode>,
 ): List<DocumentNode> {
-    var matchesHeld = heldNodes != null && heldNodes.size == nodes.size
+    val comparable = heldNodes?.takeIf { it.size == nodes.size }
+    val changed = IntArray(size = comparable?.size ?: 0)
+    var changedCount = 0
     var matchesReceived = true
     val result = ArrayList<DocumentNode>(nodes.size)
-    val heldIterator = heldNodes?.iterator()
+    val heldIterator = comparable?.iterator()
     for (original in nodes) {
-        val heldNode = if (heldIterator != null && heldIterator.hasNext()) heldIterator.next() else null
         val reconciled = reconciledById.getValue(key = original.id)
         if (reconciled !== original) matchesReceived = false
-        if (matchesHeld && reconciled !== heldNode) matchesHeld = false
+        if (heldIterator != null && reconciled !== heldIterator.next()) changed[changedCount++] = result.size
         result.add(element = reconciled)
     }
     return when {
-        heldNodes != null && matchesHeld -> heldNodes
+        comparable != null && changedCount == 0 -> comparable
+        comparable != null && changedCount < nodes.size ->
+            ReconciledNodes(nodes = result, previous = comparable, changed = changed.copyOf(newSize = changedCount))
         matchesReceived -> nodes
         else -> result
     }

@@ -189,7 +189,7 @@ internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) 
         var resized = false
         var moved = false
         var sameIds = true
-        for (position in nodes.indices) {
+        forEachCandidate(last = last, nodes = nodes) { position ->
             val node = nodes[position]
             if (node !== last[position]) {
                 if (!boxes.hasSizeAt(position = position, node = node)) resized = true
@@ -219,6 +219,12 @@ internal class PlacedLayout(initial: PlacedGeometry, nodes: List<DocumentNode>) 
 }
 
 private class ChildChanges(val resized: Boolean, val moved: Boolean)
+
+/** Calls [action] for each position where [nodes] may hold another node than [last], a list of the same size. */
+private inline fun forEachCandidate(last: List<DocumentNode>, nodes: List<DocumentNode>, action: (Int) -> Unit) {
+    val changed = (nodes as? ReconciledNodes)?.changesSince(list = last)
+    if (changed == null) nodes.indices.forEach(action) else changed.forEach(action)
+}
 
 /** The measure pass of [PlacedNodes]. */
 internal fun MeasureScope.measurePlacedNodes(

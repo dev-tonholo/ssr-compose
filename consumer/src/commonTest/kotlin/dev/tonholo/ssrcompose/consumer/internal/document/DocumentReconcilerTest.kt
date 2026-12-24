@@ -11,8 +11,10 @@ import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.document.SlotContent
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
@@ -244,6 +246,26 @@ class DocumentReconcilerTest {
         val reconciledMoved = result.applied.nodesById.getValue(key = 3) as DocumentNode.Box
         assertNotSame(illegal = movedBox, actual = reconciledMoved)
         assertSame(expected = movedBox.children, actual = reconciledMoved.children)
+    }
+
+    @Test
+    fun `given children reconciled before, when one of them changes, then the new list names only its position`() {
+        // Arrange
+        val first = documentOf(textNode(id = 2), textNode(id = 3), textNode(id = 4))
+        val second = documentOf(textNode(id = 2, text = "New"), textNode(id = 3), textNode(id = 4))
+        val third = documentOf(textNode(id = 2, text = "New"), textNode(id = 3), textNode(id = 4, text = "New"))
+        val shown = DocumentReconciler.reconcile(held = null, received = first, density = DEFAULT_DENSITY).applied
+        val held = DocumentReconciler.reconcile(held = shown, received = second, density = DEFAULT_DENSITY).applied
+
+        // Act
+        val next = DocumentReconciler.reconcile(held = held, received = third, density = DEFAULT_DENSITY).applied
+
+        // Assert
+        val children = assertIs<ReconciledNodes>(value = next.document.root.children)
+        assertContentEquals(
+            expected = intArrayOf(2),
+            actual = children.changesSince(list = held.document.root.children),
+        )
     }
 
     @Test
