@@ -159,6 +159,18 @@ class CatalogBundleTasksTest {
         assertEquals(expected = expected.sorted(), actual = saved.list().orEmpty().sorted())
     }
 
+    @Test
+    fun `given no saved bundle, when check and dump run in one build, then the check reads the new bundle`() {
+        // Arrange
+        val fixture = consumerFixture(directory = projectDir)
+
+        // Act
+        val result = fixture.run(CHECK_TASK, DUMP_TASK, "--configuration-cache")
+
+        // Assert
+        assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(":$CHECK_MAIN_TASK")?.outcome)
+    }
+
     private fun savedFiles(folder: String): List<String> =
         File(projectDir, folder).list().orEmpty().sorted()
 
