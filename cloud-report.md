@@ -59,4 +59,4 @@ All with `LANG` and `LC_ALL` at `C.UTF-8`, and a Maven Central mirror in init sc
 - Nothing on a device or emulator.
 - I did not rerun the worker's red runs against the base.
 - The rest of `functionalTest`, `scaleTest`, and a Kotlin Multiplatform or Android producer module.
-- This delivery and `52-scalar-and-list-kinds` were not merged together. Both change `docs/limitations.md` at the same place, so expect a small conflict there.
+- This delivery and `52-scalar-and-list-kinds` were not built together. `git merge-tree` of the two heads reports no conflict (exit 0).
