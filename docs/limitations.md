@@ -196,6 +196,7 @@ Fixed consumer batching and ignored messages:
 
 - On the consumer, `ConsumerSession` batches component measurement reports. Those reports and `ViewportChanged` share one limit of 20 messages per second.
 - When the app cannot show a new `Screen` and shows a problem instead, a measurement report that is already waiting still leaves before `ScreenApplied`. With 20 messages sent in the last second, the producer can wait up to one second before it may send the `Screen` that clears the problem ([messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rule 13).
+- At most 32 taps on remote clicks wait on the device while the connection is busy; one more is lost, and the user has to tap again. Waiting taps are dropped when the user retries or the conversation ends. A tap that is already on its way to the producer is not.
 - On `main`, the producer ignores `Switched` messages (as well as `Introduce` after the handshake).
 
 See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
