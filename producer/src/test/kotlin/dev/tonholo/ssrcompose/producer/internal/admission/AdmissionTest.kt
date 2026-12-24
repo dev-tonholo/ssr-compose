@@ -20,6 +20,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
+private const val LARGEST_FIRST_FRAME = 8_192
+private const val ONE_BYTE_TOO_LARGE = LARGEST_FIRST_FRAME + 1
+
 class AdmissionTest {
     private val contractOne = ContractVersion(value = 1)
     private val contractTwo = ContractVersion(value = 2)
@@ -283,6 +286,65 @@ class AdmissionTest {
     }
 
     @Test
+    fun `given a first frame of 8192 bytes, when admitted, then it is Admitted`() {
+        // Arrange
+        val admission = createAdmission(codecs = mapOf(contractOne to MessageCodec.json()))
+        val frame = introductionFrameOfSize(size = LARGEST_FIRST_FRAME)
+
+        // Act
+        val result = admission.admit(firstFrame = frame)
+
+        // Assert
+        assertIs<AdmissionResult.Admitted>(value = result)
+    }
+
+    @Test
+    fun `given a first frame of 8193 bytes, when admitted, then returns IntroductionNotValid`() {
+        // Arrange
+        val admission = createAdmission(codecs = mapOf(contractOne to MessageCodec.json()))
+        val frame = introductionFrameOfSize(size = ONE_BYTE_TOO_LARGE)
+
+        // Act
+        val result = admission.admit(firstFrame = frame)
+
+        // Assert
+        assertInvalidIntroduction(result = result)
+    }
+
+    @Test
+    fun `given a first frame of 8193 bytes, when admitted, then it is not decoded`() {
+        // Arrange
+        val codec = FakeCountingCodec(codec = MessageCodec.json())
+        val admission = createAdmission(codecs = mapOf(contractOne to codec))
+        val frame = introductionFrameOfSize(size = ONE_BYTE_TOO_LARGE)
+
+        // Act
+        admission.admit(firstFrame = frame)
+
+        // Assert
+        assertEquals(expected = 0, actual = codec.decodedFirstFrames)
+    }
+
+    @Test
+    fun `given a first frame of 8193 bytes from a newer contract, when admitted, then returns ContractVersionTooNew`() {
+        // Arrange
+        val admission = createAdmission(contractVersions = setOf(contractOne))
+        val frame = prefixFrame(
+            version = contractTwo,
+            payload = ByteArray(size = ONE_BYTE_TOO_LARGE - MessageFrame.CONTRACT_VERSION_BYTES),
+        )
+
+        // Act
+        val result = admission.admit(firstFrame = frame)
+
+        // Assert
+        assertEquals(
+            expected = AdmissionResult.Refusal(kind = RefusalKind.ContractVersionTooNew, introduction = null),
+            actual = result,
+        )
+    }
+
+    @Test
     fun `given ProducerCodecs, when looking up contract version 1, then returns a matching codec`() {
         // Arrange
         val expectedVersion = ContractVersion(value = 1)
@@ -324,6 +386,12 @@ class AdmissionTest {
         device = device,
     )
 
+    private fun introductionFrameOfSize(size: Int): ByteArray {
+        val introduce = ConsumerMessage.Introduce(introduction = createIntroduction())
+        val frame = MessageCodec.json().encodeFirstFrame(introduce = introduce)
+        return frame + ByteArray(size = size - frame.size) { ' '.code.toByte() }
+    }
+
     private fun assertInvalidIntroduction(result: AdmissionResult) {
         assertEquals(
             expected = AdmissionResult.Refusal(kind = RefusalKind.IntroductionNotValid, introduction = null),
@@ -334,5 +402,15 @@ class AdmissionTest {
     private fun prefixFrame(version: ContractVersion, payload: ByteArray): ByteArray {
         val prefix = ByteBuffer.allocate(MessageFrame.CONTRACT_VERSION_BYTES).putInt(version.value).array()
         return prefix + payload
+    }
+}
+
+private class FakeCountingCodec(private val codec: MessageCodec) : MessageCodec by codec {
+    var decodedFirstFrames = 0
+        private set
+
+    override fun decodeFirstFrame(frame: ByteArray): ConsumerMessage.Introduce {
+        decodedFirstFrames++
+        return codec.decodeFirstFrame(frame = frame)
     }
 }
