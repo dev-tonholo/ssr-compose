@@ -27,7 +27,8 @@ private const val ROOT_SLOT_LEVEL = 1
  * Reads what a scene composed, measured and placed into a positioned document, from the unmerged semantics trees
  * under [roots], one per window. A screen that opens a popup or a dialog has several, and is not sendable. A node with
  * nothing to draw, no click and no semantics is left out, and its children are placed in the node it would have been
- * sent in. Clicks are not sent yet. A hole at any depth from a bridge of a version other than [catalogVersion] gives
+ * sent in. A click on a box or a text that is not disabled is sent as a remote click; a scroll or an app component
+ * sends none. A hole at any depth from a bridge of a version other than [catalogVersion] gives
  * [ScreenRead.OtherCatalog].
  *
  * A text must have been laid out by `ScaledBasicText` on [fontScaleCurve] at [density].
@@ -239,7 +240,7 @@ private class NodeReader(
             fontScaleCurve = fontScaleCurve,
             density = density,
             fonts = fonts,
-        )
+        ).copy(click = readClick())
     }
 
     private fun SemanticsNode.readScrollIn(
@@ -279,7 +280,8 @@ private class NodeReader(
             children = readChildren(node = this, parent = box, level = level, inUnspacedSlot = inUnspacedSlot),
         )
         val semantics = readSemantics()
-        return documentValue { sent.copy(decoration = decorated?.decoration, semantics = semantics) }
+        val click = readClick()
+        return documentValue { sent.copy(decoration = decorated?.decoration, click = click, semantics = semantics) }
     }
 
     private fun NodeBox.toBox(id: Int, parent: NodeBox, children: List<DocumentNode>): DocumentNode.Box {
