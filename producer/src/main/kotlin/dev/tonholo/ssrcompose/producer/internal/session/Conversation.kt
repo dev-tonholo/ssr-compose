@@ -168,6 +168,7 @@ internal class Conversation(
             }
             is ConsumerMessage.DeviceChanged -> measurements.receive(screen = opened, message = message)
             is ConsumerMessage.Introduce,
+            is ConsumerMessage.PatchNotApplied,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
             null,
