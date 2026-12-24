@@ -15,8 +15,6 @@ internal object ProducerNames {
     private val kotlinPackage = FqName("kotlin")
     private val collectionsPackage = FqName("kotlin.collections")
 
-    val composableFunction0 = ClassId(composeInternalPackage, Name.identifier("ComposableFunction0"))
-    val composableFunction1 = ClassId(composeInternalPackage, Name.identifier("ComposableFunction1"))
     val remoteAction1 = ClassId(producerPackage, Name.identifier("RemoteAction1"))
     val unplaceableBridge = ClassId(producerPackage, Name.identifier("UnplaceableBridge"))
     val internalSsrComposeApi = ClassId(coreAnnotationPackage, Name.identifier("InternalSsrComposeApi"))
@@ -42,4 +40,7 @@ internal object ProducerNames {
     val mapOf = CallableId(collectionsPackage, Name.identifier("mapOf"))
     val emptyMap = CallableId(collectionsPackage, Name.identifier("emptyMap"))
     val error = CallableId(kotlinPackage, Name.identifier("error"))
+
+    fun composableFunction(argumentCount: Int): ClassId =
+        ClassId(composeInternalPackage, Name.identifier("ComposableFunction$argumentCount"))
 }

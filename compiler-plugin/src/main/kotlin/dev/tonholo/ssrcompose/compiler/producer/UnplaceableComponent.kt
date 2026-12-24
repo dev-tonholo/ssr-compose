@@ -18,5 +18,5 @@ internal object UnplaceableComponent {
         }
 
     private fun BridgeParameter.isRequiredSlotWithArguments(): Boolean =
-        isRequired && kind == BridgeParameterKind.SlotOfText
+        isRequired && kind is BridgeParameterKind.SlotWithArguments
 }

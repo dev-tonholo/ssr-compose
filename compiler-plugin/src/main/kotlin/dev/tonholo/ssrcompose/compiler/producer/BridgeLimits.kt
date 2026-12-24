@@ -15,6 +15,9 @@ internal object BridgeLimits {
     /** Keeps the parameter slots of the worst shape, every parameter optional and wide, within the JVM's 255. */
     const val MAX_PARAMETERS = 118
 
+    /** Keeps the signature of a bridge, one slot type per parameter, within the 65,535 bytes of one class file text. */
+    const val MAX_SLOT_ARGUMENTS = 10
+
     /** Keeps the constant pool of a class of the largest bridges within the JVM's 65,534 entries. */
     const val MAX_FUNCTIONS_PER_CLASS = 150
 
