@@ -31,6 +31,19 @@ class CatalogBundleReaderTest {
     }
 
     @Test
+    fun `given a written catalog, when only its manifest is read, then each part has its file and fingerprint`() {
+        // Arrange
+        val files = CatalogBundleWriter.write(catalog = catalogOfParts("home", "app"))
+
+        // Act
+        val manifest = CatalogBundleReader.readManifest(manifest = files.manifest)
+
+        // Assert
+        val expected = files.parts.mapValues { (_, bytes) -> Fingerprint.of(bytes = bytes) }
+        assertEquals(expected = expected, actual = manifest.parts.associate { it.file to it.fingerprint })
+    }
+
+    @Test
     fun `given a part the manifest does not list, when the bundle is read, then it is never read`() {
         // Arrange
         val files = CatalogBundleWriter.write(catalog = catalogOfParts("home", "app"))
