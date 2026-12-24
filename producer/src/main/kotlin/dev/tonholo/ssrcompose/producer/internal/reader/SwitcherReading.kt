@@ -4,13 +4,37 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHoleKey
+import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
 import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherKey
 import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherSemantics
+import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherToken
 import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherVariantKey
 
 private val ALLOWED_SEMANTICS = setOf<SemanticsPropertyKey<*>>(SwitcherKey, SemanticsProperties.TestTag)
+
+internal class SentSwitcher(val id: Int, val variants: Int)
+
+internal fun SemanticsNode.sentSwitchers(density: Density): Map<SwitcherToken, SentSwitcher> = buildMap {
+    val remaining = ArrayDeque(elements = listOf(this@sentSwitchers))
+    while (remaining.isNotEmpty()) {
+        val node = remaining.removeLast()
+        if (!node.layoutInfo.isPlaced) continue
+        node.config.getOrNull(SwitcherKey)?.let { switcher ->
+            put(key = switcher.token, value = SentSwitcher(id = node.id, variants = switcher.variants))
+        }
+        remaining.addAll(elements = node.sentChildren(density = density))
+    }
+}
+
+private fun SemanticsNode.sentChildren(density: Density): List<SemanticsNode> {
+    val info = config.getOrNull(ComponentHoleKey) ?: return children
+    val spaces = info.reportedSlots(density = density)
+    return children.filter { child -> child.config.getOrNull(SlotKey) in spaces }
+}
 
 internal fun SemanticsNode.refuseSwitcherModifier(isDecorated: Boolean, isScrolled: Boolean) {
     val hasSemantics = config.isClearingSemantics ||
@@ -25,7 +49,7 @@ internal fun SemanticsNode.readSwitcher(
     density: Float,
     readVariant: (variant: SemanticsNode, box: NodeBox) -> List<DocumentNode>,
 ): DocumentNode.Switcher {
-    val box = ownBox()
+    val box = layoutInfo.coordinates.toNodeBox()
     val placement = box.placedIn(parent = parent, density = density)
     val wrappers = children.filter { child -> SwitcherVariantKey in child.config }
         .sortedBy { child -> child.config[SwitcherVariantKey] }
