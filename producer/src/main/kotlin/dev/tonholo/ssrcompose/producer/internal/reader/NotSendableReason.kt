@@ -41,6 +41,12 @@ internal enum class NotSendableReason(val description: String) {
             "IntrinsicSize.Max; this is a current limitation, see " +
             "https://github.com/dev-tonholo/ssr-compose/issues/280",
     ),
+    ComponentInSwitcher(
+        description = "an app component inside a LocalSwitcher variant, which the device never measures",
+    ),
+    SwitcherModifier(
+        description = "a LocalSwitcher with its own background, border, scroll, click or semantics; put it in a Box",
+    ),
     UnsupportedTextStyle(
         description = "a text with letter spacing, a decoration, a brush, a shadow, a baseline shift, an indent, " +
             "its own background color, a stretch or skew, an outline, no soft wrap, or an overflow other than clip " +
