@@ -17,6 +17,7 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.handshake.Introduction
+import dev.tonholo.ssrcompose.core.message.BuiltBytes
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
@@ -238,18 +239,22 @@ internal class ConsumerSession(
             return connection.firstProblem(codec = codec, decodingContext = decodingContext, handle = ::receive)
         }
 
-        private suspend fun receive(message: ProducerMessage?): ScreenProblem? = when (message) {
+        private suspend fun receive(message: ProducerMessage?, frameBytes: Int): ScreenProblem? = when (message) {
             null -> ScreenProblem.AnswerUnreadable
             is ProducerMessage.Answered -> onAnswer(answer = message.answer)
-            is ProducerMessage.Screen -> whenAccepted { onScreen(message = message) }
-            is ProducerMessage.ScreenPatch -> whenAccepted { onPatch(message = message) }
+            is ProducerMessage.Screen -> whenAccepted { onScreen(message = message, frameBytes = frameBytes) }
+            is ProducerMessage.ScreenPatch -> whenAccepted { onPatch(message = message, frameBytes = frameBytes) }
             is ProducerMessage.ScreenUnavailable -> whenAccepted {
                 if (message.screen == screen) documents.showUnavailable(reason = message.reason)
                 null
             }
         }
 
-        private suspend fun decode(message: ProducerMessage.Screen, drawnWith: AppFonts?): DecodedScreen {
+        private suspend fun decode(
+            message: ProducerMessage.Screen,
+            frameBytes: Int,
+            drawnWith: AppFonts?,
+        ): DecodedScreen {
             val families = drawnWith?.families?.keys.orEmpty()
             while (true) {
                 val held = documents.held
@@ -270,6 +275,7 @@ internal class ConsumerSession(
                         } else {
                             emptySet()
                         },
+                        builtBytes = BuiltBytes(screen = frameBytes.toLong()),
                     )
                 }
                 if (documents.held === held && shownDocument === shown) return decoded
@@ -339,7 +345,7 @@ internal class ConsumerSession(
         private inline fun whenAccepted(handle: () -> ScreenProblem?): ScreenProblem? =
             if (accepted) handle() else ScreenProblem.AnswerUnreadable
 
-        private suspend fun onScreen(message: ProducerMessage.Screen): ScreenProblem? {
+        private suspend fun onScreen(message: ProducerMessage.Screen, frameBytes: Int): ScreenProblem? {
             if (message.screen != screen) return null
             previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
             val named = message.fontVersion
@@ -347,7 +353,7 @@ internal class ConsumerSession(
             return if (named != null && drawnWith == null) {
                 ScreenProblem.AnswerUnreadable
             } else {
-                val decoded = decode(message = message, drawnWith = drawnWith)
+                val decoded = decode(message = message, frameBytes = frameBytes, drawnWith = drawnWith)
                 stateLed.fontsChanged(next = named)
                 documents.publish(
                     revision = message.revision,
@@ -361,14 +367,14 @@ internal class ConsumerSession(
         }
 
         /** A patch that cannot be put on the shown document is answered, and changes nothing else. */
-        private suspend fun onPatch(message: ProducerMessage.ScreenPatch): ScreenProblem? {
+        private suspend fun onPatch(message: ProducerMessage.ScreenPatch, frameBytes: Int): ScreenProblem? {
             previousScreenRevision?.let { revision -> documents.awaitHandled(revision = revision) }
             val shown = (documents.state.value as? SessionState.Showing)
                 ?.takeIf { showing -> showing.revision == message.base }
             val density = sentDevice.density
             val patched = shown?.let { base ->
                 withContext(context = decodingContext) {
-                    patchedScreen(shown = base, patch = message, density = density)
+                    patchedScreen(shown = base, patch = message, frameBytes = frameBytes, density = density)
                 }
             }
             if (patched == null || shownDocument !== shown.applied) {
@@ -401,14 +407,14 @@ private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): Producer
 private suspend fun Connection.firstProblem(
     codec: MessageCodec,
     decodingContext: CoroutineContext,
-    handle: suspend (ProducerMessage?) -> ScreenProblem?,
+    handle: suspend (ProducerMessage?, frameBytes: Int) -> ScreenProblem?,
 ): ScreenProblem? {
     val callerContext = currentCoroutineContext().minusKey(key = Job)
     return withContext(context = decodingContext) {
         incoming
             .map { frame ->
                 val message = codec.decodeProducerMessageOrNull(frame = frame)
-                withContext(context = callerContext) { handle(message) }
+                withContext(context = callerContext) { handle(message, frame.size) }
             }
             .filterNotNull()
             .firstOrNull()
