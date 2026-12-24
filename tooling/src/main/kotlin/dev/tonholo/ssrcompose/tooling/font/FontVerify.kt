@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.tooling.font
 
 import dev.tonholo.ssrcompose.tooling.StepException
+import dev.tonholo.ssrcompose.tooling.saved.SavedBundleCheck
 import java.io.File
 
 /** `ssrFontVerify`: checks the saved font bundles against `ssr/fonts.lock` and their own `fonts.json`. */
@@ -16,6 +17,7 @@ public object FontVerify {
         val pins = fontLock.read(file = lockFile).associateBy { it.version }
         val problems = versions.map { fontVersionOf(text = it).value }.flatMap { version ->
             SavedBundleCheck(
+                kind = savedFontBundle,
                 version = version,
                 saved = savedRoot.resolve(version),
                 pin = pins[version],
