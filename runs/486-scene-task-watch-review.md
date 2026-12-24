@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `486-scene-task-watch.md`
    - work branch: `feat/486/scene-task-watch`
-   - head: HEAD_COMMIT
+   - head: af2c11c4edc02a40ae93f21f00e9f5e7c1178195
    - base: fb75ea90 on `main`
    - review name: `486-scene-task-watch-review`, so your report branch is `crew/report-486-scene-task-watch-review`
 
