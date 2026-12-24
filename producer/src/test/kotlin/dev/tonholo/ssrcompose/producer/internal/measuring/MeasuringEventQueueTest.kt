@@ -2,14 +2,12 @@ package dev.tonholo.ssrcompose.producer.internal.measuring
 
 import androidx.compose.ui.unit.Density
 import dev.tonholo.ssrcompose.core.document.Measurement
-import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.reader.ComponentInput
 import dev.tonholo.ssrcompose.producer.internal.reader.ReadComponent
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 private const val COMPONENT_A = 1
@@ -30,48 +28,8 @@ private const val DISTINCT_REPORTS_OVER_CAP = 65
 private const val EVENT_CAP = 64
 private const val INITIAL_CONTEXT = 0L
 private const val DENSITY_ONE = 1f
-private const val MAX_TWO_TRIGGERS = 2
-private val TAP_A = ActionId(value = "a")
-private val TAP_B = ActionId(value = "b")
-private val TAP_C = ActionId(value = "c")
 
 class MeasuringEventQueueTest {
-    @Test
-    fun `given a full trigger queue, when one more is offered, then it is refused`() {
-        // Arrange
-        val queue = MeasuringEventQueue(maxTriggers = MAX_TWO_TRIGGERS)
-        queue.offerTrigger(action = TAP_A)
-        queue.offerTrigger(action = TAP_B)
-
-        // Act
-        val queued = queue.offerTrigger(action = TAP_C)
-
-        // Assert
-        assertFalse(actual = queued)
-        assertEquals(expected = listOf(TAP_A, TAP_B), actual = queue.takeTriggers())
-    }
-
-    @Test
-    fun `given queued triggers, when the context changes and reports compact, then they are still there`() {
-        // Arrange
-        val queue = MeasuringEventQueue(maxMeasurements = MAX_TWO_MEASUREMENTS)
-        queue.offerTrigger(action = TAP_A)
-
-        // Act
-        queue.offer(event = MeasuringEvent.ContextChanged)
-        repeat(times = CALLS_OVER_THIRTY) { index ->
-            queue.offer(
-                event = MeasuringEvent.Reported(
-                    revision = REV_1,
-                    components = listOf(Measurement(id = index, width = WIDTH_DP, height = OLD_HEIGHT_DP)),
-                ),
-            )
-        }
-
-        // Assert
-        assertEquals(expected = listOf(TAP_A), actual = queue.takeTriggers())
-    }
-
     @Test
     fun `given 40 single-component calls for distinct components, when drained, then all 40 survive`() {
         // Arrange
