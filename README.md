@@ -78,6 +78,8 @@ Tap "Your order" to open the card while the order moves.
 
 See [docs/limitations.md](docs/limitations.md) for what is not supported yet, including server text constraints, component and document limits, and platform support.
 
+See [docs/editor-setup.md](docs/editor-setup.md) for the IDE setting that shows what the compiler plugin creates, and how the editor behaves with it.
+
 ## Status
 
 The library is in early development. Nothing is released yet, and there is no API to depend on.
