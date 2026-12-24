@@ -66,6 +66,7 @@ internal object EveryMessage {
             ),
         ),
         ConsumerMessage.ScreenApplied(revision = 3, shown = true),
+        ConsumerMessage.PatchNotApplied(revision = 4),
         ConsumerMessage.FontVersionChanged(fontVersion = FontBundleVersion(value = "fonts-4")),
         ConsumerMessage.Switched(switcher = 5, variant = 1),
     )

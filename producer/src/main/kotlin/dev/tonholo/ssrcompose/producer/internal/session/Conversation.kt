@@ -154,6 +154,7 @@ internal class Conversation(
             }
             is ConsumerMessage.DeviceChanged,
             is ConsumerMessage.Introduce,
+            is ConsumerMessage.PatchNotApplied,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
             null,
