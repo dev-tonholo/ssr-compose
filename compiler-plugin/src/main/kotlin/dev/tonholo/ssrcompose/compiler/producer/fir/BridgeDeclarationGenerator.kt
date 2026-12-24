@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.compiler.producer.BridgeCatalog
 import dev.tonholo.ssrcompose.compiler.producer.BridgeComponent
 import dev.tonholo.ssrcompose.compiler.producer.BridgeParameter
 import dev.tonholo.ssrcompose.compiler.producer.BridgeParameterKind
+import dev.tonholo.ssrcompose.compiler.producer.BridgeValueType
 import dev.tonholo.ssrcompose.compiler.producer.ProducerNames
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -21,6 +22,7 @@ import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.CustomAnnotationTypeAttribute
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.CallableId
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -65,8 +67,8 @@ internal class BridgeDeclarationGenerator(
 
     private fun BridgeParameter.coneType(): ConeKotlinType =
         when (kind) {
-            BridgeParameterKind.Text ->
-                StandardClassIds.String.constructClassLikeType(isMarkedNullable = !isRequired)
+            is BridgeParameterKind.Value ->
+                kind.type.classId().constructClassLikeType(isMarkedNullable = !isRequired || sendsNullAsNone)
 
             BridgeParameterKind.ActionOfText -> ProducerNames.remoteAction1.constructClassLikeType(
                 typeArguments = arrayOf(session.builtinTypes.stringType.coneType),
@@ -86,6 +88,13 @@ internal class BridgeDeclarationGenerator(
                 attributes = composableTypeAttributes(),
             )
         }
+
+    private fun BridgeValueType.classId(): ClassId = when (this) {
+        BridgeValueType.Text -> StandardClassIds.String
+        BridgeValueType.Whole -> StandardClassIds.Long
+        BridgeValueType.Decimal -> StandardClassIds.Double
+        BridgeValueType.Flag -> StandardClassIds.Boolean
+    }
 
     private fun composableTypeAttributes(): ConeAttributes =
         ConeAttributes.create(listOf(CustomAnnotationTypeAttribute(listOf(buildComposableAnnotation()))))

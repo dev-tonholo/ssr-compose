@@ -184,16 +184,14 @@ class BridgeCatalogRefusalTest {
             ),
             Parameter.Value(name = "choices", kind = ValueKind.ListOf(element = LONG_CHOICE), required = true),
         )
+        val TONE_CHOICE = ValueKind.Choice(listName = "Tone")
         val TONE = ChoiceList(name = "Tone", entries = listOf("Warm"))
         val SMALL_COMPONENT = ComponentDescriptor(name = "Small", parameters = listOf(TestCatalogs.requiredTitle))
 
         val REFUSED_PARAMETERS: List<Parameter> = listOf(
-            Parameter.Value(name = "count", kind = ValueKind.Whole, required = true),
-            Parameter.Value(name = "ratio", kind = ValueKind.Decimal, required = true),
-            Parameter.Value(name = "enabled", kind = ValueKind.Flag, required = true),
-            Parameter.Value(name = "tone", kind = ValueKind.Choice(listName = "Tone"), required = true),
+            Parameter.Value(name = "tone", kind = TONE_CHOICE, required = true),
             Parameter.Value(name = "tags", kind = ValueKind.ListOf(element = ValueKind.Text), required = true),
-            Parameter.Value(name = "nullableTitle", kind = ValueKind.Text, required = true, nullable = true),
+            Parameter.Value(name = "nullableTone", kind = TONE_CHOICE, required = true, nullable = true),
             Parameter.Callback(name = "onCancel", arguments = listOf(ValueKind.Text), required = false),
             Parameter.Callback(name = "onTap", required = true),
             Parameter.Callback(name = "onPair", arguments = listOf(ValueKind.Text, ValueKind.Text), required = true),
