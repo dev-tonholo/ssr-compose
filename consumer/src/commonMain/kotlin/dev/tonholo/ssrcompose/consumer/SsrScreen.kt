@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.consumer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import dev.tonholo.ssrcompose.consumer.internal.device.recordingSpace
 import dev.tonholo.ssrcompose.consumer.internal.device.rememberDeviceValues
 import dev.tonholo.ssrcompose.consumer.internal.document.AppliedDocument
 import dev.tonholo.ssrcompose.consumer.internal.document.DrawnDocument
+import dev.tonholo.ssrcompose.consumer.internal.document.LocalRemoteClick
 import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
@@ -46,6 +48,7 @@ import dev.tonholo.ssrcompose.core.connection.Connection
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.handshake.AppIdentity
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
@@ -135,16 +138,7 @@ internal fun TimedSsrScreen(
     val pendingMeasure = rememberPendingMeasure(session = session)
     val bundledFonts = rememberBundledFonts()
     val components = remember(bindings, bundledFonts) { AppComponents(bindings = bindings, fonts = bundledFonts) }
-    val reports = remember(session) {
-        ScreenReports(
-            onReport = session::reportMeasurements,
-            onMismatch = session::reportMismatch,
-            onUnreadable = session::reportUnreadable,
-            onHandled = session::reportHandled,
-            onConfirmed = session::confirmPending,
-            stateLed = session.stateLed,
-        )
-    }
+    val reports = rememberScreenReports(session = session)
 
     val current = state
     ScreenContent(
@@ -173,6 +167,19 @@ internal fun TimedSsrScreen(
     )
 }
 
+@Composable
+private fun rememberScreenReports(session: ConsumerSession): ScreenReports = remember(session) {
+    ScreenReports(
+        onReport = session::reportMeasurements,
+        onMismatch = session::reportMismatch,
+        onUnreadable = session::reportUnreadable,
+        onHandled = session::reportHandled,
+        onConfirmed = session::confirmPending,
+        onRemoteClick = session::trigger,
+        stateLed = session.stateLed,
+    )
+}
+
 /** Hands each pending document of [session] to the off-screen tree as soon as it arrives. */
 @Composable
 private fun rememberPendingMeasure(session: ConsumerSession): PendingMeasure {
@@ -197,6 +204,7 @@ internal class ScreenReports(
     val onUnreadable: (Long) -> Unit = {},
     val onHandled: (Long, Boolean) -> Unit = { _, _ -> },
     val onConfirmed: (Long) -> Unit = {},
+    val onRemoteClick: (ActionId) -> Unit = {},
     val stateLed: StateLedMeasurementState? = null,
 )
 
@@ -287,15 +295,17 @@ private fun ShownScreen(
     }
     val scrollIndexes = remember { ScrollIndexes() }
     scrollIndexes.update(indexes = shown.applied.scrollIndexes)
-    DrawnDocument(
-        document = shown.document,
-        fonts = components.fonts,
-        scrollIndexes = scrollIndexes,
-        modifier = modifier
-            .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)
-            .completingOnDraw(drawn = firstDraw),
-        component = component,
-    )
+    CompositionLocalProvider(LocalRemoteClick provides rendering.reports.onRemoteClick) {
+        DrawnDocument(
+            document = shown.document,
+            fonts = components.fonts,
+            scrollIndexes = scrollIndexes,
+            modifier = modifier
+                .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)
+                .completingOnDraw(drawn = firstDraw),
+            component = component,
+        )
+    }
 }
 
 @Composable
