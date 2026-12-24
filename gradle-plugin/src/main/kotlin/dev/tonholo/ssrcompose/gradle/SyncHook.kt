@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.gradle
 
+import dev.tonholo.ssrcompose.tooling.CatalogStepNames
 import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.plugins.ExtensionAware
@@ -12,7 +13,7 @@ import org.jetbrains.gradle.ext.TaskTriggersConfig
 internal object SyncHook {
     private const val SETTINGS_EXTENSION_NAME = "settings"
     private const val TASK_TRIGGERS_EXTENSION_NAME = "taskTriggers"
-    private const val SYNC_TASK_NAME = "ssrCatalogSync"
+    private const val SYNC_TASK_NAME = CatalogStepNames.SYNC
     private const val SYNC_TASK_GROUP = "ssr"
     private const val SYNC_TASK_DESCRIPTION = "Fetches and pins declared SSR Compose catalogs."
     private const val STAND_IN_LOG_MESSAGE = "ssrCatalogSync stand-in executed"
