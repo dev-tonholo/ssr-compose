@@ -440,6 +440,33 @@ class DocumentReconcilerTest {
     }
 
     @Test
+    fun `given a pending Screen with components in slots, when reconciled, then confirmed maps hold its own nodes`() {
+        // Arrange
+        val inner = card(id = 4, measured = false)
+        val middle = card(id = 3, "body" to listOf(inner), measured = false)
+        val received = documentOf(card(id = 2, "body" to listOf(middle), measured = false), text(id = 5))
+
+        // Act
+        val result = DocumentReconciler.reconcile(
+            held = null,
+            received = received,
+            density = DEFAULT_DENSITY,
+            pending = true,
+        )
+
+        // Assert
+        val confirmed = assertNotNull(actual = result.confirmed)
+        val nodes = confirmed.document.root.depthFirst(childrenOf = DocumentNode::allChildren).toList()
+        val components = nodes.filterIsInstance<DocumentNode.Component>()
+        assertEquals(expected = listOf(true, true, true), actual = components.map { component -> component.measured })
+        assertEquals(expected = emptyList(), actual = confirmed.askedIds)
+        assertEquals(expected = nodes.map { node -> node.id }.toSet(), actual = confirmed.nodesById.keys)
+        assertEquals(expected = setOf(2, 3, 4), actual = confirmed.componentsById.keys)
+        nodes.forEach { node -> assertSame(expected = node, actual = confirmed.nodesById[node.id]) }
+        components.forEach { node -> assertSame(expected = node, actual = confirmed.componentsById[node.id]) }
+    }
+
+    @Test
     fun `given a Screen that is not pending, when reconciled, then it has no confirmed form`() {
         // Arrange
         val asked = componentNode(id = 2, name = "Card").copy(measured = false)
