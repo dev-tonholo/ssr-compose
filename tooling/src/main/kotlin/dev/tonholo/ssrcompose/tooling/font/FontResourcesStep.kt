@@ -6,6 +6,8 @@ import dev.tonholo.ssrcompose.core.font.FontVersionsIndex
 import dev.tonholo.ssrcompose.tooling.StepException
 import dev.tonholo.ssrcompose.tooling.output.OutputFolder
 import dev.tonholo.ssrcompose.tooling.output.RelativePath
+import dev.tonholo.ssrcompose.tooling.saved.SavedBundleCheck
+import dev.tonholo.ssrcompose.tooling.saved.readBytesWithoutFollowingLinks
 import java.io.File
 import java.io.IOException
 
@@ -40,6 +42,7 @@ public object FontResourcesStep {
         val pins = fontLock.read(file = lockFile).associateBy { it.version }
         val problems = versions.flatMap { version ->
             SavedBundleCheck(
+                kind = savedFontBundle,
                 version = version.value,
                 saved = savedRoot.resolve(version.value),
                 pin = pins[version.value],
