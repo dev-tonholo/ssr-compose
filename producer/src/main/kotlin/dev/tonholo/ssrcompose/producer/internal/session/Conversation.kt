@@ -95,6 +95,10 @@ internal class Conversation(
         try {
             while (true) {
                 if (!handleNext(incoming = incoming)) break
+                val screen = opened
+                if (sending == null && screen != null) {
+                    outbox.encodeWaiting(name = screen.name)?.let { sendScreen(screen = screen, encoded = it) }
+                }
             }
             if (unheldVersion == null) sending?.cancel()
             opened?.close()
@@ -170,8 +174,8 @@ internal class Conversation(
                 unheldVersion = wantedFonts.follow(change = change, screen = opened)
             }
             is ConsumerMessage.DeviceChanged -> measurements.receive(screen = opened, message = message)
+            is ConsumerMessage.PatchNotApplied -> outbox.patchNotApplied(message = message)
             is ConsumerMessage.Introduce,
-            is ConsumerMessage.PatchNotApplied,
             is ConsumerMessage.Switched,
             is ConsumerMessage.Trigger,
             null,
