@@ -63,6 +63,7 @@ internal object CatalogBundleTasks {
             task.catalogVersion.set(inputs.catalogVersion)
             task.bundleFolder.set(inputs.bundleFolder)
             task.savedRoot.set(inputs.savedRoot)
+            task.mustRunAfter(project.tasks.withType(CatalogDumpTask::class.java))
         }
     }
 
