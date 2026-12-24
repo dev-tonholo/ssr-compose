@@ -16,7 +16,7 @@ Complex, about 900 changed lines, most of them tests and texts. A test that pass
 
 ## Facts and decisions
 
-- Base: commit BASE_COMMIT on branch BASE_BRANCH. Your branch: `feat/382/patch-contract`. The base has a producer session that sends a `ScreenPatch` and answers `PatchNotApplied` with the whole screen, and a consumer that applies a patch.
+- Base: commit `baa92f3d2` on branch `crew/join-patches` (`git fetch origin crew/join-patches:refs/remotes/origin/crew/join-patches`). Your branch: `feat/382/patch-contract`. The base has a producer session that sends a `ScreenPatch` and answers `PatchNotApplied` with the whole screen, and a consumer that applies a patch.
 - The design is `specs/001-consumer-catalog-bridge/design/R20-sending-only-what-changed.md`. The owner approved it and said yes to the code on 2026-12-24. Read whole: "Data flow", "What the device holds", "Limits", "Slice 5" and "Texts for the contracts". The design decides. If the code cannot follow it, stop and report.
 - The tests of `contract-tests` that fail on the base, and why, are in the report `git show origin/crew/report-382-send-patches-session:cloud-report.md`.
 - Tests 2, 3, 5, 6, 8, 9 and 16 of the table in "Slice 5" are yours. The paragraph under the table says how tests 3, 8 and 16 are set up. Tests 1, 4, 7, 10 to 15 and 17 exist in `producer`.
