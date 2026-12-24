@@ -49,6 +49,7 @@ internal fun runProducerScreen(
 ) = runTest {
     [val server, val client] = InMemoryConnection.pair()
     val recording = serverSide(server)
+    val appSide = ConnectionLeftOpen(delegate = client)
     val dispatcher = CountingDispatcher(delegate = StandardTestDispatcher(scheduler = testScheduler))
     var sceneJob: Job? = null
     Dispatchers.setMain(dispatcher = dispatcher)
@@ -66,23 +67,27 @@ internal fun runProducerScreen(
                     screen = HOME,
                     bindings = bindings,
                     catalogVersion = CatalogVersion(value = CATALOG),
-                    connection = { client },
+                    connection = { appSide },
                     app = AppIdentity(version = APP_VERSION, variant = APP_VARIANT),
                 )
             }
             block(ProducerScreen(scene = scene, posted = dispatcher.posted, recording = recording))
         }
     } finally {
+        withContext(context = NonCancellable) { serving.cancelAndJoin() }
         client.close()
-        serving.cancel()
         server.close()
         runCurrent()
         withContext(context = NonCancellable) {
             sceneJob?.cancelAndJoin()
-            serving.join()
             Dispatchers.resetMain()
         }
     }
+}
+
+/** Ignores the app's close, so a producer that is still sending never meets a closed connection. */
+private class ConnectionLeftOpen(delegate: Connection) : Connection by delegate {
+    override fun close() = Unit
 }
 
 /** Reports the job that every effect of this composition descends from. */
