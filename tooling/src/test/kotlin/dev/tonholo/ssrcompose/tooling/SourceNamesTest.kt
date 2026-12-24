@@ -72,7 +72,24 @@ class SourceNamesTest {
             """,
             "Script.kt" to "\uFEFF#!/usr/bin/env kotlin\npackage app",
             "Mark.kt" to "\uFEFF@file:JvmMultifileClass package app",
+            "Typed.kt" to "@file:Flag<List<Int>>\npackage app",
         ).mapValues { [_, text] -> text.trimIndent() }
+        val sources = headers.map { [name, text] -> source(path = name, text = text) }
+
+        // Act
+        val names = SourceNames.of(sources = sources)
+
+        // Assert
+        assertEquals(expected = headers.keys.map { "app/$it" }.toSet(), actual = names)
+    }
+
+    @Test
+    fun `given file annotations that compare values, when named, then the package is still found`() {
+        // Arrange
+        val headers = mapOf(
+            "Greater.kt" to "@file:Flag(2 > 1)\npackage app",
+            "Less.kt" to "@file:Flag(1 < 2)\npackage app",
+        )
         val sources = headers.map { [name, text] -> source(path = name, text = text) }
 
         // Act

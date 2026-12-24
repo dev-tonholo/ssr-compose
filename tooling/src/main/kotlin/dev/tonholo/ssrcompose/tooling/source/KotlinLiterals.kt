@@ -2,11 +2,16 @@ package dev.tonholo.ssrcompose.tooling.source
 
 private const val RAW_QUOTE = "\"\"\""
 private const val QUOTE = "\""
-private const val OPENING = "([{<"
-private const val CLOSING = ")]}>"
+private const val OPENING = "([{"
+private const val CLOSING = ")]}"
+private const val TYPE_OPENING = "([{<"
+private const val TYPE_CLOSING = ")]}>"
 
 /** Skips from an opening bracket to the bracket that closes it, over any comment and literal in between. */
 internal fun CharCursor.skipBalanced() {
+    val isTypeArguments = peek() == '<'
+    val opening = if (isTypeArguments) TYPE_OPENING else OPENING
+    val closing = if (isTypeArguments) TYPE_CLOSING else CLOSING
     var depth = 0
     do {
         skipTrivia()
@@ -16,8 +21,8 @@ internal fun CharCursor.skipBalanced() {
             char == '\'' -> skipQuoted(quote = '\'')
             char == '`' -> skipQuoted(quote = '`')
             else -> {
-                if (char in OPENING) depth++
-                if (char in CLOSING) depth--
+                if (char in opening) depth++
+                if (char in closing) depth--
                 next()
             }
         }
