@@ -186,7 +186,7 @@ Checked by T025 on 2026-11-16, for `RemoteAction1<String>` only:
 
 An optional callback parameter is not supported yet. A probe made while the T025 text index still accepted an optional action showed that a caller that left the optional action out placed the actions `{onSelect=..., onCancel=null}`: the bridge passes the `null` on, and `ConsumerComponent` took a non-null array, so `null` did not mean "not given" as R8a says. The plugin refuses an optional callback with a compile error that names the component and the parameter (`BridgeCatalogRefusalTest`). T065 and T066 reopen it.
 
-Not checked: `RemoteAction0` and `RemoteAction2` to `RemoteAction4`, `Callback` and its conversion (T060, T065 and T066 settle them).
+Not checked: `Callback` and its conversion (T060, T065 and T066 settle them).
 
 ## R8a. Optional and nullable parameters
 
