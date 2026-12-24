@@ -9,13 +9,20 @@ import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.message.ActionId
 
 private const val CLICK_ACTION_PREFIX = "c"
+private val CLICK_MODIFIERS =
+    setOf("clickable", "combinedClickable", "selectable", "toggleable", "triStateToggleable")
+
+/** A node's semantics keep one click only, so with two of them a tap could run the wrong one. */
+internal fun List<InspectedModifier>.refuseSeveralClicks() {
+    if (count { it.name in CLICK_MODIFIERS } > 1) refuse(reason = NotSendableReason.SeveralClicks)
+}
 
 /** What a tap on the node does, or null when it has no click or is disabled. */
 internal fun SemanticsNode.clickAction(): AccessibilityAction<() -> Boolean>? =
     if (SemanticsProperties.Disabled in config) null else config.getOrNull(SemanticsActions.OnClick)
 
 /** The action ID of the click of the node with the semantics id [nodeId]. */
-internal fun actionIdOf(nodeId: Int): ActionId = ActionId("$CLICK_ACTION_PREFIX$nodeId")
+internal fun actionIdOf(nodeId: Int): ActionId = ActionId(value = "$CLICK_ACTION_PREFIX$nodeId")
 
 internal fun SemanticsNode.readClick(): Click.Remote? = clickAction()?.let { click ->
     Click.Remote(

@@ -105,6 +105,7 @@ private class NodeReader(
         val modifiers = node.inspectedModifiers()
         node.refuseUnsupported(modifiers = modifiers)
         modifiers.refuseGraphicsLayers()
+        modifiers.refuseSeveralClicks()
         node.refuseTransformedLayout()
         val decorated = modifiers.readDecoration(density = density)
         val scrolls = modifiers.named(SCROLL_MODIFIER)
