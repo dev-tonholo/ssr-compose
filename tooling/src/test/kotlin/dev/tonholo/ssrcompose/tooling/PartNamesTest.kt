@@ -84,4 +84,31 @@ class PartNamesTest {
         // Assert
         assertContains(charSequence = message, other = path)
     }
+
+    @Test
+    fun `given a set part name that is not valid, when named, then it fails naming the module and partName`() {
+        // Arrange
+        val modulePath = ":feature:pay"
+
+        // Act
+        val message = assertFailsWith<StepException> {
+            PartNames.of(modulePath = modulePath, partName = "Pay_ment")
+        }.message.orEmpty()
+
+        // Assert
+        assertContains(charSequence = message, other = "\"Pay_ment\" of the module $modulePath")
+        assertContains(charSequence = message, other = "partName")
+    }
+
+    @Test
+    fun `given a set part name, when named, then it wins over the module path`() {
+        // Arrange
+        val modulePath = ":feature:pay"
+
+        // Act
+        val name = PartNames.of(modulePath = modulePath, partName = "payment")
+
+        // Assert
+        assertEquals(expected = PartName(value = "payment"), actual = name)
+    }
 }

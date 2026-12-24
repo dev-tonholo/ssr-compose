@@ -31,4 +31,22 @@ public object PartNames {
             )
         }
     }
+
+    /**
+     * The name a developer set as [partName], used as it is, or else the name of [modulePath].
+     *
+     * @throws StepException when [partName] is not a valid part name, or the path gives none.
+     */
+    public fun of(modulePath: String, partName: String?): PartName {
+        if (partName == null) return fromModulePath(modulePath = modulePath)
+        return try {
+            PartName(value = partName)
+        } catch (cause: IllegalArgumentException) {
+            throw StepException(
+                message = "The part name \"$partName\" of the module $modulePath is not valid: ${cause.message}. " +
+                    "Set another partName in that module",
+                cause = cause,
+            )
+        }
+    }
 }
