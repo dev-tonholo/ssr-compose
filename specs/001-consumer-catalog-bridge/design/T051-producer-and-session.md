@@ -18,7 +18,7 @@ The session's `when` over `ConsumerMessage` and over the open screen's events is
 | `Trigger` | T067 | remote clicks run on the open screen; app callbacks and arguments are not built yet |
 | `DeviceChanged` | T097 and T125 slice 11 part B | applied by the server since T097, under [messages.md](../contracts/messages.md#rules) rule 5b |
 | `FontVersionChanged` | T128 and T125 slice 11 part B | ignored |
-| `Switched` | T127 | ignored |
+| `Switched` | T127 | applied by the server, under [messages.md](../contracts/messages.md#rules) rule 4a; the app does not send it yet |
 | A frame that cannot be decoded after acceptance, which includes a `ComponentMeasured` or `ViewportChanged` that fails its checks, since `core` checks them while decoding | T051 slice 4 | dropped with no call; the session goes on |
 | `ScreenFrame.Sent` | T051 slice 3 (`pending` is already on `main` from T125 slice 5) | |
 | `ScreenFrame.NotSendable` | T051 slice 3 | |
