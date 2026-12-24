@@ -95,10 +95,11 @@ class ConsumerSessionPatchTest {
 
             // Act
             harness.deliverScreen(document = whole, revision = PATCH_REVISION)
+            val shownBeforeItsAnswer = harness.showing().revision
             harness.handle(revision = PATCH_REVISION, shown = true)
 
             // Assert
-            assertEquals(expected = PATCH_REVISION, actual = harness.showing().revision)
+            assertEquals(expected = PATCH_REVISION, actual = shownBeforeItsAnswer)
             assertEquals(expected = whole, actual = harness.showing().document)
             assertEquals(
                 expected = listOf(ConsumerMessage.PatchNotApplied(revision = PATCH_REVISION)),
