@@ -39,9 +39,22 @@ internal object IndexProbe {
 
     /** Holds the caller until a delayed callback starts, or 100 ms pass. */
     fun awaitCallback() {
+        opened.incrementAndGet()
         val before = started.get()
         val deadline = System.nanoTime() + GATE_TIMEOUT_NANOS
         while (started.get() == before && System.nanoTime() < deadline) Thread.onSpinWait()
+    }
+
+    val opened = AtomicInteger()
+
+    private val synced = System.getenv("PROBE_SYNC") != null
+
+    /** With PROBE_SYNC, holds a callback that is already running until the scene thread reaches the gate. */
+    private fun awaitGate() {
+        if (!synced) return
+        val before = opened.get()
+        val deadline = System.nanoTime() + GATE_TIMEOUT_NANOS
+        while (opened.get() == before && System.nanoTime() < deadline) Thread.onSpinWait()
     }
 
     private val records = System.getenv("PROBE_RECORD") != null
@@ -53,6 +66,7 @@ internal object IndexProbe {
         return GlobalScope.launch(context = target) {
             delay(timeMillis = delayMillis)
             if (records) note(event = "ran")
+            awaitGate()
             val before = state()
             val from = System.nanoTime()
             started.incrementAndGet()
