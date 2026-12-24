@@ -14,6 +14,7 @@ Messages are described by meaning, not by bytes, except for the first frame's pr
 | `ViewportChanged` | `viewport` | when the space the app gives the open screen has changed and then stayed the same for a moment, keeping the latest viewport; never for a space with an empty side; with `ComponentMeasured`, at most 20 messages per second in all |
 | `ComponentMeasured` | `revision`, `components` (each with `id`, `width`, `height` and, per slot the app shows, `minWidth`, `maxWidth`, `minHeight` and `maxHeight`, a max null when unbounded and a min 0 by default) | for the latest document the consumer holds, when an app component's size or the space of its slots differs from what that document says the producer holds (rule 3b); with `ViewportChanged`, at most 20 messages per second in all, changes between two sends merged, keeping the latest of each component (rule 5a) |
 | `ScreenApplied` | `revision`, `shown` (true when the consumer now shows that revision) | once for each `Screen` of the open screen, when the consumer is done with it (rule 13); for a pending `Screen` it follows the `ComponentMeasured` for that revision. It does not count against the 20 messages per second of `ComponentMeasured` and `ViewportChanged`. |
+| `PatchNotApplied` | `revision` | for a `ScreenPatch` that the consumer cannot put on what it shows (rule 17). It does not count against the 20 messages per second of `ComponentMeasured` and `ViewportChanged`. |
 | `Trigger` | `action` (an action ID), `arguments` (a list of values, empty when the callback has none) | when the user triggers a callback of an app component, or taps a node with a remote click; not built yet (T068, T126) |
 | `Switched` | `switcher` (a node id), `variant` | when the user taps a node with a local click, after the device already shows that variant (see "Screen content"); not built yet (T127) |
 
@@ -23,7 +24,8 @@ Messages are described by meaning, not by bytes, except for the first frame's pr
 |---|---|---|
 | `Accepted` | `contractVersion` | the introduction is accepted |
 | `Refused` | `kind`, `reason` | the introduction is refused, or a message arrives before acceptance |
-| `Screen` | `screen`, `revision`, `pending`, `fontVersion` (the font version it was laid out with, absent for none), `content` | a screen was composed and laid out, and again each time it changes. `revision` rises with each `Screen` of a session and may skip numbers. `pending` is true while an app component it shows has no report for what it shows now (rule 3b). Sent only while the window of rule 14 has room. |
+| `Screen` | `screen`, `revision`, `pending`, `fontVersion` (the font version it was laid out with, absent for none), `content` | a screen was composed and laid out, and again each time it changes. `revision` rises with each `Screen` of a session and may skip numbers. A `Screen` that follows `PatchNotApplied` has the revision of that patch (rule 17). `pending` is true while an app component it shows has no report for what it shows now (rule 3b). Sent only while the window of rule 14 has room. |
+| `ScreenPatch` | `revision`, `base`, `pending`, `nodes`, `lists` | in place of a `Screen`, when the producer knows what the consumer shows and only part of it changed (rules 15 and 16). Not built yet (T143). |
 | `ScreenUnavailable` | `screen`, `reason` | no screen is registered under that name for the session's catalog version, the screen placed a component from another catalog version's bridge, the screen holds content a document cannot express or is over the document limit, or the screen's code failed |
 
 In code, `Accepted` and `Refused` are the two cases of the sealed `Answer` in `core`'s handshake package, and the producer message that carries an answer, `ProducerMessage.Answered`, wraps it. On the wire, `Accepted` and `Refused` are messages of their own, at the same level as `Screen` and `ScreenUnavailable`. Written as JSON, which is easier to read than the CBOR of the wire, they are:
@@ -79,6 +81,34 @@ An app component on the wire carries no catalog version. The producer keeps the 
 
 An action ID is a short text the producer assigns. It is unique inside a session and means nothing outside it. Not built yet (T067): the producer assigns no action ID today.
 
+## Sending only what changed
+
+A `ScreenPatch` changes the document of the revision `base`, in the form the consumer holds it: as it was sent, or in its confirmed form when it was pending (rule 3f).
+
+`nodes` holds each node of the base whose own fields changed, written like any node, with every child list empty. An empty child list there means "as in the base". A slot in it has its `width`, `height` and `space`. A slot or variant that the base has and the node does not is gone, and no entry of `lists` may name it. A new one starts empty, and an entry of `lists` can fill it. The slots of the component are then in the order written here.
+
+`lists` holds each child list that changed, once. `parent` names the node, with `slot` for a component and `variant` for a switcher. `splices` are in rising order and do not overlap: at the position `at` of the list in the base, `remove` nodes go and the subtrees of `insert` come in. For a slot or variant that `nodes` adds, that list is empty, so `at` is 0. `places` then moves children: from position `from` of the new list on, each child gets the next number of `x`, of `y`, or of both. An absent axis does not change. Runs are put in the order they come. A patch with no `nodes` and no `lists` gives the document of the base again.
+
+A node that moves in its list or to another parent is removed and inserted whole, with its id. A node that changes its kind is too. The root stays.
+
+One text changed:
+
+```json
+{"type":"ScreenPatch","revision":42,"base":41,"pending":false,"nodes":[{"type":"Text","id":1014,"x":16.0,"y":154.0,"width":83.333336,"height":19.0,"text":"Row 7 alpha 0042","style":{"size":16.0,"weight":400,"color":"#FF000000"}}]}
+```
+
+A component that gets a slot with one text in it:
+
+```json
+{"type":"ScreenPatch","revision":44,"base":43,"pending":true,"nodes":[{"type":"Component","id":9,"x":16.0,"y":16.0,"width":379.4,"height":160.0,"maxWidth":379.4,"maxHeight":811.4,"name":"Section","slots":{"content":{"width":347.4,"height":20.0,"nodes":[]},"footer":{"width":0.0,"height":0.0,"nodes":[]}},"measured":false}],"lists":[{"parent":9,"slot":"footer","splices":[{"at":0,"insert":[{"type":"Text","id":31,"x":0.0,"y":0.0,"width":60.0,"height":19.0,"text":"See all","style":{"size":16.0,"weight":400,"color":"#FF000000"}}]}]}]}
+```
+
+A row removed, and the two rows after it moved up:
+
+```json
+{"type":"ScreenPatch","revision":43,"base":42,"pending":false,"nodes":[{"type":"Scroll","id":5,"x":0.0,"y":0.0,"width":360.0,"height":640.0,"orientation":"Vertical","contentWidth":360.0,"contentHeight":78.0}],"lists":[{"parent":5,"splices":[{"at":1,"remove":1}],"places":[{"from":1,"y":[39.0,62.0]}]}]}
+```
+
 ## Rules
 
 Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were written on 2026-12-09, before the code ([ADR 0039](../../../docs/adr/0039-one-frame-in-flight-and-the-device-confirms.md)). As of 2026-12-16 the code follows rules 3b, 3f, 13 and 14: the consumer handles one `Screen` at a time, confirms and shows matching pending documents after their reports leave, and sends `ScreenApplied(revision, shown)`, while the producer keeps one `Screen` in flight, renders only when it may send, and settles confirmed revisions without a second `Screen`. The confirm rule was checked on a physical device on 2026-12-16 ([research.md](../design/R20-working-by-change.md#device-check-after-t136)), and again in a [release checkpoint over Wi-Fi](../measurements.md#sc-017-and-sc-019-release-checkpoints-moto-g6), which did not meet every SC-019 limit. Rules 3b, 3f and 13 changed on 2026-12-21 for SC-019 ([research.md](../research.md#measuring-a-pending-document-when-it-arrives-346)): a confirmed document is shown once its report is queued, not once it has left, and the consumer may measure and decide when the document arrives, after the effects of the measured components have started. What a confirmed document is, and what `ScreenApplied` says, did not change.
@@ -130,6 +160,13 @@ Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were writ
     - Each `OpenScreen` starts with an empty window, so a retry after a problem is sent its first `Screen` at once.
     - There is no timeout. A device that never acknowledges is sent no further `Screen`, and its session stays open and idle until the connection ends.
     - A value above 1 needs a probe of its own, and rule 3f is defined only at 1.
+
+In rules 2 to 3f, 5a, 10, 13 and 14, what is said of a `Screen` also holds for a `ScreenPatch` and the document it gives, except where rules 15 to 18 say otherwise.
+
+15. The producer sends a `ScreenPatch` only from the last revision of the open screen that the consumer answered with `ScreenApplied(shown = true)`, also when it could not match that answer (rule 3f). It never starts from a revision answered with `shown = false`: that answer means either that the consumer holds the document aside or that a problem replaced it, and the producer cannot tell which. The first frame after each `OpenScreen` is a `Screen`, and so is one whose `fontVersion` differs from the base's. Not built yet (T143).
+16. The producer may send a whole `Screen` at any time. It does when a patch would write more than half of the document's nodes. It puts each patch on its own copy of the base and compares the result with the new document before it sends it. The frames a document was built from, which are its last whole `Screen` and every `ScreenPatch` put on it since, are together at most 8 MiB, or twice that `Screen` when that is more, and at most the producer's document limit. A frame counts only for the document it gave, so a `Screen` or a patch that was not shown changes no later sum. The document after a patch keeps the limits of rule 3 and, written as a `Screen`, the 128 levels. Not built yet (T143).
+17. The consumer puts a patch only on the document it shows, when that has the revision `base`. When it shows another revision, a problem or nothing, when the patch names a node or a position that is not there, or a list that is neither in the base nor added by `nodes` or that `nodes` takes away, when a node in `nodes` has another kind than in the base, when the patch also removes a node of `nodes` or the `parent` of a list, or when the result would break rule 3a, the 128 levels or the sum of rule 16, it changes nothing, sends `PatchNotApplied(revision)`, as in `{"type":"PatchNotApplied","revision":42}`, and takes the next frame. That is not an acknowledgement. A problem that replaces the screen before the message left does not drop it. Only a new `OpenScreen` or the end of the conversation does. The producer then sends the document of that revision once as a `Screen` with the same revision, which the consumer handles by rule 13. `PatchNotApplied` is untrusted: one that names anything but the unacknowledged `ScreenPatch`, or comes a second time, is ignored with no report. A patch whose document Compose cannot measure is not such a case: rule 10 holds for it. Not built yet (T144). The producer's part is not built yet (T143).
+18. A `ScreenPatch` is unreadable (rule 10) when it breaks a rule that needs no base: a frame nested deeper than the 128 levels, a node twice in `nodes` or one with children, a child list twice in `lists`, one with nothing to do or one that names both a `slot` and a `variant`, splices that overlap or are not in order, a splice that removes and inserts nothing, a negative position or count, a run of `places` with no axis, with no numbers or with two axes of different lengths, or a size, position or other value that rule 3a refuses in a node on its own or in `places`.
 
 ## Release performance evidence
 
