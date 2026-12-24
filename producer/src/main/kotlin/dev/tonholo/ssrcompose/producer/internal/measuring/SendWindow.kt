@@ -3,8 +3,8 @@ package dev.tonholo.ssrcompose.producer.internal.measuring
 internal const val FRAMES_IN_FLIGHT = 1
 
 /**
- * The frames of one open screen the device has not acknowledged yet. A screen renders and reads only while
- * [hasRoom]. Scene thread only.
+ * The frames of one open screen the device has not acknowledged yet. A screen reads and sends only while
+ * [hasRoom], and renders without it only for a trigger. Scene thread only.
  *
  * @param framesInFlight how many frames may wait for an acknowledgement.
  */

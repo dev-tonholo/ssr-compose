@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.producer.testing
 
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 
 /** Counts what a live screen reports about the measurements it is given. */
@@ -13,6 +14,8 @@ internal class FakeMeasuringObserver : MeasuringObserver {
     var layoutNotSettled: Int = 0
         private set
 
+    val ignoredActions = mutableListOf<ActionId>()
+
     override fun onUnknownComponent() {
         unknownComponents++
     }
@@ -23,5 +26,9 @@ internal class FakeMeasuringObserver : MeasuringObserver {
 
     override fun onLayoutNotSettled() {
         layoutNotSettled++
+    }
+
+    override fun onActionIgnored(action: ActionId) {
+        ignoredActions += action
     }
 }
