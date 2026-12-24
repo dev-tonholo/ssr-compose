@@ -27,3 +27,23 @@ Checks:
 5. One commit. `./gradlew :producer:test :producer:detekt` on the head exit 0.
 6. No finding. Names, the three sections, named arguments and imports follow the rules.
 7. See the findings above.
+
+## Row 79: `test/79/nested-slots-on-the-consumer` at `d28a036`
+
+PASS
+
+Findings:
+
+- nit, `specs/001-consumer-catalog-bridge/tasks.md:258`: T073 lists `SlotBindingTest.kt` and `SsrScreenSlotTest.kt` as built, and not the new `SlotRenderingTest.kt` in `jvmTest`. The brief said not to edit `tasks.md`, so this is for whoever closes T073.
+
+Checks:
+
+1. Brief: one new test file and one commit with the asked message. The document, the bindings and the expected 20 and 42 match the brief. Nothing outside the scope changed.
+2. and 3. No product code changed.
+4. `./gradlew :consumer:jvmTest --tests '*SlotRenderingTest'` exit 0. `MeasuredTree.kt` with `component = { }`: exit 1, `expected (20.0, 42.0) but was null`. `SlotContentBox.kt` with `place(x = 1, y = 0)`: exit 1, `was (22.0, 42.0)`. My break, the inner component's slot nodes drawn without the `Card` binding: exit 1, `was (15.0, 35.0)`. All undone.
+- Expected values: 20 and 42 are constants with their sums in a comment. Nothing is read from the code under test.
+5. One commit. `./gradlew :consumer:jvmTest :consumer:detekt` on the head exit 0.
+6. No finding.
+7. See the finding above.
+
+No device test ran.
