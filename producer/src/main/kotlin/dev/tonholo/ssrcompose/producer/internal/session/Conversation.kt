@@ -75,6 +75,7 @@ internal class Conversation(
         deviceChanges = DeviceChanges(consumer = consumer, events = events, budget = triggerBudget),
     )
     private val triggers = Triggers(budget = triggerBudget, events = events)
+    private val switches = Switches(budget = triggerBudget, events = events)
     private val fontChanges = FontChanges(
         held = environment.heldFonts,
         budget = triggerBudget,
@@ -127,6 +128,12 @@ internal class Conversation(
                 unheldVersion == null
             }
         }
+        switches.untilDue()?.let { due ->
+            onTimeout(timeout = due) {
+                switches.applyDue(screen = opened)
+                true
+            }
+        }
         incoming.onReceiveCatching { received ->
             received.exceptionOrNull()?.let { throw it }
             val frame = received.getOrNull() ?: return@onReceiveCatching false
@@ -166,8 +173,8 @@ internal class Conversation(
             }
             is ConsumerMessage.DeviceChanged -> measurements.receive(screen = opened, message = message)
             is ConsumerMessage.Trigger -> triggers.receive(screen = opened, message = message)
+            is ConsumerMessage.Switched -> switches.receive(screen = opened, message = message)
             is ConsumerMessage.Introduce,
-            is ConsumerMessage.Switched,
             null,
             -> Unit
         }
@@ -196,6 +203,7 @@ internal class Conversation(
             screen.close()
         }
         measurements.openingScreen()
+        switches.clear()
         opened = opening.open(scope = this, request = request)?.also { it.viewport = request.viewport }
         if (opened != null) return
         events.tryEmit(
@@ -248,6 +256,7 @@ internal class Conversation(
             return
         }
         measurements.sending(frame = frame)
+        switches.sending(frame = frame)
         send(frame = encoded)
     }
 
@@ -255,6 +264,7 @@ internal class Conversation(
         screen.close()
         opened = null
         measurements.clearScreen()
+        switches.clear()
         events.tryEmit(event)
         send(message = screenUnavailable(screen = screen.name))
     }

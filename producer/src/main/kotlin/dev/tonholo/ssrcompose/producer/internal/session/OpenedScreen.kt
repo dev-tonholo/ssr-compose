@@ -17,11 +17,11 @@ import kotlinx.coroutines.launch
 
 /** One open screen and the child that collects its frames. */
 internal class OpenedScreen(
-    val name: String,
+    override val name: String,
     private val screen: LiveScreen,
     private val setupFor: (Viewport) -> SceneSetup,
     scope: CoroutineScope,
-) : AcknowledgementTarget {
+) : AcknowledgementTarget, SwitchableScreen {
     /** The space the app last gave this screen. Set it when the screen opens. */
     lateinit var viewport: Viewport
 
@@ -61,6 +61,9 @@ internal class OpenedScreen(
 
     /** Queues a trigger for the hosted screen. False when its queue is full. */
     fun trigger(action: ActionId): Boolean = screen.trigger(action = action)
+
+    /** Gives the hosted screen the variant the device switched to. */
+    override fun select(switcher: Int, variant: Int) = screen.select(switcher = switcher, variant = variant)
 
     /** Stops collecting and waits for the screen to dispose. */
     suspend fun close() {
