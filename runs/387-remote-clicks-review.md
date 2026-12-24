@@ -8,7 +8,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
    - item briefs: `387-read-remote-clicks.md`, `387-session-trigger.md`, `387-draw-remote-click.md`, `387-send-trigger.md`, `387-contract-test.md` and `387-ordered-inputs.md`
    - work branch: `feat/387/remote-clicks`
    - head: HEAD_COMMIT
-   - base: BASE_COMMIT
+   - base: 637c34cb2f035e095db37d259a7d966f84a6444f, the head of pull request 557
    - review name: `387-remote-clicks-review`, so your report branch is `crew/report-387-remote-clicks-review`
 
 If Maven Central answers with 403, 404 or 429, use its Google mirror https://maven-central.storage-download.googleapis.com/maven2/ through an init script outside the repository, never in a commit. The build plugins and the TestKit home need it too.
