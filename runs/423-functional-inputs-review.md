@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The values your task needs:
    - item brief: `423-functional-inputs.md`
    - work branch: `test/423/functional-test-inputs`
-   - head: HEAD_COMMIT
+   - head: c4883f7376a9fe7eb1b7d7199a351109bc48230b
    - base: 725bf09b2 on `main`
    - review name: `423-functional-inputs-review`, so your report branch is `crew/report-423-functional-inputs-review`
 
