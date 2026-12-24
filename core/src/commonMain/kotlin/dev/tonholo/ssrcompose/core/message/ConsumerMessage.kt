@@ -70,6 +70,11 @@ public sealed interface ConsumerMessage {
     @SerialName("ScreenApplied")
     public data class ScreenApplied(val revision: Long, val shown: Boolean) : ConsumerMessage
 
+    /** The consumer cannot put the `ScreenPatch` of [revision] on what it shows. It is not an acknowledgement. */
+    @Serializable
+    @SerialName("PatchNotApplied")
+    public data class PatchNotApplied(val revision: Long) : ConsumerMessage
+
     /** The app's fonts changed to [fontVersion] during the session; null when the app now declares no font. */
     @Serializable
     @SerialName("FontVersionChanged")
