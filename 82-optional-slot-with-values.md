@@ -16,7 +16,7 @@ Medium, about 300 changed lines. Two compiler phases must agree on which paramet
 
 # Facts and decisions
 
-Base: `feat/69/describe-callbacks` at BASE_COMMIT. Branch: `feat/82/optional-slot-with-values`. `P` is `compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer`.
+Base: `feat/69/describe-callbacks` at `adddc738681e4df8a354054f2c23b91be76b007e`. Branch: `feat/82/optional-slot-with-values`. `P` is `compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer`.
 
 - The rule is `specs/001-consumer-catalog-bridge/research.md`, section R8b: "An optional one gets no bridge parameter. A component with a required one cannot be placed: its bridge function is created so the name resolves, every call and every reference to it is a compile error that names the composable and each such slot".
 - `P/BridgeParameterMapping.kt`: `Parameter.bridgeKind()` gives `Slot` for a slot with no arguments, `SlotOfText` for a required slot with one text, and null for the rest.
