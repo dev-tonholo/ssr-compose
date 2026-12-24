@@ -16,7 +16,7 @@ Complex. Every index has its own rule for what to keep, and a wrong one shows on
 
 ## Facts and decisions
 
-- Base: commit BASE_COMMIT on branch `feat/382/document-patch`. Your branch: `feat/383/device-indexes`. The base has `IndexedDocument.of`, `IndexedDocument.patched(patch)`, `PatchedDocument` (`indexed`, `changedNodes`, `leftIds`, `changesOrder`), `PatchDoesNotFitException` in `core`, and `RandomDocuments` in `core-testing`.
+- Base: commit 125e0d09eb4e9d54245245b0a9b8fc06ecb51939 on branch `feat/382/document-patch`. Your branch: `feat/383/device-indexes`. The base has `IndexedDocument.of`, `IndexedDocument.patched(patch)`, `PatchedDocument` (`indexed`, `changedNodes`, `leftIds`, `changesOrder`), `PatchDoesNotFitException` in `core`, and `RandomDocuments` in `core-testing`.
 - The design is `specs/001-consumer-catalog-bridge/design/R20-sending-only-what-changed.md`. The owner approved it. Read whole: "The device's indexes" with its table, "Slice 2", and the invariants 6, 7 and 8. The design decides. If the code cannot follow it, stop and report.
 - All paths below are under `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/document/`.
 - `AppliedDocument.kt:11` holds `document`, `nodesById`, `componentsById`, `slotParents`, `askedIds`, `drawOrder`, `scrollIndexes`, `measurable`. It gets `indexed: IndexedDocument` in place of `document` and `nodesById`. Keep `document` and `nodesById` as properties that read from `indexed`, so the readers do not change.
@@ -29,6 +29,8 @@ Complex. Every index has its own rule for what to keep, and a wrong one shows on
 - `DocumentChanges.changedNodes` of the reconciler holds each node whose object changed, the parents up to the root too. `changedComponentIds` are the components among them. `leftComponentIds` are the held components that the new document has not.
 - The order of `askedIds` has no meaning and may differ.
 - Input is large: 10,000 rows is a real screen. No recursion over the tree, no walk over every node except the two that the design names. The maps may be copied.
+- The phone gate of slice 1 passed on 2026-12-24: one changed text on 1,000 rows is decoded and applied in 10.9 ms at the 95th percentile on the Moto G6, and the limit was 30 ms. That leaves the design's 20 ms for the indexes of the device.
+- The history of the base will be cleaned later without a change of its files. Put your commits on the base as it is and do not rewrite or repair the commits below yours.
 
 ## Files to change
 

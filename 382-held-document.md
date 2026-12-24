@@ -16,7 +16,7 @@ Medium. Two small classes, but a wrong base means a wrong picture on the phone.
 
 ## Facts and decisions
 
-- Base: commit BASE_COMMIT. Your branch: `feat/382/held-document`. The base has `DocumentPatch`, `IndexedDocument` and `PatchDoesNotFitException` in `core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/`, `BuiltBytes`, `ProducerMessage.ScreenPatch` and `ConsumerMessage.PatchNotApplied` in `core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/message/`, and `changesBetween(base, next): DocumentPatch?` in `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/DocumentDiff.kt`.
+- Base: commit f814ce6acaf50f0aef1fc8036d661b0d29f8d865 on branch `feat/382/find-changes`. Your branch: `feat/382/held-document`. The base has `DocumentPatch`, `IndexedDocument` and `PatchDoesNotFitException` in `core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/document/`, `BuiltBytes`, `ProducerMessage.ScreenPatch` and `ConsumerMessage.PatchNotApplied` in `core/src/commonMain/kotlin/dev/tonholo/ssrcompose/core/message/`, and `changesBetween(base, next): DocumentPatch?` in `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/DocumentDiff.kt`.
 - The design is `specs/001-consumer-catalog-bridge/design/R20-sending-only-what-changed.md`. The owner approved it and said yes to the code on 2026-12-24. Read whole: "Data flow", "Producer" with "What the producer holds more", "When the whole screen is sent", "The size rule" and "Slice 5". The design decides. If the code cannot follow it, stop and report.
 - `HeldDocument` keeps the base (revision, `IndexedDocument`, `BuiltBytes`, font version) and the document sent last (the same, plus `pending` and whether it left as a patch). It has no lock: one session uses it, from the session's context.
 - It answers these events: a frame was sent; it was acknowledged with `shown = true`; it was acknowledged with `shown = false`; the device could not use the patch; the screen was opened again, closed or refused.
@@ -33,6 +33,8 @@ Medium. Two small classes, but a wrong base means a wrong picture on the phone.
 - Input is large: 10,000 rows is a real screen.
 - Two slots that only swapped their order: today nothing is sent for that, and it stays so. `changesBetween` gives a patch with the component in `nodes` for it, so the session never asks `ScreenEncoding` for a document that `FrameNumbering` calls equal. Check that this is true and say where in the report.
 - `PlainPatch.kt` in the producer's tests goes away now. Its one function `withPatch` is replaced by `IndexedDocument.patched` in `DocumentDiffTest`. It accepts entries that the design refuses, so the tests get stricter.
+- The phone gate of slice 1 passed on 2026-12-24: one changed text on 1,000 rows is decoded and applied in 10.9 ms at the 95th percentile on the Moto G6, and the limit was 30 ms. That leaves the design's 20 ms for the indexes of the device.
+- The history of the base will be cleaned later without a change of its files. Put your commits on the base as it is and do not rewrite or repair the commits below yours.
 
 ## Files to change
 
