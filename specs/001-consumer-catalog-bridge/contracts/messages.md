@@ -133,7 +133,7 @@ Rules 3f, 13 and 14, the first sentence of rule 3b and `ScreenApplied` were writ
 
 ## Release performance evidence
 
-The [SC-020 release checkpoint](../measurements.md#sc-020-release-checkpoint-moto-g6) measured off-main decode and preparation on the Moto G6 and failed its timing limit. T145 remains open, and the conditions in [SC-020](../spec.md#success-criteria-mandatory) still govern when the producer sends only what changed.
+On the Moto G6, SC-017, SC-019 and SC-021 are met ([the results of 2026-12-24](../measurements.md#sc-017-to-sc-021-on-the-moto-g6-372)). SC-018 is met in the two cases it names, but a screen that gets a new app component every 16 ms never shows. SC-020 is not met. Decoding a whole screen of 1,000 rows takes about 95 ms there, so it needs the producer to send only what changed.
 
 ## Seams in `core`
 

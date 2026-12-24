@@ -437,6 +437,8 @@ The reference device is a Moto G6, release build. Details are in [measurements.m
 
 The SC-020 checkpoint ran on `rows-1000`, which changes the ticker above the rows and no row. It is also older than T149 and than a later change of the JSON decoder (`2107c848`). Adding the confirmed form gives about 257 ms for a pending update of `rows-1000`. That sum is worked out, not measured.
 
+The run of 2026-12-24 replaces these figures for the screens as they are today, with CBOR and R8: 94.7 ms to decode and 118.4 ms with the confirmed form for one changed row of 1,000, in a frame of about 249 KB ([results](../measurements.md#decoding-and-preparing-sc-020)). The whole screen still takes more than twice the limit, so the design stays as it is.
+
 ### Measured on a desktop
 
 Frame sizes, in bytes: the whole screen is 352,288, a patch of one text 209, a pending ticker 267, and a row on top 15,692. The first two patches are counted without the `type` field, which adds 21, and the last one with it.
@@ -655,17 +657,17 @@ There must be no `PatchNotApplied` in a run without a problem. The results go to
 
 No code of T143 or T144 is written before SC-017 and SC-019 are met and SC-020 still fails. If one row below is not true, slice 1 does not start.
 
-| Point | What must be true | Where a person checks it | State on 2026-12-22 |
+| Point | What must be true | Where a person checks it | State on 2026-12-24 |
 |---|---|---|---|
-| SC-017, time | Main thread per update on `single-row-1000`, release build, Moto G6: median at most 8 ms, 95th percentile at most 16 ms | `measurements.md`, the newest SC-017 figures | Not met. 22.78 and 23.99 ms ([T152](../measurements.md#t152-release-checkpoint-moto-g6)). |
-| SC-017, frames | No frame over 33 ms in that run | The same | Not met in the last run of this case that counted them |
-| SC-017, growth | A smaller screen with the same change was run, and the time does not grow with the screen | The same | Not run |
+| SC-017, time | Main thread per update on `single-row-1000`, release build, Moto G6: median at most 8 ms, 95th percentile at most 16 ms | `measurements.md`, the newest SC-017 figures | Met. 7.68 and 10.27 ms ([checkpoint](../measurements.md#sc-017-checkpoint-moto-g6-343)). |
+| SC-017, frames | No frame over 33 ms in that run | The same | Met. The longest is 13.3 ms. |
+| SC-017, growth | A smaller screen with the same change was run, and the time does not grow with the screen | The same | Met. The work of one update is the same with 100 and with 1,000 rows. |
 | SC-019, one document | An unchanged size needs one document | `measurements.md`, SC-019 | Met for ticks of the same size |
 | SC-019, time | Drawn in under 100 ms at the median on `home-100` over real Wi-Fi | [The run of 2026-12-23](../measurements.md#sc-019-at-ten-changes-per-second-moto-g6) | Met on 2026-12-23. 47.2 to 49.2 ms. |
-| SC-020 is newer | It ran again on the revision that met SC-017 and SC-019, with the confirmed form counted | `measurements.md`, a new SC-020 section | Not done. The one run is older than T149. |
-| SC-020 still fails | Decoding and preparing an update that changes one row of 1,000 takes over 50 ms at the median or the 95th percentile, with a change once a second or every 16 ms | The same | Not known for one row. The `rows-1000` run took 246.5 ms at the median. |
-| The codec | [#349](https://github.com/dev-tonholo/ssr-compose/issues/349) is decided. If another codec became the default, the SC-020 run used it. | The issue | Open |
-| The task | T145 names the result, and the owner says yes to T143 and T144 | `tasks.md` | Open |
+| SC-020 is newer | It ran again on the revision that met SC-017 and SC-019, with the confirmed form counted | [The run of 2026-12-24](../measurements.md#sc-017-to-sc-021-on-the-moto-g6-372) | Done for SC-017. SC-019 was measured on the older `6e1eb651` and did not run again. |
+| SC-020 still fails | Decoding and preparing an update that changes one row of 1,000 takes over 50 ms at the median or the 95th percentile, with a change once a second or every 16 ms | The same | True. 118.4 ms at the median and 148.6 ms at the 95th percentile once a second, 116.2 and 145.5 ms every 16 ms. |
+| The codec | [#349](https://github.com/dev-tonholo/ssr-compose/issues/349) is decided. If another codec became the default, the SC-020 run used it. | The issue | Decided: CBOR ([ADR 0042](../../../docs/adr/0042-cbor-is-the-wire-codec.md)). The run used it. |
+| The task | T145 names the result, and the owner says yes to T143 and T144 | `tasks.md` | True. T145 names the result, and the owner said yes on 2026-12-24. |
 | The contract version | No version was released, so the patch is still part of contract version 1 | The repository's releases | No release exists |
 
 When the codec, the SC-020 run or the contract version change what a frame costs, read [Figures](#figures) again before slice 1. A patch needs a codec that gives back every number exactly, since the two bases are equal only then. A codec that shortens numbers would need another design.

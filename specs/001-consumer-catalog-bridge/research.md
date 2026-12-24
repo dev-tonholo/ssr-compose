@@ -716,7 +716,7 @@ Details: [Drawing interface for the child lambda (#444)](design/R20-child-lambda
 
 Decision: An update will be a `ScreenPatch` from the last revision the device answered with `shown = true`, or a whole `Screen` when there is no such revision, when a patch would write more than half of the nodes, or when it breaks a size limit. A device that cannot use a patch answers `PatchNotApplied` and gets the whole `Screen`. Not built.
 
-Why: Decoding a whole 1,000-row screen took 225.7 ms at the median on the Moto G6, over the 50 ms of SC-020.
+Why: Decoding a whole 1,000-row screen took 225.7 ms at the median on the Moto G6 with JSON, and 94.7 ms with CBOR on 2026-12-24 ([results](measurements.md#sc-017-to-sc-021-on-the-moto-g6-372)). Both are over the 50 ms of SC-020.
 
 Alternatives considered: A binary codec or compression with whole screens, changed rows as whole subtrees, a hash of the document and a patch from a revision that was not shown were among those rejected.
 
