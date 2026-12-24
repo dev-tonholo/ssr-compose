@@ -493,7 +493,7 @@ Each slice is one pull request of at most 1,200 changed lines, tests included, e
 
 ### Slice 1: a patch and how it is applied
 
-Files: new `<core>/document/DocumentPatch.kt`, `IndexedDocument.kt`, `PatchedDocument.kt`, `PatchDoesNotFitException.kt`, `internal/PatchChecks.kt`, `internal/PatchApplication.kt` and `internal/NodeNesting.kt`. Changed: `<core>/document/ScreenDocument.kt` (a document whose rules `core` already checked). `DocumentPatch`, `ChildListPatch`, `Splice` and `Places` are serializable, as `DocumentNode` is, and their constructors hold the checks marked "Decoder" in [Limits](#limits). Tests: `DocumentPatchTest`, `IndexedDocumentTest` and `PatchLimitsTest` in `core/src/commonTest`. The random documents of `DocumentGenerator` in `consumer` move to a place both tests can use, or get a small copy.
+Files: new `<core>/document/DocumentPatch.kt`, `IndexedDocument.kt`, `PatchedDocument.kt`, `PatchDoesNotFitException.kt`, `internal/PatchChecks.kt`, `internal/PatchApplication.kt` and `internal/NodeNesting.kt`. Changed: `<core>/document/ScreenDocument.kt` (a document whose rules `core` already checked). `DocumentPatch`, `ChildListPatch`, `Splice` and `Places` are serializable, as `DocumentNode` is, and their constructors hold the checks marked "Decoder" in [Limits](#limits). Tests: `DocumentPatchTest`, `IndexedDocumentTest` and `PatchLimitsTest` in `core/src/commonTest`. The random documents and random changes are `RandomDocuments` in `core-testing`, which the tests of `consumer` and `producer` share. `core` does not depend on `core-testing`, so the two tests of a patch that need them are in `RandomPatchTest` there.
 
 | Test | Break that must turn it red |
 |---|---|

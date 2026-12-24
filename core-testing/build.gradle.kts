@@ -6,6 +6,10 @@ plugins {
 kotlin {
     jvm()
 
+    compilerOptions {
+        optIn.add("dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi")
+    }
+
     sourceSets.commonMain.dependencies {
         api(projects.core)
     }

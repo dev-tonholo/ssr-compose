@@ -9,13 +9,7 @@ import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
-import dev.tonholo.ssrcompose.core.document.SlotContent
-import dev.tonholo.ssrcompose.core.document.SlotSpace
-import dev.tonholo.ssrcompose.core.message.ActionId
-import kotlin.random.Random
 
-private const val MAX_RANDOM_DEPTH = 4
-private const val MAX_BRANCHES = 3
 private const val ITEM_WIDTH_DP = 120f
 private const val ITEM_HEIGHT_DP = 32f
 private const val COMPONENT_HEIGHT_DP = 40f
@@ -25,90 +19,6 @@ private const val NODES_SECTIONS = 20
 private const val NODES_PER_SECTION = 5
 private const val TICKER_WIDTH_DP = 80f
 private const val TEXT_WIDTH_DP = 200f
-private const val VARIANT_COUNT = 2
-
-internal class DocumentGenerator(seed: Int) {
-    private val random = Random(seed = seed)
-    private var nextId = ROOT_ID + 1
-
-    fun randomDocument(): ScreenDocument {
-        nextId = ROOT_ID + 1
-        val children = List(size = random.nextInt(from = 1, until = MAX_BRANCHES + 1)) { randomNode(depth = 1) }
-        return ScreenDocument(root = box(id = ROOT_ID, height = ROOT_SIDE_DP, children = children))
-    }
-
-    private fun randomNode(depth: Int): DocumentNode {
-        val id = nextId++
-        if (depth >= MAX_RANDOM_DEPTH) {
-            return if (random.nextBoolean()) text(id = id) else ticker(id = id, value = random.nextLong(until = 1_000L))
-        }
-        return when (random.nextInt(until = 5)) {
-            0 -> box(
-                id = id,
-                x = randomCoord(),
-                y = randomCoord(),
-                width = ITEM_WIDTH_DP,
-                height = ITEM_HEIGHT_DP,
-                decoration = if (random.nextBoolean()) Decoration(background = OPAQUE_BLACK) else null,
-                children = List(size = random.nextInt(until = MAX_BRANCHES)) { randomNode(depth = depth + 1) },
-            )
-            1 -> text(id = id, x = randomCoord(), y = randomCoord(), label = "Text ${random.nextInt(until = 100)}")
-            2 -> scroll(
-                id = id,
-                y = randomCoord(),
-                contentHeight = SCROLL_CONTENT_HEIGHT_DP,
-                children = List(size = random.nextInt(until = MAX_BRANCHES)) { randomNode(depth = depth + 1) },
-            )
-            3 -> randomSwitcher(id = id, depth = depth)
-            else -> randomComponent(id = id, depth = depth)
-        }
-    }
-
-    private fun randomSwitcher(id: Int, depth: Int): DocumentNode.Switcher {
-        val variants = List(size = VARIANT_COUNT) { listOf(randomNode(depth = depth + 1)) }
-        val selected = random.nextInt(until = VARIANT_COUNT)
-        val extent = variants[selected].first()
-        return DocumentNode.Switcher(
-            id = id,
-            x = 0f,
-            y = 0f,
-            width = extent.x + extent.width,
-            height = extent.y + extent.height,
-            selected = selected,
-            largestWidth = variants.flatten().maxOf { node -> node.x + node.width },
-            largestHeight = variants.flatten().maxOf { node -> node.y + node.height },
-            variants = variants,
-        )
-    }
-
-    private fun randomComponent(id: Int, depth: Int): DocumentNode.Component {
-        val slotNodes = List(size = random.nextInt(from = 1, until = MAX_BRANCHES)) { randomNode(depth = depth + 1) }
-        val space = SlotSpace(minWidth = 0f, maxWidth = ROOT_SIDE_DP, minHeight = 0f, maxHeight = null)
-        return DocumentNode.Component(
-            id = id,
-            x = randomCoord(),
-            y = randomCoord(),
-            width = ROOT_SIDE_DP,
-            height = COMPONENT_HEIGHT_DP,
-            maxWidth = ROOT_SIDE_DP,
-            maxHeight = null,
-            name = "Card",
-            values = mapOf("title" to DataValue.Text(value = "Card ${random.nextInt(until = 50)}")),
-            callbacks = mapOf("onClick" to ActionId(value = "act-$id")),
-            slots = mapOf(
-                "content" to SlotContent(
-                    width = ROOT_SIDE_DP,
-                    height = COMPONENT_HEIGHT_DP,
-                    space = space,
-                    nodes = slotNodes,
-                ),
-            ),
-            measured = random.nextBoolean(),
-        )
-    }
-
-    private fun randomCoord(): Float = random.nextInt(until = 50).toFloat()
-}
 
 internal fun rowsProbeDocument(tick: Long): ScreenDocument {
     var nextId = ROOT_ID + 1
