@@ -20,7 +20,7 @@ internal sealed interface BridgeParameterKind {
     data class ValueList(val element: BridgeValueType) : Data
     data object ActionOfText : BridgeParameterKind
     data object Slot : BridgeParameterKind
-    data object SlotOfText : BridgeParameterKind
+    data class SlotWithArguments(val arguments: List<Data>) : BridgeParameterKind
 }
 
 internal enum class BridgeValueType {

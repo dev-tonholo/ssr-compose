@@ -105,6 +105,74 @@ class BridgeSlotsTest {
     }
 
     @Test
+    fun `given a required slot that passes two values, when a screen places it, then the error names the slot`() {
+        // Arrange
+        val held = requiredSlot(component = "Picker", slot = "row", arguments = listOf(ValueKind.Text, ValueKind.Whole))
+
+        // Act
+        val result = compileScreen(held = held, call = "Picker(row = { name, count -> })", component = "Picker")
+
+        // Assert
+        assertOnlyError(expected = unplaceable(component = "Picker", slot = "row"), result = result)
+    }
+
+    @Test
+    fun `given a required slot with 10 arguments, when a screen places it, then the only error names the slot`() {
+        // Arrange
+        val kinds = listOf(
+            ValueKind.Text,
+            ValueKind.Whole,
+            ValueKind.Decimal,
+            ValueKind.Flag,
+            ValueKind.ListOf(element = ValueKind.Text),
+        )
+        val arguments = List(size = MOST_SLOT_ARGUMENTS) { index -> kinds[index % kinds.size] }
+        val held = requiredSlot(component = "Picker", slot = "row", arguments = arguments)
+        val names = List(size = MOST_SLOT_ARGUMENTS) { index -> "argument$index" }.joinToString()
+
+        // Act
+        val result = compileScreen(held = held, call = "Picker(row = { $names -> })", component = "Picker")
+
+        // Assert
+        assertOnlyError(expected = unplaceable(component = "Picker", slot = "row"), result = result)
+    }
+
+    @Test
+    fun `given a required slot that passes a choice, when compiled, then the component is refused as before`() {
+        // Arrange
+        val held = requiredSlot(
+            component = "Chart",
+            slot = "cell",
+            arguments = listOf(TONE_CHOICE),
+            choices = listOf(TONE),
+        )
+
+        // Act
+        val result = compileScreen(held = held, call = "Chart(cell = {})", component = "Chart")
+
+        // Assert
+        val expected = "The composable 'Chart' cannot get a bridge: its parameter 'cell' with 1 (Choice) slot " +
+            "arguments, required, is not supported yet."
+        assertEquals(expected = ExitCode.COMPILATION_ERROR, actual = result.exitCode, message = result.messages)
+        assertTrue(actual = result.messages.contains(expected), message = result.messages)
+    }
+
+    @Test
+    fun `given a required slot with 11 arguments, when compiled, then the component is refused`() {
+        // Arrange
+        val arguments = List(size = MOST_SLOT_ARGUMENTS + 1) { ValueKind.Text }
+        val held = requiredSlot(component = "Picker", slot = "row", arguments = arguments)
+
+        // Act
+        val result = compileScreen(held = held, call = "Picker(row = {})", component = "Picker")
+
+        // Assert
+        val expected = "The composable 'Picker' cannot get a bridge: its parameter 'row'"
+        assertEquals(expected = ExitCode.COMPILATION_ERROR, actual = result.exitCode, message = result.messages)
+        assertTrue(actual = result.messages.contains(expected), message = result.messages)
+    }
+
+    @Test
     fun `given a required slot for producer content, when a screen fills it, then it compiles`() {
         // Arrange
         val options = producerOptions(catalog(catalog = producerContentSlot, bridgePackage = BRIDGE_PACKAGE))
@@ -128,14 +196,38 @@ class BridgeSlotsTest {
         assertEquals(expected = ExitCode.OK, actual = result.exitCode, message = result.messages)
     }
 
-    private fun compileScreen(held: Catalog, call: String): JvmCompilationResult =
+    private fun requiredSlot(
+        component: String,
+        slot: String,
+        arguments: List<ValueKind>,
+        choices: List<ChoiceList> = emptyList(),
+    ): Catalog = TestCatalogs.catalogOf(
+        version = "1",
+        ComponentDescriptor(
+            name = component,
+            parameters = listOf(Parameter.Slot(name = slot, arguments = arguments, required = true)),
+        ),
+        choices = choices,
+    )
+
+    private fun unplaceable(component: String, slot: String): String =
+        "The composable '$component' cannot be placed from the server: its required slot '$slot' receives " +
+            "arguments, and slots with arguments are not supported yet."
+
+    private fun assertOnlyError(expected: String, result: JvmCompilationResult) {
+        val errors = result.messages.lines().filter { it.startsWith(ERROR_PREFIX) }
+        assertEquals(expected = 1, actual = errors.size, message = result.messages)
+        assertTrue(actual = errors.single().endsWith(expected), message = result.messages)
+    }
+
+    private fun compileScreen(held: Catalog, call: String, component: String = "Sheet"): JvmCompilationResult =
         CompileTestSupport().compileSource(
             fileName = "Screen.kt",
             source = """
                 package app
 
                 import androidx.compose.runtime.Composable
-                import app.bridge.slots.Sheet
+                import app.bridge.slots.$component
 
                 @Composable
                 fun Screen() {
@@ -151,6 +243,8 @@ class BridgeSlotsTest {
     private companion object {
         const val BRIDGE_PACKAGE = "app.bridge.slots"
         const val PRODUCER_CLASS = "dev.tonholo.ssrcompose.producer.ConsumerComponentKt"
+        const val ERROR_PREFIX = "e: "
+        const val MOST_SLOT_ARGUMENTS = 10
         const val NO_HEADER_PARAMETER = "No parameter with name 'header' found"
         const val MORE_THAN_A_BRIDGE_TAKES = 200
         val TONE_CHOICE = ValueKind.Choice(listName = "Tone")

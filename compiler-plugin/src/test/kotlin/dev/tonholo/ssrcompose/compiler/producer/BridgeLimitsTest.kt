@@ -716,14 +716,22 @@ class BridgeLimitsTest {
             "optional slot" to { name -> Parameter.Slot(name = name, required = false) },
             "required slot" to { name -> Parameter.Slot(name = name, required = true) },
         )
+        val SLOT_OF_FLAG_LISTS: Map<String, (String) -> Parameter> = mapOf(
+            "required slot with the most lists of flags" to { name ->
+                val arguments = List(size = BridgeLimits.MAX_SLOT_ARGUMENTS) {
+                    ValueKind.ListOf(element = ValueKind.Flag)
+                }
+                Parameter.Slot(name = name, arguments = arguments, required = true)
+            },
+        )
         val MIXED_SHAPES: List<(String) -> Parameter> = SHAPES.values.take(n = 4)
         val WIDEST_SHAPES: Map<String, (String) -> Parameter> = SHAPES + mapOf(
             "required slot with a text argument" to { name ->
                 Parameter.Slot(name = name, arguments = listOf(ValueKind.Text), required = true)
             },
             "mixed" to { name -> MIXED_SHAPES[name.hashCode().mod(MIXED_SHAPES.size)](name) },
-        )
-        val VALUE_KIND_SHAPES: Map<String, (String) -> Parameter> = mapOf(
+        ) + SLOT_OF_FLAG_LISTS
+        val VALUE_KIND_SHAPES: Map<String, (String) -> Parameter> = SLOT_OF_FLAG_LISTS + mapOf(
             "optional whole" to { name -> Parameter.Value(name = name, kind = ValueKind.Whole, required = false) },
             "required list of text" to { name ->
                 Parameter.Value(name = name, kind = ValueKind.ListOf(element = ValueKind.Text), required = true)

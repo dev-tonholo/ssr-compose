@@ -73,20 +73,20 @@ internal class BridgeDeclarationGenerator(
                 typeArguments = arrayOf(session.builtinTypes.stringType.coneType),
             )
 
-            BridgeParameterKind.Slot -> ProducerNames.composableFunction0.constructClassLikeType(
-                typeArguments = arrayOf(session.builtinTypes.unitType.coneType),
-                isMarkedNullable = !isRequired,
-                attributes = composableTypeAttributes(),
-            )
+            BridgeParameterKind.Slot -> composableType(arguments = emptyList(), isMarkedNullable = !isRequired)
 
-            BridgeParameterKind.SlotOfText -> ProducerNames.composableFunction1.constructClassLikeType(
-                typeArguments = arrayOf(
-                    session.builtinTypes.stringType.coneType,
-                    session.builtinTypes.unitType.coneType,
-                ),
-                attributes = composableTypeAttributes(),
+            is BridgeParameterKind.SlotWithArguments -> composableType(
+                arguments = kind.arguments.map { dataType(kind = it, isMarkedNullable = false) },
+                isMarkedNullable = false,
             )
         }
+
+    private fun composableType(arguments: List<ConeKotlinType>, isMarkedNullable: Boolean): ConeKotlinType =
+        ProducerNames.composableFunction(argumentCount = arguments.size).constructClassLikeType(
+            typeArguments = (arguments + session.builtinTypes.unitType.coneType).toTypedArray(),
+            isMarkedNullable = isMarkedNullable,
+            attributes = composableTypeAttributes(),
+        )
 
     private fun dataType(kind: BridgeParameterKind.Data, isMarkedNullable: Boolean): ConeKotlinType =
         when (kind) {

@@ -48,5 +48,11 @@ class UnplaceableMessageTest {
     }
 
     private fun slot(name: String, isRequired: Boolean): BridgeParameter =
-        BridgeParameter(name = name, kind = BridgeParameterKind.SlotOfText, isRequired = isRequired)
+        BridgeParameter(
+            name = name,
+            kind = BridgeParameterKind.SlotWithArguments(
+                arguments = listOf(BridgeParameterKind.Value(type = BridgeValueType.Text)),
+            ),
+            isRequired = isRequired,
+        )
 }
