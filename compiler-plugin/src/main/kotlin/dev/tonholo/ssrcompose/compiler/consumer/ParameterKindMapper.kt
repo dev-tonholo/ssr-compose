@@ -25,7 +25,8 @@ import org.jetbrains.kotlin.name.StandardClassIds
  * What mapping a parameter of a marked composable produced.
  */
 internal sealed interface ParameterMappingResult {
-    data class Supported(val parameter: Parameter, val choice: ChoiceList? = null) : ParameterMappingResult
+    data class Supported(val parameter: Parameter, val choices: List<ChoiceList> = emptyList()) :
+        ParameterMappingResult
     data object Skipped : ParameterMappingResult
     data class Unsupported(val reason: String) : ParameterMappingResult
 }
@@ -41,6 +42,9 @@ internal object ParameterKindMapper {
         "a list holds text, whole numbers, decimal numbers, flags or choices, never another list"
     private const val UNSUPPORTED_LIST_ELEMENT_REASON =
         "a list holds text, whole numbers, decimal numbers, flags or choices"
+    private const val UNSUPPORTED_SLOT_TYPE_REASON =
+        "its slot passes a type that is not text, a whole number, a decimal number, a flag, a choice or a list, " +
+            "or is nullable"
 
     fun map(
         parameter: FirValueParameter,
@@ -51,19 +55,44 @@ internal object ParameterKindMapper {
         return when {
             expandedType.classId == SsrNames.modifier -> ParameterMappingResult.Skipped
             SlotParameterMapper.isSlot(parameter = parameter, session = session) ->
-                ParameterMappingResult.Supported(
-                    parameter = SlotParameterMapper.toSlot(
-                        parameter = parameter,
-                        session = session,
-                        hasDefault = hasDefault,
-                    ),
-                )
+                mapSlot(parameter = parameter, session = session, hasDefault = hasDefault)
             else -> mapValueParameter(
                 parameter = parameter,
                 expandedType = expandedType,
                 session = session,
                 hasDefault = hasDefault,
             )
+        }
+    }
+
+    private fun mapSlot(
+        parameter: FirValueParameter,
+        session: FirSession,
+        hasDefault: Boolean,
+    ): ParameterMappingResult {
+        val passed = SlotParameterMapper.passedTypes(parameter = parameter)
+            .map { type -> passedValueKindOf(type = type, session = session) }
+        val supported = passed.filterIsInstance<ValueKindMapping.Supported>()
+        if (supported.size != passed.size) {
+            return ParameterMappingResult.Unsupported(reason = UNSUPPORTED_SLOT_TYPE_REASON)
+        }
+        return ParameterMappingResult.Supported(
+            parameter = SlotParameterMapper.toSlot(
+                parameter = parameter,
+                session = session,
+                hasDefault = hasDefault,
+                arguments = supported.map { it.kind },
+            ),
+            choices = supported.mapNotNull { it.choice },
+        )
+    }
+
+    private fun passedValueKindOf(type: ConeKotlinType?, session: FirSession): ValueKindMapping {
+        val expandedType = type?.fullyExpandedType(useSiteSession = session)
+        return if (expandedType == null || expandedType.isMarkedNullable) {
+            ValueKindMapping.Unsupported(reason = UNSUPPORTED_SLOT_TYPE_REASON)
+        } else {
+            valueKindOf(expandedType = expandedType, session = session)
         }
     }
 
@@ -81,7 +110,7 @@ internal object ParameterKindMapper {
                     required = !hasDefault,
                     nullable = expandedType.isMarkedNullable,
                 ),
-                choice = valueKind.choice,
+                choices = listOfNotNull(valueKind.choice),
             )
             is ValueKindMapping.Unsupported -> ParameterMappingResult.Unsupported(reason = valueKind.reason)
         }
