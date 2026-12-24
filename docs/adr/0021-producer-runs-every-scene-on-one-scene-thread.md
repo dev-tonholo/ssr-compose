@@ -1,6 +1,6 @@
 # 0021. The producer runs every scene on one scene thread
 
-- Status: Accepted on 2026-12-21 by the owner. The scene thread is built. The watchdog and `ProducerLimits.sceneTaskLimit` are not built yet ([#486](https://github.com/dev-tonholo/ssr-compose/issues/486)).
+- Status: Accepted on 2026-12-21 by the owner. The scene thread, the watchdog and `ProducerLimits.sceneTaskLimit` are built ([#486](https://github.com/dev-tonholo/ssr-compose/issues/486)).
 - Changed part: the watchdog emits `SceneThreadHeld` through `Producer.events` under [ADR 0034](0034-producer-reports-events-through-a-flow.md).
 - Date: 2026-11-21
 - Modules: `producer`
