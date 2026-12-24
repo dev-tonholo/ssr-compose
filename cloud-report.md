@@ -39,3 +39,118 @@ In each of version, variant and flavor, NUL, TAB, LF, DEL, U+0085 and U+009F giv
 Full check on 35773264: `./gradlew build -x functionalTest --continue --configuration-cache` exit 1, with one failure, `LayoutlibRuntimeUnpackTest` "given a read-only home with no cache" (root). `check-links.py` exit 0, `sync-agents.py --check` exit 0.
 
 Security rules: 1 and 2 (transport encryption) not touched. 3 and 4 are the consumer's, not touched. 5 (session state) not touched. 6 (action IDs) not touched. 7 (handshake input) is what this change tightens, and it holds. 8 (logging) holds, nothing is logged. 9 (secrets) and 10 (personal names) hold.
+
+## 90, several versions: PASS
+
+Head 3a181e00, base fb75ea90. No critical, major or medium finding.
+
+### Findings
+
+Minor, `producer/src/test/kotlin/dev/tonholo/ssrcompose/producer/MultiVersionTest.kt`, "neither sees the other's": each screen is opened and composed before the other one opens, so a consumer shared by "the last screen opened wins" passes it. I made `ScreenOpening` give every screen one top level `Consumer`, set on each `open`: all four new tests passed, and only `ProducerSessionScreenTest` "given two catalog versions, when both open home" failed. Fix: call `first.request` and `second.request` before the two `awaitScreen`. I tried it: it passes on the real code and fails with that break.
+
+Nit, same file, "three contract versions": the screens are opened before the answers are asserted. With `codecs.values.first()` the test fails on a 3 s Turbine timeout in `open`, not on the answers. Fix: assert the answers, then open.
+
+Nit, same test: the three codecs encode every later frame the same way, so it cannot tell which codec a session uses after it is accepted. Encoding screens with `MessageCodec.cbor()` leaves it green; two older tests that inject their own codec fail.
+
+Nit, `specs/001-consumer-catalog-bridge/tasks.md` T083: "two sessions ... at the same time" is held by `ProducerSessionScreenTest.kt`, which the "Built" list leaves out.
+
+### Each test under a break
+
+| Break | Result in `:producer:test` |
+|---|---|
+| `ScreenRegistry.screen` returns the last registered version's screen | "older catalog" test fails, with two older tests |
+| falls back to any version with the name | "one version only" test fails, alone |
+| `Admission` uses `codecs.values.first()` | "three contract versions" fails, alone |
+| every screen gets the first `Consumer` | "neither sees the other's" fails, with older tests |
+| every screen gets the `Consumer` of the newest session | "neither sees the other's" fails, with one older test |
+| every screen gets the `Consumer` of the last open | the four new tests pass (see the minor finding) |
+
+The tests read what a client receives and the events, so a change that keeps the behaviour keeps them green. They build `DefaultProducer` from internal types, as the brief asked.
+
+### Checks
+
+1. Brief: all four tests are there, `tasks.md` is ticked, no production code changed.
+2. Callers: test only, nothing to follow.
+3. Probes: the breaks above and the suggested fix, all reverted.
+4. See the table.
+5. The one commit: `detekt :producer:test`, exit 0.
+6. Rules: names, sections and named arguments follow the rules; no `!!`, no comment, one line commit message with no trailer.
+7. Documents: only the T083 line. `check-links.py` exit 0, `sync-agents.py --check` exit 0.
+
+No full check, since no code outside tests changed.
+
+
+## 91, guard after a state change: PASS
+
+Head 8c0b5f93, base fb75ea90. No critical, major or medium finding.
+
+### Findings
+
+Minor, `specs/001-consumer-catalog-bridge/tasks.md` T084: the line is ticked and names `ProducerSessionScreenTest.kt`, but the new test is in `ProducerSessionCatalogTest.kt`. Someone who follows the line does not find it. Fix: add the new file to the line.
+
+### The test under a break
+
+| Break | Result in `:producer:test` |
+|---|---|
+| `Conversation.handleFrame` ignores `OtherCatalog` | the new test fails, with the test at open |
+| `screen.close()` removed from `reject` and `OpenedScreen` keeps collecting | the new test fails at `disposed.awaitCompleted()`, with six older tests |
+| only `screen.close()` removed | the new test passes, three older tests fail (the frame flow still ends, so it is still disposed) |
+| `FrameNumbering` reports `OtherCatalog` only as the first frame | the new test fails, alone |
+
+The last row is what this test adds: no other test sees a guard that works only at open. It asserts the reply, the event, the disposal and the next open, all from outside, so a change that keeps the behaviour keeps it green.
+
+The worker moved the test to a new file because of `LargeClass`. I put it back into `ProducerSessionScreenTest.kt` and `detekt` failed with `LargeClass` at line 86, so the reason holds.
+
+### Checks
+
+1. Brief: done, apart from the file, which the report explains. No production code changed.
+2. Callers: test only.
+3. Probes: the breaks above and the `LargeClass` check, all reverted.
+4. See the table.
+5. The one commit: `detekt :producer:test`, exit 0.
+6. Rules: one line commit message with no trailer, no `!!`, no comment.
+7. Documents: the minor finding. `check-links.py` exit 0, `sync-agents.py --check` exit 0.
+
+No full check, since no code outside tests changed.
+
+## 104, device change reporting tests: CHANGES REQUESTED
+
+Head 790aaeff, base fb75ea90. One medium finding.
+
+### Findings
+
+Medium, `consumer/src/commonTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/DeviceChangeReportingTest.kt`, "given an accepted app, when the same device is read again, then nothing is sent": the device is never read again. `FakeDeviceValues.current` is a `mutableStateOf`, so writing `DEVICE.copy()`, which equals the current value, changes no state and `snapshotFlow` emits nothing. Proof: I deleted the `changeDevice` line, the whole Act, and all 703 tests of `:consumer:jvmTest` passed. The test only checks that the introduced device is not sent at acceptance, and T096's "an unchanged value sends nothing" is not tested by it. Fix: hide and return the window, so the same device is read a second time:
+
+```kotlin
+harness.changeDevice(device = DEVICE.copy(screenWidthPx = 0, screenHeightPx = 0))
+harness.changeDevice(device = DEVICE.copy())
+```
+
+I ran that: it passes on the real code, and with `.distinctUntilChanged()` removed and `.dropWhile` replaced by `.drop(count = 1)` this test fails, which the current one does not.
+
+Minor, same file, "given a change before the answer": it repeats `ConsumerSessionTest` "given changes while connecting, when accepted, then the newest values are sent". With `.drop(count = 1)` both fail. The new one changes the device twice instead of once, and `snapshotFlow` keeps only the current value, so that adds little. The brief asked for it and left the old test out of its "already tested" list. Fix: drop it, or keep it and accept the overlap.
+
+### Each test under a break
+
+| Break | Result in `:consumer:jvmTest` |
+|---|---|
+| `.dropWhile` to `.drop(count = 1)` | "before the answer" fails, with the older test |
+| `.dropWhile` removed | "same device", "in turn" and "values return" fail, with many older tests |
+| `.take(count = 1)` added | "in turn" and "values return" fail, alone |
+| `.filter { it != device }` | "values return" fails, alone |
+| `.distinctUntilChanged()` removed | no new test fails; `ConsumerSessionTest` "hides and returns" does |
+| the Act of "same device" deleted | nothing fails |
+
+The other three tests compare the sent messages only, so a change that keeps the behaviour keeps them green.
+
+### Checks
+
+1. Brief: four tests and the two `tasks.md` lines, no production code. The second test does not do what its name says.
+2. Callers: test only.
+3. Probes: the breaks above and the suggested fix, all reverted.
+4. See the table.
+5. The one commit: `detekt :consumer:jvmTest`, exit 0.
+6. Rules: one line commit message with no trailer, no `!!`, no comment.
+7. Documents: T098 is ticked with a lower case `x` where the other ticks use `X` (nit). `check-links.py` exit 0, `sync-agents.py --check` exit 0.
+
+No full check, since no code outside tests changed.
