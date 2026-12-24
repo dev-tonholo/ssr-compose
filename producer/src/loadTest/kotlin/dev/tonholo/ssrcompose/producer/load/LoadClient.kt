@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.internal.session.CODEC
+import dev.tonholo.ssrcompose.producer.internal.session.FakeDeviceDocuments
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -20,6 +21,7 @@ internal class LoadClient(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : Connection {
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
+    private val documents = FakeDeviceDocuments()
 
     override val incoming: Flow<ByteArray> = outgoing.receiveAsFlow()
 
@@ -39,8 +41,8 @@ internal class LoadClient(
         }
         when (message) {
             is ProducerMessage.Answered -> receive(answer = message.answer)
-            is ProducerMessage.Screen -> receive(screen = message, arrived = arrived)
-            is ProducerMessage.ScreenPatch -> report(problem = "got a patch, which no producer sends yet")
+            is ProducerMessage.Screen -> receive(screen = documents.received(screen = message), arrived = arrived)
+            is ProducerMessage.ScreenPatch -> receive(screen = documents.received(patch = message), arrived = arrived)
             is ProducerMessage.ScreenUnavailable ->
                 report(problem = "was told that screen '${message.screen}' is unavailable: ${message.reason}")
         }
@@ -73,6 +75,7 @@ internal class LoadClient(
             report(problem = wrong)
             return
         }
+        documents.answered(revision = screen.revision, isShown = true)
         val applied = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)
         outgoing.trySend(CODEC.encode(message = applied))
         val shown = ShownScreen(revision = screen.revision, texts = texts, arrived = arrived)
