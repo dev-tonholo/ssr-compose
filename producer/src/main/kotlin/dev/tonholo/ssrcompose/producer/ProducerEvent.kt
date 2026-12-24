@@ -57,6 +57,9 @@ public sealed interface ProducerEvent {
     /** A message after acceptance is refused for [reason] while [screen] is open, or null if none. */
     public data class MessageRefused(public val screen: String?, public val reason: String) : ProducerEvent
 
-    /** A task for [screen] held the scene thread for [heldFor]. */
+    /**
+     * A task for [screen] has held the scene thread for [heldFor], longer than [ProducerLimits.sceneTaskLimit]. The
+     * task may still hold it. It is reported once per task.
+     */
     public data class SceneThreadHeld(public val screen: String, public val heldFor: Duration) : ProducerEvent
 }

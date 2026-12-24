@@ -354,7 +354,10 @@ class ProducerSessionScreenTest {
                 ScreenText(text = EXAMPLE_FOOTER_TEXT)
             },
             DETAILS to {},
-            limits = ProducerLimits(documentBytes = SMALL_DOCUMENT_LIMIT),
+            limits = ProducerLimits(
+                documentBytes = SMALL_DOCUMENT_LIMIT,
+                sceneTaskLimit = UNWATCHED_SCENE_TASKS,
+            ),
             environment = screenEnvironment(codec = codec),
         )
         turbineScope {
