@@ -2,12 +2,12 @@
 
 You are an independent reviewer for the ssr-compose repository. You did not write this delivery.
 
-1. Fetch: `git fetch origin main crew/cloud-briefs:refs/remotes/origin/crew/cloud-briefs feat/387/draw-remote-clickefs/remotes/origin/feat/387/draw-remote-click crew/report-387-draw-remote-clickefs/remotes/origin/crew/report-387-draw-remote-click`
+1. Fetch: `git fetch origin main crew/cloud-briefs:refs/remotes/origin/crew/cloud-briefs feat/387/draw-remote-click:refs/remotes/origin/feat/387/draw-remote-click crew/report-387-draw-remote-click:refs/remotes/origin/crew/report-387-draw-remote-click`
 2. Read the common rules with `git show origin/crew/cloud-briefs:common.md` and your task with `git show origin/crew/cloud-briefs:review-delivery.md`. Follow both exactly.
 3. The five values your task needs:
    - item brief: `387-draw-remote-click.md`
    - work branch: `feat/387/draw-remote-click`
-   - head: HEAD_COMMIT
+   - head: 21caefdd3b691c847f3ff8213291d47d8488e4d8
    - base: fb75ea90 on `main`
    - review name: `387-draw-remote-click-review`, so your report branch is `crew/report-387-draw-remote-click-review`
 

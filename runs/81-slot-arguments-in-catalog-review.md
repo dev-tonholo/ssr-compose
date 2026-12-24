@@ -2,7 +2,7 @@
 
 You are an independent reviewer for the ssr-compose repository. You did not write this delivery.
 
-1. Fetch: `git fetch origin main crew/cloud-briefs:refs/remotes/origin/crew/cloud-briefs feat/81/slot-arguments-in-catalogefs/remotes/origin/feat/81/slot-arguments-in-catalog crew/report-81-slot-arguments-in-catalogefs/remotes/origin/crew/report-81-slot-arguments-in-catalog`
+1. Fetch: `git fetch origin main crew/cloud-briefs:refs/remotes/origin/crew/cloud-briefs feat/81/slot-arguments-in-catalog:refs/remotes/origin/feat/81/slot-arguments-in-catalog crew/report-81-slot-arguments-in-catalog:refs/remotes/origin/crew/report-81-slot-arguments-in-catalog`
 2. Read the common rules with `git show origin/crew/cloud-briefs:common.md` and your task with `git show origin/crew/cloud-briefs:review-delivery.md`. Follow both exactly.
 3. The five values your task needs:
    - item brief: `81-slot-arguments-in-catalog.md`

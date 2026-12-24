@@ -8,7 +8,6 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 
 | Brief | Work branch | Head |
 |---|---|---|
-| `70-remote-action-types.md` | `feat/70/remote-action-types` | HEAD_70 |
 | `78-slot-state-change-test.md` | `test/78/state-change-in-slot` | HEAD_78 |
 | `79-nested-slot-consumer-test.md` | `test/79/nested-slots-on-the-consumer` | HEAD_79 |
 | `80-slot-contract-test.md` | `test/80/two-level-slot-contract` | HEAD_80 |
@@ -22,4 +21,4 @@ If Maven Central answers with 403 or 429, wait a minute and try again, or use it
 2. Expected positions and texts are written by hand in the test, never read from the code under test.
 3. 78 and 80 tick a line in `tasks.md`. Is everything that line asks for built and tested, or is something of it still open?
 4. 82: with one slot the message is word for word what it was.
-5. Put all five branches together on `fb75ea90` in one throwaway branch and run the full check once. Do they fit? Do not push that branch.
+5. Put all four branches together on `fb75ea90` in one throwaway branch and run the full check once. Do they fit? Do not push that branch.

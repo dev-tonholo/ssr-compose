@@ -2,7 +2,7 @@
 
 You are an independent reviewer for the ssr-compose repository. You did not write this delivery.
 
-1. Fetch: `git fetch origin main crew/cloud-briefs:refs/remotes/origin/crew/cloud-briefs feat/69/describe-callbacksefs/remotes/origin/feat/69/describe-callbacks crew/report-69-describe-callbacksefs/remotes/origin/crew/report-69-describe-callbacks`
+1. Fetch: `git fetch origin main crew/cloud-briefs:refs/remotes/origin/crew/cloud-briefs feat/69/describe-callbacks:refs/remotes/origin/feat/69/describe-callbacks crew/report-69-describe-callbacks:refs/remotes/origin/crew/report-69-describe-callbacks`
 2. Read the common rules with `git show origin/crew/cloud-briefs:common.md` and your task with `git show origin/crew/cloud-briefs:review-delivery.md`. Follow both exactly.
 3. The five values your task needs:
    - item brief: `69-describe-callbacks.md`
