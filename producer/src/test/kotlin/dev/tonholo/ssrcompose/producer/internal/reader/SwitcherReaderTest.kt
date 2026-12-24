@@ -14,14 +14,21 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.producer.ConsumerComponent
 import dev.tonholo.ssrcompose.producer.LocalSwitcher
 import dev.tonholo.ssrcompose.producer.LocalSwitcherScope
+import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherKey
 import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
@@ -30,10 +37,13 @@ import dev.tonholo.ssrcompose.producer.testing.documentOf
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
 import dev.tonholo.ssrcompose.producer.testing.readSceneOf
 import dev.tonholo.ssrcompose.producer.testing.readWithNoReports
+import dev.tonholo.ssrcompose.producer.testing.withRenderedScene
+import dev.tonholo.ssrcompose.producer.testing.robotoStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val WIDE_DP = 100
@@ -42,6 +52,7 @@ private const val TALL_DP = 60
 private const val OFFSET_DP = 30
 private const val PADDING_DP = 8
 private const val NAME = "Badge"
+private const val TEXT_SIZE_SP = 16
 
 class SwitcherReaderTest {
     @Test
@@ -85,6 +96,21 @@ class SwitcherReaderTest {
     }
 
     @Test
+    fun `given a variant with padding after its node, when read, then the largest size holds the padding`() {
+        // Arrange
+        val padding = Modifier.padding(end = PADDING_DP.dp, bottom = PADDING_DP.dp)
+
+        // Act
+        val switcher = switcherOf { variant ->
+            Box(modifier = if (variant == 1) padding else Modifier) { Block(width = SHORT_DP) }
+        }
+
+        // Assert
+        val extent = SHORT_DP + PADDING_DP
+        assertEquals(expected = extent to extent, actual = switcher.largest())
+    }
+
+    @Test
     fun `given initial 1, when read, then selected is 1 and the box is the second variant's`() {
         // Arrange
         val heights = listOf(SHORT_DP, TALL_DP)
@@ -114,14 +140,28 @@ class SwitcherReaderTest {
     }
 
     @Test
+    fun `given a switcher with a test tag before its padding, when read, then its box leaves the padding out`() {
+        // Arrange
+        val modifier = Modifier.testTag(tag = NAME).padding(all = PADDING_DP.dp)
+
+        // Act
+        val switcher = documentOf { LocalSwitcher(variants = 2, modifier = modifier) { Block() } }.onlySwitcher()
+
+        // Assert
+        assertEquals(expected = PADDING_DP to PADDING_DP, actual = switcher.x.toInt() to switcher.y.toInt())
+        assertEquals(expected = WIDE_DP.toFloat() to SHORT_DP.toFloat(), actual = switcher.width to switcher.height)
+        assertEquals(expected = WIDE_DP to SHORT_DP, actual = switcher.largest())
+    }
+
+    @Test
     fun `given an app component in the hidden variant, when read, then the screen is not sendable`() {
         // Arrange
-        val hidden = 1
+        val nested = Modifier.clickable {}
 
         // Act
         val reason = reasonOf {
             LocalSwitcher(variants = 2) { variant ->
-                if (variant == hidden) Box { ConsumerComponent(catalogVersion = SESSION_CATALOG, name = NAME) }
+                if (variant > 0) Box(modifier = nested) { ConsumerComponent(catalogVersion = SESSION_CATALOG, name = NAME) }
             }
         }
 
@@ -137,6 +177,8 @@ class SwitcherReaderTest {
             { Modifier.clickable {} },
             { Modifier.clickable(enabled = false) {} },
             { Modifier.semantics { contentDescription = NAME } },
+            { Modifier.clearAndSetSemantics {} },
+            { Modifier.clearAndSetSemantics { contentDescription = NAME } },
             { Modifier.verticalScroll(state = rememberScrollState()) },
         )
 
@@ -157,10 +199,12 @@ class SwitcherReaderTest {
             { LocalSwitcher(variants = 17) {} },
             { LocalSwitcher(variants = 2, initial = -1) {} },
             { LocalSwitcher(variants = 2, initial = 2) {} },
+            { LocalSwitcher(variants = 2) { Block(modifier = Modifier.switchTo(variant = -1)) } },
+            { LocalSwitcher(variants = 2) { Block(modifier = Modifier.switchTo(variant = 2)) } },
         )
 
         // Act & Assert
-        calls.forEach { call -> assertFailsWith<IllegalArgumentException> { readSceneOf(content = call) } }
+        calls.forEach { call -> assertFailsWith<IllegalArgumentException> { withRenderedScene(content = call) {} } }
     }
 
     @Test
@@ -190,22 +234,139 @@ class SwitcherReaderTest {
     }
 
     @Test
-    fun `given the last variant selected, when the screen drops it, then the new last one is selected`() {
+    fun `given a variant the screen drops, when read, then no selection or switchTo click names it`() {
         // Arrange
         val count = mutableIntStateOf(value = 3)
-        openTestScene(spec = SceneSpec()) { LocalSwitcher(variants = count.intValue) { Block() } }.use { scene ->
+        var first: LocalSwitcherScope? = null
+        openTestScene(spec = SceneSpec()) {
+            Column {
+                LocalSwitcher(variants = count.intValue) {
+                    first = first ?: this
+                    Block()
+                }
+                first?.run { Block(modifier = Modifier.switchTo(variant = 2)) }
+            }
+        }.use { scene ->
             scene.render()
-            val switcher = scene.read { roots -> roots.single().children.single().config[SwitcherKey] }
+            val switcher = scene.read { roots -> roots.single().children.first().config[SwitcherKey] }
             Snapshot.withMutableSnapshot { switcher.select(2) }
             scene.render()
 
             // Act
             Snapshot.withMutableSnapshot { count.intValue = 2 }
             scene.render()
+            val [shown, stale] = scene.document().root.children
 
             // Assert
-            assertEquals(expected = 1, actual = scene.document().onlySwitcher().selected)
+            assertEquals(expected = 1, actual = assertIs<DocumentNode.Switcher>(value = shown).selected)
+            assertNull(actual = stale.click())
         }
+    }
+
+    @Test
+    fun `given a switchTo box and a switchTo text, when read, then each has a local click with this switcher's id`() {
+        // Arrange
+        val style = robotoStyle(sizeSp = TEXT_SIZE_SP)
+
+        // Act
+        val switcher = switcherOf { variant ->
+            val modifier = Modifier.switchTo(variant = 1 - variant)
+            if (variant == 0) {
+                Block(modifier = modifier)
+            } else {
+                ScaledBasicText(text = NAME, modifier = modifier, style = style)
+            }
+        }
+
+        // Assert
+        val expected = listOf(1, 0).map { variant -> Click.Local(switcher = switcher.id, variant = variant) }
+        assertEquals(expected = expected, actual = switcher.variants.map { variant -> variant.single().click() })
+    }
+
+    @Test
+    fun `given a nested switcher, when a click inside names the outer one, then it carries the outer id`() {
+        // Arrange
+        val variant = 1
+
+        // Act
+        val outer = switcherOf {
+            val outerScope = this
+            LocalSwitcher(variants = 2) {
+                with(receiver = outerScope) { Block(modifier = Modifier.switchTo(variant = variant)) }
+            }
+        }
+
+        // Assert
+        val inner = assertIs<DocumentNode.Switcher>(value = outer.variants.first().single())
+        val click = inner.variants.first().single().click()
+        assertEquals(expected = Click.Local(switcher = outer.id, variant = variant), actual = click)
+    }
+
+    @Test
+    fun `given a switchTo box read before its switcher, when read, then it carries that switcher's id`() {
+        // Arrange
+        var scope: LocalSwitcherScope? = null
+
+        // Act
+        val [box, switcher] = documentOf {
+            Column {
+                LocalSwitcher(variants = 2, modifier = Modifier.zIndex(zIndex = 1f)) { scope = this }
+                scope?.run { Block(modifier = Modifier.switchTo(variant = 1)) }
+            }
+        }.root.children
+
+        // Assert
+        assertEquals(expected = Click.Local(switcher = switcher.id, variant = 1), actual = box.click())
+    }
+
+    @Test
+    fun `given switchTo next to a clickable on one node, when read, then the screen is not sendable`() {
+        // Arrange
+        val modifiers: List<LocalSwitcherScope.() -> Modifier> = listOf(
+            { Modifier.clickable {}.switchTo(variant = 1) },
+            { Modifier.switchTo(variant = 1).clickable {} },
+        )
+
+        // Act
+        val reasons = modifiers.map { modifier ->
+            reasonOf { LocalSwitcher(variants = 2) { Block(modifier = modifier()) } }
+        }
+
+        // Assert
+        assertEquals(expected = modifiers.map { NotSendableReason.SeveralClicks }, actual = reasons)
+    }
+
+    @Test
+    fun `given a disabled switchTo node, when read, then it has no click`() {
+        // Arrange
+        val disabled = Modifier.semantics { disabled() }
+
+        // Act
+        val switcher = switcherOf { Block(modifier = disabled.switchTo(variant = 1)) }
+
+        // Assert
+        assertNull(actual = switcher.variants.first().single().click())
+    }
+
+    @Test
+    fun `given switchTo boxes for switchers the document does not hold, when read, then they have no click`() {
+        // Arrange
+        var unplaced: LocalSwitcherScope? = null
+        var inUnshownSlot: LocalSwitcherScope? = null
+        val slot: @Composable () -> Unit = { LocalSwitcher(variants = 2) { inUnshownSlot = this } }
+
+        // Act
+        val [_, first, second] = documentOf {
+            Column {
+                Layout(content = { LocalSwitcher(variants = 2) { unplaced = this } }) { _, _ -> layout(0, 0) {} }
+                ConsumerComponent(catalogVersion = SESSION_CATALOG, name = NAME, slots = mapOf(NAME to slot))
+                unplaced?.run { Block(modifier = Modifier.switchTo(variant = 1)) }
+                inUnshownSlot?.run { Block(modifier = Modifier.switchTo(variant = 1)) }
+            }
+        }.root.children
+
+        // Assert
+        assertEquals(expected = listOf(null, null), actual = listOf(first.click(), second.click()))
     }
 
     @Composable
@@ -220,6 +381,8 @@ class SwitcherReaderTest {
 
     private fun reasonOf(content: @Composable () -> Unit): NotSendableReason =
         assertIs<ScreenRead.NotSendable>(value = readSceneOf(content = content)).reason
+
+    private fun DocumentNode.click(): Click? = (this as? DocumentNode.Box)?.click ?: (this as? DocumentNode.Text)?.click
 
     private fun ScreenScene.document(): ScreenDocument =
         assertIs<ScreenRead.Document>(value = readWithNoReports()).document

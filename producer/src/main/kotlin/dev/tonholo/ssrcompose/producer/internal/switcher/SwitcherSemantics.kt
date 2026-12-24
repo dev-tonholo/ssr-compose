@@ -8,13 +8,20 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 
+internal class SwitcherToken
+
+internal class SwitchTarget(val switcher: SwitcherToken, val variant: Int)
+
 internal class SwitcherSemantics(
+    val token: SwitcherToken,
     val variants: Int,
     val selected: () -> Int,
     val select: (variant: Int) -> Unit,
 )
 
 internal val SwitcherKey: SemanticsPropertyKey<SwitcherSemantics> = SemanticsPropertyKey(name = "Switcher")
+
+internal val SwitchTargetKey: SemanticsPropertyKey<SwitchTarget> = SemanticsPropertyKey(name = "SwitchTarget")
 
 internal val SwitcherVariantKey: SemanticsPropertyKey<Int> = SemanticsPropertyKey(name = "SwitcherVariant")
 
@@ -32,7 +39,7 @@ internal fun SwitcherLayout(
                 }
             }
         },
-        modifier = modifier.semantics { this[SwitcherKey] = switcher },
+        modifier = Modifier.semantics { this[SwitcherKey] = switcher }.then(modifier),
     ) { measurables, constraints ->
         val placeables = measurables.map { measurable -> measurable.measure(constraints) }
         val shown = placeables[switcher.selected()]
