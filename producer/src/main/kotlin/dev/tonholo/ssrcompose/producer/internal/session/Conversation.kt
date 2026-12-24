@@ -41,7 +41,6 @@ internal class Conversation(
 ) {
     private val codec = setup.admitted.codec
     private val introduction = setup.admitted.introduction
-    private val documentBytes = setup.limits.documentBytes
     private val consumer = Consumer(
         device = setup.admitted.introduction.device,
         app = setup.admitted.introduction.app,
@@ -74,6 +73,11 @@ internal class Conversation(
         perSecond = setup.limits.measurementsPerSecond,
         clock = environment.measuringClock,
         deviceChanges = deviceChanges,
+    )
+    private val outbox = ScreenOutbox(
+        codec = codec,
+        documentBytes = setup.limits.documentBytes,
+        measurements = measurements,
     )
     private val fontChanges = FontChanges(
         held = environment.heldFonts,
@@ -148,11 +152,11 @@ internal class Conversation(
         when (val message = decode(frame = frame)) {
             is ConsumerMessage.OpenScreen if sending == null -> open(request = message)
             is ConsumerMessage.OpenScreen -> {
-                measurements.openingScreen()
+                outbox.openingScreen()
                 latestOpenWhileSending = message
             }
             is ConsumerMessage.ComponentMeasured -> measurements.receive(screen = opened, message = message)
-            is ConsumerMessage.ScreenApplied -> measurements.applied(screen = opened, message = message)
+            is ConsumerMessage.ScreenApplied -> outbox.applied(screen = opened, message = message)
             is ConsumerMessage.ViewportChanged -> {
                 val waiting = latestOpenWhileSending
                 if (waiting == null) {
@@ -197,7 +201,7 @@ internal class Conversation(
             }
             screen.close()
         }
-        measurements.openingScreen()
+        outbox.openingScreen()
         opened = opening.open(scope = this, request = request)?.also { it.viewport = request.viewport }
         if (opened != null) return
         events.tryEmit(
@@ -218,7 +222,8 @@ internal class Conversation(
 
     private suspend fun CoroutineScope.handleFrame(screen: OpenedScreen, frame: ScreenFrame) {
         when (frame) {
-            is ScreenFrame.Sent -> sendScreen(screen = screen, frame = frame)
+            is ScreenFrame.Sent ->
+                sendScreen(screen = screen, encoded = outbox.encode(name = screen.name, frame = frame))
             is ScreenFrame.NotSendable -> reject(
                 screen = screen,
                 event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = frame.fullReason()),
@@ -235,28 +240,20 @@ internal class Conversation(
         }
     }
 
-    private suspend fun CoroutineScope.sendScreen(screen: OpenedScreen, frame: ScreenFrame.Sent) {
-        val message = ProducerMessage.Screen(
-            screen = screen.name,
-            revision = frame.revision,
-            pending = frame.pending,
-            content = frame.document,
-            fontVersion = frame.fontVersion,
-        )
-        val encoded = codec.encode(message = message)
-        val refusal = codec.refusalFor(encoded = encoded, documentBytes = documentBytes)
-        if (refusal != null) {
-            reject(screen = screen, event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = refusal))
-            return
+    private suspend fun CoroutineScope.sendScreen(screen: OpenedScreen, encoded: EncodedScreen) {
+        when (encoded) {
+            is EncodedScreen.Refused -> reject(
+                screen = screen,
+                event = ProducerEvent.ScreenNotSendable(screen = screen.name, reason = encoded.reason),
+            )
+            is EncodedScreen.Sendable -> send(frame = encoded.frame)
         }
-        measurements.sending(frame = frame)
-        send(frame = encoded)
     }
 
     private suspend fun CoroutineScope.reject(screen: OpenedScreen, event: ProducerEvent) {
         screen.close()
         opened = null
-        measurements.clearScreen()
+        outbox.clearScreen()
         events.tryEmit(event)
         send(message = screenUnavailable(screen = screen.name))
     }
