@@ -10,8 +10,8 @@ internal sealed interface SessionState {
     data object Connecting : SessionState
 
     /**
-     * A screen from the producer, with the [revision] its `Screen` message carried, drawn with the app's [fonts] of
-     * the version that message named.
+     * A screen from the producer, with the [revision] its `Screen` or `ScreenPatch` message carried, drawn with the
+     * app's [fonts] of the version its `Screen`, or the one its patches started from, named.
      */
     data class Showing(
         val revision: Long,

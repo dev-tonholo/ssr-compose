@@ -137,6 +137,11 @@ internal class SessionDocuments(
         return shown
     }
 
+    /** Queues the answer to the patch of [revision] that was not applied. Nothing else changes. */
+    fun refusePatch(revision: Long) {
+        reports.refusal.put(revision = revision)
+    }
+
     /** Queues [components] when [revision] is the pending one, or the shown one when nothing is pending. */
     fun report(revision: Long, components: List<Measurement>) {
         if (revision != latestRevision) return
