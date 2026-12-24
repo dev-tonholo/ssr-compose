@@ -38,5 +38,28 @@ internal fun switcher(id: Int, variants: List<List<DocumentNode>>) = DocumentNod
 
 internal fun slot(nodes: List<DocumentNode> = emptyList()) = SlotContent(width = SIDE, height = SIDE, nodes = nodes)
 
+internal fun text(id: Int, label: String = "Text $id", click: Click? = null) = DocumentNode.Text(
+    id = id,
+    x = 0f,
+    y = 0f,
+    width = SIDE,
+    height = SIDE,
+    text = label,
+    style = TextStyleSpec(size = 14f, weight = 400, color = DocumentColor(argb = 0xFF000000u)),
+    click = click,
+)
+
+internal fun scroll(id: Int, children: List<DocumentNode> = emptyList()) = DocumentNode.Scroll(
+    id = id,
+    x = 0f,
+    y = 0f,
+    width = SIDE,
+    height = SIDE,
+    orientation = DocumentNode.Scroll.Orientation.Vertical,
+    contentWidth = SIDE,
+    contentHeight = SIDE,
+    children = children,
+)
+
 internal fun documentOf(vararg children: DocumentNode) =
     ScreenDocument(root = box(id = ROOT_NODE_ID, children = children.toList()))
