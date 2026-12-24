@@ -135,6 +135,8 @@ internal class ScreenClient(
     private val job: Job,
     private val codec: MessageCodec = CODEC,
 ) {
+    private val documents = FakeDeviceDocuments()
+
     suspend fun introduce(introduction: Introduction) {
         connection.send(frame = CODEC.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)))
         assertEquals(
@@ -155,6 +157,9 @@ internal class ScreenClient(
     }
 
     suspend fun send(message: ConsumerMessage) {
+        if (message is ConsumerMessage.ScreenApplied) {
+            documents.answered(revision = message.revision, isShown = message.shown)
+        }
         connection.send(frame = codec.encode(message = message))
     }
 
@@ -162,7 +167,11 @@ internal class ScreenClient(
 
     suspend fun awaitReply(): ProducerMessage = codec.decodeProducerMessage(frame = replies.awaitItem())
 
-    suspend fun awaitScreen(): ProducerMessage.Screen = assertIs<ProducerMessage.Screen>(value = awaitReply())
+    /** The next document, whether it came whole or as a patch. */
+    suspend fun awaitScreen(): ProducerMessage.Screen = when (val reply = awaitReply()) {
+        is ProducerMessage.ScreenPatch -> documents.received(patch = reply)
+        else -> documents.received(screen = assertIs<ProducerMessage.Screen>(value = reply))
+    }
 
     suspend fun awaitComplete() = replies.awaitComplete()
 

@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.InMemoryConnection
 import dev.tonholo.ssrcompose.producer.Producer
 import dev.tonholo.ssrcompose.producer.internal.session.CODEC
+import dev.tonholo.ssrcompose.producer.internal.session.FakeDeviceDocuments
 import dev.tonholo.ssrcompose.producer.internal.session.VIEWPORT
 import dev.tonholo.ssrcompose.producer.internal.session.screenIntroduction
 import kotlin.time.Duration
@@ -32,6 +33,7 @@ internal class LoadSession(producer: Producer, scope: CoroutineScope, private va
     private val client = pair.first
     private val serving = scope.launch { producer.serve(connection = pair.second) }
     private val replies = client.incoming.produceIn(scope = scope)
+    private val documents = FakeDeviceDocuments()
 
     /** Opens [screen] and gives its first document. It fails when both together take [ANSWER_TIMEOUT]. */
     suspend fun open(screen: String): Received = withTimeout(timeout = ANSWER_TIMEOUT) {
@@ -44,12 +46,17 @@ internal class LoadSession(producer: Producer, scope: CoroutineScope, private va
         val frame = replies.receive()
         val at = markNow()
         val message = CODEC.decodeProducerMessage(frame = frame)
-        check(message is ProducerMessage.Screen) { "No screen was sent: $message" }
-        return Received(screen = message, at = at)
+        val screen = when (message) {
+            is ProducerMessage.Screen -> documents.received(screen = message)
+            is ProducerMessage.ScreenPatch -> documents.received(patch = message)
+            else -> error(message = "No screen was sent: $message")
+        }
+        return Received(screen = screen, at = at)
     }
 
     suspend fun acknowledge(received: Received) {
         delay(duration = ackDelay - received.at.elapsedNow())
+        documents.answered(revision = received.screen.revision, isShown = true)
         send(message = ConsumerMessage.ScreenApplied(revision = received.screen.revision, shown = true))
     }
 
