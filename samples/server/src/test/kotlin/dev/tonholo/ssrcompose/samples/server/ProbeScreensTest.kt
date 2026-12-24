@@ -54,6 +54,7 @@ private const val NEXT_TICK_VALUE = 5_678L
 private const val CHANGING_ROW_BEFORE = "Row 1 beta 0000"
 private const val CHANGING_ROW_FIRST_UPDATE = "Row 1 beta 1234"
 private const val CHANGING_ROW_AFTER = "Row 1 beta 5678"
+private const val ROW_ON_TOP_AFTER_TICK = "Row 1001 beta"
 private val SETTLE_TIMEOUT = 60.seconds
 private val TEST_TICK_PERIOD = 100.milliseconds
 private const val TICK_CHANNEL_CAPACITY = 1
@@ -208,6 +209,29 @@ class ProbeScreensTest {
             actual = after.comparableWithFirstTextBlanked(),
         )
     }
+
+    @Test
+    fun `given an open row on top screen, when it ticks, then a new row is first and the others keep their nodes`() =
+        runTest {
+            val screen = ProbeScreen(shape = ProbeShape.RowOnTop, period = TEST_TICK_PERIOD)
+            val tick = Channel<Unit>(capacity = TICK_CHANNEL_CAPACITY)
+            withSession(screen = screen, content = { screen.Content(waitForTick = { tick.receive() }) }) { client ->
+                // Arrange
+                val opened = openAndMeasure(client = client, screen = screen)
+
+                // Act
+                tick.send(Unit)
+                val ticked = assertIs<ProducerMessage.Screen>(value = message())
+
+                // Assert
+                assertEquals(expected = SINGLE_ROW_COUNT, actual = ticked.textCount())
+                assertEquals(expected = ROW_ON_TOP_AFTER_TICK, actual = ticked.texts().first().text)
+                assertEquals(
+                    expected = opened.texts().dropLast(n = 1).map { it.id },
+                    actual = ticked.texts().drop(n = 1).map { it.id },
+                )
+            }
+        }
 
     @Test
     fun `given a screen with no ticks, when it settles, then it never waits for a tick`() = runTest {
