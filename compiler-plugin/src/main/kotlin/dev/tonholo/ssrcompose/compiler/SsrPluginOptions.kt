@@ -10,6 +10,7 @@ internal data class SsrPluginOptions(
     val catalogs: List<CatalogOptionValue>,
     val sourceFolders: List<String>,
     val excludedSources: String?,
+    val bridgeModule: String?,
 ) {
     companion object {
         fun from(configuration: CompilerConfiguration): SsrPluginOptions? {
@@ -20,6 +21,7 @@ internal data class SsrPluginOptions(
                 catalogs = configuration[SsrConfigurationKeys.CATALOGS].orEmpty(),
                 sourceFolders = configuration[SsrConfigurationKeys.SOURCE_FOLDERS].orEmpty(),
                 excludedSources = configuration[SsrConfigurationKeys.EXCLUDED_SOURCES],
+                bridgeModule = configuration[SsrConfigurationKeys.BRIDGE_MODULE],
             )
         }
     }
