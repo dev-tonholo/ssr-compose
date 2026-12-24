@@ -246,7 +246,7 @@ In consumer mode, the build rejects `choice` and `choiceOrNull` calls when the e
 
 ### LocalSwitcher
 
-The producer sends a `LocalSwitcher` with all its variants, but the device does not switch yet: a tap on a `switchTo` node does nothing. A switcher has 2 to 16 variants. A variant cannot hold an app component, since a variant the device does not show is never measured. The switcher's `modifier` can size, pad and align it, but a background, border, scroll, click or semantics other than a `testTag` on it stops the screen; put them on a `Box` around it. See [LocalSwitcher.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/LocalSwitcher.kt) and [ADR 0018](adr/0018-local-switcher-for-interactions-without-a-round-trip.md).
+A switcher has 2 to 16 variants. A variant cannot hold an app component, since a variant the device does not show is never measured. The switcher's `modifier` can size, pad and align it, but a background, border, scroll, click or semantics other than a `testTag` on it stops the screen; put them on a `Box` around it. See [LocalSwitcher.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/LocalSwitcher.kt) and [ADR 0018](adr/0018-local-switcher-for-interactions-without-a-round-trip.md).
 
 ## Screens and sessions
 

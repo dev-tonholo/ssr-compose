@@ -175,18 +175,17 @@ private class Screen(
     private var shown by mutableStateOf(shownFrame(revision = 1L, document = first))
 
     init {
-        val reports = ScreenReports(onRemoteClick = { actions += it })
+        val reports = ScreenReports(
+            onRemoteClick = { actions += it },
+            switcherChoices = choices,
+            onSwitched = { switcher, variant -> switched += switcher to variant },
+        )
         scene.setContent {
-            CompositionLocalProvider(
-                LocalSwitcherChoices provides (choices ?: LocalSwitcherChoices.current),
-                LocalSwitched provides { switcher, variant -> switched += switcher to variant },
-            ) {
-                val fonts = rememberBundledFonts()
-                val components = remember(fonts) { panels(fonts = fonts) }
-                Box {
-                    ScreenContent(shown = shown, pending = null, components = components, reports = reports)
-                    appAfter()
-                }
+            val fonts = rememberBundledFonts()
+            val components = remember(fonts) { panels(fonts = fonts) }
+            Box {
+                ScreenContent(shown = shown, pending = null, components = components, reports = reports)
+                appAfter()
             }
         }
         scene.render().close()
