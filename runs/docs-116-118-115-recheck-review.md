@@ -4,7 +4,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 
 1. Fetch: `git fetch origin main '+refs/heads/crew/*:refs/remotes/origin/crew/*' '+refs/heads/docs/*:refs/remotes/origin/docs/*'`
 2. Read the common rules with `git show origin/crew/cloud-briefs:common.md` and your task with `git show origin/crew/cloud-briefs:review-delivery.md`. Follow both, with the changes below.
-3. The three branches, one commit each on `725bf09b2`: `docs/116/catalog-adrs` (7f3f417), `docs/118/registry-and-build-skill` (dd23344), `docs/115/editor-setup` (HEAD_COMMIT).
+3. The three branches, one commit each on `725bf09b2`: `docs/116/catalog-adrs` (7f3f417), `docs/118/registry-and-build-skill` (dd23344), `docs/115/editor-setup` (0359bf9).
    Your report branch is `crew/report-docs-116-118-115-recheck-review`.
 
 The first review asked for changes: `git show origin/crew/report-docs-116-118-115-review:cloud-report.md`. The repair: `git show origin/crew/report-docs-116-118-115-repair:cloud-report.md`. The brief of the repair names the points that were left out on purpose: `git show origin/crew/cloud-briefs:docs-116-118-115-repair.md`.
