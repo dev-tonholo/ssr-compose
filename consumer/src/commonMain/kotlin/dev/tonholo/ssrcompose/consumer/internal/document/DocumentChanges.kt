@@ -1,9 +1,6 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
-/**
- * Summary of what changed between a held [AppliedDocument] and a newly reconciled one.
- * Only the reconciler and [plus] build instances.
- */
+/** Summary of what changed between a held [AppliedDocument] and the next one. */
 internal data class DocumentChanges(
     val changedNodes: Set<Int>,
     val changedComponentIds: Set<Int>,
