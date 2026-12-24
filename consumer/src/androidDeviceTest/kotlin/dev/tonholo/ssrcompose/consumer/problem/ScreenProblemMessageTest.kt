@@ -21,6 +21,7 @@ import dev.tonholo.ssrcompose.consumer.testing.LONG_REASON
 import dev.tonholo.ssrcompose.consumer.testing.MarkedStringResourceManager
 import dev.tonholo.ssrcompose.consumer.testing.REASON
 import dev.tonholo.ssrcompose.consumer.testing.RETRY_LABEL
+import dev.tonholo.ssrcompose.consumer.testing.assertDpEquals
 import dev.tonholo.ssrcompose.consumer.text.LocalSsrComposeStringResourceManager
 import dev.tonholo.ssrcompose.consumer.text.SsrComposeStringResource
 import dev.tonholo.ssrcompose.core.handshake.RefusalKind
@@ -57,8 +58,8 @@ class ScreenProblemMessageTest {
         val retry = composeRule.onNodeWithText(text = RETRY_LABEL).getBoundsInRoot()
 
         // Assert
-        assertEquals(expected = GIVEN_WIDTH, actual = root.right - root.left)
-        assertEquals(expected = GIVEN_HEIGHT, actual = root.bottom - root.top)
+        assertDpEquals(expected = GIVEN_WIDTH, actual = root.right - root.left)
+        assertDpEquals(expected = GIVEN_HEIGHT, actual = root.bottom - root.top)
         assertTrue(actual = reason.left - root.left >= MINIMUM_INSET)
         assertTrue(actual = root.right - reason.right >= MINIMUM_INSET)
         assertTrue(actual = retry.top - reason.bottom >= MINIMUM_GAP)
