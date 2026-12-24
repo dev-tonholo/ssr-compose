@@ -50,6 +50,22 @@ class FontCheckDumpTest {
     }
 
     @Test
+    fun `given a built folder with no manifest, when checked, then it says to build the bundle`() {
+        // Arrange
+        val fixture = FontFixture(root = root)
+        fixture.publish(version = VERSION, declarations = listOf(fixture.declare(weight = REGULAR)))
+        val bundle = root.resolve("build/never-built")
+
+        // Act
+        val failure = checkFailure(fixture = fixture, bundle = bundle)
+
+        // Assert
+        assertEquals(expected = StepException::class, actual = failure?.let { it::class })
+        val expected = "No font bundle is built in $bundle. Run ssrFontBundle to build it."
+        assertEquals(expected = expected, actual = failure?.message)
+    }
+
+    @Test
     fun `given a changed font with the same version, when checked, then it fails naming each differing file`() {
         // Arrange
         val fixture = FontFixture(root = root)

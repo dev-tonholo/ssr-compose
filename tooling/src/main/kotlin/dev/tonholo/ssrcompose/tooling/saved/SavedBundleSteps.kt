@@ -26,6 +26,7 @@ internal class SavedBundleSteps(
                     "Run $dumpStep to save it.",
             )
         }
+        requireBuilt(bundleFolder = bundleFolder)
         val differing = FolderComparison.differingFiles(expected = bundleFolder, actual = saved)
         if (differing.isNotEmpty()) {
             throw StepException(

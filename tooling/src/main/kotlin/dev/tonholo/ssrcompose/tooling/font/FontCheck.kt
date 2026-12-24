@@ -7,7 +7,8 @@ import java.io.File
 public object FontCheck {
     /**
      * @param savedRoot the folder of the saved bundles, `ssr/fonts`, which holds one folder per version.
-     * @throws StepException when no bundle is saved for [version], or when any file differs, naming each one.
+     * @throws StepException when no bundle is saved for [version], when [bundleFolder] holds no `fonts.json`, or when
+     * any file differs, naming each one.
      */
     public fun run(bundleFolder: File, savedRoot: File, version: String) {
         savedFontBundles.check(
