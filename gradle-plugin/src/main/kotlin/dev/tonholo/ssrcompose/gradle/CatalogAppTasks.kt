@@ -23,7 +23,9 @@ internal object CatalogAppTasks {
         }
         val targetName = compilation.target.targetName
         val suffix = capitalized(word = targetName) + capitalized(word = compilation.name)
-        project.tasks.register(CatalogStepNames.PART + suffix, CatalogPartTask::class.java) { task ->
+        val folder = "$targetName/${compilation.name}"
+        val name = CatalogStepNames.PART + suffix
+        val part = project.tasks.register(name, CatalogPartTask::class.java) { task ->
             task.group = SSR_GROUP
             task.description = "Writes the module's part of the catalog from the ${compilation.name} compilation."
             task.onlyIf(NOT_CONSUMER_REASON) { isConsumer.get() }
@@ -34,8 +36,13 @@ internal object CatalogAppTasks {
             task.fragmentsFolder.set(fragmentsFolderOf(compilation = compilation))
             task.declaredPartName.set(extension.consumerSettings.partName)
             task.modulePath.set(project.path)
-            task.partFolder.set(project.layout.buildDirectory.dir("$PART_FOLDER/$targetName/${compilation.name}"))
+            task.partFolder.set(project.layout.buildDirectory.dir("$PART_FOLDER/$folder"))
         }
+        CatalogBundleTasks.register(
+            project = project,
+            extension = extension,
+            part = CompilationPart(task = part, nameSuffix = suffix, folder = folder),
+        )
     }
 
     fun registerAggregates(project: Project) {
@@ -44,6 +51,7 @@ internal object CatalogAppTasks {
             task.description = "Writes the module's part of the catalog for every compilation."
             task.dependsOn(project.tasks.withType(CatalogPartTask::class.java))
         }
+        CatalogBundleTasks.registerAggregates(project = project)
     }
 
     private fun isTest(name: String): Boolean = name in TEST_NAMES || TEST_SUFFIXES.any { name.endsWith(it) }
