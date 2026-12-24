@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.producer
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 class ProducerLimitsTest {
     @Test
@@ -39,5 +40,14 @@ class ProducerLimitsTest {
 
         // Assert
         assertTrue(actual = error.message?.contains(other = "documentBytes") == true)
+    }
+
+    @Test
+    fun `given a limit of zero, when the limits are made, then they are refused`() {
+        // Arrange & Act
+        val error = assertFailsWith<IllegalArgumentException> { ProducerLimits(sceneTaskLimit = Duration.ZERO) }
+
+        // Assert
+        assertTrue(actual = error.message?.contains(other = "sceneTaskLimit") == true)
     }
 }
