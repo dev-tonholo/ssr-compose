@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Run report for #104 (T096, common tests)
 
 ## What was done
@@ -21,7 +19,7 @@ UNFINISHED
 | `./gradlew -I <mirror> detekt --refresh-dependencies` | 0 |
 | `python3 .ai/scripts/check-links.py` | 0 |
 | `python3 .ai/scripts/sync-agents.py --check` | 0 |
-| full check | still running |
+| `./gradlew -I <mirror> build -x functionalTest --continue --configuration-cache` on `790aaef` | 1. 62 tests in `:producer-text-layoutlib:test`, 1 failed: `LayoutlibRuntimeUnpackTest` "given a read-only home with no cache", the known failure as root. No other failure |
 
 ## Red output
 
