@@ -14,6 +14,7 @@ import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.handshake.LayoutDirection
 import dev.tonholo.ssrcompose.core.handshake.Theme
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.producer.internal.session.CATALOG
@@ -25,6 +26,8 @@ import dev.tonholo.ssrcompose.producer.internal.session.screenIntroduction
 import dev.tonholo.ssrcompose.producer.internal.session.screenProducer
 import dev.tonholo.ssrcompose.producer.internal.session.withClient
 import dev.tonholo.ssrcompose.producer.testing.ShownText
+import dev.tonholo.ssrcompose.producer.testing.Tappable
+import dev.tonholo.ssrcompose.producer.testing.tapActions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -224,6 +227,31 @@ class DeviceChangeTest {
     }
 
     @Test
+    fun `given a tap that ran, when the theme changes and it is tapped again, then each tap sees its own theme`() = runTest {
+        // Arrange
+        val seen = mutableListOf<Theme>()
+        val producer = deviceProducer({
+            val consumer = LocalConsumer.current
+            Tappable { seen += consumer.device.theme }
+        })
+        withClient(producer = producer) { client ->
+            val first = client.open(screen = HOME)
+            client.acknowledge(screen = first)
+            val tap = first.content.root.tapActions().single()
+
+            // Act
+            client.tap(action = tap)
+            advanceUntilIdle()
+            client.change(device = device.copy(theme = Theme.Dark))
+            client.tap(action = tap)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = listOf(Theme.Light, Theme.Dark), actual = seen)
+        }
+    }
+
+    @Test
     fun `given the same device, when it arrives again, then no frame is sent`() = runTest {
         // Arrange
         val producer = deviceProducer(screen = { ConsumerComponent(catalogVersion = CATALOG, name = CARD) })
@@ -269,6 +297,9 @@ class DeviceChangeTest {
 
 private fun TestScope.deviceProducer(screen: @Composable () -> Unit, limits: ProducerLimits = ProducerLimits()) =
     screenProducer(HOME to screen, limits = limits, environment = screenEnvironment(virtualScene = true))
+
+private suspend fun ScreenClient.tap(action: ActionId) =
+    send(message = ConsumerMessage.Trigger(action = action, arguments = emptyList()))
 
 private suspend fun ScreenClient.change(device: DeviceContext) =
     send(message = ConsumerMessage.DeviceChanged(device = device))
