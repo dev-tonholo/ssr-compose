@@ -40,7 +40,7 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.register<JavaExec>("loadTest") {
-    description = "Opens sessions in stages and prints the memory they take. `check` does not run it."
+    description = "Prints the memory, first screens and state write cost of many sessions. `check` does not run it."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     classpath = loadTest.runtimeClasspath
     mainClass = "dev.tonholo.ssrcompose.producer.load.SessionLoadKt"

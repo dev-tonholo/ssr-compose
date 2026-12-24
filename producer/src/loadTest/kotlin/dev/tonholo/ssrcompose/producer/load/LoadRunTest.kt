@@ -151,6 +151,7 @@ class LoadRunTest {
     private fun loadRun(producer: FakeProducer, onLine: (String) -> Unit = {}) = LoadRun(
         settings = LoadSettings(sessions = SESSIONS, stage = STAGE, screen = LoadScreen.Empty),
         producer = producer,
+        write = producer::countUp,
         print = { line ->
             lines.add(element = line)
             onLine(line)
