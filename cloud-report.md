@@ -28,7 +28,7 @@ Fix: say in both places that a click lambda runs on the scene thread and must no
 
 ### 3. Minor: the three pull requests do not fit the 1,200 line limit
 
-The parts are the producer up to the queue (`49bfda7..03ab60a`, 662 lines), the producer that runs clicks (`c4141e5`, 839 lines), and then the consumer with the contract test. What is left after `c4141e5` is `728f66c..32d54e6`: 1,133 added and 160 removed, 1,293 lines. It also ends with a producer change (`32d54e6`), which a reader of a consumer pull request does not expect.
+The parts are the producer up to the queue (`49bfda7..03ab60a`, 664 lines), the producer that runs clicks (`c4141e5`, 839 lines), and then the consumer with the contract test. What is left after `c4141e5` is `728f66c..32d54e6`: 1,133 added and 160 removed, 1,293 lines. It also ends with a producer change (`32d54e6`), which a reader of a consumer pull request does not expect.
 
 Fix: make four pull requests, with `ec42ad5` and `32d54e6` folded into one as the last.
 
