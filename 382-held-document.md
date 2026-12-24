@@ -31,10 +31,13 @@ Medium. Two small classes, but a wrong base means a wrong picture on the phone.
 - The `IndexedDocument` of the patched result is what the sent document keeps. Do not index the new document a second time.
 - `BuiltBytes`: a whole frame starts with its length. A patch is the base's bytes plus its frame. A patch may go only when `isWithinLimit` holds and the total is at most `documentBytes`.
 - Input is large: 10,000 rows is a real screen.
+- Two slots that only swapped their order: today nothing is sent for that, and it stays so. `changesBetween` gives a patch with the component in `nodes` for it, so the session never asks `ScreenEncoding` for a document that `FrameNumbering` calls equal. Check that this is true and say where in the report.
+- `PlainPatch.kt` in the producer's tests goes away now. Its one function `withPatch` is replaced by `IndexedDocument.patched` in `DocumentDiffTest`. It accepts entries that the design refuses, so the tests get stricter.
 
 ## Files to change
 
 - New: `HeldDocument.kt` and `ScreenEncoding.kt` in `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/`.
+- Deleted: `producer/src/test/kotlin/dev/tonholo/ssrcompose/producer/testing/PlainPatch.kt`, with its use in `DocumentDiffTest.kt`.
 - New: `HeldDocumentTest.kt` and `ScreenEncodingTest.kt` in `producer/src/test/kotlin/dev/tonholo/ssrcompose/producer/internal/session/`.
 - `refusalFor` may move out of `Conversation.kt` into `ScreenEncoding.kt`, with `Conversation` calling it there. Nothing else of `Conversation` changes.
 
