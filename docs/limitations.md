@@ -109,6 +109,8 @@ Workaround: use `Column` or `Row` with `verticalScroll` or `horizontalScroll`, a
 
 A click on a node that also scrolls, such as `clickable` and `verticalScroll` on one node, is not sent to the device. The screen is still sent.
 
+A node with more than one click modifier (`clickable`, `combinedClickable`, `selectable`, `toggleable` or `triStateToggleable`) stops the screen, for example a component that adds `clickable` to a modifier that already has one. Workaround: put one of the two on a `Box` around the other. When padding separates the click from the background or border of the same node, the device uses the box of the background or border as the tap area.
+
 The device always opens a scroll at the start of its content, so an initial position or a `scrollTo` on the server is not followed. With `reverseScrolling` the device also starts at the top or the start side (the left, or the right in a right to left layout) and not at the end. Containers that share one `ScrollState` on the server scroll on their own on the device.
 
 On the consumer, every child of a scroll container is composed and measured, so app components far from the visible part keep their state and are still measured and reported. A child is placed only while its own box is within one viewport before or after what is visible ([ADR 0041](adr/0041-a-scroll-places-only-the-children-near-its-viewport.md)). A child outside that band has never been placed. The checks below ran on the Pixel Tablet emulator (Android 15, hardware keyboard), not on a phone.
