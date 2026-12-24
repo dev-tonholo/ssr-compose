@@ -32,6 +32,14 @@ internal sealed interface ParameterMappingResult {
 }
 
 /**
+ * What mapping one type to a value kind produced.
+ */
+internal sealed interface ValueKindMapping {
+    data class Supported(val kind: ValueKind, val choice: ChoiceList? = null) : ValueKindMapping
+    data class Unsupported(val reason: String) : ValueKindMapping
+}
+
+/**
  * Turns the parameter of a marked composable into a catalog parameter.
  */
 internal object ParameterKindMapper {
@@ -56,6 +64,13 @@ internal object ParameterKindMapper {
             expandedType.classId == SsrNames.modifier -> ParameterMappingResult.Skipped
             SlotParameterMapper.isSlot(parameter = parameter, session = session) ->
                 mapSlot(parameter = parameter, session = session, hasDefault = hasDefault)
+            CallbackParameterMapper.isCallback(parameter = parameter, session = session) ->
+                CallbackParameterMapper.map(
+                    parameter = parameter,
+                    session = session,
+                    hasDefault = hasDefault,
+                    valueKindOf = { type -> passedValueKindOf(type = type, session = session) },
+                )
             else -> mapValueParameter(
                 parameter = parameter,
                 expandedType = expandedType,
@@ -196,10 +211,5 @@ internal object ParameterKindMapper {
                 choice = ChoiceList(name = name, entries = entries),
             )
         }
-    }
-
-    private sealed interface ValueKindMapping {
-        data class Supported(val kind: ValueKind, val choice: ChoiceList? = null) : ValueKindMapping
-        data class Unsupported(val reason: String) : ValueKindMapping
     }
 }
