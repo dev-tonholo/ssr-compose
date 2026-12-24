@@ -20,7 +20,8 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
         target.afterEvaluate {
             if (extension.isProducerConfigured()) {
                 val fontSync = ServerFontTasks.register(project = target, settings = extension.fontSettings)
-                SyncHook.register(project = target, alsoOnSync = fontSync)
+                val catalogSync = CatalogServerTasks.register(project = target, extension = extension)
+                SyncHook.register(project = target, syncTasks = listOf(catalogSync, fontSync))
             }
             if (extension.isConsumerConfigured()) {
                 AppFontTasks.register(project = target, settings = extension.fontSettings)

@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.gradle
 
+import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
 import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
@@ -52,7 +53,7 @@ class SyncHookTest {
     fun `given a producer block, when ssrCatalogSync runs, then the build succeeds`() {
         // Arrange
         val fixture = FixtureProject(projectDir)
-            .configure(ssrComposeBlock = FixtureSources.producerBlock())
+            .configure(ssrComposeBlock = publishedCatalogBlock(folder = projectDir))
             .addFile(
                 relativePath = FixtureSources.indexPath(),
                 bytes = FixtureIndexes.withoutComponents(marker = INDEX_MARKER),
@@ -73,7 +74,7 @@ class SyncHookTest {
         // Arrange
         val fixture = FixtureProject(projectDir)
             .configure(
-                ssrComposeBlock = FixtureSources.producerBlock(),
+                ssrComposeBlock = publishedCatalogBlock(folder = projectDir),
                 extraBuildScript = INSPECT_SYNC_TRIGGERS_SCRIPT,
             )
 
@@ -115,7 +116,7 @@ class SyncHookTest {
         // Arrange
         val fixture = FixtureProject(projectDir)
             .configure(
-                ssrComposeBlock = FixtureSources.producerBlock(),
+                ssrComposeBlock = publishedCatalogBlock(folder = projectDir),
                 extraBuildScript = DETACH_IDEA_PROJECT_SCRIPT,
             )
 
@@ -140,6 +141,11 @@ class SyncHookTest {
         return "$baseSettings\n$serverInclude\n"
     }
 
+    private fun publishedCatalogBlock(folder: File): String {
+        FixtureCatalogs.write(folder = folder.resolve(PUBLISHED_FOLDER), markers = listOf(CATALOG_MARKER))
+        return FixtureSources.producerBlock(location = "$PUBLISHED_FOLDER/manifest.json")
+    }
+
     // language=kotlin
     private fun subprojectServerBuildScript(): String = """
         plugins {
@@ -148,7 +154,7 @@ class SyncHookTest {
         }
 
         ssrCompose {
-            ${FixtureSources.producerBlock()}
+            ${publishedCatalogBlock(folder = File(projectDir, "server"))}
         }
     """.trimIndent()
 
@@ -165,6 +171,8 @@ class SyncHookTest {
         const val MISSING_TRIGGER_API_WARNING = "its taskTriggers API was not found"
         const val CONFIGURATION_CACHE_FLAG = "--configuration-cache"
         const val INDEX_MARKER = "IndexContent"
+        const val CATALOG_MARKER = "CatalogContent"
+        const val PUBLISHED_FOLDER = "published"
         const val PRODUCER_SOURCE_PATH = "src/main/kotlin/ServerScreen.kt"
         // language=kotlin
         val PRODUCER_SOURCE = """

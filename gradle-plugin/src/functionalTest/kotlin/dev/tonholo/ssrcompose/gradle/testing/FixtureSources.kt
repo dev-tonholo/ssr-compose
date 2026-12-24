@@ -29,10 +29,14 @@ internal object FixtureSources {
         """.trimIndent()
 
     // language=kotlin
-    fun producerBlock(version: String = DEFAULT_VERSION, bridgePackage: String = DEFAULT_BRIDGE_PACKAGE): String = """
+    fun producerBlock(
+        version: String = DEFAULT_VERSION,
+        bridgePackage: String = DEFAULT_BRIDGE_PACKAGE,
+        location: String = "https://example.com/app/catalogs/$version/manifest.json",
+    ): String = """
         producer {
             catalog(version = "$version") {
-                location = "https://example.com/app/catalogs/$version/manifest.json"
+                location = "$location"
                 bridgePackage = "$bridgePackage"
             }
         }

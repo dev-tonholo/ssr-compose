@@ -2,7 +2,7 @@
 
 How to prove the feature end to end once it is built. Types are in [data-model.md](data-model.md) and the [contracts](contracts/).
 
-The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. `ssrCatalogSync` exists today as a stand-in that only logs, and the real `ssrCatalog*` Gradle tasks (`ssrCatalogDump`, `ssrCatalogSync`) are not built yet.
+The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. Of the `ssrCatalog*` Gradle tasks, the server has `ssrCatalogSync`; `ssrCatalogDump` is not built yet.
 
 ## Before you start
 
@@ -125,7 +125,7 @@ android run --device='<serial>' --apks=samples/app/build/outputs/apk/current/deb
 
 ### Planned catalog steps (T047)
 
-Not built yet: `ssrCatalogDump` fails, so there is no catalog to copy, and `ssrCatalogSync` only logs. Once T047 is done, these commands run before the server starts. The samples then also share the folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
+Not built yet: `ssrCatalogDump` fails, so there is no catalog to copy, and the sample server declares no catalog, so `ssrCatalogSync` is skipped. Once T047 is done, these commands run before the server starts. The samples then also share the folder of catalogs, `samples/catalogs/`, with one subfolder per catalog version.
 
 ```sh
 ./gradlew -p samples/app ssrCatalogDump
