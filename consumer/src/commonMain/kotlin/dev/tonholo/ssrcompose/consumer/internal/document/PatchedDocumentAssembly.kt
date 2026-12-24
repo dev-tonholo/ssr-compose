@@ -18,7 +18,7 @@ internal object PatchedDocumentAssembly {
     ): ReconcileResult {
         val patched = held.indexed.patched(patch = patch)
         val result = assembled(held = held, patched = patched, density = density)
-        return if (pending) result.copy(confirmed = result.applied.asConfirmed()) else result
+        return if (pending) result.copy(confirmed = result.applied.confirmedByPatching()) else result
     }
 }
 

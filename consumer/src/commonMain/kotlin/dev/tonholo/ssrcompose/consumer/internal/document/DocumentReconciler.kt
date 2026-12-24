@@ -46,7 +46,7 @@ internal object DocumentReconciler {
                 changedComponentIds = changedComponentIds,
             ),
         )
-        return if (pending) result.copy(confirmed = result.applied.asConfirmed()) else result
+        return if (pending) result.copy(confirmed = result.applied.confirmedByReindexing()) else result
     }
 }
 
