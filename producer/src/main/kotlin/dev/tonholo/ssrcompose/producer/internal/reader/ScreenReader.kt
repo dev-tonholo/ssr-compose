@@ -20,6 +20,7 @@ import dev.tonholo.ssrcompose.producer.internal.hole.HoleInfo
 import dev.tonholo.ssrcompose.producer.internal.hole.SlotKey
 import dev.tonholo.ssrcompose.producer.internal.hole.holeCalls
 import dev.tonholo.ssrcompose.producer.internal.hole.toHoleMeasurementOrNull
+import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherKey
 
 private const val ROOT_SLOT_LEVEL = 1
 
@@ -27,9 +28,9 @@ private const val ROOT_SLOT_LEVEL = 1
  * Reads what a scene composed, measured and placed into a positioned document, from the unmerged semantics trees
  * under [roots], one per window. A screen that opens a popup or a dialog has several, and is not sendable. A node with
  * nothing to draw, no click and no semantics is left out, and its children are placed in the node it would have been
- * sent in. A click on a box or a text that is not disabled is sent as a remote click; a scroll or an app component
- * sends none. A hole at any depth from a bridge of a version other than [catalogVersion] gives
- * [ScreenRead.OtherCatalog].
+ * sent in. A switcher is sent with every variant. A click on a box or a text that is not disabled is sent as a remote
+ * click; a scroll or an app component sends none. A hole at any depth from a bridge of a version other than
+ * [catalogVersion] gives [ScreenRead.OtherCatalog].
  *
  * A text must have been laid out by `ScaledBasicText` on [fontScaleCurve] at [density].
  */
@@ -111,7 +112,16 @@ private class NodeReader(
         val scrolls = modifiers.named(SCROLL_MODIFIER)
         node.refuseUnsupportedScrolls(scrolls = scrolls)
         val scroll = scrolls.singleOrNull()
+        val switcher = node.config.getOrNull(SwitcherKey)
         return when {
+            switcher != null -> {
+                node.refuseSwitcherModifier(isDecorated = decorated != null, isScrolled = scroll != null)
+                listOf(
+                    node.readSwitcher(switcher = switcher, parent = parent, density = density.density) { variant, box ->
+                        readChildren(node = variant, parent = box, level = level, inUnspacedSlot = inUnspacedSlot)
+                    },
+                )
+            }
             ComponentHoleKey in node.config -> listOf(
                 node.readComponentIn(parent = parent, level = level, inUnspacedSlot = inUnspacedSlot),
             )
