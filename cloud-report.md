@@ -1,6 +1,8 @@
-UNFINISHED
+CHANGES REQUESTED
 
 # Review of three deliveries of texts (base fb75ea90)
+
+All three rows need changes. Row 1 has four medium findings, row 2 has one, row 3 has two. `main` has moved to 725bf09 since the base; the review is of the heads named below.
 
 ## Row 1: 116-catalog-adrs, `docs/116/catalog-adrs` at 5cebae0
 
@@ -45,6 +47,7 @@ Verdict: CHANGES REQUESTED
 3. Minor. `./gradlew :producer:test` leaves out `skikoRegisteredTest`, `brokenPackagedFontsTest` and `loadHarnessTest`, which `check` runs (`producer/build.gradle.kts`, `aloneInItsJvmTestClasses` and `tasks.check`). Step 1 calls it the fast loop, so say that `./gradlew :producer:check` runs all.
 4. Minor. `.ai/registry.md:14`. `:consumer:connectedAndroidDeviceTest` has no `ANDROID_SERIAL=<serial>`. Step 6 of the skill and the PoC rows have it. Without it the tests run on every attached device, the owner's phone included.
 5. Nit. "Verify" repeats step 3, and it differs from "the full check of the crew" in step 4. A reader cannot tell which one to run before the report.
+6. Nit. The module commands now live in the registry, the skill, the table of `testing.md` and `guidelines.md`. Finding 1 is where they already differ. `testing.md` is for part 2 of the item.
 
 ### Checks
 
@@ -75,3 +78,27 @@ Gradle ran with an init script outside the repository that reads Maven Central t
 | README "Run the sample": publish, server `run`, `assembleShowcaseDebug` | 0, listened on 8788, 0 |
 
 Not run: `scaleTest` and `loadTest` themselves (as the item brief allows), and every step that needs a device, `adb` or the `android` CLI.
+
+## Row 3: 115-editor-setup, `docs/115/editor-setup` at bd3b5a2
+
+Verdict: CHANGES REQUESTED
+
+### Findings
+
+1. Medium. `docs/editor-setup.md:3` and `:22`. "The compiler plugin creates the bridge functions and choice enums of a catalog" and "The choice enums, which the plugin creates with a workaround". The plugin creates no enum today. `compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/BridgeParameterMapping.kt:13-22` turns down a choice parameter, `BridgeComponent.kt:16-22` has no such kind, and `tasks.md` (T048) says "Still open: value, choice (per-module enums) and list parameters". A reader declares a component with a choice and gets a compile error. Fix: say the choice enums are not built yet (#52), in the first line, under "What is not checked" and before check list items 1 and 3.
+2. Medium. `docs/editor-setup.md:27`. "for a sample that uses a created bridge (#52)". Issue #52 is T048, the bridge creation for value, choice and list parameters. It is not a sample. The sample server task, T057 (#61), uses a hand-written bridge. The first sample task that declares a bridge package is T069 (#74). The owner who follows #52 would think the check can start when it closes. The item brief gave "(#51, #52)", and the report does not question it. Fix: the list waits for the catalog tasks (#51), the choice enums (#52) and a sample that uses a created bridge (#74).
+3. Minor. `docs/editor-setup.md:30`. "A new catalog component is seen after `ssrCatalogSync` and a Gradle sync." The plugin creates only the components that the code names (`NamedBridgeComponents.kt`), so a new component that no code names is not seen. Fix: "A new catalog component that the code names resolves after ...".
+4. Nit. `docs/editor-setup.md:7,23`. A reader is not told how to open the IDE registry, or how to load the plugin again.
+5. Nit. "Known behaviour" repeats R16. It will need a second edit when T119 (#182) changes the first point.
+
+### Checks
+
+1. Item brief: the setting, the known behaviour, the check list and what is not checked are there, and `README.md` links the page after "Limitations". `docs/limitations.md` is unchanged, as asked.
+2. What the change makes wrong: nothing. `contracts/build-tooling.md:179` and `research.md` R13 say the same about the setting.
+3. Statements against code and record: the registry key is spelled the same everywhere, and the five points of "Known behaviour" match R16. The owner's IDE results cannot be checked here.
+4. New tests: none.
+5. Commits: one, `docs: describe the editor setup`, owner as author and committer.
+6. Writing rules: no em dash, no bold label, no line wrapped by hand.
+7. `python3 .ai/scripts/check-links.py` exit 0 (292 links), `python3 .ai/scripts/sync-agents.py --check` exit 0. The `#anchor` links resolve.
+
+Could not follow: the setting and the check list need an IDE. `ssrCatalogSync` is a stand-in today (`gradle-plugin/.../SyncHook.kt`), and the page says the list waits for the catalog tasks.
