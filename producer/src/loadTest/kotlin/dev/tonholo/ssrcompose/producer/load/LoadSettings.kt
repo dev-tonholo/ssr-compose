@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.load
 
 private const val DEFAULT_SESSIONS = 300
 private const val DEFAULT_STAGE = 100
+private const val DEFAULT_ARRIVAL_SECONDS = 10
 private const val KEY_AND_VALUE = 2
 
 /** What one run is asked to do, read from `key=value` arguments. */
@@ -9,10 +10,16 @@ internal data class LoadSettings(
     val sessions: Int = DEFAULT_SESSIONS,
     val stage: Int = DEFAULT_STAGE,
     val screen: LoadScreen = LoadScreen.Rows,
+    val rate: Int? = null,
+    val arrivals: Int? = null,
 ) {
+    /** The sessions that arrive at [rate] after the stages: none without a rate. */
+    val arrivalCount: Int
+        get() = if (rate == null) 0 else arrivals ?: (rate * DEFAULT_ARRIVAL_SECONDS)
+
     companion object {
         /**
-         * Reads `sessions`, `stage` and `screen`.
+         * Reads `sessions`, `stage`, `screen`, `rate` and `arrivals`.
          *
          * @throws IllegalArgumentException for another key, or a value the key cannot take.
          */
@@ -27,6 +34,8 @@ internal data class LoadSettings(
                 "sessions" -> copy(sessions = count(argument = argument, value = value))
                 "stage" -> copy(stage = count(argument = argument, value = value))
                 "screen" -> copy(screen = screen(argument = argument, label = value))
+                "rate" -> copy(rate = count(argument = argument, value = value))
+                "arrivals" -> copy(arrivals = count(argument = argument, value = value))
                 else -> throw IllegalArgumentException("Unknown argument '$key'")
             }
         }

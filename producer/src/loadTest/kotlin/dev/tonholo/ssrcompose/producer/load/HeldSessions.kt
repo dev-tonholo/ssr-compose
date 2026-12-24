@@ -1,10 +1,13 @@
 package dev.tonholo.ssrcompose.producer.load
 
 import dev.tonholo.ssrcompose.producer.Producer
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private val answerLimit = 60.seconds
 
@@ -14,6 +17,7 @@ internal class HeldSessions(
     private val scope: CoroutineScope,
     private val screen: LoadScreen,
     private val problems: Problems,
+    private val timeSource: TimeSource.WithComparableMarks,
 ) {
     private val held = mutableListOf<Pair<LoadClient, Job>>()
 
@@ -29,16 +33,50 @@ internal class HeldSessions(
         }
     }
 
+    /**
+     * Opens [count] sessions, [rate] of them planned each second, whether or not the ones before have their screen.
+     * Returns null after a problem, and then it opens no more.
+     */
+    suspend fun openAtRate(count: Int, rate: Int): Arrivals? {
+        val start = timeSource.markNow()
+        val arriving = mutableListOf<Pair<HeldSession, ComparableTimeMark>>()
+        while (arriving.size < count && problems.first == null) {
+            val planned = start + 1.seconds * arriving.size / rate
+            delay(duration = -planned.elapsedNow())
+            arriving.add(element = start() to planned)
+        }
+        awaitScreens(sessions = arriving.map { it.first })
+        if (problems.first != null) return null
+        val arrived = arriving.mapNotNull { [session, planned] -> session.answered.await()?.let { it to planned } }
+        return Arrivals(
+            rate = rate,
+            waits = arrived.map { [screen, planned] -> screen - planned },
+            span = arrived.maxOf { [screen, _] -> screen - start },
+        )
+    }
+
     fun closeClients() {
         held.forEach { [client, _] -> client.close() }
     }
 
     private suspend fun openNext() {
-        val number = held.size + 1
-        val session = HeldSession(number = number, screen = screen, problems = problems)
+        awaitScreens(sessions = listOf(start()))
+    }
+
+    private fun start(): HeldSession {
+        val session = HeldSession(
+            number = held.size + 1,
+            screen = screen,
+            problems = problems,
+            timeSource = timeSource,
+        )
         held.add(element = session.client to session.serveIn(scope = scope, producer = producer))
-        if (withTimeoutOrNull(timeout = answerLimit) { session.answered.await() } == null) {
-            problems.report(problem = "session $number got no screen within $answerLimit")
-        }
+        return session
+    }
+
+    private suspend fun awaitScreens(sessions: List<HeldSession>) {
+        if (withTimeoutOrNull(timeout = answerLimit) { sessions.forEach { it.answered.join() } } != null) return
+        val missing = sessions.first { !it.answered.isCompleted }
+        problems.report(problem = "session ${missing.number} got no screen within $answerLimit")
     }
 }
