@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `51-version-resource.md`
    - work branch: `feat/51/version-resource`
-   - head: HEAD_COMMIT
+   - head: 1b9bd798fe48c7f214a738fd95d1281e71b901fd
    - base: 413ce8c9 on `feat/49/catalog-check-and-dump`
    - review name: `51-version-resource-review`, so your report branch is `crew/report-51-version-resource-review`
 
