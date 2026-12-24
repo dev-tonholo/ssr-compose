@@ -1,15 +1,44 @@
 ---
 name: build-and-verify
-description: Build, test and run this repository, and read the common failures. Use before reporting any change as done, when a build or test fails, or when you need to run the proof of concept server or app.
+description: Build, test and run this repository, and read the common failures. Use before reporting any change as done, when a build or test fails, or when you need to run the samples or the proof of concept.
 ---
 
 # Build and verify
 
 How to build and check this repository. The rules are in [testing](../../rules/testing.md) and [ui-compose](../../rules/ui-compose.md).
 
-The root is a Gradle build with the modules `:core`, `:core-testing`, `:consumer`, `:producer`, `:compiler-plugin`, `:tooling`, `:gradle-plugin` and `:contract-tests`. The proof of concept in `poc/` is a separate Gradle project with the modules `:protocol`, `:server` and `:app`. Run every command from the repo root.
+The root is a Gradle build with the modules `:core`, `:core-testing`, `:catalog-model`, `:consumer`, `:producer`, `:producer-text-layoutlib`, `:compiler-plugin`, `:tooling`, `:gradle-plugin` and `:contract-tests`. The samples in `samples/` are separate builds. The proof of concept in `poc/` is a separate Gradle project with the modules `:protocol`, `:server` and `:app`. Run every command from the repo root.
+
+Before the first Gradle command, run `export LANG=C.UTF-8 LC_ALL=C.UTF-8` in that shell.
 
 ## Steps
+
+1. Fast loop, a JVM module: `./gradlew :catalog-model:test`, and the same for `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling` and `gradle-plugin`.
+2. Fast loop, a multiplatform module: `./gradlew :core:jvmTest`, and the same for `core-testing`, `consumer` and `contract-tests`.
+3. Everything: `./gradlew build`.
+4. The full check of the crew leaves out the Gradle TestKit tests: `./gradlew build -x functionalTest --continue --configuration-cache`.
+5. Gradle plugin TestKit tests: `./gradlew :gradle-plugin:functionalTest`.
+6. Consumer device tests: `./gradlew :consumer:compileAndroidDeviceTest` compiles them. `ANDROID_SERIAL=<serial> ./gradlew :consumer:connectedAndroidDeviceTest` runs them and needs a device.
+7. Producer measurements, which `check` does not run: `./gradlew :producer:scaleTest` and `./gradlew :producer:loadTest`. See `producer/build.gradle.kts`.
+8. Run the samples: see [Run the sample](../../../README.md#run-the-sample).
+
+## Common failures
+
+- `BridgeLimitsTest` fails with `NoClassDefFoundError`: the shell has no UTF-8 locale. Export `LANG` and `LC_ALL` as above.
+- `LayoutlibRuntimeUnpackTest`, "given a read-only home with no cache", fails when the build runs as root, since root can write to a read-only folder.
+- detekt fails on a long test name: shorten the name.
+
+## Verify
+
+```sh
+./gradlew build
+python3 .ai/scripts/check-links.py
+python3 .ai/scripts/sync-agents.py --check
+```
+
+## Proof of concept
+
+### Steps
 
 1. Fast loop, one module: `./poc/gradlew -p poc :server:test`, `./poc/gradlew -p poc :protocol:test` or `./poc/gradlew -p poc :app:testDebugUnitTest`.
 2. Full check: `./poc/gradlew -p poc build detekt`.
@@ -22,19 +51,16 @@ The root is a Gradle build with the modules `:core`, `:core-testing`, `:consumer
 9. See the session traffic: `adb -s <serial> logcat -d -s SsrSession:D`.
 10. UI tests: `ANDROID_SERIAL=<serial> ./poc/gradlew -p poc :app:connectedDebugAndroidTest`. It needs a device.
 
-## Common failures
+### Common failures
 
 - The app shows "Failed to connect": the server is not running, or the port forward is gone. Run steps 3 and 5 again.
 - The app shows "The server closed the connection": the server stopped. Start it and tap Retry.
-- detekt fails on a long test name: shorten the name.
 - A Kotlin version error from kotlinx.rpc: check that the kotlinx.rpc version in `poc/gradle/libs.versions.toml` supports the PoC's Kotlin version (0.10.4 supports Kotlin 2.5.0).
 
-## Verify
+### Verify
 
 ```sh
 ./poc/gradlew -p poc build detekt
-python3 .ai/scripts/check-links.py
-python3 .ai/scripts/sync-agents.py --check
 ```
 
 ## Report
