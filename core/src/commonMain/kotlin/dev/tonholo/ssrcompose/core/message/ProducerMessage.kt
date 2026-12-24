@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.core.message
 
 import dev.tonholo.ssrcompose.core.annotation.InternalSsrComposeApi
+import dev.tonholo.ssrcompose.core.document.DocumentPatch
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
@@ -24,6 +25,17 @@ public sealed interface ProducerMessage {
         val pending: Boolean,
         val fontVersion: FontBundleVersion? = null,
         val content: ScreenDocument,
+    ) : ProducerMessage
+
+    /**
+     * What changed from the document of [base] to that of [revision], in place of a [Screen].
+     * [pending] is that of the document that results.
+     */
+    public data class ScreenPatch(
+        val revision: Long,
+        val base: Long,
+        val pending: Boolean,
+        val content: DocumentPatch,
     ) : ProducerMessage
 
     public data class ScreenUnavailable(val screen: String, val reason: String) : ProducerMessage
