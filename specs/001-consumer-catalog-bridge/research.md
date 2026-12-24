@@ -164,6 +164,16 @@ Alternatives considered: Catching around `setContent` or `subcompose` avoids a c
 
 Details: [Failed reads during composition (T054)](design/R7-consumer-renderers.md#failed-reads-during-composition-t054).
 
+### Created renderers for every value parameter (T055, #59)
+
+Decision, proposed on 2026-12-24 and waiting for the owner: The compiler plugin adds the renderer to the composable's own file, with a copy of each default, and one small class in a fixed package whose name comes from the component's name. The consumer library loads that class by name, so there is no renderer index ([ADR 0044](../../docs/adr/0044-find-created-renderers-by-class-name.md)).
+
+Why: A renderer in the same file can use a default that calls a private function, one call is enough for 118 optional parameters, and the Kotlin compiler removes the class when its composable is gone. An index would cost two build steps and time at start.
+
+Alternatives considered: One call per set of missing parameters grows with 2 to the power of n, and the Compose compiler's mask form needs a second compiler plugin id. An index resource, an index class in the app module and `ServiceLoader` each need more steps or make every renderer at start.
+
+Details: [Created renderers for every value parameter (T055, #59)](design/T055-consumer-renderers.md#created-renderers-for-every-value-parameter-t055-59).
+
 ## R8. Callbacks on the server follow the function type pattern
 
 Decision: a callback parameter of a bridge function has one of the types `RemoteAction0`, `RemoteAction1<A>`, `RemoteAction2<A, B>`, `RemoteAction3<A, B, C>` or `RemoteAction4<A, B, C, D>`, in the producer library. The number matches the arguments of the app's callback, as Kotlin's own `Function0`, `Function1` and so on do. Each is a function interface, so a server developer passes a lambda.
