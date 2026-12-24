@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.DocumentPatch
 import dev.tonholo.ssrcompose.core.document.IndexedDocument
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 
 /**
  * A reconciled document with prebuilt indexes for O(1) lookup by id. Compared by object identity.
@@ -30,24 +31,45 @@ internal class AppliedDocument(
             shown == null || id !in shown.drawOrder || componentsById[id] !== shown.componentsById[id]
         }
 
-    /** Returns this document with every component marked measured and [askedIds] cleared. */
-    fun asConfirmed(): AppliedDocument {
+    /**
+     * Returns this document with every component marked measured and [askedIds] cleared.
+     * Indexes the whole document again, which is the fast way when many components are asked.
+     */
+    fun confirmedByReindexing(): AppliedDocument {
+        if (askedIds.isEmpty()) return this
+        val confirmed = IndexedDocument.of(document = document.withEveryComponentMeasured())
+        val confirmedComponentsById = componentsById.mapValues { [id, _] ->
+            confirmed.nodesById.getValue(key = id) as DocumentNode.Component
+        }
+        return confirmedAs(indexed = confirmed, componentsById = confirmedComponentsById)
+    }
+
+    /**
+     * Returns the same document as [confirmedByReindexing], made with a patch of the asked components,
+     * which is the fast way when few components are asked.
+     */
+    fun confirmedByPatching(): AppliedDocument {
         if (askedIds.isEmpty()) return this
         val confirmed = indexed.patched(patch = DocumentPatch(nodes = askedIds.map(transform = ::measuredEntry)))
-        val nextComponentsById = LinkedHashMap(componentsById)
+        val confirmedComponentsById = LinkedHashMap(componentsById)
         confirmed.changedNodes.values.forEach { node ->
-            if (node is DocumentNode.Component) nextComponentsById[node.id] = node
+            if (node is DocumentNode.Component) confirmedComponentsById[node.id] = node
         }
-        return AppliedDocument(
-            indexed = confirmed.indexed,
-            componentsById = nextComponentsById,
-            slotParents = slotParents,
-            askedIds = emptyList(),
-            drawOrder = drawOrder,
-            scrollIndexes = scrollIndexes,
-            measurable = measurable,
-        )
+        return confirmedAs(indexed = confirmed.indexed, componentsById = confirmedComponentsById)
     }
+
+    private fun confirmedAs(
+        indexed: IndexedDocument,
+        componentsById: Map<Int, DocumentNode.Component>,
+    ) = AppliedDocument(
+        indexed = indexed,
+        componentsById = componentsById,
+        slotParents = slotParents,
+        askedIds = emptyList(),
+        drawOrder = drawOrder,
+        scrollIndexes = scrollIndexes,
+        measurable = measurable,
+    )
 
     private fun measuredEntry(id: Int): DocumentNode.Component {
         val component = componentsById.getValue(key = id)
