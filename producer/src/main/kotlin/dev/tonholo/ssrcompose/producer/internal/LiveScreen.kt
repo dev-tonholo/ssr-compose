@@ -23,6 +23,8 @@ import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -68,6 +70,8 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * @param window the frames sent and not yet acknowledged. The screen renders only while it has room.
  * @param applyContext writes the state that [contextChanged] announced. Called on the scene thread inside one mutable
  * snapshot, before the reports taken with that announcement.
+ * @param taskWatch added to every context the screen's coroutines run with on the scene thread. By default nothing
+ * watches them.
  */
 internal class LiveScreen(
     private val content: @Composable () -> Unit,
@@ -86,6 +90,7 @@ internal class LiveScreen(
     private val clock: TimeSource = TimeSource.Monotonic,
     private val window: SendWindow = SendWindow(),
     private val applyContext: () -> Unit = {},
+    private val taskWatch: CoroutineContext = EmptyCoroutineContext,
 ) {
     init {
         require(measuringRounds >= 0) { "measuringRounds must be non-negative: $measuringRounds" }
@@ -112,7 +117,7 @@ internal class LiveScreen(
     fun frames(bufferCapacity: Int = Channel.CONFLATED): Flow<ScreenFrame> =
         channelFlow { host() }
             .buffer(capacity = bufferCapacity)
-            .flowOn(dispatcher)
+            .flowOn(dispatcher + taskWatch)
 
     /**
      * Gives the screen the size, density and layout direction of [setup], and keeps its state. Call it from any thread.
@@ -164,7 +169,7 @@ internal class LiveScreen(
         launch { latestSetup.collect { wake() } }
         ScreenScene(
             setup = latestSetup.value,
-            coroutineContext = dispatcher + failEffects,
+            coroutineContext = dispatcher + taskWatch + failEffects,
             frameTime = frameTime,
             textLayout = textLayout,
             readScaledTextScene = scaledTextScene,

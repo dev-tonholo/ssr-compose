@@ -17,6 +17,7 @@ import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.admission.AdmissionResult
 import dev.tonholo.ssrcompose.producer.internal.reason.ReasonTexts
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.internal.scene.SceneTaskWatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -56,6 +57,15 @@ internal class Conversation(
         environment = environment,
         measuring = ScreenMeasuring(limits = setup.limits, events = events),
         wantedFonts = wantedFonts,
+        taskWatch = { screen, scope ->
+            SceneTaskWatch(
+                screen = screen,
+                limit = setup.limits.sceneTaskLimit,
+                scope = scope,
+                clock = environment.measuringClock,
+                report = { event -> events.tryEmit(event) },
+            )
+        },
     )
     private val measurements = Measurements(
         perSecond = setup.limits.measurementsPerSecond,

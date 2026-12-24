@@ -13,6 +13,7 @@ import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneSetup
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 
 /** Looks up and opens screens for one session with shared revisions. */
@@ -22,6 +23,7 @@ internal class ScreenOpening(
     private val environment: ProducerEnvironment,
     private val measuring: ScreenMeasuring,
     private val wantedFonts: WantedFonts,
+    private val taskWatch: (screen: String, scope: CoroutineScope) -> CoroutineContext,
 ) {
     private val revisions = Revisions()
 
@@ -50,6 +52,7 @@ internal class ScreenOpening(
             measuringRounds = measuring.extraRounds,
             clock = environment.measuringClock,
             applyContext = wantedFonts::apply,
+            taskWatch = taskWatch(request.screen, scope),
         )
         return OpenedScreen(name = request.screen, screen = live, setupFor = setupFor, scope = scope)
     }
