@@ -5,7 +5,6 @@ import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
-import dev.tonholo.ssrcompose.core.message.MAX_NESTING_DEPTH
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
@@ -280,13 +279,6 @@ internal data class ConversationSetup(
 
 private fun ScreenFrame.NotSendable.fullReason(): String =
     listOfNotNull(reason.description, detail).joinToString(separator = DETAIL_SEPARATOR)
-
-private fun MessageCodec.refusalFor(encoded: ByteArray, documentBytes: Int): String? = when {
-    encoded.size > documentBytes -> "a document larger than $documentBytes bytes"
-    isNestedTooDeeply(frame = encoded) ->
-        "a document nested deeper than $MAX_NESTING_DEPTH levels; boxes, slots and list values all add levels"
-    else -> null
-}
 
 private fun screenUnavailable(screen: String) =
     ProducerMessage.ScreenUnavailable(screen = screen, reason = ReasonTexts.screenUnavailable())
