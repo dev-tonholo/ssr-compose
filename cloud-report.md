@@ -1,6 +1,15 @@
-UNFINISHED
+CHANGES REQUESTED
 
 Review `small-third-wave-review`. Gradle ran with an init script outside the repository that adds Google's Maven Central mirror, because the default repository failed to serve some files. No device was used.
+
+| Item | Head | Verdict |
+|---|---|---|
+| 88, introduction limits | 35773264 | PASS |
+| 90, several versions | 3a181e00 | PASS |
+| 91, guard after a state change | 8c0b5f93 | PASS |
+| 104, device change reporting tests | 790aaeff | CHANGES REQUESTED: one test never does what its name says |
+
+No open questions.
 
 ## 88, introduction limits: PASS
 
@@ -119,7 +128,7 @@ Head 790aaeff, base fb75ea90. One medium finding.
 
 ### Findings
 
-Medium, `consumer/src/commonTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/DeviceChangeReportingTest.kt`, "given an accepted app, when the same device is read again, then nothing is sent": the device is never read again. `FakeDeviceValues.current` is a `mutableStateOf`, so writing `DEVICE.copy()`, which equals the current value, changes no state and `snapshotFlow` emits nothing. Proof: I deleted the `changeDevice` line, the whole Act, and all 703 tests of `:consumer:jvmTest` passed. The test only checks that the introduced device is not sent at acceptance, and T096's "an unchanged value sends nothing" is not tested by it. Fix: hide and return the window, so the same device is read a second time:
+Medium, `consumer/src/commonTest/kotlin/dev/tonholo/ssrcompose/consumer/internal/DeviceChangeReportingTest.kt`, "given an accepted app, when the same device is read again, then nothing is sent": the device is never read again. `FakeDeviceValues.current` is a `mutableStateOf`, so writing `DEVICE.copy()`, which equals the current value, changes no state and `snapshotFlow` emits nothing. Proof: I deleted the `changeDevice` line, the whole Act, and all 703 tests of `:consumer:jvmTest` passed. The test only checks that the introduced device is not sent at acceptance, and T096's "an unchanged value sends nothing" is not tested by it (the older "hides and returns" test does hold it). Fix: hide and return the window, so the same device is read a second time:
 
 ```kotlin
 harness.changeDevice(device = DEVICE.copy(screenWidthPx = 0, screenHeightPx = 0))
@@ -151,6 +160,29 @@ The other three tests compare the sent messages only, so a change that keeps the
 4. See the table.
 5. The one commit: `detekt :consumer:jvmTest`, exit 0.
 6. Rules: one line commit message with no trailer, no `!!`, no comment.
-7. Documents: T098 is ticked with a lower case `x` where the other ticks use `X` (nit). `check-links.py` exit 0, `sync-agents.py --check` exit 0.
+7. Documents: the two `tasks.md` lines match the code. `check-links.py` exit 0, `sync-agents.py --check` exit 0.
 
 No full check, since no code outside tests changed.
+
+## Repeated tests
+
+| New test | Existing test it repeats | Shown by |
+|---|---|---|
+| `DeviceChangeReportingTest` "given a change before the answer" | `ConsumerSessionTest` "given changes while connecting, when accepted, then the newest values are sent" | both fail with `.drop(count = 1)` |
+| `MultiVersionTest` "given a component only the older catalog has" | `ProducerSessionScreenTest` "given two catalog versions, when both open home, then each gets its own screen" | both fail when the registry returns the last version's screen |
+| `AdmissionTest` "given a screen width above 100000 pixels" | `AdmissionTest` "given a device language over 35 characters" (same line of `Admission`) and `DeviceContextTest` "given device values outside their bounds" (same bound) | removing the device bounds check fails the old `AdmissionTest` cases too |
+
+The first is the closest to a true copy. The other two add a small thing: a component instead of a text, and the width bound at admission.
+
+## 50 runs of each new test class
+
+Each run was `--tests "*<class>" --rerun`, plain, one after the other.
+
+| Class | Task | Runs | Failed runs |
+|---|---|---|---|
+| `RefusalTest` (the filter also takes the other `*RefusalTest` classes, 93 tests a run) | `:producer:test` | 50 | 0 |
+| `MultiVersionTest` | `:producer:test` | 50 | 0 |
+| `ProducerSessionCatalogTest` | `:producer:test` | 50 | 0 |
+| `DeviceChangeReportingTest` | `:consumer:jvmTest` | 50 | 0 |
+
+The loops ran on the idle 4 core machine, so they say nothing about these tests under load.
