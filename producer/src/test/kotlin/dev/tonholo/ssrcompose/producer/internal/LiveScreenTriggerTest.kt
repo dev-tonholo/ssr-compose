@@ -1,0 +1,164 @@
+package dev.tonholo.ssrcompose.producer.internal
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.cash.turbine.test
+import dev.tonholo.ssrcompose.producer.internal.measuring.SendWindow
+import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
+import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
+import dev.tonholo.ssrcompose.producer.testing.TapCounter
+import dev.tonholo.ssrcompose.producer.testing.Tappable
+import dev.tonholo.ssrcompose.producer.testing.sent
+import dev.tonholo.ssrcompose.producer.testing.shown
+import dev.tonholo.ssrcompose.producer.testing.tapActions
+import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+
+private const val SIZE_DP = 100
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveScreenTriggerTest {
+    private val observer = FakeMeasuringObserver()
+    private val options = LiveScreenTestOptions(window = SendWindow(), measuringObserver = observer)
+
+    @Test
+    fun `given two triggers queued together, when the lambda captured a value, then both count`() = runTest {
+        // Arrange
+        val screen = testLiveScreen(options = options) { TapCounter() }
+
+        screen.frames().test {
+            val first = awaitItem().sent()
+            screen.applied(revision = first.revision, shown = true)
+            val tap = first.document.root.tapActions().single()
+
+            // Act
+            screen.trigger(action = tap)
+            screen.trigger(action = tap)
+
+            // Assert
+            assertEquals(expected = listOf("Tapped 2 times"), actual = awaitItem().shown().texts)
+        }
+    }
+
+    @Test
+    fun `given a frame out, when triggers arrive, then they run and one screen follows the acknowledgement`() = runTest {
+        // Arrange
+        var runs = 0
+        val screen = testLiveScreen(options = options) {
+            TapCounter()
+            Tappable { runs++ }
+        }
+
+        screen.frames().test {
+            val first = awaitItem().sent()
+            val [counter, recorder] = first.document.root.tapActions()
+
+            // Act
+            screen.trigger(action = counter)
+            screen.trigger(action = recorder)
+            advanceUntilIdle()
+            assertEquals(expected = 1, actual = runs)
+            expectNoEvents()
+            screen.applied(revision = first.revision, shown = true)
+
+            // Assert
+            assertEquals(expected = listOf("Tapped 1 times"), actual = awaitItem().shown().texts)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `given two different clicks, when both are triggered, then they run in the order they arrived`() = runTest {
+        // Arrange
+        val ran = mutableListOf<String>()
+        val screen = testLiveScreen(options = options) {
+            Tappable { ran += "first" }
+            Tappable { ran += "second" }
+        }
+
+        screen.frames().test {
+            val [first, second] = awaitItem().sent().document.root.tapActions()
+
+            // Act
+            screen.trigger(action = second)
+            screen.trigger(action = first)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = listOf("second", "first"), actual = ran)
+        }
+    }
+
+    @Test
+    fun `given an effect changed a lambda, when triggered, then the newest lambda runs`() = runTest {
+        // Arrange
+        var version by mutableIntStateOf(value = 1)
+        val change = CompletableDeferred<Unit>()
+        val ran = mutableListOf<Int>()
+        val screen = testLiveScreen(options = options) {
+            val current = version
+            LaunchedEffect(Unit) {
+                change.await()
+                version = 2
+            }
+            Box(
+                modifier = Modifier.size(SIZE_DP.dp).semantics {
+                    onClick {
+                        ran += current
+                        true
+                    }
+                },
+            )
+        }
+
+        screen.frames().test {
+            val tap = awaitItem().sent().document.root.tapActions().single()
+            screen.trigger(action = tap)
+            advanceUntilIdle()
+            change.complete(Unit)
+            advanceUntilIdle()
+
+            // Act
+            screen.trigger(action = tap)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = listOf(1, 2), actual = ran)
+        }
+    }
+
+    @Test
+    fun `given an action of a node that is now disabled, when triggered, then nothing runs`() = runTest {
+        // Arrange
+        var enabled by mutableStateOf(value = true)
+        var runs = 0
+        val screen = testLiveScreen(options = options) { Tappable(enabled = enabled) { runs++ } }
+
+        screen.frames().test {
+            val tap = awaitItem().sent().document.root.tapActions().single()
+            enabled = false
+
+            // Act
+            screen.trigger(action = tap)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = 0, actual = runs)
+            assertEquals(expected = listOf(tap), actual = observer.ignoredActions)
+        }
+    }
+}

@@ -179,13 +179,15 @@ Configurable `ProducerLimits` defaults:
 
 - `measuringRounds` defaults to 4 extra measuring rounds beyond component nesting depth (with the 128-level decode limit capping slot nesting at 31 levels). If layout still has not settled after those rounds, the producer sends the latest sizes as not pending, emits `ProducerEvent.LayoutNotSettled`, holds later reports for components that already have a size, and applies them once no report arrives for one second ([ADR 0031](adr/0031-app-components-measured-under-the-producers-constraints.md)).
 - `measurementsPerSecond` defaults to 30 measurement, viewport and device messages per second in all. Messages beyond that budget are coalesced (keeping only the latest device, the latest viewport, and the latest measurement per shown component with only its shown slots) and applied when the next one-second window starts.
-- `callbacksPerSecond` defaults to 100 per second. Today, only unreadable-frame diagnostics (`ProducerEvent.MessageRefused`) use this budget, because `Trigger` messages are ignored.
+- `callbacksPerSecond` defaults to 100 per second. Triggers, unreadable-frame diagnostics (`ProducerEvent.MessageRefused`) and font changes share this budget. A trigger over it is dropped (`ProducerEvent.TriggerDropped`).
+- At most 100 triggers wait to run on a screen; one more is dropped. An action ID longer than 32 characters is refused.
+- Only remote clicks on server nodes can be triggered. A trigger with arguments is refused, and app component callbacks get no action ID yet. The consumer does not send `Trigger` yet, so no tap reaches the server.
 
 Fixed consumer batching and ignored messages:
 
 - On the consumer, `ConsumerSession` batches component measurement reports. Those reports and `ViewportChanged` share one limit of 20 messages per second.
 - When the app cannot show a new `Screen` and shows a problem instead, a measurement report that is already waiting still leaves before `ScreenApplied`. With 20 messages sent in the last second, the producer can wait up to one second before it may send the `Screen` that clears the problem ([messages.md](../specs/001-consumer-catalog-bridge/contracts/messages.md#rules), rule 13).
-- On `main`, the producer ignores `Trigger` and `Switched` messages (as well as `Introduce` after the handshake).
+- On `main`, the producer ignores `Switched` messages (as well as `Introduce` after the handshake).
 
 See [Conversation.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Conversation.kt), [Measurements.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Measurements.kt), [ReportLimiter.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/ReportLimiter.kt), and [ConsumerSession.kt](../consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/consumer/internal/session/ConsumerSession.kt).
 

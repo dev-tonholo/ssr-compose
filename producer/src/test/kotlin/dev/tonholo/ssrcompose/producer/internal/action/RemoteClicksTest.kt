@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.SlotContent
+import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.reader.ScreenRead
@@ -200,6 +202,43 @@ class RemoteClicksTest {
             assertNull(actual = call)
         }
     }
+
+    @Test
+    fun `given clicks in scroll children, slots and variants, when collected, then every action is there`() {
+        // Arrange
+        val scrolled = DocumentNode.Scroll(
+            id = 2, x = 0f, y = 0f, width = 1f, height = 1f,
+            orientation = DocumentNode.Scroll.Orientation.Vertical,
+            contentWidth = 1f,
+            contentHeight = 1f,
+            children = listOf(clickBox(id = 3)),
+        )
+        val component = DocumentNode.Component(
+            id = 4, x = 0f, y = 0f, width = 1f, height = 1f, maxWidth = null, maxHeight = null, name = "Card",
+            slots = mapOf("content" to SlotContent(width = 1f, height = 1f, nodes = listOf(clickBox(id = 5)))),
+        )
+        val switcher = DocumentNode.Switcher(
+            id = 6, x = 0f, y = 0f, width = 1f, height = 1f,
+            selected = 0,
+            largestWidth = 1f,
+            largestHeight = 1f,
+            variants = listOf(listOf(clickBox(id = 7)), listOf(clickBox(id = 8))),
+        )
+        val document = ScreenDocument(
+            root = clickBox(id = 1).copy(click = null, children = listOf(scrolled, component, switcher)),
+        )
+
+        // Act
+        val actions = document.remoteActions()
+
+        // Assert
+        assertEquals(expected = listOf("3", "5", "7", "8").map { ActionId(value = it) }.toSet(), actual = actions)
+    }
+
+    private fun clickBox(id: Int): DocumentNode.Box = DocumentNode.Box(
+        id = id, x = 0f, y = 0f, width = 1f, height = 1f,
+        click = Click.Remote(action = ActionId(value = "$id")),
+    )
 
     @Composable
     private fun CountingBox(taps: Int, onTap: () -> Unit) {

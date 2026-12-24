@@ -91,7 +91,7 @@ App components through the bridge. Created bridges take only required or optiona
 - Choice enums live in a subpackage of the bridge package named after the server module, `<bridgePackage>.<moduleSegment>.<ChoiceName>` (above, `server`), and are `internal` to that module ([ADR 0010](../../../docs/adr/0010-per-module-choice-enums-in-bridge-subpackage.md), [research.md R18](../research.md#r18-server-bridge-kinds-choice-enums-and-consumercomponent-t048-design)). A screen's `main` and `test` compilations share the same import and enum types.
 - Because the catalog collapses `Int` and `Long` into `whole`, and `Float` and `Double` into `decimal`, bridge parameters use `Long` for whole numbers and `Double` for decimal numbers. List parameters use `ImmutableList<String>`, `ImmutableList<Long>`, `ImmutableList<Double>`, `ImmutableList<Boolean>` or `ImmutableList<<ChoiceEnum>>` from kotlinx-collections-immutable, so Compose sees them as stable ([ADR 0033](../../../docs/adr/0033-ui-inputs-use-immutable-collections.md)).
 - State held with `remember` lives on the server, in that app's session, and is gone when the session ends.
-- A lambda that throws changes nothing: what it wrote is thrown away, the screen stays as it was, and an `ActionFailed` event is emitted. Not built yet (T067).
+- A lambda that throws changes nothing: what it wrote is thrown away, the screen stays as it was, and an `ActionFailed` event is emitted. One exception: a lambda that throws `CancellationException` stops the screen, with a `ScreenStopped` event and `ScreenUnavailable`. This holds for remote clicks today; callbacks of app components are not built yet (T067).
 - `onPayClick = { ... }` is a `RemoteAction0`. It runs on the server when the user taps. A callback that carries a scan result is a `RemoteAction1<ByteArray>`. The pattern follows Kotlin's function types: `RemoteAction0`, `RemoteAction1<A>`, up to `RemoteAction4<A, B, C, D>`, one per number of arguments the app's callback has. There is no result type, because the app's callback returns at once and cannot wait for the server. Each is a function interface, so a lambda is enough. Only `RemoteAction1` exists, and no tap reaches the server yet (T065, T067, T068).
 - The trailing block fills the `content` slot with server content written with foundation, which can hold other bridge composables of the same version. The producer lays it out in the space the app's component gives the slot.
 - A slot that passes arguments cannot be filled in this feature:
@@ -176,7 +176,7 @@ A `Callback` holds two things:
 - `arguments`: the kinds of the callback's arguments, as `ValueKind` from `core`, the same type the catalog uses. Empty when the callback has none.
 - `convert`: a conversion from the values the app sent (`DataValue`s) to the lambda's typed arguments. It returns the call to run. This is where a choice entry becomes its enum, a whole number becomes `Int` or `Long`, a decimal becomes `Float` or `Double`, and a list becomes a typed list.
 
-A sketch of the shape, not final signatures. `Callback` and triggers are not built yet (T065, T067). The value readers (`entry`, `whole`, `list`) are helpers this library gives generated and hand-written bridges:
+A sketch of the shape, not final signatures. `Callback` and triggers for app callbacks are not built yet (T065, T067). The value readers (`entry`, `whole`, `list`) are helpers this library gives generated and hand-written bridges:
 
 ```kotlin
 "onPick" to Callback(
@@ -226,7 +226,7 @@ sealed interface ProducerEvent {
 
 `MessageRefused` comes with T125 ([research.md R20](../design/T125-app-components.md#t125-app-components-as-holes-194)). It is emitted for a message refused after acceptance that does not end the session, such as a `ComponentMeasured` that fails its checks, a frame that cannot be decoded, or a measurement that names a component the latest revision does not have ([messages.md](messages.md#rules) rule 5a). `screen` is the open screen, or null when none is open. `reason` names what was refused and carries no value from the message.
 
-`TriggerIgnored`, `TriggerRefused`, `TriggerDropped` and `ActionFailed` are not emitted yet (T067).
+`TriggerIgnored`, `TriggerRefused`, `TriggerDropped` and `ActionFailed` are emitted for triggers of remote clicks. App callbacks get no action ID yet (T067).
 
 `Producer.events` is a `Flow<ProducerEvent>`. The library depends on no logging library.
 
