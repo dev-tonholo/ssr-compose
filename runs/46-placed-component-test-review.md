@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The values your task needs:
    - item brief: `46-placed-component-test.md`
    - work branch: `test/46/component-at-its-box`
-   - head: HEAD_COMMIT
+   - head: e76a08f4b7b9f8373983b7ea4880e76f64f4591a
    - base: b9eaa4677082ce5a68320fbf16d16bafac973672
    - review name: `46-placed-component-test-review`, so your report branch is `crew/report-46-placed-component-test-review`
 
