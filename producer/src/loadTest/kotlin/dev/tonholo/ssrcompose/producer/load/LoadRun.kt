@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.producer.load
 
 import dev.tonholo.ssrcompose.producer.Producer
 import java.lang.management.ManagementFactory
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
@@ -16,6 +17,7 @@ internal class LoadRun(
     private val producer: Producer,
     private val print: (String) -> Unit,
     private val stages: MemoryStages = MemoryStages(),
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
     private val problems = Problems()
 
@@ -24,9 +26,16 @@ internal class LoadRun(
         launch(start = CoroutineStart.UNDISPATCHED) {
             producer.events.collect { problems.report(problem = "the producer reported $it") }
         }
-        val sessions = HeldSessions(producer = producer, scope = this, screen = settings.screen, problems = problems)
+        val sessions = HeldSessions(
+            producer = producer,
+            scope = this,
+            screen = settings.screen,
+            problems = problems,
+            timeSource = timeSource,
+        )
         stages.readBase()
         openInStages(sessions = sessions)
+        settings.rate?.let { openArrivals(sessions = sessions, rate = it) }
         val status = conclude(sessions = sessions)
         sessions.closeClients()
         coroutineContext.cancelChildren()
@@ -40,6 +49,11 @@ internal class LoadRun(
         }
     }
 
+    private suspend fun openArrivals(sessions: HeldSessions, rate: Int) {
+        if (problems.first != null) return
+        sessions.openAtRate(count = settings.arrivalCount, rate = rate)?.let { line(text = it.summary()) }
+    }
+
     private fun reportStage(opened: Int) {
         val memory = stages.readStage(sessions = opened)
         line(text = "$opened sessions: $memory; per session ${stages.slope()}")
@@ -49,10 +63,11 @@ internal class LoadRun(
         val held = sessions.activeCount
         val problem = problems.first
         val loadAverage = ManagementFactory.getOperatingSystemMXBean().systemLoadAverage
-        line(text = "held $held of ${settings.sessions} sessions")
+        val asked = settings.sessions + settings.arrivalCount
+        line(text = "held $held of $asked sessions")
         if (problem != null) line(text = "PROBLEM: $problem")
         line(text = "load average $loadAverage")
-        return if (held == settings.sessions && problem == null) PASSED else FAILED
+        return if (held == asked && problem == null) PASSED else FAILED
     }
 
     private fun line(text: String) {

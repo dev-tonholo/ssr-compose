@@ -9,12 +9,15 @@ import dev.tonholo.ssrcompose.producer.internal.session.CODEC
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlin.time.ComparableTimeMark
+import kotlin.time.TimeSource
 
 /** One fake app. It answers the producer inside [send]. */
 internal class LoadClient(
     val number: Int,
     private val screen: LoadScreen,
     private val listener: ClientListener,
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : Connection {
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
 
@@ -27,6 +30,7 @@ internal class LoadClient(
     }
 
     override suspend fun send(frame: ByteArray) {
+        val arrived = timeSource.markNow()
         val message = try {
             CODEC.decodeProducerMessage(frame = frame)
         } catch (error: MessageDecodingException) {
@@ -35,7 +39,7 @@ internal class LoadClient(
         }
         when (message) {
             is ProducerMessage.Answered -> receive(answer = message.answer)
-            is ProducerMessage.Screen -> receive(screen = message)
+            is ProducerMessage.Screen -> receive(screen = message, arrived = arrived)
             is ProducerMessage.ScreenUnavailable ->
                 report(problem = "was told that screen '${message.screen}' is unavailable: ${message.reason}")
         }
@@ -57,7 +61,7 @@ internal class LoadClient(
         outgoing.trySend(CODEC.encode(message = request))
     }
 
-    private fun receive(screen: ProducerMessage.Screen) {
+    private fun receive(screen: ProducerMessage.Screen, arrived: ComparableTimeMark) {
         if (screen.pending) {
             report(problem = "got a screen that waits for component sizes")
             return
@@ -70,7 +74,8 @@ internal class LoadClient(
         }
         val applied = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)
         outgoing.trySend(CODEC.encode(message = applied))
-        listener.onScreen(client = this, shown = ShownScreen(revision = screen.revision, texts = texts))
+        val shown = ShownScreen(revision = screen.revision, texts = texts, arrived = arrived)
+        listener.onScreen(client = this, shown = shown)
     }
 
     private fun wrongText(texts: List<String>): String? {
