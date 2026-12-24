@@ -45,7 +45,7 @@ fun DeliveryScreen() {
 
 `StageLabels` lists the stages of the order in the order they happen. The server sends them with the current step, so the app draws the labels from the same list that drives the status.
 
-The app opens and closes the order card by itself and keeps it open while the server updates the screen. Taps do not reach the server yet.
+The app opens and closes the order card by itself and keeps it open while the server updates the screen. The taps of this sample stay in the app: it has no click that runs on the server yet.
 
 This sample turns on an experimental internal setting that moves the content below the card when it opens. Without it, that content [can overlap the open card](docs/limitations.md#app-components-that-change-their-own-size).
 
@@ -92,9 +92,10 @@ What exists today:
 
 - The core protocol, catalog bundle format, and consumer bindings.
 - The producer serves screens, and the consumer session and `SsrScreen` draw them.
+- A tap on server content with a click runs its lambda on the producer, and the screen updates.
 - The sample server and sample app run a screen end to end, with server state and effects updating it, and app components measured on the device and holding server content in slots.
 
-What does not exist yet: the catalog build tasks (so the samples use hand-written bridges and bindings) and taps. See [docs/limitations.md](docs/limitations.md) for current limits and the [task list](specs/001-consumer-catalog-bridge/tasks.md) for what is left.
+What does not exist yet: the catalog build tasks (so the samples use hand-written bridges and bindings) and callbacks of app components. See [docs/limitations.md](docs/limitations.md) for current limits and the [task list](specs/001-consumer-catalog-bridge/tasks.md) for what is left.
 
 ## What is being built
 
@@ -109,7 +110,7 @@ What does not exist yet: the catalog build tasks (so the samples use hand-writte
 2. The producer runs a composable for that app and keeps it alive for the session.
 3. For a component the app has, the producer sends a reference with its data, and the app renders its own composable.
 4. For anything else, the producer sends a document, and the app renders it.
-5. Planned: a click in the app goes back to the producer and runs the lambda there. The screen updates when state changes, whether a click or a server-side effect changed it.
+5. A click on server content goes back to the producer and runs the lambda there. The screen updates when state changes, whether a click or a server-side effect changed it. Callbacks of app components are planned.
 
 ## Principles
 
