@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.tonholo.ssrcompose.core.document.DocumentNode
@@ -24,13 +25,16 @@ internal fun DrawnDocument(
     scrollIndexes: ScrollIndexes? = null,
     component: @Composable (node: DocumentNode.Component) -> Unit,
 ) {
-    DrawnNode(
-        node = document.root,
-        fonts = fonts,
-        component = component,
-        modifier = modifier,
-        scrollIndexes = scrollIndexes,
-    )
+    val raising = rememberSwitcherRaising(document = document)
+    CompositionLocalProvider(LocalSwitcherRaising provides raising) {
+        DrawnNode(
+            node = document.root,
+            fonts = fonts,
+            component = component,
+            modifier = modifier,
+            scrollIndexes = scrollIndexes,
+        )
+    }
 }
 
 @Composable
@@ -51,18 +55,20 @@ internal fun DrawnNode(
             insideScroll = childrenInsideScroll,
         )
     }
+    val raising = LocalSwitcherRaising.current
     when (node) {
         is DocumentNode.Box -> PlacedNodes(
             nodes = node.children,
             width = node.width,
             height = node.height,
             modifier = modifier
+                .raisedBy(raising = raising, id = node.id)
                 .decorated(decoration = node.decoration)
                 .nodeSemantics(semantics = node.semantics)
-                .remoteClick(click = node.click),
+                .nodeClick(click = node.click),
             drawing = children,
         )
-        is DocumentNode.Text -> NodeBox(modifier = modifier.remoteClick(click = node.click)) {
+        is DocumentNode.Text -> NodeBox(modifier = modifier.nodeClick(click = node.click)) {
             DocumentText(
                 node = node,
                 fonts = fonts,
@@ -72,18 +78,17 @@ internal fun DrawnNode(
         is DocumentNode.Scroll -> ScrolledNodes(
             node = node,
             scrollIndexes = scrollIndexes,
-            modifier = modifier,
+            modifier = modifier.raisedBy(raising = raising, id = node.id),
             drawing = children,
             insideScroll = insideScroll,
         )
-        is DocumentNode.Switcher -> PlacedNodes(
-            nodes = node.variants[node.selected],
-            width = node.width,
-            height = node.height,
-            modifier = modifier,
+        is DocumentNode.Switcher -> SwitcherNodes(
+            node = node,
+            modifier = modifier.raisedBy(raising = raising, id = node.id),
             drawing = children,
         )
-        is DocumentNode.Component -> NodeBox(modifier = modifier) { component(node) }
+        is DocumentNode.Component ->
+            NodeBox(modifier = modifier.raisedBy(raising = raising, id = node.id)) { component(node) }
     }
 }
 
@@ -103,6 +108,19 @@ private class DrawnChildren(
             insideScroll = insideScroll,
         )
     }
+}
+
+/** Draws the variant of [node] that the user chose, or the selected one. */
+@Composable
+private fun SwitcherNodes(node: DocumentNode.Switcher, drawing: NodeDrawing, modifier: Modifier = Modifier) {
+    val choices = LocalSwitcherChoices.current
+    PlacedNodes(
+        nodes = node.variants[choices?.variantOf(node = node) ?: node.selected],
+        width = node.width,
+        height = node.height,
+        modifier = modifier,
+        drawing = drawing,
+    )
 }
 
 /** Draws the children of [node] in a scroll, and places only those near its viewport when it has an index. */
