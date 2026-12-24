@@ -283,6 +283,32 @@ class AdmissionTest {
     }
 
     @Test
+    fun `given a first frame of 8192 bytes, when admitted, then it is Admitted`() {
+        // Arrange
+        val admission = createAdmission(codecs = mapOf(contractOne to MessageCodec.json()))
+        val frame = introductionFrameOfSize(size = 8_192)
+
+        // Act
+        val result = admission.admit(firstFrame = frame)
+
+        // Assert
+        assertIs<AdmissionResult.Admitted>(value = result)
+    }
+
+    @Test
+    fun `given a first frame of 8193 bytes, when admitted, then returns IntroductionNotValid`() {
+        // Arrange
+        val admission = createAdmission(codecs = mapOf(contractOne to MessageCodec.json()))
+        val frame = introductionFrameOfSize(size = 8_193)
+
+        // Act
+        val result = admission.admit(firstFrame = frame)
+
+        // Assert
+        assertInvalidIntroduction(result = result)
+    }
+
+    @Test
     fun `given ProducerCodecs, when looking up contract version 1, then returns a matching codec`() {
         // Arrange
         val expectedVersion = ContractVersion(value = 1)
@@ -323,6 +349,12 @@ class AdmissionTest {
         app = app,
         device = device,
     )
+
+    private fun introductionFrameOfSize(size: Int): ByteArray {
+        val introduce = ConsumerMessage.Introduce(introduction = createIntroduction())
+        val frame = MessageCodec.json().encodeFirstFrame(introduce = introduce)
+        return frame + ByteArray(size = size - frame.size) { ' '.code.toByte() }
+    }
 
     private fun assertInvalidIntroduction(result: AdmissionResult) {
         assertEquals(
