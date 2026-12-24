@@ -26,6 +26,7 @@ class SceneSetupTest {
             heightPx = EXPECTED_HEIGHT_PX,
             density = Density(density = DENSITY, fontScale = FONT_SCALE),
             layoutDirection = LayoutDirection.Rtl,
+            device = device,
         )
 
         // Act

@@ -50,6 +50,7 @@ import dev.tonholo.ssrcompose.producer.testing.ReplacedContent
 import dev.tonholo.ssrcompose.producer.testing.ReplacedContentTracker
 import dev.tonholo.ssrcompose.producer.testing.runUntilIdle
 import dev.tonholo.ssrcompose.producer.testing.skiaClassesAllocatedBy
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -953,6 +954,7 @@ internal abstract class SceneHostConformanceTest(
         heightPx = heightPx,
         density = Density(density = density),
         layoutDirection = layoutDirection,
+        device = testDevice(density = density),
     )
 
     private fun open(

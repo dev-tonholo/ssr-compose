@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
+import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.internal.hole.ComponentHole
 import dev.tonholo.ssrcompose.producer.internal.measuring.ComponentRecords
@@ -70,6 +71,8 @@ private const val DEFAULT_MEASURING_ROUNDS = 4
  * @param window the frames sent and not yet acknowledged. The screen renders only while it has room.
  * @param applyContext writes the state that [contextChanged] announced. Called on the scene thread inside one mutable
  * snapshot, before the reports taken with that announcement.
+ * @param applyDevice writes the device of a new setup where the screen reads it. Called on the scene thread inside one
+ * mutable snapshot, before the first frame with that setup.
  * @param taskMarks added to every context the screen's coroutines run with on the scene thread. By default nothing
  * watches them.
  */
@@ -90,6 +93,7 @@ internal class LiveScreen(
     private val clock: TimeSource = TimeSource.Monotonic,
     private val window: SendWindow = SendWindow(),
     private val applyContext: () -> Unit = {},
+    private val applyDevice: (DeviceContext) -> Unit = {},
     private val taskMarks: CoroutineContext = EmptyCoroutineContext,
 ) {
     init {
@@ -120,10 +124,10 @@ internal class LiveScreen(
             .flowOn(dispatcher + taskMarks)
 
     /**
-     * Gives the screen the size, density and layout direction of [setup], and keeps its state. Call it from any thread.
-     * The screen applies it on its scene thread before it renders again, so of all the setups given before a render, it
-     * takes the newest only. Only a new density makes earlier reports stale: for a new layout direction or any other
-     * device value, call [contextChanged] too. A size that Compose cannot hold as constraints fails [frames].
+     * Gives the screen the size, density, layout direction and device of [setup], and keeps its state. Call it from any
+     * thread. The screen applies it whole on its scene thread before it renders again, so of all the setups given
+     * before a render, it takes the newest only. Another device makes earlier reports stale. A size that Compose
+     * cannot hold as constraints fails [frames].
      */
     fun resize(setup: SceneSetup) {
         latestSetup.value = setup
@@ -152,8 +156,8 @@ internal class LiveScreen(
     }
 
     /**
-     * Says that something every component is measured with changed, such as a device value or the app's fonts. Call
-     * it from any thread, after the new values are where `applyContext` reads them. Before it renders again, the
+     * Says that something every component is measured with changed and is not in the setup, such as the app's fonts.
+     * Call it from any thread, after the new values are where `applyContext` reads them. Before it renders again, the
      * screen raises the measuring context, which is part of every component's input, and calls `applyContext`, so
      * reports for what it showed before are stale.
      */
@@ -167,8 +171,10 @@ internal class LiveScreen(
         val failEffects = CoroutineExceptionHandler { _, error -> changes.close(cause = error) }
         val wake: () -> Unit = { changes.trySend(Unit) }
         launch { latestSetup.collect { wake() } }
+        val setup = latestSetup.value
+        Snapshot.withMutableSnapshot { applyDevice(setup.device) }
         ScreenScene(
-            setup = latestSetup.value,
+            setup = setup,
             coroutineContext = dispatcher + taskMarks + failEffects,
             frameTime = frameTime,
             textLayout = textLayout,
@@ -201,7 +207,10 @@ internal class LiveScreen(
             applier.cacheConfirmedMeasurements()
             markedHoles.requestMeasure()
             val setup = latestSetup.value
-            if (setup.density != scene.density) measuringContext++
+            if (setup.device != scene.setup.device) {
+                measuringContext++
+                Snapshot.withMutableSnapshot { applyDevice(setup.device) }
+            }
             scene.applyIfNew(setup = setup) {
                 rounds.startNewChange(records = records, measuringContext = measuringContext)
             }

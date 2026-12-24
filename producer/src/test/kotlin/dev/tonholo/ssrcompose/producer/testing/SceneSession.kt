@@ -37,6 +37,7 @@ internal fun openTestScene(spec: SceneSpec, content: @Composable () -> Unit): Sc
         heightPx = spec.heightPx,
         density = spec.density,
         layoutDirection = spec.layoutDirection,
+        device = testDevice(density = spec.density.density),
     ),
     coroutineContext = spec.dispatcher,
     textLayout = spec.textLayout,

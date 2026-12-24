@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
@@ -22,6 +21,7 @@ import dev.tonholo.ssrcompose.producer.testing.liveSetup
 import dev.tonholo.ssrcompose.producer.testing.reportOf
 import dev.tonholo.ssrcompose.producer.testing.sent
 import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
+import dev.tonholo.ssrcompose.producer.testing.withDensity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -165,7 +165,7 @@ class LiveScreenResizeRoundsTest {
                 reportCard(screen = screen, frame = initial, width = WIDTH_TOO_LARGE_WHEN_DENSE_DP)
                 reportSection(screen = screen, frame = initial, height = BASE_HEIGHT_DP, slotStep = 0)
                 awaitItem()
-                screen.resize(setup = liveSetup().copy(density = Density(density = DENSE_DENSITY)))
+                screen.resize(setup = liveSetup().withDensity(density = DENSE_DENSITY))
                 val dense = awaitItem()
 
                 // Act
