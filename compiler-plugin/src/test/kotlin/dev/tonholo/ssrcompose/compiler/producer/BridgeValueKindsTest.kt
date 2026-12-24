@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 class BridgeValueKindsTest {
     private val compiled: JvmCompilationResult by lazy {
         val result = CompileTestSupport().compile(
-            fixtures = listOf(RUNNER_FIXTURE, SCENE_FIXTURE, TEXT_ENGINE_FIXTURE),
+            fixtures = listOf(RUNNER_FIXTURE, HOLE_CALL_FIXTURE, SCENE_FIXTURE, TEXT_ENGINE_FIXTURE),
             options = producerOptions(catalog(catalog = KINDS, bridgePackage = BRIDGE_PACKAGE)),
             friendPaths = listOf(producerClasses()),
         )
@@ -145,7 +145,7 @@ class BridgeValueKindsTest {
                 catalog(catalog = TestCatalogs.catalogOf(version = "6", wide), bridgePackage = "app.bridge.wide"),
             ),
             friendPaths = listOf(producerClasses()),
-            fixtures = listOf(SCENE_FIXTURE, TEXT_ENGINE_FIXTURE),
+            fixtures = listOf(HOLE_CALL_FIXTURE, SCENE_FIXTURE, TEXT_ENGINE_FIXTURE),
         )
 
         // Assert
@@ -218,7 +218,8 @@ class BridgeValueKindsTest {
 
     private companion object {
         const val RUNNER_FIXTURE = "ValueKindsRunner"
-        const val SCENE_FIXTURE = "HoleCallScene"
+        const val HOLE_CALL_FIXTURE = "HoleCallScene"
+        const val SCENE_FIXTURE = "FixtureScene"
         const val TEXT_ENGINE_FIXTURE = "FixtureTextEngine"
         const val RUNNER_CLASS = "app.caller.ValueKindsRunner"
         const val PRODUCER_CLASS = "dev.tonholo.ssrcompose.producer.ConsumerComponentKt"

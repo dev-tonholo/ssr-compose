@@ -9,8 +9,8 @@ import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableSharedFlow
 
-/** Routes measurement reports and viewport changes, and owns the rate budget of one conversation. */
-internal class Measurements(perSecond: Int, clock: TimeSource) {
+/** Routes measurement reports, viewport and device changes, and owns the rate budget of one conversation. */
+internal class Measurements(perSecond: Int, clock: TimeSource, private val deviceChanges: DeviceChanges) {
     private val limiter = ReportLimiter(perSecond = perSecond, clock = clock)
     private var latestRevision: Long? = null
     private var revisionAwaitingAcknowledgement: Long? = null
@@ -42,6 +42,11 @@ internal class Measurements(perSecond: Int, clock: TimeSource) {
         apply(screen = screen, reports = limiter.offer(message = message))
     }
 
+    fun receive(screen: OpenedScreen?, message: ConsumerMessage.DeviceChanged) {
+        if (!deviceChanges.admits(screen = screen?.name, device = message.device)) return
+        apply(screen = screen, reports = limiter.offer(message = message))
+    }
+
     fun applied(screen: AcknowledgementTarget?, message: ConsumerMessage.ScreenApplied) {
         if (message.revision != revisionAwaitingAcknowledgement) return
         revisionAwaitingAcknowledgement = null
@@ -55,12 +60,11 @@ internal class Measurements(perSecond: Int, clock: TimeSource) {
     }
 
     private fun apply(screen: OpenedScreen?, reports: List<LimitedReport>) {
-        if (screen == null) return
         reports.forEach { report ->
             when (report) {
-                is LimitedReport.Measured -> screen.measured(report = report)
-                is LimitedReport.ViewportSet -> screen.resize(report = report)
-                is LimitedReport.DeviceSet -> Unit
+                is LimitedReport.Measured -> screen?.measured(report = report)
+                is LimitedReport.ViewportSet -> screen?.resize(report = report)
+                is LimitedReport.DeviceSet -> deviceChanges.apply(screen = screen, device = report.device)
             }
         }
     }

@@ -34,6 +34,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -91,6 +92,7 @@ internal fun TestScope.screenEnvironment(
     codec: MessageCodec = CODEC,
     virtualScene: Boolean = false,
     heldFonts: HeldFonts = HeldFonts.Empty,
+    sceneContext: CoroutineDispatcher? = null,
 ): ProducerEnvironment {
     val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
     return ProducerEnvironment(
@@ -98,7 +100,7 @@ internal fun TestScope.screenEnvironment(
         heldFonts = heldFonts,
         codecs = mapOf(CONTRACT to codec),
         sessionContext = dispatcher,
-        sceneContext = dispatcher.takeIf { virtualScene },
+        sceneContext = sceneContext ?: dispatcher.takeIf { virtualScene },
         measuringClock = testScheduler.timeSource,
     )
 }

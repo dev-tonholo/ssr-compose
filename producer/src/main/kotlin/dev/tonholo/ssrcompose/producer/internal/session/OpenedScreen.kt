@@ -21,6 +21,9 @@ internal class OpenedScreen(
     private val setupFor: (Viewport) -> SceneSetup,
     scope: CoroutineScope,
 ) : AcknowledgementTarget {
+    /** The space the app last gave this screen. Set it when the screen opens. */
+    lateinit var viewport: Viewport
+
     private val frames = Channel<ScreenEvent>(capacity = Channel.CONFLATED)
     private val collecting = scope.launch {
         screen.frames(bufferCapacity = Channel.RENDEZVOUS)
@@ -40,7 +43,13 @@ internal class OpenedScreen(
         screen.measured(revision = report.revision, components = report.components)
 
     /** Gives the hosted screen the space the app now gives it, on the session's device. */
-    fun resize(report: LimitedReport.ViewportSet) = screen.resize(setup = setupFor(report.viewport))
+    fun resize(report: LimitedReport.ViewportSet) {
+        viewport = report.viewport
+        followDevice()
+    }
+
+    /** Lays the hosted screen out again in its space, with the session's device as it is now. */
+    fun followDevice() = screen.resize(setup = setupFor(viewport))
 
     /** Tells the hosted screen the device is done with a frame, so it may send the next one. */
     override fun applied(message: ConsumerMessage.ScreenApplied) =

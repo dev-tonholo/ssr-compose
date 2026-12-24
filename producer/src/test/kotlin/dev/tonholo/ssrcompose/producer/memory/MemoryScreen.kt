@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 
 internal const val SCREEN_ROWS = 50
 private const val TEXT_SIZE_SP = 14
@@ -36,6 +37,7 @@ internal val memoryScreenSetup = SceneSetup(
     heightPx = HEIGHT_PX,
     density = Density(density = DENSITY, fontScale = 1f),
     layoutDirection = LayoutDirection.Ltr,
+    device = testDevice(density = DENSITY),
 )
 
 /** The 50-row screen of the cost runs: 100 texts in the bundled Roboto, and every text different per [seed]. */
