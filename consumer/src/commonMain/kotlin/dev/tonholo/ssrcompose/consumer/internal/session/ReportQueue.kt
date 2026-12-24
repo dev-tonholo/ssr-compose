@@ -3,13 +3,23 @@ package dev.tonholo.ssrcompose.consumer.internal.session
 import androidx.annotation.MainThread
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * The measurements waiting to be sent, the latest one of each component, and the acknowledgement of the latest handled
  * frame. After [confirmWaiting], the measurements added later form a second group. A new [viewport] is sent here too,
  * since it shares their limit, and dropping the reports leaves it waiting. They live on the main thread, with no locks.
+ * Only the wait for an acknowledgement to leave may end elsewhere, where it does no more than [QueueProgress.settle].
  */
 @MainThread
 internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
@@ -87,21 +97,29 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
      * Sends reports under the rolling limit, shown ones 50 ms apart unless an acknowledgement waits behind them.
      * The acknowledgement goes out after the waiting reports, outside the limit. A due viewport goes before the
      * reports, under the same limit and with no spacing.
+     * An acknowledgement is handed to [send] on the caller's thread, and its wait to leave goes on in [waitingContext].
+     * Nothing else is chosen until it left.
      */
     suspend fun sendPaced(
         isPending: (Long) -> Boolean,
         isCurrent: (Long) -> Boolean,
+        waitingContext: CoroutineContext = EmptyCoroutineContext,
         send: suspend (ConsumerMessage) -> Unit,
-    ): Nothing {
-        while (true) {
+    ): Nothing = coroutineScope {
+        var leaving: Job? = null
+        while (isActive) {
             while (!waiting.hasNext && acknowledgement == null && !isViewportNext) changed.receive()
+            val unsent = leaving?.takeIf { job -> job.isActive }
             when {
-                acknowledgement != null && !isAcknowledgementHeld() -> sendAcknowledgement(send = send)
+                unsent != null -> unsent.join()
+                acknowledgement != null && !isAcknowledgementHeld() ->
+                    leaving = sendAcknowledgement(waitingContext = waitingContext, send = send)
                 acknowledgement == null && waiting.hasNext && !isCurrent(revision) -> dropWaiting()
                 isViewportNext -> pacer.whenAllowed(isSpaced = false, changed = changed) { send(viewport.take()) }
                 else -> sendReport(isPending = isPending(revision), send = send)
             }
         }
+        awaitCancellation()
     }
 
     private suspend fun sendReport(isPending: Boolean, send: suspend (ConsumerMessage) -> Unit) =
@@ -118,7 +136,10 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
         return waiting.hasNext && progress.settledThrough < queued.sequence - 1
     }
 
-    private suspend fun sendAcknowledgement(send: suspend (ConsumerMessage) -> Unit) {
+    private fun CoroutineScope.sendAcknowledgement(
+        waitingContext: CoroutineContext,
+        send: suspend (ConsumerMessage) -> Unit,
+    ): Job {
         val queued = checkNotNull(acknowledgement)
         acknowledgement = null
         waiting.release()
@@ -126,7 +147,9 @@ internal class ReportQueue(clock: TimeSource = TimeSource.Monotonic) {
             waiting.hasLater -> queued.settlesAheadOfLater ?: queued.sequence
             else -> progress.queued
         }
-        progress.settlingAfter(number = settledNumber) { send(queued.message) }
+        return launch(context = waitingContext, start = CoroutineStart.UNDISPATCHED) {
+            progress.settlingAfter(number = settledNumber) { send(queued.message) }
+        }
     }
 
     private fun dropWaiting() {

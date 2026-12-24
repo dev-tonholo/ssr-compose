@@ -666,6 +666,47 @@ class ReportQueueTest {
             )
             assertEquals(expected = expected, actual = sent)
         }
+
+    @Test
+    fun `given an acknowledgement still leaving, when a size comes, then its report starts only after it left`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue, sendMillis = SLOW_SEND_MS)
+            queue.acknowledge(revision = PENDING, shown = true)
+            runCurrent()
+
+            // Act
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            runCurrent()
+            val startedWhileLeaving = sent.toList()
+            advance(milliseconds = SLOW_SEND_MS)
+
+            // Assert
+            val acknowledgement = ScreenApplied(revision = PENDING, shown = true)
+            val report = ComponentMeasured(revision = PENDING, components = listOf(FIRST))
+            assertEquals(expected = listOf(acknowledgement), actual = startedWhileLeaving)
+            assertEquals(expected = listOf(acknowledgement, report), actual = sent)
+        }
+
+    @Test
+    fun `given an acknowledgement still leaving, when the size behind it is dropped, then nothing follows`() =
+        runTest {
+            // Arrange
+            val queue = ReportQueue(clock = testScheduler.timeSource)
+            val sent = collectReports(queue = queue, sendMillis = SLOW_SEND_MS)
+            queue.acknowledge(revision = PENDING, shown = true)
+            runCurrent()
+            queue.add(revision = PENDING, components = listOf(FIRST))
+            runCurrent()
+
+            // Act
+            queue.clear()
+            advance(milliseconds = SLOW_SEND_MS)
+
+            // Assert
+            assertEquals(expected = listOf(ScreenApplied(revision = PENDING, shown = true)), actual = sent)
+        }
 }
 
 private fun TestScope.collectReports(

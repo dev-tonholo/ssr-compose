@@ -19,7 +19,7 @@ Choose option 2. `ConsumerSession.run` switches to its main context, which defau
 
 The marks come from `androidx.annotation:annotation`, which publishes JVM and Android artifacts and is used from the consumer's common code. The owner approved it for this and for later androidx.annotation annotations.
 
-Amended on 2026-12-23 for [#343](https://github.com/dev-tonholo/ssr-compose/issues/343). The session also collects the connection's frames in the decoding context, so an app's connection that copies a large frame does not do it on the main thread. What a frame says is still handled on the main thread, one frame at a time. The session also encodes and sends in the decoding context, one message at a time and in the order they were given. What is sent, and when, is still decided on the main thread.
+Amended on 2026-12-23 for [#343](https://github.com/dev-tonholo/ssr-compose/issues/343). The session also collects the connection's frames in the decoding context, so an app's connection that copies a large frame does not do it on the main thread. What a frame says is still handled on the main thread, one frame at a time. The session also encodes and sends in the decoding context, one message at a time and in the order they were given, and the main thread does not wake up when an acknowledgement has left. What is sent, and when, is still decided on the main thread.
 
 ## Consequences
 

@@ -1,12 +1,14 @@
 package dev.tonholo.ssrcompose.consumer.internal.session
 
+import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /**
- * Numbers what a queue is given, and tracks how far it got sending or dropping it. Use it on the main thread.
+ * Numbers what a queue is given, and tracks how far it got sending or dropping it. Use it on the main thread, except
+ * [settle], which any thread may call.
  *
  * A number is settled when everything up to it was sent or dropped.
  */
@@ -23,6 +25,7 @@ internal class QueueProgress {
     fun enqueue(): Long = ++queued
 
     /** Settles everything up to [number], sent or dropped. */
+    @AnyThread
     fun settle(number: Long) {
         settled.update { current -> maxOf(current, number) }
     }

@@ -298,7 +298,7 @@ internal class ConsumerSession(
             }
             scope.launchSending { answerRetries() }
             scope.launchSending {
-                documents.sendReports { report -> sender.send(message = report) }
+                documents.sendReports(waitingContext = decodingContext) { report -> sender.send(message = report) }
             }
         }
 
