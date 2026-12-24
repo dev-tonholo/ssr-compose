@@ -4,7 +4,9 @@ import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.SlotSpace
 import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.DeviceChanged
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
+import dev.tonholo.ssrcompose.producer.testing.testDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -418,6 +420,62 @@ class ReportLimiterTest {
 
         // Assert
         assertEquals(expected = stayingSlotOnly(measurement), actual = atNextWindow)
+    }
+
+    @Test
+    fun `given a held device and viewport, when they are released, then the device comes first`() {
+        // Arrange
+        useUpTheLimit()
+        val device = testDevice()
+        limiter.offer(message = viewportChanged(height = LATEST_HEIGHT))
+        limiter.offer(message = DeviceChanged(device = device))
+
+        // Act
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(
+            expected = listOf(
+                LimitedReport.DeviceSet(device = device),
+                LimitedReport.ViewportSet(viewport = viewport(height = LATEST_HEIGHT)),
+            ),
+            actual = atNextWindow,
+        )
+    }
+
+    @Test
+    fun `given a held device that was given out, when a window passes, then it does not come out again`() {
+        // Arrange
+        repeat(MESSAGES_PER_SECOND) { limiter.offer(message = DeviceChanged(device = testDevice())) }
+        limiter.offer(message = DeviceChanged(device = testDevice()))
+        clock += WINDOW
+        limiter.takeDue()
+
+        // Act
+        val untilNext = limiter.untilDue()
+        clock += WINDOW
+        val afterwards = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = null, actual = untilNext)
+        assertEquals(expected = emptyList(), actual = afterwards)
+    }
+
+    @Test
+    fun `given a held device, when the viewport is dropped, then the device stays`() {
+        // Arrange
+        useUpTheLimit()
+        val device = testDevice()
+        limiter.offer(message = DeviceChanged(device = device))
+
+        // Act
+        limiter.dropViewport()
+        clock += WINDOW
+        val atNextWindow = limiter.takeDue()
+
+        // Assert
+        assertEquals(expected = listOf<LimitedReport>(LimitedReport.DeviceSet(device = device)), actual = atNextWindow)
     }
 
     @Test

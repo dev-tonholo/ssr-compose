@@ -2,7 +2,9 @@ package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.document.Measurement
 import dev.tonholo.ssrcompose.core.document.Viewport
+import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ComponentMeasured
+import dev.tonholo.ssrcompose.core.message.ConsumerMessage.DeviceChanged
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage.ViewportChanged
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -15,9 +17,9 @@ private const val MERGED_BATCH_COST = 1
 private fun Measurement.keepingSlots(names: Set<String>): Measurement = copy(slots = slots.filterKeys { it in names })
 
 /**
- * Lets at most [perSecond] measurement and viewport messages of a session through in each window of one second.
- * What arrives over the limit is merged, keeping the latest viewport and the latest measurement of each shown
- * component with the revision it named, keeping only the spaces of its shown slots. The merged reports are due
+ * Lets at most [perSecond] measurement, viewport and device messages of a session through in each window of one
+ * second. What arrives over the limit is merged, keeping the latest device, the latest viewport and the latest
+ * measurement of each shown component with the revision it named and only its shown slots. The merged reports are due
  * when the next window starts, and together they count as one message of that window. Each merged component is in
  * one of them, so the order between the merged revisions carries no meaning.
  *
@@ -29,6 +31,7 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
     private var shownSlots = emptyMap<Int, Set<String>>()
     private val held = HashMap<Int, HeldMeasurement>()
     private var heldViewport: Viewport? = null
+    private var heldDevice: DeviceContext? = null
 
     /**
      * Call before sending each frame, with the ids of its [components], each with the names of the slots the frame
@@ -63,6 +66,12 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
             heldViewport = message.viewport
         }
 
+    /** What to apply now, in order: any merged reports that are due, then [message] if it is within the limit. */
+    fun offer(message: DeviceChanged): List<LimitedReport> =
+        passOrMerge(report = LimitedReport.DeviceSet(device = message.device)) {
+            heldDevice = message.device
+        }
+
     private fun mergeMeasurements(revision: Long, components: List<Measurement>) {
         components.forEach { reported ->
             shownSlots[reported.id]?.let { names ->
@@ -85,7 +94,7 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
 
     /** The time left until [takeDue] gives out the merged reports, or null when there is none. */
     fun untilDue(): Duration? {
-        val start = windowStart?.takeIf { held.isNotEmpty() || heldViewport != null }
+        val start = windowStart?.takeIf { held.isNotEmpty() || heldViewport != null || heldDevice != null }
         return start?.let { (WINDOW - it.elapsedNow()).coerceAtLeast(minimumValue = Duration.ZERO) }
     }
 
@@ -100,9 +109,11 @@ internal class ReportLimiter(private val perSecond: Int, private val clock: Time
     }
 
     private fun release(): List<LimitedReport> {
+        val device = heldDevice?.let { LimitedReport.DeviceSet(device = it) }
         val viewport = heldViewport?.let { LimitedReport.ViewportSet(viewport = it) }
+        heldDevice = null
         dropViewport()
-        return listOfNotNull(viewport) + releaseMeasured()
+        return listOfNotNull(device, viewport) + releaseMeasured()
     }
 
     private fun releaseMeasured(): List<LimitedReport> {
