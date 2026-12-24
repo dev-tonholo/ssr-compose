@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `69-describe-callbacks.md`
    - work branch: `feat/69/describe-callbacks`
-   - head: HEAD_COMMIT
+   - head: 6698afaf1442cac91116c0e468d4358d661de885
    - base: the last commit of `feat/81/slot-arguments-in-catalog`. Review only what comes after it
    - review name: `69-describe-callbacks-review`, so your report branch is `crew/report-69-describe-callbacks-review`
 
