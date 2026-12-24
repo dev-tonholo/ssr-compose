@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.core.handshake
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class AppIdentityTest {
@@ -34,5 +35,21 @@ class AppIdentityTest {
 
         // Assert
         assertTrue(actual = actual.all { withinBounds -> !withinBounds })
+    }
+
+    @Test
+    fun `given an app field with a control character, when checked, then identity is out of bounds`() {
+        // Arrange
+        val identities = listOf(
+            AppIdentity(version = "1\n", variant = "release"),
+            AppIdentity(version = "1", variant = "rel\u0000ease"),
+            AppIdentity(version = "1", variant = "release", flavor = "\u007F"),
+        )
+
+        // Act
+        val actual = identities.map { identity -> identity.isWithinBounds() }
+
+        // Assert
+        assertEquals(expected = listOf(false, false, false), actual = actual)
     }
 }
