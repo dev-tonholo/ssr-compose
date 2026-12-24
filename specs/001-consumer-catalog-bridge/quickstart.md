@@ -2,7 +2,7 @@
 
 How to prove the feature end to end once it is built. Types are in [data-model.md](data-model.md) and the [contracts](contracts/).
 
-The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. Of the `ssrCatalog*` Gradle tasks, an app has `ssrCatalogPart`, `ssrCatalogBundle`, `ssrCatalogCheck` and `ssrCatalogDump`, and a server has `ssrCatalogSync`, `ssrCatalogVerify` and `ssrCatalogIndex<version>`. Both need the plugin in that module.
+The library modules (`core`, `core-testing`, `catalog-model`, `consumer`, `producer`, `producer-text-layoutlib`, `compiler-plugin`, `tooling`, `gradle-plugin`, `contract-tests`) and the `samples/app` and `samples/server` builds exist now. Of the `ssrCatalog*` Gradle tasks, an app has `ssrCatalogPart`, `ssrCatalogBundle`, `ssrCatalogCheck` and `ssrCatalogDump`, and a server has `ssrCatalogSync`, `ssrCatalogVerify` and `ssrCatalogIndex<version>`. Both need the plugin in that module, and the app's need a `consumer { }` block. Bundle, check and dump also need `catalogVersion`. There, `check` compiles every variant and fails until `ssrCatalogDump` has saved a bundle.
 
 ## Before you start
 
