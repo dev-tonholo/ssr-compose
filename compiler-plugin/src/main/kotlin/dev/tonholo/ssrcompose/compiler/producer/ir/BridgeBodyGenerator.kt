@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.compiler.producer.BridgeComponent
 import dev.tonholo.ssrcompose.compiler.producer.BridgeKey
 import dev.tonholo.ssrcompose.compiler.producer.BridgeParameter
 import dev.tonholo.ssrcompose.compiler.producer.BridgeParameterKind
+import dev.tonholo.ssrcompose.compiler.producer.BridgeValueType
 import dev.tonholo.ssrcompose.compiler.producer.ProducerNames
 import dev.tonholo.ssrcompose.compiler.producer.UnplaceableComponent
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -19,17 +20,14 @@ import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
-import org.jetbrains.kotlin.ir.builders.irIfNull
 import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.builders.irTemporary
 import org.jetbrains.kotlin.ir.builders.irVararg
-import org.jetbrains.kotlin.ir.builders.typeOperator
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrExpression
-import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -37,8 +35,6 @@ import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.IrTypeProjection
-import org.jetbrains.kotlin.ir.types.makeNotNull
-import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 
@@ -56,9 +52,7 @@ internal class BridgeBodyGenerator(
     private val catalogVersion: IrConstructorSymbol by lazy {
         finder.findConstructors(ProducerNames.catalogVersion).single { it.owner.isPrimary }
     }
-    private val textValue: IrConstructorSymbol by lazy {
-        finder.findConstructors(ProducerNames.textValue).single { it.owner.isPrimary }
-    }
+    private val values: BridgeValueExpressions by lazy { BridgeValueExpressions(context = context) }
     private val pair: IrClassSymbol by lazy { checkNotNull(finder.findClass(ProducerNames.pair)) }
     private val to: IrSimpleFunctionSymbol by lazy { finder.findFunctions(ProducerNames.to).single() }
     private val mapOf: IrSimpleFunctionSymbol by lazy {
@@ -114,8 +108,10 @@ internal class BridgeBodyGenerator(
             arguments[NAME_INDEX] = irString(component.name)
             arguments[VALUES_INDEX] = mapCall(
                 calleeParameter = calleeParameters[VALUES_INDEX],
-                entries = entriesOf(kind = BridgeParameterKind.Text) { parameter, value ->
-                    branchFreeTextValue(parameter = parameter, value = value)
+                entries = component.parameters.mapNotNull { parameter ->
+                    val kind = parameter.kind as? BridgeParameterKind.Value ?: return@mapNotNull null
+                    val given = parameters.getValue(parameter.name)
+                    parameter.name to branchFreeValue(parameter = parameter, type = kind.type, given = given)
                 },
             )
             arguments[ACTIONS_INDEX] = mapCall(
@@ -129,34 +125,20 @@ internal class BridgeBodyGenerator(
         }
     }
 
-    /** Keeps an optional value's null check out of the `mapOf` arguments, where a branch costs a full stack frame. */
-    private fun IrStatementsBuilder<*>.branchFreeTextValue(
+    /** Keeps a value's null check out of the `mapOf` arguments, where a branch costs a full stack frame. */
+    private fun IrStatementsBuilder<*>.branchFreeValue(
         parameter: BridgeParameter,
-        value: IrValueParameter,
+        type: BridgeValueType,
+        given: IrValueParameter,
     ): IrExpression {
-        if (parameter.isRequired) return textValueCall(text = irGet(value))
-        return irGet(irTemporary(optionalTextValue(value = value)))
+        if (parameter.isRequired && !parameter.sendsNullAsNone) {
+            return with(values) { valueOf(type = type, argument = irGet(given)) }
+        }
+        val checked = with(values) {
+            valueOrAbsent(type = type, given = given, sendsNullAsNone = parameter.sendsNullAsNone)
+        }
+        return irGet(irTemporary(checked))
     }
-
-    private fun IrBuilderWithScope.optionalTextValue(value: IrValueParameter): IrExpression {
-        val textType = value.type.makeNotNull()
-        return irIfNull(
-            type = textValue.owner.returnType.makeNullable(),
-            subject = irGet(value),
-            thenPart = irNull(),
-            elsePart = textValueCall(
-                text = typeOperator(
-                    resultType = textType,
-                    argument = irGet(value),
-                    typeOperator = IrTypeOperator.IMPLICIT_NOTNULL,
-                    typeOperand = textType,
-                ),
-            ),
-        )
-    }
-
-    private fun IrBuilderWithScope.textValueCall(text: IrExpression): IrExpression =
-        irCallConstructor(callee = textValue, typeArguments = emptyList()).apply { arguments[0] = text }
 
     private fun IrBuilderWithScope.errorCall(message: String): IrExpression =
         irCall(error).apply { arguments[0] = irString(message) }
