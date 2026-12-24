@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `343-send-off-main.md`
    - work branch: `perf/343/send-off-main`
-   - head: 419fde6a4c5dd3d73d7f5acbcadb0f3f56992378
+   - head: 419fde6adc5dd3d73d7f5acbcadb0f3f56992378
    - base: fb75ea90 on `main`
    - review name: `343-send-off-main-review`, so your report branch is `crew/report-343-send-off-main-review`
 
