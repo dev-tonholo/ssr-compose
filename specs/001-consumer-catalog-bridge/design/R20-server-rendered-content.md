@@ -72,7 +72,7 @@ What is left for later: images, gradients and other brushes, shadows, custom dra
 ]}}}
 ```
 
-Each box is where its node draws: the card's box is its background's, inside the screen's 16 dp padding, and the text inside it is placed from the card's top-left corner (section 4). Slice 3's `ExampleOneReaderTest` reads this screen, written with foundation, into these nodes without the click, at density 5 so that 411.4 dp is a whole number of pixels.
+Each box is where its node draws: the card's box is its background's, inside the screen's 16 dp padding, and the text inside it is placed from the card's top-left corner (section 4). Slice 3's `ExampleOneReaderTest` reads this screen, written with foundation, into these nodes, with the button's role in `semantics` too, at density 5 so that 411.4 dp is a whole number of pixels.
 
 ### Example 2: a screen with one app component
 
