@@ -17,10 +17,15 @@ internal class AppliedDocument(
     /** The index of each scroll that is not inside a component slot, by node id. */
     val scrollIndexes: Map<Int, ScrollIndex>,
     val measurable: MeasurableCheck,
+    /** The switchers, or null when the document holds none. */
+    val switchers: SwitcherDescription?,
 ) {
     val document: ScreenDocument get() = indexed.document
 
     val nodesById: Map<Int, DocumentNode> get() = indexed.nodesById
+
+    /** The ids of the switchers at every depth, also inside variants that are not selected. */
+    val switcherIds: Set<Int> get() = switchers?.switcherIds.orEmpty()
 
     /** The ids in [drawOrder] that [shown] does not draw, or holds as another node. */
     fun componentIdsDifferingFrom(shown: AppliedDocument?): Set<Int> =
@@ -66,6 +71,7 @@ internal class AppliedDocument(
         drawOrder = drawOrder,
         scrollIndexes = scrollIndexes,
         measurable = measurable,
+        switchers = switchers,
     )
 
     private fun measuredEntry(id: Int): DocumentNode.Component {
