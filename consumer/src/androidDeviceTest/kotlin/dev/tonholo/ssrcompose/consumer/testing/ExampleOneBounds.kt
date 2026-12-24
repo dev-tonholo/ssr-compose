@@ -22,8 +22,8 @@ private const val EXAMPLE_1_FOOTER_WIDTH = 379.4f
 private const val EXAMPLE_1_FOOTER_HEIGHT = 40f
 
 fun ComposeContentTestRule.assertExampleOneTextsAtTheirBoxes() {
-    val cardText = onNodeWithText(text = EXAMPLE_1_CARD_TEXT).getUnclippedBoundsInRoot()
-    val footer = onNodeWithText(text = EXAMPLE_1_FOOTER).getUnclippedBoundsInRoot()
+    val cardText = onNodeWithText(text = EXAMPLE_1_CARD_TEXT, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val footer = onNodeWithText(text = EXAMPLE_1_FOOTER, useUnmergedTree = true).getUnclippedBoundsInRoot()
     assertDpEquals(expected = (EXAMPLE_1_CARD_X + EXAMPLE_1_CARD_TEXT_X).dp, actual = cardText.left)
     assertDpEquals(expected = (EXAMPLE_1_CARD_Y + EXAMPLE_1_CARD_TEXT_Y).dp, actual = cardText.top)
     assertDpEquals(expected = EXAMPLE_1_CARD_TEXT_WIDTH.dp, actual = cardText.width)
