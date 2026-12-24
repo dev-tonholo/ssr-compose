@@ -4,4 +4,5 @@ package dev.tonholo.ssrcompose.tooling
 public object CatalogStepNames {
     public const val BUNDLE: String = "ssrCatalogBundle"
     public const val DUMP: String = "ssrCatalogDump"
+    public const val VERSION: String = "ssrCatalogVersion"
 }

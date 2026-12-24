@@ -64,6 +64,7 @@ fun Test.runsFunctionalTests() {
 }
 
 val androidShardClasses: List<String> = listOf(
+    "AndroidCatalogVersionTest",
     "AndroidFontVersionTest",
     "KmpAndroidFragmentsTest",
     "FontAppTasksTest",
