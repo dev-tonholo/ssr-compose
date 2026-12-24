@@ -22,6 +22,7 @@ import dev.tonholo.ssrcompose.consumer.internal.document.LocalRemoteClick
 import dev.tonholo.ssrcompose.consumer.internal.document.ScrollIndexes
 import dev.tonholo.ssrcompose.consumer.internal.document.isMeasurableAt
 import dev.tonholo.ssrcompose.consumer.internal.document.rememberBundledFonts
+import dev.tonholo.ssrcompose.consumer.internal.document.rememberSwitcherRaising
 import dev.tonholo.ssrcompose.consumer.internal.measure.AppComponents
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasureSources
 import dev.tonholo.ssrcompose.consumer.internal.measure.MeasuredSizes
@@ -295,11 +296,13 @@ private fun ShownScreen(
     }
     val scrollIndexes = remember { ScrollIndexes() }
     scrollIndexes.update(indexes = shown.applied.scrollIndexes)
+    val switcherRaising = rememberSwitcherRaising(document = shown.applied)
     CompositionLocalProvider(LocalRemoteClick provides rendering.reports.onRemoteClick) {
         DrawnDocument(
             document = shown.document,
             fonts = components.fonts,
             scrollIndexes = scrollIndexes,
+            switcherRaising = switcherRaising,
             modifier = modifier
                 .placedOnlyWithoutProblems(problems = problems, applied = shown.applied)
                 .completingOnDraw(drawn = firstDraw),

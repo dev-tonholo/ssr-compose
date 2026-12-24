@@ -19,6 +19,9 @@ internal class SwitcherDescription private constructor(
     fun raises(id: Int, shown: (SwitcherKey) -> Int): Boolean =
         waysById[id].orEmpty().any { way -> way.raises(target = id, shown = shown) }
 
+    /** How many siblings come after the node [id], or 0 when no choice of variants can raise it. */
+    fun laterSiblingsOf(id: Int): Int = waysById[id]?.firstOrNull()?.laterSiblingsOf(target = id) ?: 0
+
     companion object {
         fun of(root: DocumentNode): SwitcherDescription {
             val walk = SwitcherWalk(root = root)
@@ -77,6 +80,8 @@ private class SwitcherWay(val key: SwitcherKey, val variants: List<List<Area>>, 
     /** The steps from the switcher up to the last one below the root or a scroll. */
     fun raisableSteps(): Sequence<Step> =
         generateSequence(seed = step) { it.parent }.takeWhile { it.parent != null && !it.clips }
+
+    fun laterSiblingsOf(target: Int): Int = raisableSteps().first { it.id == target }.later.size
 
     fun raises(target: Int, shown: (SwitcherKey) -> Int): Boolean =
         isShown(shown = shown) && meetsLaterAt(target = target, areas = variants[shown(key)])
