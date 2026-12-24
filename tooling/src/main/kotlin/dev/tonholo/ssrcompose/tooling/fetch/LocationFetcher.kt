@@ -17,7 +17,7 @@ private val SCHEME_PREFIX = Regex(pattern = "^[A-Za-z][A-Za-z0-9+.-]+:")
 
 /**
  * Fetches a location with a size cap. A location is an `https` address, a `file` address, or a file path, which
- * is read from [baseFolder] when it is relative.
+ * is read from [baseFolder] when it is relative. A location can hold a password or a token, so no failure shows it.
  */
 public class LocationFetcher internal constructor(
     private val baseFolder: File,
@@ -39,11 +39,12 @@ public class LocationFetcher internal constructor(
         val uri = parsed(location = location, subject = subject)
         val scheme = uri.scheme.lowercase()
         if (scheme !in allowedSchemes) {
-            throw StepException(message = "Only https addresses and file paths are accepted: $subject at $location")
+            throw StepException(message = "Only https addresses and file paths are accepted for the $subject")
         }
-        val source = CappedSource(location = location, sizeCap = sizeCap, subject = subject)
-        return when (scheme) {
-            FILE_SCHEME -> source.readFile(file = fileOf(uri = uri, location = location, subject = subject))
+        val source = CappedSource(sizeCap = sizeCap, subject = subject)
+        return when {
+            scheme == FILE_SCHEME -> readFile(uri = uri, source = source, subject = subject)
+            uri.host == null -> throw malformed(subject = subject)
             else -> source.readUrl(url = uri.toURL())
         }
     }
@@ -54,18 +55,27 @@ public class LocationFetcher internal constructor(
 
     private fun parsed(location: String, subject: String): URI = try {
         uriOf(location = location)
-    } catch (cause: URISyntaxException) {
-        throw malformed(location = location, subject = subject, cause = cause)
+    } catch (_: URISyntaxException) {
+        throw malformed(subject = subject)
     }
 
-    private fun fileOf(uri: URI, location: String, subject: String): File = try {
+    private fun readFile(uri: URI, source: CappedSource, subject: String): ByteArray {
+        val file = fileOf(uri = uri, subject = subject)
+        if (!file.isFile) {
+            val message = "The $subject is not found. A relative path starts at $baseFolder"
+            throw UnreachableLocationException(message = message)
+        }
+        return source.readFile(file = file)
+    }
+
+    private fun fileOf(uri: URI, subject: String): File = try {
         File(uri)
     } catch (cause: IllegalArgumentException) {
-        throw malformed(location = location, subject = subject, cause = cause)
+        throw malformed(subject = subject, cause = cause)
     }
 
-    private fun malformed(location: String, subject: String, cause: Exception) =
-        StepException(message = "The location of the $subject is not valid: $location", cause = cause)
+    private fun malformed(subject: String, cause: Exception? = null) =
+        StepException(message = "The location of the $subject is not a valid address or file path", cause = cause)
 
     private fun uriOf(location: String): URI = when {
         SCHEME_PREFIX.containsMatchIn(input = location) -> URI(location)
@@ -73,9 +83,8 @@ public class LocationFetcher internal constructor(
     }
 }
 
-private class CappedSource(val location: String, val sizeCap: Long, val subject: String) {
+private class CappedSource(val sizeCap: Long, val subject: String) {
     fun readFile(file: File): ByteArray {
-        if (!file.isFile) throw UnreachableLocationException(message = "The $subject is not found at $location")
         requireWithinCap(size = file.length())
         return try {
             file.inputStream().use { stream -> readCapped(stream = stream) }
@@ -100,12 +109,12 @@ private class CappedSource(val location: String, val sizeCap: Long, val subject:
     }
 
     private fun unreachable(cause: IOException) =
-        UnreachableLocationException(message = "The $subject cannot be fetched from $location", cause = cause)
+        UnreachableLocationException(message = "The $subject cannot be fetched", cause = cause)
 
     private fun requireSuccess(connection: HttpURLConnection) {
         val code = connection.responseCode
         if (code != HttpURLConnection.HTTP_OK) {
-            throw UnreachableLocationException(message = "The $subject at $location answered $code")
+            throw UnreachableLocationException(message = "The server answered $code for the $subject")
         }
     }
 
@@ -116,6 +125,6 @@ private class CappedSource(val location: String, val sizeCap: Long, val subject:
     }
 
     private fun requireWithinCap(size: Long) {
-        if (size > sizeCap) throw StepException(message = "The $subject at $location is larger than $sizeCap bytes")
+        if (size > sizeCap) throw StepException(message = "The $subject is larger than $sizeCap bytes")
     }
 }

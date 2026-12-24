@@ -6,6 +6,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** The lock file shape of contracts/build-tooling.md, shared by `ssr/catalogs.lock` and `ssr/fonts.lock`. */
 class LockFileTest {
@@ -35,6 +36,22 @@ class LockFileTest {
 
         // Assert
         assertEquals(expected = GOLDEN, actual = lockFile.readText())
+    }
+
+    @Test
+    fun `given a lock with a merge conflict and a token, when read, then the failure names the file, not the token`() {
+        // Arrange
+        val token = "s3cr3t"
+        val lock = LockFile(section = SECTION)
+        lock.write(file = lockFile, entries = entries.map { it.copy(location = "${it.location}?key=$token") })
+        lockFile.writeText(text = lockFile.readText().replace("$token\"", "$token\"\n======="))
+
+        // Act
+        val failure = runCatching { lock.read(file = lockFile) }.exceptionOrNull()
+
+        // Assert
+        assertContains(charSequence = failure?.message.orEmpty(), other = lockFile.name)
+        assertFalse(actual = token in failure?.stackTraceToString().orEmpty())
     }
 
     @Test

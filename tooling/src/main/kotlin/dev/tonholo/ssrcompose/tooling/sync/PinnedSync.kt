@@ -94,8 +94,7 @@ internal class PinnedSync(
         lock.write(file = lockFile, entries = others + entry)
     }
 
-    private fun manifestSubject(bundle: PinnedBundle) =
-        "${bundle.manifestFileName} of ${bundle.versionName} at ${bundle.location}"
+    private fun manifestSubject(bundle: PinnedBundle) = "${bundle.manifestFileName} of ${bundle.versionName}"
 
     private fun changedMessage(bundle: PinnedBundle, kept: String = "The saved copy is kept.") =
         "The ${manifestSubject(bundle = bundle)} no longer matches ${lockFile.name}. $kept " +

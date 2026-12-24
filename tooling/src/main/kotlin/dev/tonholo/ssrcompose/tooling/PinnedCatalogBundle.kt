@@ -58,7 +58,7 @@ internal class PinnedCatalogBundle(
 
         override fun stageFiles(staged: OutputFolder, pinned: Boolean, fetch: ListedFileFetch) {
             val entries = manifest.parts.associateBy { it.file }
-            checked(subject = "catalog of $versionName at $location") {
+            checked(subject = "catalog of $versionName") {
                 CatalogBundleReader.read(
                     manifest = ByteArrayInputStream(bytes),
                     openPart = { fileName ->

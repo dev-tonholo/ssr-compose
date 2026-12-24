@@ -164,7 +164,7 @@ class FontSyncTest {
 
         // Assert
         assertEquals(expected = savedBefore, actual = fixture.savedFiles(version = VERSION))
-        assertContains(charSequence = fixture.reports.joinToString(), other = fixture.locationOf(version = VERSION))
+        assertContains(charSequence = fixture.reports.joinToString(), other = "font version $VERSION")
     }
 
     @Test

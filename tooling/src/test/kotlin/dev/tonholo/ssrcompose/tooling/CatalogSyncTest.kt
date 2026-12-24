@@ -263,6 +263,38 @@ class CatalogSyncTest {
     }
 
     @Test
+    fun `given an address with a password and a token, when a sync reports or fails, then neither is shown`() {
+        // Arrange
+        publishBoth()
+        val location = fixture.locationOf(VERSION).replace("://", "://deployer:hunter2@") + "?key=s3cr3t"
+        val held = listOf(HeldCatalog(version = VERSION, location = location))
+        fixture.sync(held = held)
+        publishBoth(second = "Tile")
+        fixture.sync(held = held)
+        val part = fixture.published.resolve("$VERSION/$HOME_FILE")
+
+        // Act
+        publishBoth(second = "Sheet")
+        part.appendText(" ")
+        val invalid = failureOf { fixture.sync(held = held, update = true) }
+        publishBoth(second = "Chip")
+        part.delete()
+        val missing = failureOf { fixture.sync(held = held, update = true) }
+        fixture.published.resolve("$VERSION/$MANIFEST").writeText("{")
+        val unreadable = failureOf { fixture.sync(held = held, update = true) }
+        fixture.published.deleteRecursively()
+        fixture.sync(held = held)
+
+        // Assert
+        val failures = listOf(invalid, missing, unreadable).map { it?.stackTraceToString().orEmpty() }
+        val shown = fixture.reports + failures
+        assertEquals(expected = 5, actual = shown.count { "catalog version $VERSION" in it }, message = shown.toString())
+        listOf("deployer", "hunter2", "s3cr3t").forEach { secret ->
+            assertEquals(expected = emptyList(), actual = shown.filter { secret in it })
+        }
+    }
+
+    @Test
     fun `given an address that cannot be reached and a saved copy, when it is synced, then the copy is used`() {
         // Arrange
         syncedOnce()
@@ -274,20 +306,20 @@ class CatalogSyncTest {
 
         // Assert
         assertEquals(expected = savedBefore, actual = fixture.savedFiles(VERSION))
-        assertContains(charSequence = fixture.reports.joinToString(), other = fixture.locationOf(VERSION))
+        assertContains(charSequence = fixture.reports.joinToString(), other = "catalog version $VERSION")
     }
 
     @Test
     fun `given an address that cannot be reached and no copy, when it is synced, then it fails`() {
         // Arrange
-        val location = fixture.locationOf(VERSION)
+        val held = listOf(HeldCatalog(version = VERSION, location = fixture.locationOf(VERSION)))
 
         // Act
-        val failure = failureOf { fixture.sync(VERSION) }
+        val failure = failureOf { fixture.sync(held = held) }
 
         // Assert
         assertEquals(expected = StepException::class, actual = failure?.let { it::class })
-        assertContains(charSequence = failure?.message.orEmpty(), other = location)
+        assertContains(charSequence = failure?.message.orEmpty(), other = "catalog version $VERSION")
     }
 
     @Test

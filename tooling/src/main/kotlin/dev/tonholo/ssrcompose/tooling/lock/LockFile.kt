@@ -44,8 +44,8 @@ public class LockFile(private val section: String) {
         requireWithinCap(file = file)
         val sections = try {
             lockJson.decodeFromString(deserializer = lockSerializer, string = file.readText())
-        } catch (cause: SerializationException) {
-            throw StepException(message = "The lock file $file is not valid", cause = cause)
+        } catch (_: SerializationException) {
+            throw StepException(message = "The lock file $file is not valid. Restore it from version control.")
         }
         val entries = sections[section]
         if (sections.keys != setOf(section) || entries == null) {

@@ -1,5 +1,6 @@
 package dev.tonholo.ssrcompose.tooling.fetch
 
+import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.tonholo.ssrcompose.tooling.StepException
 import org.junit.jupiter.api.AfterEach
@@ -13,6 +14,7 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** Fetching a location with a size cap: https and file paths only, unless cleartext is allowed. */
 class LocationFetcherTest {
@@ -26,11 +28,15 @@ class LocationFetcherTest {
         server?.stop(0)
     }
 
-    private fun serve(path: String, body: ByteArray, chunked: Boolean = false): String {
+    private fun serve(path: String, body: ByteArray, chunked: Boolean = false): String =
+        serve(path = path, chunked = chunked) { body }
+
+    private fun serve(path: String, chunked: Boolean = false, bodyOf: (HttpExchange) -> ByteArray): String {
         val running = server ?: HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
             .also { started -> started.start() }
             .also { started -> server = started }
         running.createContext(path) { exchange ->
+            val body = bodyOf(exchange)
             exchange.sendResponseHeaders(OK, if (chunked) CHUNKED else body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
@@ -115,7 +121,7 @@ class LocationFetcherTest {
     }
 
     @Test
-    fun `given a malformed location, when fetched, then it is refused naming the subject and the location`() {
+    fun `given a malformed location, when fetched, then it is refused naming the subject`() {
         // Arrange
         val fetcher = LocationFetcher(baseFolder = base)
         val locations = listOf("file://host/x", "file:rel", "https://exa mple.com/x")
@@ -127,10 +133,57 @@ class LocationFetcherTest {
 
         // Assert
         assertEquals(expected = locations.map { StepException::class }, actual = failures.map { it?.let { it::class } })
-        locations.zip(failures).forEach { [location, failure] ->
-            assertContains(charSequence = failure?.message.orEmpty(), other = SUBJECT)
-            assertContains(charSequence = failure?.message.orEmpty(), other = location)
+        failures.forEach { failure -> assertContains(charSequence = failure?.message.orEmpty(), other = SUBJECT) }
+    }
+
+    @Test
+    fun `given an address with a password and a token, when a fetch fails, then neither is in the failure`() {
+        // Arrange
+        val fetcher = LocationFetcher(baseFolder = base, allowCleartext = true)
+        val closedPort = ServerSocket(0).use { socket -> socket.localPort }
+        val big = serve(path = "/big.ttf", body = ByteArray(size = CAP.toInt() + 1))
+        val missing = big.replace("/big.ttf", "/other.ttf")
+        val login = "$USER:$PASSWORD@"
+        val wellFormed = listOf(big, missing, "http://127.0.0.1:$closedPort/a", "ftp://host/a", "file://host/a")
+            .map { location -> location.replace("://", "://$login") + "?key=$TOKEN" }
+        val mistyped = listOf(
+            "https://${login}exa mple.com/a?key=$TOKEN",
+            "http://$USER:$PASSWORD/$TOKEN@host/a",
+            "http://$USER:$PASSWORD?$TOKEN@host/a",
+            "http://$USER:$PASSWORD#$TOKEN@host/a",
+            "http://127.0.0.1:$closedPort/$TOKEN@host/a",
+            "https:/${login}host/a?key=$TOKEN",
+            "https:${login}host/a?key=$TOKEN",
+            "http:///${login}host/a?key=$TOKEN",
+            "//${login}host/a?key=$TOKEN",
+            "$USER:$PASSWORD@host/a?key=$TOKEN",
+            "https://host/a?key=1\n$TOKEN",
+        )
+
+        // Act
+        val failures = (wellFormed + mistyped).map { location ->
+            runCatching { fetcher.fetch(location = location, sizeCap = CAP, subject = SUBJECT) }.exceptionOrNull()
         }
+
+        // Assert
+        failures.forEach { failure ->
+            val trace = failure?.stackTraceToString().orEmpty()
+            assertContains(charSequence = failure?.message.orEmpty(), other = SUBJECT, message = trace)
+            listOf(USER, PASSWORD, TOKEN).forEach { secret -> assertFalse(actual = secret in trace, message = trace) }
+        }
+    }
+
+    @Test
+    fun `given an address with a query, when fetched, then the server gets the query`() {
+        // Arrange
+        val fetcher = LocationFetcher(baseFolder = base, allowCleartext = true)
+        val location = serve(path = "/echo") { exchange -> exchange.requestURI.query.orEmpty().encodeToByteArray() }
+
+        // Act
+        val actual = fetcher.fetch(location = "$location?key=$TOKEN", sizeCap = CAP, subject = SUBJECT)
+
+        // Assert
+        assertEquals(expected = "key=$TOKEN", actual = actual.decodeToString())
     }
 
     @Test
@@ -203,6 +256,9 @@ class LocationFetcherTest {
     }
 
     private companion object {
+        const val USER = "deployer"
+        const val PASSWORD = "hunter2"
+        const val TOKEN = "s3cr3t"
         const val OK = 200
         const val CHUNKED = 0L
         const val CAP = 1_024L
