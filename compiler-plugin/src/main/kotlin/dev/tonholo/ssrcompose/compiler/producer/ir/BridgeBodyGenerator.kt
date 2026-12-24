@@ -7,7 +7,6 @@ import dev.tonholo.ssrcompose.compiler.producer.BridgeComponent
 import dev.tonholo.ssrcompose.compiler.producer.BridgeKey
 import dev.tonholo.ssrcompose.compiler.producer.BridgeParameter
 import dev.tonholo.ssrcompose.compiler.producer.BridgeParameterKind
-import dev.tonholo.ssrcompose.compiler.producer.BridgeValueType
 import dev.tonholo.ssrcompose.compiler.producer.ProducerNames
 import dev.tonholo.ssrcompose.compiler.producer.UnplaceableComponent
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -109,9 +108,9 @@ internal class BridgeBodyGenerator(
             arguments[VALUES_INDEX] = mapCall(
                 calleeParameter = calleeParameters[VALUES_INDEX],
                 entries = component.parameters.mapNotNull { parameter ->
-                    val kind = parameter.kind as? BridgeParameterKind.Value ?: return@mapNotNull null
+                    val kind = parameter.kind as? BridgeParameterKind.Data ?: return@mapNotNull null
                     val given = parameters.getValue(parameter.name)
-                    parameter.name to branchFreeValue(parameter = parameter, type = kind.type, given = given)
+                    parameter.name to branchFreeValue(parameter = parameter, kind = kind, given = given)
                 },
             )
             arguments[ACTIONS_INDEX] = mapCall(
@@ -128,14 +127,14 @@ internal class BridgeBodyGenerator(
     /** Keeps a value's null check out of the `mapOf` arguments, where a branch costs a full stack frame. */
     private fun IrStatementsBuilder<*>.branchFreeValue(
         parameter: BridgeParameter,
-        type: BridgeValueType,
+        kind: BridgeParameterKind.Data,
         given: IrValueParameter,
     ): IrExpression {
         if (parameter.isRequired && !parameter.sendsNullAsNone) {
-            return with(values) { valueOf(type = type, argument = irGet(given)) }
+            return with(values) { valueOf(kind = kind, argument = irGet(given)) }
         }
         val checked = with(values) {
-            valueOrAbsent(type = type, given = given, sendsNullAsNone = parameter.sendsNullAsNone)
+            valueOrAbsent(kind = kind, given = given, sendsNullAsNone = parameter.sendsNullAsNone)
         }
         return irGet(irTemporary(checked))
     }

@@ -14,13 +14,18 @@ internal fun Parameter.toBridgeParameter(): BridgeParameter? =
 private fun Parameter.sendsNullAsNone(): Boolean = this is Parameter.Value && required && nullable
 
 private fun Parameter.bridgeKind(): BridgeParameterKind? = when (this) {
-    is Parameter.Value -> kind.valueType()?.let(BridgeParameterKind::Value)
+    is Parameter.Value -> kind.dataKind()
     is Parameter.Callback -> BridgeParameterKind.ActionOfText.takeIf { required && arguments == TEXT_ONLY }
     is Parameter.Slot -> when {
         arguments.isEmpty() -> BridgeParameterKind.Slot
         required && arguments == TEXT_ONLY -> BridgeParameterKind.SlotOfText
         else -> null
     }
+}
+
+private fun ValueKind.dataKind(): BridgeParameterKind.Data? = when (this) {
+    is ValueKind.ListOf -> element.valueType()?.let(BridgeParameterKind::ValueList)
+    else -> valueType()?.let(BridgeParameterKind::Value)
 }
 
 private fun ValueKind.valueType(): BridgeValueType? = when (this) {

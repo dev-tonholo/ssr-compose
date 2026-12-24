@@ -2,10 +2,12 @@
 
 package dev.tonholo.ssrcompose.compiler.producer.ir
 
+import dev.tonholo.ssrcompose.compiler.producer.BridgeParameterKind
 import dev.tonholo.ssrcompose.compiler.producer.BridgeValueType
 import dev.tonholo.ssrcompose.compiler.producer.ProducerNames
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
@@ -17,6 +19,7 @@ import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.makeNotNull
@@ -33,13 +36,23 @@ internal class BridgeValueExpressions(context: IrPluginContext) {
         }
     }
 
-    fun IrBuilderWithScope.valueOf(type: BridgeValueType, argument: IrExpression): IrExpression =
-        irCallConstructor(callee = constructors.getValue(type), typeArguments = emptyList())
-            .apply { arguments[0] = argument }
+    private val listHelpers: Map<BridgeValueType, IrSimpleFunctionSymbol> by lazy {
+        BridgeValueType.entries.associateWith { type -> finder.findFunctions(type.listHelperId()).single() }
+    }
+
+    fun IrBuilderWithScope.valueOf(kind: BridgeParameterKind.Data, argument: IrExpression): IrExpression =
+        when (kind) {
+            is BridgeParameterKind.Value ->
+                irCallConstructor(callee = constructors.getValue(kind.type), typeArguments = emptyList())
+                    .apply { arguments[0] = argument }
+
+            is BridgeParameterKind.ValueList ->
+                irCall(listHelpers.getValue(kind.element)).apply { arguments[0] = argument }
+        }
 
     /** A `null` [given] becomes `DataValue.None` when [sendsNullAsNone], and otherwise stays `null`. */
     fun IrBuilderWithScope.valueOrAbsent(
-        type: BridgeValueType,
+        kind: BridgeParameterKind.Data,
         given: IrValueParameter,
         sendsNullAsNone: Boolean,
     ): IrExpression {
@@ -55,7 +68,7 @@ internal class BridgeValueExpressions(context: IrPluginContext) {
             type = if (sendsNullAsNone) resultType else resultType.makeNullable(),
             subject = irGet(given),
             thenPart = if (sendsNullAsNone) irGetObject(none) else irNull(),
-            elsePart = valueOf(type = type, argument = unboxed),
+            elsePart = valueOf(kind = kind, argument = unboxed),
         )
     }
 
@@ -64,5 +77,12 @@ internal class BridgeValueExpressions(context: IrPluginContext) {
         BridgeValueType.Whole -> ProducerNames.wholeValue
         BridgeValueType.Decimal -> ProducerNames.decimalValue
         BridgeValueType.Flag -> ProducerNames.flagValue
+    }
+
+    private fun BridgeValueType.listHelperId() = when (this) {
+        BridgeValueType.Text -> ProducerNames.textListValue
+        BridgeValueType.Whole -> ProducerNames.wholeListValue
+        BridgeValueType.Decimal -> ProducerNames.decimalListValue
+        BridgeValueType.Flag -> ProducerNames.flagListValue
     }
 }
