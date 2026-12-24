@@ -129,7 +129,7 @@ private fun slotOrders(root: DocumentNode): List<List<String>> = buildList {
 }
 
 /** Why the whole screen in [encoded] cannot be sent, or null when it can. */
-internal fun MessageCodec.refusalFor(encoded: ByteArray, documentBytes: Int): String? = when {
+private fun MessageCodec.refusalFor(encoded: ByteArray, documentBytes: Int): String? = when {
     encoded.size > documentBytes -> "a document larger than $documentBytes bytes"
     isNestedTooDeeply(frame = encoded) ->
         "a document nested deeper than $MAX_NESTING_DEPTH levels; boxes, slots and list values all add levels"
