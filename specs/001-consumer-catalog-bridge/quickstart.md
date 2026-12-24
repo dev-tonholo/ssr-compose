@@ -212,6 +212,8 @@ systemd-run --user --scope -p MemoryMax=<limit> -p MemorySwapMax=0 ./gradlew --n
 
 With `rate=<sessions per second>`, a run then opens `arrivals=<count>` more sessions at that rate (ten seconds of them by default), each at its planned time, and prints one line with their first screen times from those times, the screens made a second and whether SC-005 is met for the server's share: no first screen over 1 second. For example, `./gradlew :producer:loadTest -PloadArgs="sessions=60 stage=20 rate=20"`.
 
+A run of the `rows` screen ends by writing one state that every screen shows, 20 times after 5 writes that do not count, and prints until when the first, half and the last session had the new frame, the time for each session and the frames a second.
+
 When the full run goes over the limit, Linux kills it: the command ends with exit code 143, Gradle prints no error and `journalctl --user` says `oom-kill`.
 
 Not built yet (T103). Expected then: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.
