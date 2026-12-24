@@ -9,6 +9,7 @@ import dev.tonholo.ssrcompose.producer.internal.LiveScreen
 import dev.tonholo.ssrcompose.producer.internal.ProducerEnvironment
 import dev.tonholo.ssrcompose.producer.internal.Revisions
 import dev.tonholo.ssrcompose.producer.internal.registry.ScreenRegistry
+import dev.tonholo.ssrcompose.producer.internal.scene.SceneTaskWatch
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneSetup
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
@@ -22,6 +23,7 @@ internal class ScreenOpening(
     private val environment: ProducerEnvironment,
     private val measuring: ScreenMeasuring,
     private val wantedFonts: WantedFonts,
+    private val taskWatch: SceneTaskWatch,
 ) {
     private val revisions = Revisions()
 
@@ -50,6 +52,7 @@ internal class ScreenOpening(
             measuringRounds = measuring.extraRounds,
             clock = environment.measuringClock,
             applyContext = wantedFonts::apply,
+            taskMarks = taskWatch.marksTasksOf(screen = request.screen),
         )
         return OpenedScreen(name = request.screen, screen = live, setupFor = setupFor, scope = scope)
     }
