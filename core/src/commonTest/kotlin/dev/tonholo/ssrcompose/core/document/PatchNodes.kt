@@ -37,3 +37,6 @@ internal fun switcher(id: Int, variants: List<List<DocumentNode>>) = DocumentNod
 )
 
 internal fun slot(nodes: List<DocumentNode> = emptyList()) = SlotContent(width = SIDE, height = SIDE, nodes = nodes)
+
+internal fun documentOf(vararg children: DocumentNode) =
+    ScreenDocument(root = box(id = ROOT_NODE_ID, children = children.toList()))
