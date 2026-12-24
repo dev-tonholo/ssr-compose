@@ -23,6 +23,7 @@ import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -58,8 +59,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * the app, opens [screen] and publishes what the producer sends in [state]. While the screen is open, it sends each
  * new room of [screenSpace] once it has settled. It runs until its coroutine is cancelled, which closes the
  * connection.
- * Frames are taken from the connection and decoded in [decodingContext], and measurement reports are encoded there,
- * so large ones do not hold up the caller.
+ * Frames are taken from the connection and decoded in [decodingContext], and messages are encoded and sent there,
+ * one at a time, so large ones do not hold up the caller.
  * [fonts] is read on the main thread. Its version is sent in the introduction, and each change of it after that. Each
  * document is drawn with the fonts of the version it names, so a version that was never sent ends the conversation,
  * and a document that names a family those fonts lack is held and at once reported as a mismatch.
@@ -217,6 +218,7 @@ internal class ConsumerSession(
         private var sentDevice = device
         private var previousScreenRevision: Long? = null
         private val announcedFonts = AnnouncedFonts()
+        private val sender = MessageSender(connection = connection, codec = codec)
 
         /** Returns the problem that ended the conversation, or null when the connection ended by itself. */
         suspend fun talk(): ScreenProblem? {
@@ -227,9 +229,11 @@ internal class ConsumerSession(
                 device = device,
                 fontVersion = announcedFonts.introduce(fonts = fonts()),
             )
-            connection.send(
-                frame = codec.encodeFirstFrame(introduce = ConsumerMessage.Introduce(introduction = introduction)),
-            )
+            val introduce = ConsumerMessage.Introduce(introduction = introduction)
+            withContext(context = decodingContext) {
+                connection.send(frame = codec.encodeFirstFrame(introduce = introduce))
+            }
+            scope.launchSending(context = decodingContext) { sender.run() }
             return connection.firstProblem(codec = codec, decodingContext = decodingContext, handle = ::receive)
         }
 
@@ -290,15 +294,11 @@ internal class ConsumerSession(
             scope.launch { documents.viewport.follow(space = screenSpace) }
             scope.launchSending { followDevice() }
             scope.launchSending {
-                announcedFonts.follow(fonts = fonts) { change ->
-                    connection.send(frame = codec.encode(message = change))
-                }
+                announcedFonts.follow(fonts = fonts) { change -> sender.send(message = change) }
             }
             scope.launchSending { answerRetries() }
             scope.launchSending {
-                documents.sendReports { report ->
-                    connection.send(frame = codec.encodeReport(report = report, context = decodingContext))
-                }
+                documents.sendReports { report -> sender.send(message = report) }
             }
         }
 
@@ -306,7 +306,7 @@ internal class ConsumerSession(
             val viewport = checkNotNull(screenSpace.current)
             val openScreen = ConsumerMessage.OpenScreen(screen = screen, viewport = viewport)
             documents.viewport.opening(viewport = viewport) {
-                connection.send(frame = codec.encode(message = openScreen))
+                sender.send(message = openScreen)
             }
         }
 
@@ -317,7 +317,7 @@ internal class ConsumerSession(
                 .collect { current ->
                     sentDevice = current
                     stateLed.deviceChanged(next = current)
-                    connection.send(frame = codec.encode(message = ConsumerMessage.DeviceChanged(device = current)))
+                    sender.send(message = ConsumerMessage.DeviceChanged(device = current))
                 }
         }
 
@@ -391,12 +391,6 @@ private fun MessageCodec.decodeProducerMessageOrNull(frame: ByteArray): Producer
     null
 }
 
-private suspend fun MessageCodec.encodeReport(report: ConsumerMessage, context: CoroutineContext): ByteArray =
-    when (report) {
-        is ConsumerMessage.ViewportChanged -> encode(message = report)
-        else -> withContext(context = context) { encode(message = report) }
-    }
-
 /**
  * Takes and decodes frames in [decodingContext] and returns the first problem [handle] gives back. [handle] runs in
  * the context of the caller, and the next frame is taken only after it returns.
@@ -443,7 +437,10 @@ private fun DeviceValues.devicesWithWindow() = snapshotFlow { current }
     .filter { device -> device.screenWidthPx >= MIN_WINDOW_PX && device.screenHeightPx >= MIN_WINDOW_PX }
 
 /** A send that the connection cancels while the conversation goes on ends the conversation as a failure. */
-private fun CoroutineScope.launchSending(send: suspend () -> Unit) = launch {
+private fun CoroutineScope.launchSending(
+    context: CoroutineContext = EmptyCoroutineContext,
+    send: suspend () -> Unit,
+) = launch(context = context) {
     try {
         send()
     } catch (cancellation: CancellationException) {
