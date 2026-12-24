@@ -6,9 +6,9 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Per-session limits for a [Producer].
  *
- * @property callbacksPerSecond Maximum trigger and unreadable-frame reports acted on per second. Must be at least 1.
+ * @property callbacksPerSecond Maximum triggers, font changes and refused-message reports per second. At least 1.
  * @property measuringRounds Maximum extra measuring rounds beyond component nesting depth. Must be at least 0.
- * @property measurementsPerSecond Maximum measurement and viewport messages applied per second. Must be at least 1.
+ * @property measurementsPerSecond Maximum measurement, viewport and device messages applied per second. At least 1.
  * @property documentBytes Maximum encoded size of a single screen frame in bytes. Must be at least 1.
  * @property sceneTaskLimit Time one task of a screen may hold the scene thread before it is reported with
  * [ProducerEvent.SceneThreadHeld]. Must be above zero.
