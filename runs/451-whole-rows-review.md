@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `451-whole-rows.md`
    - work branch: `test/451/whole-rows-on-every-screen`
-   - head: HEAD_COMMIT
+   - head: 0e243e664198c0ba18dfe406313603c1632c4c7c
    - base: fb75ea90 on `main`
    - review name: `451-whole-rows-review`, so your report branch is `crew/report-451-whole-rows-review`
 
