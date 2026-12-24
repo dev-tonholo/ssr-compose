@@ -85,6 +85,8 @@ class PublicSignatureScannerTest {
             declaration(owner = "$FIXTURE_FOLDER/SupertypeExposure", name = SUPERTYPES),
             declaration(owner = "$FIXTURE_FOLDER/BoundExposure", name = TYPE_PARAMETERS),
             declaration(owner = "$FIXTURE_FOLDER/ExposingClassesKt", name = "topLevelExposure"),
+            declaration(owner = "$FIXTURE_FOLDER/MarkedClassExposure", name = CONSTRUCTOR),
+            declaration(owner = "$FIXTURE_FOLDER/MarkedMemberExposure", name = CONSTRUCTOR),
         )
 
         // Act
@@ -94,9 +96,39 @@ class PublicSignatureScannerTest {
         assertEquals(expected = expected.sorted(), actual = reported.sorted())
     }
 
-    private fun reportedFixtureDeclarations(): List<String> {
+    @Test
+    fun `given a class without the marker, when marked classes are skipped, then it is still reported`() {
+        // Arrange
+        val unmarked = declaration(owner = "$FIXTURE_FOLDER/ConstructorExposure", name = CONSTRUCTOR)
+        val markedMemberOnly = declaration(owner = "$FIXTURE_FOLDER/MarkedMemberExposure", name = CONSTRUCTOR)
+
+        // Act
+        val reported = reportedFixtureDeclarations(skipsMarkedClasses = true)
+
+        // Assert
+        assertEquals(expected = 2, actual = reported.count { it == unmarked || it == markedMemberOnly })
+    }
+
+    @Test
+    fun `given a marked class, when scanned, then it is skipped only when the caller asks`() {
+        // Arrange
+        val marked = declaration(owner = "$FIXTURE_FOLDER/MarkedClassExposure", name = CONSTRUCTOR)
+
+        // Act
+        val reports = listOf(false, true).map { skips ->
+            reportedFixtureDeclarations(skipsMarkedClasses = skips).count(marked::equals)
+        }
+
+        // Assert
+        assertEquals(expected = listOf(1, 0), actual = reports)
+    }
+
+    private fun reportedFixtureDeclarations(skipsMarkedClasses: Boolean = false): List<String> {
         val fixtureClasses = CompiledClasses.inPackage(packageName = FIXTURE_PACKAGE)
-        val scanner = PublicSignatureScanner(markedTypes = MarkedTypes.readFrom(classes = fixtureClasses))
+        val scanner = PublicSignatureScanner(
+            markedTypes = MarkedTypes.readFrom(classes = fixtureClasses),
+            skipsMarkedClasses = skipsMarkedClasses,
+        )
         return scanner.violationsIn(classes = fixtureClasses).map { it.declaration }
     }
 
