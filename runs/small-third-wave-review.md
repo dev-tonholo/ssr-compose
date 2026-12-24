@@ -8,10 +8,10 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 
 | Item brief | Work branch | Head |
 |---|---|---|
-| `88-introduction-limits.md` | `fix/88/introduction-limits` | HEAD_88 |
-| `90-several-versions.md` | `test/90/several-versions` | HEAD_90 |
-| `91-guard-after-state-change.md` | `test/91/guard-after-state-change` | HEAD_91 |
-| `104-device-change-reporting-tests.md` | `test/104/device-change-reporting` | HEAD_104 |
+| `88-introduction-limits.md` | `fix/88/introduction-limits` | 35773264fedfc60035d33c580d745bbd3d2f17ee |
+| `90-several-versions.md` | `test/90/several-versions` | 3a181e00e1b8dd5e548d37af511f41eed8422f70 |
+| `91-guard-after-state-change.md` | `test/91/guard-after-state-change` | 8c0b5f93d3291bdbfc60fe7d86b5a89931e249fc |
+| `104-device-change-reporting-tests.md` | `test/104/device-change-reporting` | 790aaeff6e35d64de340e955cdce8ed4e1e3ee8f |
 
 4. Your review name is `small-third-wave-review`, so your report branch is `crew/report-small-third-wave-review`. The first line of the report is `PASS` when each row passes, or `CHANGES REQUESTED`. Then one part for each row with its own verdict, its findings and its checks. Push the report after each row, with `UNFINISHED` as its first line until the last one.
 
