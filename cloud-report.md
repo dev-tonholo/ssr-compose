@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Triage of the remaining tasks and issues
 
 Base: `main` at `fb75ea90`. Every statement comes from reading the code and documents, except where a command is named under "Commands".
@@ -86,3 +84,26 @@ Path prefixes: `P/` is `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer
 
 - `design/R21-immutable-collections.md` pins `compose-runtime-annotation` 1.12.1 for Compose 1.12.2. The repository is on 1.13.0, which resolves `runtime-annotation:1.13.0`. ADR 0033 names 1.12.1 too.
 - `research.md` R11 (line 302) no longer lists the right modules and targets.
+
+## Commands
+
+| Command | Exit |
+|---|---|
+| `./gradlew :consumer:tasks --all -q` | 1, Maven Central answered 429 |
+| the same with `-I <init script outside the repository>` that puts a Maven Central mirror first | 0 |
+| `./gradlew -I <mirror> :consumer:compileAndroidDeviceTest` | 0 |
+| `./gradlew -I <mirror> :<module>:dependencies --configuration <name>` for the four configurations of #240 | 0 each |
+
+No test ran and no product file changed. No full build ran.
+
+## Skipped and not checked
+
+- Nothing that needs a device.
+- #240: the plugin itself was not run. Its settings come from its 0.5.0 sources jar.
+- #116 and #115: the worker reads the design files. This run read only the parts the briefs quote.
+- The branches of #49, #50 and #486 were read only where a row names them.
+
+## Noticed
+
+- `git` history of this checkout is shallow, so old branches could not be compared with `main`.
+- Other runs cover story 3 (`crew/report-triage-story-3`) and story 4 (`crew/report-triage-story-4`). Their briefs change `ScreenReader.kt`, `DrawnDocument.kt`, the compiler consumer checker and `RemoteAction`. None of the eight briefs here changes those files.
