@@ -1,12 +1,11 @@
 package dev.tonholo.ssrcompose.core.document.internal
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
-
-private val VARIANT_COUNT = 2..16
+import dev.tonholo.ssrcompose.core.document.SWITCHER_VARIANT_COUNT
 
 internal fun requireVariants(switcher: DocumentNode.Switcher) {
-    require(switcher.variants.size in VARIANT_COUNT) {
-        "A switcher has $VARIANT_COUNT variants, was ${switcher.variants.size}"
+    require(switcher.variants.size in SWITCHER_VARIANT_COUNT) {
+        "A switcher has $SWITCHER_VARIANT_COUNT variants, was ${switcher.variants.size}"
     }
     require(switcher.selected in switcher.variants.indices) {
         "The selected variant ${switcher.selected} is not a variant of the switcher"
