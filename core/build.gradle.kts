@@ -11,6 +11,7 @@ kotlin {
     }
 
     sourceSets.commonMain.dependencies {
+        api(libs.kotlinx.collections.immutable)
         api(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.serialization.cbor)
         implementation(libs.kotlinx.serialization.json)
