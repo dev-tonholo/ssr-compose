@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `50-catalog-sync.md`
    - work branch: `feat/50/catalog-sync`
-   - head: HEAD_COMMIT
+   - head: 42a90eb394abccc86347d7fa48a0f45abd70680c
    - base: fb75ea90 on `main`
    - review name: `50-catalog-sync-review`, so your report branch is `crew/report-50-catalog-sync-review`
 
@@ -21,3 +21,5 @@ If Maven Central answers with 403 or 429, wait a minute and try again, or use it
 4. The font steps now share code with this. Does any font message or file differ from before, also where no test looks?
 5. No network when the lock file and the saved bundle agree already.
 6. Accepted, so not a finding: `CatalogVersions.kt` and `CatalogLock.kt` are written in the same words on the branches of #49 and #50, and `CatalogStepNames.kt` has other names on each. They are joined later.
+7. The delivery adds a public function, `CatalogBundleReader.readManifest`, that the brief did not name. Is it the smallest way to get the fingerprints of the parts, and does it check everything that `read` checks about a manifest? I accept a public function here if both are true.
+8. The full check failed once with `ClosedSendChannelException` in `ChangingScreenContractTest`. Nothing in this delivery touches it. Do not look into it: another run does.
