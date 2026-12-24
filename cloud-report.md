@@ -25,7 +25,7 @@ Branch `fix/82/slot-argument-limit`, from `b4822856bbb8d6c20bf58829022ad574b5ede
 | the same | before `bb9200c` | 0 (tasks up to date, only documents changed) |
 | `python3 .ai/scripts/check-links.py` | before each commit | 0 |
 
-Before the tests ran, the build failed three times for setup reasons. Maven Central was not reachable, so an init script in the Gradle home, outside the repository, put the Google mirror first (two tries). Then the new test shape did not compile (type inference), which was fixed in the test.
+Before the tests ran, four runs failed for setup reasons. Maven Central was not reachable, so an init script in the Gradle home, outside the repository, put the Google mirror first (two runs failed). Then the new test shape did not compile twice (type inference), which was fixed in the test.
 
 ## Red output and breaks
 
