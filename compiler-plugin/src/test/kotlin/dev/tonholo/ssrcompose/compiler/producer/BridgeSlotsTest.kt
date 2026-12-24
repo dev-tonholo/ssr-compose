@@ -105,7 +105,7 @@ class BridgeSlotsTest {
     }
 
     @Test
-    fun `given a required slot that passes two values, when a screen places the component, then the error names the slot`() {
+    fun `given a required slot that passes two values, when a screen places it, then the error names the slot`() {
         // Arrange
         val held = requiredSlot(component = "Picker", slot = "row", arguments = listOf(ValueKind.Text, ValueKind.Whole))
 
@@ -117,7 +117,7 @@ class BridgeSlotsTest {
     }
 
     @Test
-    fun `given a required slot with 22 arguments, when a screen places it, then the only error names the slot`() {
+    fun `given a required slot with 10 arguments, when a screen places it, then the only error names the slot`() {
         // Arrange
         val kinds = listOf(
             ValueKind.Text,
@@ -158,7 +158,7 @@ class BridgeSlotsTest {
     }
 
     @Test
-    fun `given a required slot with 23 arguments, when compiled, then the component is refused`() {
+    fun `given a required slot with 11 arguments, when compiled, then the component is refused`() {
         // Arrange
         val arguments = List(size = MOST_SLOT_ARGUMENTS + 1) { ValueKind.Text }
         val held = requiredSlot(component = "Picker", slot = "row", arguments = arguments)
@@ -244,7 +244,7 @@ class BridgeSlotsTest {
         const val BRIDGE_PACKAGE = "app.bridge.slots"
         const val PRODUCER_CLASS = "dev.tonholo.ssrcompose.producer.ConsumerComponentKt"
         const val ERROR_PREFIX = "e: "
-        const val MOST_SLOT_ARGUMENTS = 22
+        const val MOST_SLOT_ARGUMENTS = 10
         const val NO_HEADER_PARAMETER = "No parameter with name 'header' found"
         const val MORE_THAN_A_BRIDGE_TAKES = 200
         val TONE_CHOICE = ValueKind.Choice(listName = "Tone")

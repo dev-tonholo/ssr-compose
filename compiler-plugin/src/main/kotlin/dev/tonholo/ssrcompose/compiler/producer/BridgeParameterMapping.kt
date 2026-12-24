@@ -5,9 +5,6 @@ import dev.tonholo.ssrcompose.core.data.ValueKind
 
 private val TEXT_ONLY = listOf(ValueKind.Text)
 
-/** Compose has no composable function type for more arguments than this. */
-private const val MAX_SLOT_ARGUMENTS = 22
-
 /** What a bridge function does with one parameter of a component. */
 internal sealed interface ParameterMapping {
     data class Made(val parameter: BridgeParameter) : ParameterMapping
@@ -42,11 +39,11 @@ private fun Parameter.sendsNullAsNone(): Boolean = this is Parameter.Value && re
 private fun Parameter.bridgeKind(): BridgeParameterKind? = when (this) {
     is Parameter.Value -> kind.dataKind()
     is Parameter.Callback -> BridgeParameterKind.ActionOfText.takeIf { required && arguments == TEXT_ONLY }
-    is Parameter.Slot -> if (arguments.isEmpty()) BridgeParameterKind.Slot else slotWithArguments(arguments)
+    is Parameter.Slot -> if (arguments.isEmpty()) BridgeParameterKind.Slot else slotWithArguments(arguments = arguments)
 }
 
 private fun slotWithArguments(arguments: List<ValueKind>): BridgeParameterKind.SlotWithArguments? =
-    arguments.takeIf { it.size <= MAX_SLOT_ARGUMENTS }
+    arguments.takeIf { it.size <= BridgeLimits.MAX_SLOT_ARGUMENTS }
         ?.mapNotNull { it.dataKind() }
         ?.takeIf { kinds -> kinds.size == arguments.size }
         ?.let(BridgeParameterKind::SlotWithArguments)

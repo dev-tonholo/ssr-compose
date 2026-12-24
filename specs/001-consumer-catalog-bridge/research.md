@@ -225,7 +225,7 @@ Limits and not checked:
 - Whether `@Suppress` turns this error off: not checked. The owner chose not to try it.
 - Not checked: whether the IDE shows the error; any Kotlin version other than 2.4.21; the removal of `mode=check`, which T047 decides. [R16](design/R16-scale-and-build-performance.md#named-bridges-in-the-real-plugin) found that created bridges no longer need it. The compile time the checker adds is measured in R16.
 - The plugin gives an optional slot with arguments no bridge parameter, whatever its arguments are, and such a slot does not count for the parameter limit of a bridge. A component with several required slots with arguments names each of them.
-- A required slot with arguments gets its bridge function with the type built from them, up to `ComposableFunction22`, the last one in Compose. A required slot with a choice or with more arguments is not supported yet, so its component gets no bridge.
+- A required slot with arguments gets its bridge function with the type built from them, up to 10 of them ([why](design/R16-scale-and-build-performance.md#class-file-limits-of-a-created-bridge)). A required slot with a choice or with more arguments is not supported yet, so its component gets no bridge.
 
 ## R8c. Where a part comes from in a project with variants
 
