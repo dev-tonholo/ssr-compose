@@ -230,6 +230,10 @@ A parameter the screen did not give is absent from `values`, `callbacks` and `sl
 
 `width`, `height`, `nodes` (a list of `DocumentNode`, any case, positioned from the slot's top-left corner) and `space` (a `SlotSpace`, absent when the device reported none). The producer lays it out in the space the device reported for the slot, and `space` repeats that space. A slot given but not laid out yet, or one the app does not show, is sent with no nodes and no `space` ([ADR 0031](../../docs/adr/0031-app-components-measured-under-the-producers-constraints.md)).
 
+### DocumentPatch (`core`, on the wire)
+
+What a `ScreenPatch` changes in a document: `nodes`, the nodes whose own fields changed, with empty child lists, and `lists`, one `ChildListPatch` per changed child list (`parent`, `slot` or `variant`, `splices`, `places`). The meaning of each field and the limits are in [contracts/messages.md](contracts/messages.md#sending-only-what-changed). `IndexedDocument` applies one and refuses one that does not fit with `PatchDoesNotFitException`.
+
 ### Document values (`core`, on the wire)
 
 - `DocumentColor`: 32-bit ARGB, written `"#AARRGGBB"`.
@@ -296,6 +300,7 @@ Public only because other modules of this repo use it across the module boundary
 - `ConsumerMessage` and `ProducerMessage`, with their cases
 - `MessageFrame`, `MessageCodec`, `MessageDecodingException`, `MAX_NESTING_DEPTH`
 - `ScreenDocument`, `DocumentNode` with its cases, `SlotContent`, and the document values above (`DocumentColor`, `Decoration`, `Click`, `NodeSemantics` with `NodeRole`, `TextStyleSpec`, `Viewport`, `Measurement` with `SlotSpace`)
+- `DocumentPatch`, `ChildListPatch`, `Splice`, `Places`, `IndexedDocument`, `PatchedDocument`, `PatchDoesNotFitException` and `BuiltBytes`
 - `Fingerprint`, which `catalog-model`, `tooling` and `producer` call ([research.md R17](research.md#r17-the-catalog-is-build-time-only))
 
 The second group carries the opt-in marker `InternalSsrComposeApi` ([ADR 0014](../../docs/adr/0014-one-opt-in-marker-for-internal-api.md)). ADR 0014 has `core`, `consumer`, `producer` and `contract-tests` opt in once in their build files. `catalog-model` and `tooling` do the same since `Fingerprint` moved to `core`. The ADR's test of public signatures does not read those two modules.
