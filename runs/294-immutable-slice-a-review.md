@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The five values your task needs:
    - item brief: `294-immutable-slice-a.md`
    - work branch: `refactor/294/immutable-slice-a`
-   - head: HEAD_COMMIT
+   - head: 9f7e6ced74fff4a7397b950291a437c8047bd645
    - base: fb75ea90 on `main`
    - review name: `294-immutable-slice-a-review`, so your report branch is `crew/report-294-immutable-slice-a-review`
 
