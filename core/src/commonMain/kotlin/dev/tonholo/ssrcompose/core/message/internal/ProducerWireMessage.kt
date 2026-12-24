@@ -1,5 +1,8 @@
 package dev.tonholo.ssrcompose.core.message.internal
 
+import dev.tonholo.ssrcompose.core.document.ChildListPatch
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.DocumentPatch
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
 import dev.tonholo.ssrcompose.core.font.FontBundleVersion
 import dev.tonholo.ssrcompose.core.handshake.Answer
@@ -8,6 +11,7 @@ import dev.tonholo.ssrcompose.core.handshake.RefusalKind
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 internal sealed interface ProducerWireMessage {
@@ -30,6 +34,20 @@ internal sealed interface ProducerWireMessage {
     ) : ProducerWireMessage
 
     @Serializable
+    @SerialName("ScreenPatch")
+    data class ScreenPatch(
+        val revision: Long,
+        val base: Long,
+        val pending: Boolean,
+        val nodes: List<DocumentNode> = emptyList(),
+        val lists: List<ChildListPatch> = emptyList(),
+    ) : ProducerWireMessage {
+        /** Built while the frame is decoded, so a patch that breaks a rule fails inside the codec. */
+        @Transient
+        val content: DocumentPatch = DocumentPatch(nodes = nodes, lists = lists)
+    }
+
+    @Serializable
     @SerialName("ScreenUnavailable")
     data class ScreenUnavailable(val screen: String, val reason: String) : ProducerWireMessage
 }
@@ -42,6 +60,13 @@ internal fun ProducerMessage.toWire(): ProducerWireMessage = when (this) {
         pending = pending,
         fontVersion = fontVersion,
         content = content,
+    )
+    is ProducerMessage.ScreenPatch -> ProducerWireMessage.ScreenPatch(
+        revision = revision,
+        base = base,
+        pending = pending,
+        nodes = content.nodes,
+        lists = content.lists,
     )
     is ProducerMessage.ScreenUnavailable ->
         ProducerWireMessage.ScreenUnavailable(screen = screen, reason = reason)
@@ -62,6 +87,12 @@ internal fun ProducerWireMessage.toMessage(): ProducerMessage = when (this) {
         revision = revision,
         pending = pending,
         fontVersion = fontVersion,
+        content = content,
+    )
+    is ProducerWireMessage.ScreenPatch -> ProducerMessage.ScreenPatch(
+        revision = revision,
+        base = base,
+        pending = pending,
         content = content,
     )
     is ProducerWireMessage.ScreenUnavailable ->

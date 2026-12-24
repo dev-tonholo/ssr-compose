@@ -36,6 +36,7 @@ internal class LoadClient(
         when (message) {
             is ProducerMessage.Answered -> receive(answer = message.answer)
             is ProducerMessage.Screen -> receive(screen = message)
+            is ProducerMessage.ScreenPatch -> report(problem = "got a patch, which no producer sends yet")
             is ProducerMessage.ScreenUnavailable ->
                 report(problem = "was told that screen '${message.screen}' is unavailable: ${message.reason}")
         }
