@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 internal class SessionDocuments(
     clock: TimeSource = TimeSource.Monotonic,
     val stateLed: StateLedMeasurementState = StateLedMeasurementState(),
+    private val switches: PendingSwitches = PendingSwitches(),
 ) {
     val state: StateFlow<SessionState>
         field = MutableStateFlow<SessionState>(SessionState.Connecting)
@@ -61,7 +62,10 @@ internal class SessionDocuments(
         }
         when (shown) {
             null -> stateLed.components.clear()
-            else -> stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
+            else -> {
+                stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
+                switches.keepOnly(switchers = shown.applied.switcherIds)
+            }
         }
         pendingChanges = null
         confirmedRevision = null
@@ -110,6 +114,7 @@ internal class SessionDocuments(
             fonts = confirmedPending.fonts,
         )
         stateLed.components.forget(leftIds = shown.changes.leftComponentIds)
+        switches.keepOnly(switchers = shown.applied.switcherIds)
         pendingChanges = null
         confirmedRevision = revision
         sentSizes.confirm(components = reports.confirmWaiting(revision = revision))

@@ -59,8 +59,9 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  *
  * [run] waits for a window size and a usable [screenSpace], opens a connection with [openConnection], introduces
  * the app, opens [screen] and publishes what the producer sends in [state]. While the screen is open, it sends each
- * new room of [screenSpace] once it has settled, and a trigger for each tap on a remote click. It runs until its
- * coroutine is cancelled, which closes the connection.
+ * new room of [screenSpace] once it has settled, a trigger for each tap on a remote click, and the variant of each
+ * switcher the user changed. Each time it asks for the screen, the choices start empty. It runs until its coroutine is
+ * cancelled, which closes the connection.
  * Frames are taken from the connection and decoded in [decodingContext], and messages are encoded and sent there,
  * one at a time, so large ones do not hold up the caller.
  * [fonts] is read on the main thread. Its version is sent in the introduction, and each change of it after that. Each
@@ -68,8 +69,8 @@ private const val SEND_CANCELLED = "The connection cancelled a send"
  * and a document that names a family those fonts lack is held and at once reported as a mismatch.
  *
  * The state of the session lives on the main thread, so it has one owner and needs no locks. [run] switches to
- * [mainContext] itself, whatever context it is called from. The report, retry and trigger functions must be called on
- * the main thread.
+ * [mainContext] itself, whatever context it is called from. The report, retry, trigger and switch functions must be
+ * called on the main thread.
  */
 @MainThread
 internal class ConsumerSession(
@@ -86,7 +87,10 @@ internal class ConsumerSession(
     clock: TimeSource = TimeSource.Monotonic,
 ) {
     val stateLed = StateLedMeasurementState(currentDevice = { deviceValues.current })
-    private val documents = SessionDocuments(clock = clock, stateLed = stateLed)
+
+    /** The variants the user chose on the screen that is open. [switched] sends them. */
+    val switches = PendingSwitches()
+    private val documents = SessionDocuments(clock = clock, stateLed = stateLed, switches = switches)
     val state: StateFlow<SessionState> get() = documents.state
 
     /** The latest pending screen, or null once a screen that is not pending, a problem or a new request replaces it. */
@@ -300,6 +304,9 @@ internal class ConsumerSession(
                 announcedFonts.follow(fonts = fonts) { change -> sender.send(message = change) }
             }
             scope.launchSending { answerRetries() }
+            scope.launchSending {
+                switches.sendWith { switched -> sender.send(message = switched) }
+            }
             scope.launchSending(context = decodingContext) {
                 taps.sendWith { trigger -> sender.send(message = trigger) }
             }
@@ -310,6 +317,7 @@ internal class ConsumerSession(
 
         private suspend fun openScreen() {
             taps.clear()
+            switches.clear()
             val viewport = checkNotNull(screenSpace.current)
             val openScreen = ConsumerMessage.OpenScreen(screen = screen, viewport = viewport)
             documents.viewport.opening(viewport = viewport) {
