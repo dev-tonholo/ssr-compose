@@ -51,11 +51,13 @@ internal class Measurements(perSecond: Int, clock: TimeSource, private val devic
 
     /** Whether [message] names the revision that waits, also when no screen is left to take it. */
     fun applied(screen: AcknowledgementTarget?, message: ConsumerMessage.ScreenApplied): Boolean {
-        if (message.revision != revisionAwaitingAcknowledgement) return false
+        if (!awaits(revision = message.revision)) return false
         revisionAwaitingAcknowledgement = null
         screen?.applied(message = message)
         return true
     }
+
+    fun awaits(revision: Long): Boolean = revision == revisionAwaitingAcknowledgement
 
     fun untilDue() = limiter.untilDue()
 
