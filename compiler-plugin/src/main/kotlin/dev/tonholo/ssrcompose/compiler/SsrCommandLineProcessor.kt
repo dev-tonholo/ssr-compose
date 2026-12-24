@@ -46,6 +46,12 @@ internal class SsrCommandLineProcessor : CommandLineProcessor {
             description = "A file that lists the files of the source folders this compilation does not receive",
             required = false,
         ),
+        CliOption(
+            optionName = CompilerPluginOptions.BRIDGE_MODULE,
+            valueDescription = "<name>",
+            description = "The name of the server module in the packages of its choice enums",
+            required = false,
+        ),
     )
 
     override fun processOption(
@@ -68,6 +74,9 @@ internal class SsrCommandLineProcessor : CommandLineProcessor {
 
             CompilerPluginOptions.EXCLUDED_SOURCES ->
                 configuration.put(key = SsrConfigurationKeys.EXCLUDED_SOURCES, value = value)
+
+            CompilerPluginOptions.BRIDGE_MODULE ->
+                configuration.put(key = SsrConfigurationKeys.BRIDGE_MODULE, value = value)
 
             else -> throw CliOptionProcessingException(message = "Unknown option: ${option.optionName}")
         }

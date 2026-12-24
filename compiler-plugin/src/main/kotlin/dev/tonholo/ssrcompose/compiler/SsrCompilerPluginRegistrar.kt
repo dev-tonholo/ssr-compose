@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.compiler
 
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginBuildConfig
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginMode
+import dev.tonholo.ssrcompose.catalog.options.defaultBridgeModuleName
 import dev.tonholo.ssrcompose.compiler.consumer.ConsumerFirRegistrar
 import dev.tonholo.ssrcompose.compiler.consumer.renderer.ir.RendererIrGenerationExtension
 import dev.tonholo.ssrcompose.compiler.producer.BridgeRequest
@@ -50,16 +51,19 @@ internal class SsrCompilerPluginRegistrar : CompilerPluginRegistrar() {
         }
     }
 
-    private fun bridgeRequest(options: SsrPluginOptions, configuration: CompilerConfiguration): BridgeRequest =
-        BridgeRequest(
+    private fun bridgeRequest(options: SsrPluginOptions, configuration: CompilerConfiguration): BridgeRequest {
+        val moduleName = configuration[CommonConfigurationKeys.MODULE_NAME] ?: DEFAULT_MODULE_NAME
+        return BridgeRequest(
             catalogs = options.catalogs,
             sourceRoots = sourceRootsOf(options = options, configuration = configuration),
             excludedSources = ExcludedSources.read(
                 listFile = options.excludedSources?.let(::File),
                 compilerRoots = configuration.kotlinSourceRoots.map { root -> File(root.path) },
             ),
-            moduleName = configuration[CommonConfigurationKeys.MODULE_NAME] ?: DEFAULT_MODULE_NAME,
+            moduleName = moduleName,
+            bridgeModule = options.bridgeModule ?: defaultBridgeModuleName(text = moduleName),
         )
+    }
 
     private fun sourceRootsOf(options: SsrPluginOptions, configuration: CompilerConfiguration): List<File> =
         ScanRoots.of(

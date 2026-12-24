@@ -3,6 +3,7 @@ package dev.tonholo.ssrcompose.compiler.producer
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import dev.tonholo.ssrcompose.catalog.model.ComponentDescriptor
+import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
 import dev.tonholo.ssrcompose.compiler.testing.CompileTestSupport
 import dev.tonholo.ssrcompose.compiler.testing.ProducerTestOptions.catalog
 import dev.tonholo.ssrcompose.compiler.testing.ProducerTestOptions.producerOptions
@@ -167,7 +168,8 @@ class BridgeClassRuleTest {
         val result = CompileTestSupport().compileSource(
             fileName = "Anchor.kt",
             source = TestCatalogs.sourceNaming(names = names),
-            options = producerOptions(catalog(catalog = held, bridgePackage = BRIDGE_PACKAGE)),
+            options = producerOptions(catalog(catalog = held, bridgePackage = BRIDGE_PACKAGE)) +
+                (CompilerPluginOptions.BRIDGE_MODULE to BRIDGE_MODULE),
             moduleName = moduleName,
         )
         assertEquals(expected = ExitCode.OK, actual = result.exitCode, message = result.messages)
@@ -176,6 +178,7 @@ class BridgeClassRuleTest {
 
     private companion object {
         const val VERSION = "1"
+        const val BRIDGE_MODULE = "server"
         const val BRIDGE_PACKAGE = "app.bridge.rule"
         const val BRIDGE_FOLDER = "app/bridge/rule"
         const val SHOWN_NAME_LENGTH = 24

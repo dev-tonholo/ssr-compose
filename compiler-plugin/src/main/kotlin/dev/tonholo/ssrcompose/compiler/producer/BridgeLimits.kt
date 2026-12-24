@@ -1,7 +1,10 @@
 package dev.tonholo.ssrcompose.compiler.producer
 
+import dev.tonholo.ssrcompose.catalog.model.isWindowsDeviceName
 import dev.tonholo.ssrcompose.catalog.options.CatalogOptionValue
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
+import dev.tonholo.ssrcompose.core.identifier.MAX_IDENTIFIER_LENGTH
+import dev.tonholo.ssrcompose.core.identifier.isKotlinIdentifier
 import dev.tonholo.ssrcompose.core.identifier.isKotlinPackageName
 import java.util.Locale
 
@@ -17,6 +20,9 @@ internal object BridgeLimits {
     const val MAX_BRIDGE_PACKAGE_BYTES = 255
 
     private const val JVM_RESERVED_PACKAGE = "java"
+    private const val SET_ANOTHER_MODULE_NAME =
+        "Set another one with producer { moduleName = \"...\" }, or with the compiler option bridgeModule."
+    private val MODULE_NAME_SHAPE = Regex(pattern = "[a-z][a-z0-9_]*")
     private const val LAST_DEVICE_NUMBER = 9
     private val WINDOWS_DEVICE_NAMES: Set<String> = setOf("CON", "PRN", "AUX", "NUL") +
         (1..LAST_DEVICE_NUMBER).flatMap { number -> listOf("COM$number", "LPT$number") }
@@ -27,14 +33,60 @@ internal object BridgeLimits {
         packageProblem(option = option),
     )
 
+    /** Returns why [name] cannot be the module's part of an enum package, or null when it can. */
+    fun moduleNameProblem(name: String): String? {
+        val isUsable = MODULE_NAME_SHAPE.matches(input = name) &&
+            isKotlinIdentifier(text = name) &&
+            !isWindowsDeviceName(name = name)
+        return when {
+            name.length > MAX_IDENTIFIER_LENGTH ->
+                "The module name has ${name.length} characters, and can have at most $MAX_IDENTIFIER_LENGTH. " +
+                    SET_ANOTHER_MODULE_NAME
+
+            !isUsable ->
+                "The module name '$name' cannot be used. It must hold only a to z, 0 to 9 and _, start with a " +
+                    "letter, and be neither a Kotlin keyword nor a Windows device name. $SET_ANOTHER_MODULE_NAME"
+
+            else -> null
+        }
+    }
+
     /**
      * Returns one problem for each bridge package that more than one of [options] names. Case is ignored, because
      * packages that differ only in case write the same class files on a case-insensitive disk. Folding through the
-     * upper case first also joins letters with two lower case forms, such as the Greek sigmas.
+     * upper case first also joins letters with two lower case forms, such as the Greek sigmas. Also returns one
+     * problem for each catalog whose enum package, as [enumPackageRule] names it, is the bridge package of another.
      */
-    fun sharedPackageProblems(options: List<CatalogOptionValue>): List<String> =
-        options.groupBy { it.bridgePackage.uppercase(Locale.ROOT).lowercase(Locale.ROOT) }
-            .values
+    fun sharedPackageProblems(
+        options: List<CatalogOptionValue>,
+        enumPackageRule: BridgeEnumPackageRule,
+    ): List<String> {
+        val byBridgePackage = options.groupBy { foldCase(packageName = it.bridgePackage) }
+        return repeatedBridgePackageProblems(sharingGroups = byBridgePackage.values) +
+            options.flatMap { holder ->
+                val enumPackage = enumPackageRule.enumPackageOf(bridgePackage = holder.bridgePackage)
+                byBridgePackage[foldCase(packageName = enumPackage)].orEmpty().map { other ->
+                    enumPackageProblem(holder = holder, enumPackage = enumPackage, other = other)
+                }
+            }
+    }
+
+    private fun foldCase(packageName: String): String =
+        packageName.uppercase(locale = Locale.ROOT).lowercase(locale = Locale.ROOT)
+
+    private fun enumPackageProblem(
+        holder: CatalogOptionValue,
+        enumPackage: String,
+        other: CatalogOptionValue,
+    ): String =
+        "The choice enums of catalog version '${holder.version}' go in the package '$enumPackage', which is the " +
+            "bridge package '${other.bridgePackage}' of catalog version '${other.version}', ignoring case. " +
+            "Change one of the bridge packages or producer { moduleName = \"...\" }."
+
+    private fun repeatedBridgePackageProblems(
+        sharingGroups: Collection<List<CatalogOptionValue>>,
+    ): List<String> =
+        sharingGroups
             .filter { sharing -> sharing.size > 1 }
             .map { sharing ->
                 val versions = sharing.joinToString { option -> "'${option.version}'" }
