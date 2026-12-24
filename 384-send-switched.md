@@ -14,7 +14,7 @@ Medium, about 300 changed lines, most of them tests.
 
 # Facts and decisions
 
-Base: the commit your prompt names. Branch: `feat/384/send-switched`. It must hold both, check first and stop if one is missing:
+Base: commit 4c5e71ee, the head of `crew/base-384-send` on origin. It is the sending change of #343 (the coming `main`) with the drawing of remote clicks, the trigger sending and the drawing of switchers on top, all from other branches. Your work is the one commit after it. Branch: `feat/384/send-switched`. It must hold both, check first and stop if one is missing:
 
 - the drawing: `git grep -n "class SwitcherChoices" consumer/src/commonMain`
 - the trigger sending: `git grep -n "fun trigger" consumer/src/commonMain`
@@ -23,6 +23,8 @@ Paths below start at `consumer/src/commonMain/kotlin/dev/tonholo/ssrcompose/cons
 
 - `internal/document/SwitcherChoices.kt` (names from the drawing brief, the code wins): `variantOf(node)`, `choose(switcher, variant)`, `keepOnly(switchers)`, `LocalSwitcherChoices`, `LocalSwitched: (switcher: Int, variant: Int) -> Unit`.
 - `internal/session/ConsumerSession.kt`: `trigger(action)` and its channel show how a tap reaches the sending loop. Each loop is started in `onAccepted()` with `scope.launchSending`, and sends with `sender.send(message)`, which returns once the message left.
+- `internal/session/WaitingTaps.kt` holds the taps that wait to leave (`add`, `clear`, `sendWith`). Write `PendingSwitches` in the same shape, so that `ConsumerSession` only gets one field, one public function and one loop. `ConsumerSession` is at the detekt limit for functions, so a helper goes into its own file and not into the class.
+- `internal/document/SwitcherRaising.kt` walks the document in composition to see if it holds a switcher. The document is reconciled off the main thread and its results are kept in `AppliedDocument`. If you put the switcher ids there, leave `SwitcherRaising.kt` as it is: a review of that file is running.
 - `internal/session/SessionDocuments.kt`: `replace(next)` publishes each new shown document or problem, and `confirm(revision)` promotes a pending one.
 - `SsrScreen.kt`: `ScreenReports` carries callbacks; `ShownScreen` provides `LocalRemoteClick` around `DrawnDocument`.
 - Rule 4a of `contracts/messages.md`: the producer "always ends on the variant the device shows". So the consumer may merge two choices of one switcher, but must never lose the last one.
@@ -81,6 +83,8 @@ One commit: `feat(consumer): send the variant the user switched to`.
 # Out of scope
 
 The producer, `DrawnDocument.kt`, `PlacedNodes.kt`, `ReportQueue.kt`, `MessageSender.kt`, saving choices across a process death.
+
+The device tests in `consumer/src/androidDeviceTest` cannot run here. Search them for an expectation your change makes false, and name it in the report.
 
 # When stuck
 
