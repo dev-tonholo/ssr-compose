@@ -96,7 +96,7 @@ What exists today:
 - The producer serves screens, and the consumer session and `SsrScreen` draw them.
 - The sample server and sample app run a screen end to end, with server state and effects updating it, and app components measured on the device and holding server content in slots.
 
-What does not exist yet: the catalog build tasks (so the samples use hand-written bridges and bindings), taps, and following device changes. See [docs/limitations.md](docs/limitations.md) for current limits and the [task list](specs/001-consumer-catalog-bridge/tasks.md) for what is left.
+What does not exist yet: the catalog build tasks (so the samples use hand-written bridges and bindings) and taps. See [docs/limitations.md](docs/limitations.md) for current limits and the [task list](specs/001-consumer-catalog-bridge/tasks.md) for what is left.
 
 ## What is being built
 

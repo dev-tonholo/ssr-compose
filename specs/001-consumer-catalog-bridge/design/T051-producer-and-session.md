@@ -16,7 +16,7 @@ The session's `when` over `ConsumerMessage` and over the open screen's events is
 | `ViewportChanged` | #340 slice 2 (live resize, [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340)), ahead of T097 and T128 | applied by the server since slice 2; the app sends it once a new room of an open screen has settled |
 | `ComponentMeasured` | T125 slice 11 part A | ignored |
 | `Trigger` | T067 | ignored; the session goes on |
-| `DeviceChanged` | T097 and T125 slice 11 part B | ignored; until part B the producer ignores rotation, theme and font scale changes mid session |
+| `DeviceChanged` | T097 and T125 slice 11 part B | applied by the server since T097, under [messages.md](../contracts/messages.md#rules) rule 5b |
 | `FontVersionChanged` | T128 and T125 slice 11 part B | ignored |
 | `Switched` | T127 | ignored |
 | A frame that cannot be decoded after acceptance, which includes a `ComponentMeasured` or `ViewportChanged` that fails its checks, since `core` checks them while decoding | T051 slice 4 | dropped with no call; the session goes on |
@@ -240,7 +240,7 @@ Order: 1, 2, thin font handle, 3 (and 4, 6), then T125 slice 11 part A. Slices 5
 T125 slice 11 is split into two parts:
 
 - Part A (now, after T051's screen slices): routes `ComponentMeasured` through `ReportLimiter` into `LiveScreen.measured`, calls `ReportLimiter.showing(components)` before each frame and `ReportLimiter.dropViewport()` on each `OpenScreen`, reads `measuringRounds` and `measurementsPerSecond` from `ProducerLimits`, and wires the session's `MeasuringObserver` over a channel of 64 to the conversation so `onLayoutNotSettled` and `onMessageRefused` run off the scene thread.
-- Part B (later, with T097 and T128): routes `DeviceChanged` and `FontVersionChanged` through `ReportLimiter` and `LiveScreen.contextChanged()`. The viewport is not in part B. #340 slice 2 routes `ViewportChanged` to `LiveScreen.resize(setup)` and ships ahead of T097 and T128, per [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340). Until part B, the producer ignores rotation, theme and font scale changes mid session.
+- Part B (`DeviceChanged` built by T097, the rest with T128): routes `DeviceChanged` through `ReportLimiter` to `LiveScreen.resize(setup)`, whose setup holds the device, and `FontVersionChanged` to `LiveScreen.contextChanged()`. The viewport is not in part B. #340 slice 2 routes `ViewportChanged` to `LiveScreen.resize(setup)` and ships ahead of T097 and T128, per [plan.md](../plan.md#viewport-on-first-open-and-on-resize-340). Since T097, the producer follows rotation, theme and font scale changes mid session.
 
 ## R22: security
 
