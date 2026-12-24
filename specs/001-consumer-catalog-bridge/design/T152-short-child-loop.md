@@ -37,7 +37,7 @@ The writes happen in composition, before `Layout` runs its content, like T150's 
 
 The measurables stay in document order, because the slot list is in document order and is rebuilt when an id moves, so `measurePlacedNodes` still pairs measurable `i` with child `i`. T150's geometry rules do not change.
 
-What this design left O(n) per update of a list: `update`'s walks. `updateSlots` compared each child with its slot by reference, about 2,000 checks on `single-row-1000`, with no groups or composition, and T150's two numeric passes over sizes and positions ran next to it. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not. Since 2026-12-23 one walk compares the new list with the last one by reference and looks only into the nodes that differ (#343).
+What this design left O(n) per update of a list: `update`'s walks. `updateSlots` compared each child with its slot by reference, about 2,000 checks on `single-row-1000`, with no groups or composition, and T150's two numeric passes over sizes and positions ran next to it. Driving `update` from the reconciler's changed ids instead would make `PlacedNodes` know the reconciler's output; this design does not. Since 2026-12-23 one walk compares the new list with the last one by reference and looks only into the nodes that differ (#343). The same day the reconciler began to hand over the positions that changed, after a trace on the Moto G6 showed 0.87 ms per update in that walk (0.06 ms after). `PlacedLayout` still compares every child when the list was not made from the one it holds.
 
 What runs per change:
 
@@ -96,7 +96,7 @@ With T150, a layer per scroll row and T152 together the throwaways reached a med
 ## Owner decisions
 
 1. Option 1, a state per child, over option 2's chunks anchored on ids. Recommended: option 1, no change to how state is kept, and a one-row update walks no other row.
-2. Keep `update`'s reference walk over the children instead of driving the slots from the reconciler's changed ids. Recommended: keep it; it is microseconds of reference checks and keeps `PlacedNodes` free of the reconciler's output. Revisit only if the phone trace shows it.
+2. Keep `update`'s reference walk over the children instead of driving the slots from the reconciler's changed ids. Recommended: keep it; it is microseconds of reference checks and keeps `PlacedNodes` free of the reconciler's output. Revisit only if the phone trace shows it. Revisited on 2026-12-23, when the trace showed it (#343).
 3. Do not time the insert and remove path on the phone for this task. Recommended: agree, since today's loop runs there unchanged; add an insert workload to T145 only if the owner wants it.
 4. No ADR. Recommended: none. It is internal, no library or architecture choice, and it keeps every child in its parent's group, so the state rule (open question #183) does not change. Option 2 would have needed one.
 

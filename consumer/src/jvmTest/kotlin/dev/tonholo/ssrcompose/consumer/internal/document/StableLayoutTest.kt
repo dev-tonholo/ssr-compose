@@ -21,9 +21,12 @@ import java.lang.ref.WeakReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val VISIBLE_ROW = 3
+private const val ROWS = 3
+private const val REVISIONS = 5
 private const val CHANGED_TEXT = "changed"
 private const val MOVE_DP = 10f
 private const val ONE_PLACEMENT = 1
@@ -105,6 +108,27 @@ class StableLayoutTest {
 
         // Assert
         assertTrue(actual = collected)
+    }
+
+    @Test
+    fun `given many revisions of a list, when only the last is held, then the first nodes are released`() {
+        // Arrange
+        var held = DocumentReconciler.reconcile(held = null, received = textRowsDocument(rows = ROWS), density = 1f)
+        val released = WeakReference(held.applied.nodesById[textRowId(index = 0)])
+
+        // Act
+        repeat(times = REVISIONS) { update ->
+            held = DocumentReconciler.reconcile(
+                held = held.applied,
+                received = textRowsDocument(rows = ROWS, changed = mapOf(0 to "update-$update")),
+                density = 1f,
+            )
+        }
+        val collected = isCollected(reference = released)
+
+        // Assert
+        assertTrue(actual = collected)
+        assertNotNull(actual = held.applied.nodesById[textRowId(index = 0)])
     }
 
     @Test
