@@ -12,9 +12,10 @@ internal fun requirePatchEntries(patch: DocumentPatch) {
         require(ids.add(node.id)) { "The patch has two entries for the node ${node.id}" }
         node.forEachChild { _ -> requireNoChild(parent = node) }
     }
-    val lists = HashSet<Triple<Int, String?, Int?>>()
+    val lists = HashMap<Int, HashSet<ChildListKey>>()
     patch.lists.forEach { entry ->
-        require(lists.add(Triple(first = entry.parent, second = entry.slot, third = entry.variant))) {
+        val ofParent = lists.getOrPut(key = entry.parent) { HashSet() }
+        require(ofParent.add(ChildListKey(slot = entry.slot, variant = entry.variant))) {
             "The patch has two entries for one child list of the node ${entry.parent}"
         }
     }

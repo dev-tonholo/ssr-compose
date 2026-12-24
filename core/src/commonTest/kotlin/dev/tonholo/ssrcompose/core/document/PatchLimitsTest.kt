@@ -3,9 +3,23 @@ package dev.tonholo.ssrcompose.core.document
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 private const val BEYOND_ANY_POSITION = 100_001f
 private const val LAST_POSITION = 100_000f
+private const val COLLIDING_PARENTS = 50_000
+private const val DOUBLINGS_OF_SLOT_NAMES = 15
+private val AMPLE_TIME = 5.seconds
+
+/** The variant that gives the list of [parent] the same hash as each other list, in a key of parent, slot, variant. */
+private fun variantOfOneHash(parent: Int) = -961 * parent
+
+/** "Aa" and "BB" have one hash, so every name made of the two has the hash of each other one. */
+private fun slotNamesOfOneHash() = (1..DOUBLINGS_OF_SLOT_NAMES).fold(listOf("")) { names, _ ->
+    names.flatMap { name -> listOf("${name}Aa", "${name}BB") }
+}
 
 class PatchLimitsTest {
     private fun assertRefused(vararg builds: () -> Any) {
@@ -390,5 +404,40 @@ class PatchLimitsTest {
 
         // Assert
         assertFailsWith<PatchDoesNotFitException> { clicked.patched(patch = shrunk) }
+    }
+
+    @Test
+    fun `given list entries of one hash for many parents, when built, then it takes ample time at most`() {
+        // Arrange
+        val cut = listOf(removal(at = 0))
+        val lists = (1..COLLIDING_PARENTS).map { parent ->
+            ChildListPatch(parent = parent, variant = variantOfOneHash(parent = parent), splices = cut)
+        }
+
+        // Act
+        val elapsed = measureTime { DocumentPatch(lists = lists) }
+
+        // Assert
+        assertTrue(actual = elapsed < AMPLE_TIME, message = "Took $elapsed")
+    }
+
+    @Test
+    fun `given many slot names of one hash, when patched, then it takes ample time at most`() {
+        // Arrange
+        val names = slotNamesOfOneHash()
+        val card = component(id = 2, slots = names.associateWith { slot() })
+        val indexed = IndexedDocument.of(document = documentOf(card))
+
+        // Act
+        val elapsed = measureTime {
+            val lists = names.mapIndexed { index, name ->
+                val insert = listOf(text(id = index + 3))
+                ChildListPatch(parent = 2, slot = name, splices = listOf(Splice(at = 0, insert = insert)))
+            }
+            indexed.patched(patch = DocumentPatch(lists = lists))
+        }
+
+        // Assert
+        assertTrue(actual = elapsed < AMPLE_TIME, message = "Took $elapsed")
     }
 }

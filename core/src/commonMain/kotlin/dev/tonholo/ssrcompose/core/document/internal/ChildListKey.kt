@@ -2,8 +2,15 @@ package dev.tonholo.ssrcompose.core.document.internal
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 
-/** Which child list of a node: its children when both are null, else a slot or a variant. */
-internal data class ChildListKey(val slot: String? = null, val variant: Int? = null)
+/**
+ * Which child list of a node: its children when both are null, else a slot or a variant.
+ *
+ * A sender chooses slot names and variants, so it can give many keys one hash. The order lets a hash map search those
+ * keys as a tree in place of one after the other.
+ */
+internal data class ChildListKey(val slot: String? = null, val variant: Int? = null) : Comparable<ChildListKey> {
+    override fun compareTo(other: ChildListKey): Int = compareValuesBy(this, other, { it.slot }, { it.variant })
+}
 
 internal fun DocumentNode.childListKeys(): List<ChildListKey> = when (this) {
     is DocumentNode.Text -> emptyList()
