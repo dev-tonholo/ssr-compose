@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.catalog.model.ComponentDescriptor
 import dev.tonholo.ssrcompose.catalog.model.PartName
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -26,6 +27,7 @@ class CrossPartValidationTest {
         // Assert
         val message = assertFailsWith<IllegalArgumentException> { create() }.message.orEmpty()
         assertTrue(actual = message.contains(other = "app") && message.contains(other = "home"), message = message)
+        assertContains(charSequence = message, other = "Give one of them another name in one of the two modules.")
     }
 
     @Test
@@ -50,6 +52,8 @@ class CrossPartValidationTest {
         // Assert
         val named = messages.filter { it.orEmpty().contains(other = "app") && it.orEmpty().contains(other = "home") }
         assertEquals(expected = differing.size, actual = named.size, message = messages.toString())
+        val advice = "Give one of the two enums another name, or give both the same entries."
+        messages.forEach { assertContains(charSequence = it.orEmpty(), other = advice) }
     }
 
     @Test

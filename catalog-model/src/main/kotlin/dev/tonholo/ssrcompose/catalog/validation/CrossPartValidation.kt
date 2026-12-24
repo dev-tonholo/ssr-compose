@@ -18,7 +18,7 @@ internal fun requireUniqueComponentNames(parts: List<CatalogPart>) {
             val owner = owners.putIfAbsent(component.name, part.name)
             require(owner == null) {
                 "The component ${component.name.cutForMessage()} is in the part ${owner?.value} " +
-                    "and in the part ${part.name.value}"
+                    "and in the part ${part.name.value}. Give one of them another name in one of the two modules."
             }
         }
     }
@@ -31,7 +31,8 @@ internal fun requireSameChoiceLists(parts: List<CatalogPart>) {
             val first = firsts.putIfAbsent(choice.name, part.name to choice)
             require(first == null || first.second == choice) {
                 "The choice list ${choice.name.cutForMessage()} differs between the part ${first?.first?.value} " +
-                    "and the part ${part.name.value}"
+                    "and the part ${part.name.value}. " +
+                    "Give one of the two enums another name, or give both the same entries."
             }
         }
     }
