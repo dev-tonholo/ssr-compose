@@ -7,7 +7,7 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 3. The values your task needs:
    - item brief: `382-patch-messages.md`
    - work branch: `feat/382/patch-messages`
-   - head: HEAD_COMMIT
+   - head: e99cdf96624fec529b6a81e8f9f3b41f85bb46e1
    - base: 125e0d09eb4e9d54245245b0a9b8fc06ecb51939 on `feat/382/document-patch`
    - review name: `382-patch-messages-recheck-review`, so your report branch is `crew/report-382-patch-messages-recheck-review`
 
