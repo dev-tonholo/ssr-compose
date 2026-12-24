@@ -111,7 +111,7 @@ In a list whose rows can be added, removed or moved, give each row its own `key(
 
 A click on a node that also scrolls, such as `clickable` and `verticalScroll` on one node, is not sent to the device. The screen is still sent.
 
-A node with more than one click modifier (`clickable`, `combinedClickable`, `selectable`, `toggleable` or `triStateToggleable`) stops the screen, for example a component that adds `clickable` to a modifier that already has one. Workaround: put one of the two on a `Box` around the other. When padding separates the click from the background or border of the same node, the device uses the box of the background or border as the tap area.
+A node with more than one click modifier (`clickable`, `combinedClickable`, `selectable`, `toggleable`, `triStateToggleable` or `switchTo`) stops the screen, for example a component that adds `clickable` to a modifier that already has one. Workaround: put one of the two on a `Box` around the other. When padding separates the click from the background or border of the same node, the device uses the box of the background or border as the tap area.
 
 The device always opens a scroll at the start of its content, so an initial position or a `scrollTo` on the server is not followed. With `reverseScrolling` the device also starts at the top or the start side (the left, or the right in a right to left layout) and not at the end. Containers that share one `ScrollState` on the server scroll on their own on the device.
 
@@ -156,6 +156,10 @@ The Gradle and compiler plugins enforce structural rules on app components and f
 See [BridgeLimits.kt](../compiler-plugin/src/main/kotlin/dev/tonholo/ssrcompose/compiler/producer/BridgeLimits.kt) and [CatalogLimits.kt](../catalog-model/src/main/kotlin/dev/tonholo/ssrcompose/catalog/validation/CatalogLimits.kt).
 
 In consumer mode, the build rejects `choice` and `choiceOrNull` calls when the enum is known at the call site to have no entries ([issue #188](https://github.com/dev-tonholo/ssr-compose/issues/188)). See the [consumer API contract](../specs/001-consumer-catalog-bridge/contracts/consumer-api.md#reading-values) for the type-parameter limitation and runtime behavior. A server text in a font family the app did not give `SsrScreen` in `fonts` makes the screen `ScreenProblem.Mismatch`. When `fonts` changes, the shown screen keeps the fonts of its version until the server sends one for the new version. A mismatch that is already shown stays until the server sends another screen or the user retries, also when the new fonts have the family. A server that does not hold the app's font version refuses the app. If a screen places a component without a binding, `SsrScreen` displays `ScreenProblem.Mismatch`, but does not report the mismatch back to the producer ([issue #186](https://github.com/dev-tonholo/ssr-compose/issues/186)).
+
+### LocalSwitcher
+
+The producer sends a `LocalSwitcher` with all its variants, but the device does not switch yet: a tap on a `switchTo` node does nothing. A switcher has 2 to 16 variants. A variant cannot hold an app component, since a variant the device does not show is never measured. The switcher's `modifier` can size, pad and align it, but a background, border, scroll, click or semantics on it stops the screen; put them on a `Box` around it. See [LocalSwitcher.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/LocalSwitcher.kt) and [ADR 0018](adr/0018-local-switcher-for-interactions-without-a-round-trip.md).
 
 ## Screens and sessions
 

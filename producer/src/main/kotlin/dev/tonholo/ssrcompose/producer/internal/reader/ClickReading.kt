@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.message.ActionId
+import dev.tonholo.ssrcompose.producer.internal.switcher.SwitchTargetKey
+import dev.tonholo.ssrcompose.producer.internal.switcher.SwitcherToken
 
 private const val CLICK_ACTION_PREFIX = "c"
 private val CLICK_MODIFIERS =
@@ -24,10 +26,17 @@ internal fun SemanticsNode.clickAction(): AccessibilityAction<() -> Boolean>? =
 /** The action ID of the click of the node with the semantics id [nodeId]. */
 internal fun actionIdOf(nodeId: Int): ActionId = ActionId(value = "$CLICK_ACTION_PREFIX$nodeId")
 
-internal fun SemanticsNode.readClick(): Click.Remote? = clickAction()?.let { click ->
-    Click.Remote(
-        action = actionIdOf(nodeId = id),
-        label = click.label,
-        role = config.getOrNull(SemanticsProperties.Role)?.toNodeRole(),
-    )
+internal fun SemanticsNode.readClick(switcherIds: Lazy<Map<SwitcherToken, Int>>): Click? = clickAction()?.let { click ->
+    val target = config.getOrNull(SwitchTargetKey)
+    if (target == null) {
+        Click.Remote(
+            action = actionIdOf(nodeId = id),
+            label = click.label,
+            role = config.getOrNull(SemanticsProperties.Role)?.toNodeRole(),
+        )
+    } else {
+        switcherIds.value[target.switcher]?.let { switcher ->
+            Click.Local(switcher = switcher, variant = target.variant)
+        }
+    }
 }
