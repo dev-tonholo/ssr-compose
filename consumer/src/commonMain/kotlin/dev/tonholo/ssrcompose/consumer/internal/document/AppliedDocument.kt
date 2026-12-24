@@ -1,16 +1,16 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.DocumentPatch
+import dev.tonholo.ssrcompose.core.document.IndexedDocument
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
-import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 
 /**
  * A reconciled document with prebuilt indexes for O(1) lookup by id. Compared by object identity.
  * Only the reconciler builds instances.
  */
 internal class AppliedDocument(
-    val document: ScreenDocument,
-    val nodesById: Map<Int, DocumentNode>,
+    val indexed: IndexedDocument,
     val componentsById: Map<Int, DocumentNode.Component>,
     val slotParents: Map<Int, SlotParent>,
     val askedIds: List<Int>,
@@ -20,6 +20,10 @@ internal class AppliedDocument(
     val scrollIndexes: Map<Int, ScrollIndex>,
     val measurable: MeasurableCheck,
 ) {
+    val document: ScreenDocument get() = indexed.document
+
+    val nodesById: Map<Int, DocumentNode> get() = indexed.nodesById
+
     /** The ids in [drawOrder] that [shown] does not draw, or holds as another node. */
     fun componentIdsDifferingFrom(shown: AppliedDocument?): Set<Int> =
         drawOrder.keys.filterTo(destination = HashSet()) { id ->
@@ -29,16 +33,13 @@ internal class AppliedDocument(
     /** Returns this document with every component marked measured and [askedIds] cleared. */
     fun asConfirmed(): AppliedDocument {
         if (askedIds.isEmpty()) return this
-        val confirmed = document.withEveryComponentMeasured()
-        val nextNodesById = LinkedHashMap<Int, DocumentNode>(nodesById.size)
-        val nextComponentsById = LinkedHashMap<Int, DocumentNode.Component>(componentsById.size)
-        confirmed.root.depthFirst(childrenOf = DocumentNode::allChildren).forEach { node ->
-            nextNodesById[node.id] = node
+        val confirmed = indexed.patched(patch = DocumentPatch(nodes = askedIds.map(transform = ::measuredEntry)))
+        val nextComponentsById = LinkedHashMap(componentsById)
+        confirmed.changedNodes.values.forEach { node ->
             if (node is DocumentNode.Component) nextComponentsById[node.id] = node
         }
         return AppliedDocument(
-            document = confirmed,
-            nodesById = nextNodesById,
+            indexed = confirmed.indexed,
             componentsById = nextComponentsById,
             slotParents = slotParents,
             askedIds = emptyList(),
@@ -46,5 +47,11 @@ internal class AppliedDocument(
             scrollIndexes = scrollIndexes,
             measurable = measurable,
         )
+    }
+
+    private fun measuredEntry(id: Int): DocumentNode.Component {
+        val component = componentsById.getValue(key = id)
+        val emptySlots = component.slots.mapValues { [_, slot] -> slot.copy(nodes = emptyList()) }
+        return component.copy(slots = emptySlots, measured = true)
     }
 }
