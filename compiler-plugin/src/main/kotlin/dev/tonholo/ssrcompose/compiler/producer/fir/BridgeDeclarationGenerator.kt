@@ -67,8 +67,7 @@ internal class BridgeDeclarationGenerator(
 
     private fun BridgeParameter.coneType(): ConeKotlinType =
         when (kind) {
-            is BridgeParameterKind.Value ->
-                kind.type.classId().constructClassLikeType(isMarkedNullable = !isRequired || sendsNullAsNone)
+            is BridgeParameterKind.Data -> dataType(kind = kind, isMarkedNullable = !isRequired || sendsNullAsNone)
 
             BridgeParameterKind.ActionOfText -> ProducerNames.remoteAction1.constructClassLikeType(
                 typeArguments = arrayOf(session.builtinTypes.stringType.coneType),
@@ -86,6 +85,17 @@ internal class BridgeDeclarationGenerator(
                     session.builtinTypes.unitType.coneType,
                 ),
                 attributes = composableTypeAttributes(),
+            )
+        }
+
+    private fun dataType(kind: BridgeParameterKind.Data, isMarkedNullable: Boolean): ConeKotlinType =
+        when (kind) {
+            is BridgeParameterKind.Value ->
+                kind.type.classId().constructClassLikeType(isMarkedNullable = isMarkedNullable)
+
+            is BridgeParameterKind.ValueList -> StandardClassIds.List.constructClassLikeType(
+                typeArguments = arrayOf(kind.element.classId().constructClassLikeType()),
+                isMarkedNullable = isMarkedNullable,
             )
         }
 

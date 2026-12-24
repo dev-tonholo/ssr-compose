@@ -42,7 +42,7 @@ class BridgeLimitsTest {
 
     @TestFactory
     fun `given the largest parameter count, when compiled, then the bridge loads within the method size ceiling`() =
-        SHAPES.map { [shapeName, shape] ->
+        (SHAPES + VALUE_KIND_SHAPES).map { [shapeName, shape] ->
             dynamicTest(shapeName) {
                 // Arrange
                 val component = componentOf(name = COMPONENT, parameters = MAX_PARAMETERS, shape = shape)
@@ -71,6 +71,20 @@ class BridgeLimitsTest {
         // Assert
         assertEquals(expected = ExitCode.COMPILATION_ERROR, actual = result.exitCode, message = result.messages)
         assertTrue(actual = result.messages.contains("'$COMPONENT'"), message = result.messages)
+        assertTrue(actual = result.messages.contains("at most $MAX_PARAMETERS"), message = result.messages)
+    }
+
+    @Test
+    fun `given one optional Long parameter more than the limit, when compiled, then the error is clear`() {
+        // Arrange
+        val shape = VALUE_KIND_SHAPES.getValue("optional whole")
+        val component = componentOf(name = COMPONENT, parameters = MAX_PARAMETERS + 1, shape = shape)
+
+        // Act
+        val result = compileHolding(components = listOf(component), source = callerOf(component = COMPONENT))
+
+        // Assert
+        assertEquals(expected = ExitCode.COMPILATION_ERROR, actual = result.exitCode, message = result.messages)
         assertTrue(actual = result.messages.contains("at most $MAX_PARAMETERS"), message = result.messages)
     }
 
@@ -708,6 +722,12 @@ class BridgeLimitsTest {
                 Parameter.Slot(name = name, arguments = listOf(ValueKind.Text), required = true)
             },
             "mixed" to { name -> MIXED_SHAPES[name.hashCode().mod(MIXED_SHAPES.size)](name) },
+        )
+        val VALUE_KIND_SHAPES: Map<String, (String) -> Parameter> = mapOf(
+            "optional whole" to { name -> Parameter.Value(name = name, kind = ValueKind.Whole, required = false) },
+            "required list of text" to { name ->
+                Parameter.Value(name = name, kind = ValueKind.ListOf(element = ValueKind.Text), required = true)
+            },
         )
         val ONE_BYTE_UTF8_CODES = 0x01..0x7F
         val TWO_BYTE_UTF8_CODES = (0x00..0x00) + (0x80..0x7FF)
