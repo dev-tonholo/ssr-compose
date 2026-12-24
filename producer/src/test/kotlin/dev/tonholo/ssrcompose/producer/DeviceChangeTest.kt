@@ -2,9 +2,12 @@ package dev.tonholo.ssrcompose.producer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import app.cash.turbine.test
 import app.cash.turbine.testIn
 import app.cash.turbine.turbineScope
 import dev.tonholo.ssrcompose.core.data.DataValue
@@ -14,8 +17,10 @@ import dev.tonholo.ssrcompose.core.document.Viewport
 import dev.tonholo.ssrcompose.core.handshake.DeviceContext
 import dev.tonholo.ssrcompose.core.handshake.LayoutDirection
 import dev.tonholo.ssrcompose.core.handshake.Theme
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.producer.internal.measuring.SendWindow
 import dev.tonholo.ssrcompose.producer.internal.session.CATALOG
 import dev.tonholo.ssrcompose.producer.internal.session.HOME
 import dev.tonholo.ssrcompose.producer.internal.session.ScreenClient
@@ -24,7 +29,17 @@ import dev.tonholo.ssrcompose.producer.internal.session.screenEnvironment
 import dev.tonholo.ssrcompose.producer.internal.session.screenIntroduction
 import dev.tonholo.ssrcompose.producer.internal.session.screenProducer
 import dev.tonholo.ssrcompose.producer.internal.session.withClient
+import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
+import dev.tonholo.ssrcompose.producer.testing.SESSION_CATALOG
 import dev.tonholo.ssrcompose.producer.testing.ShownText
+import dev.tonholo.ssrcompose.producer.testing.Tappable
+import dev.tonholo.ssrcompose.producer.testing.component
+import dev.tonholo.ssrcompose.producer.testing.liveSetup
+import dev.tonholo.ssrcompose.producer.testing.reportUnmeasured
+import dev.tonholo.ssrcompose.producer.testing.sent
+import dev.tonholo.ssrcompose.producer.testing.tapActions
+import dev.tonholo.ssrcompose.producer.testing.testLiveScreen
+import dev.tonholo.ssrcompose.producer.testing.texts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -224,6 +239,110 @@ class DeviceChangeTest {
     }
 
     @Test
+    fun `given a tap, a theme change and a tap, when sent back to back, then each tap sees its own theme`() = runTest {
+        // Arrange
+        val seen = mutableListOf<Theme>()
+        val producer = deviceProducer(screen = { ThemeRecorder(seen = seen) })
+        withClient(producer = producer) { client ->
+            val tap = client.openAndTapAction()
+
+            // Act
+            client.tap(action = tap)
+            client.change(device = device.copy(theme = Theme.Dark))
+            client.tap(action = tap)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = listOf(Theme.Light, Theme.Dark), actual = seen)
+        }
+    }
+
+    @Test
+    fun `given a theme change, when a tap is sent right after it, then the tap sees the new theme`() = runTest {
+        // Arrange
+        val seen = mutableListOf<Theme>()
+        val producer = deviceProducer(screen = { ThemeRecorder(seen = seen) })
+        withClient(producer = producer) { client ->
+            val tap = client.openAndTapAction()
+
+            // Act
+            client.change(device = device.copy(theme = Theme.Dark))
+            client.tap(action = tap)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = listOf(Theme.Dark), actual = seen)
+        }
+    }
+
+    @Test
+    fun `given two theme changes with a tap after each, when sent back to back, then both themes are seen`() = runTest {
+        // Arrange
+        val seen = mutableListOf<Theme>()
+        val producer = deviceProducer(screen = { ThemeRecorder(seen = seen) })
+        withClient(producer = producer) { client ->
+            val tap = client.openAndTapAction()
+
+            // Act
+            client.change(device = device.copy(theme = Theme.Dark))
+            client.tap(action = tap)
+            client.change(device = device.copy(theme = Theme.Light))
+            client.tap(action = tap)
+            advanceUntilIdle()
+
+            // Assert
+            assertEquals(expected = listOf(Theme.Dark, Theme.Light), actual = seen)
+        }
+    }
+
+    @Test
+    fun `given a frame not acknowledged, when the theme changes and a tap follows, then one frame shows both`() =
+        runTest {
+            // Arrange
+            val seen = mutableListOf<Theme>()
+            val producer = deviceProducer(screen = { ThemeRecorder(seen = seen) })
+            withClient(producer = producer) { client ->
+                val first = client.open(screen = HOME)
+                val tap = first.content.root.tapActions().single()
+
+                // Act
+                client.change(device = device.copy(theme = Theme.Dark))
+                client.tap(action = tap)
+                advanceUntilIdle()
+                client.expectNoReply()
+                assertEquals(expected = listOf(Theme.Dark), actual = seen)
+                client.acknowledge(screen = first)
+                val next = client.awaitScreen()
+                client.acknowledge(screen = next)
+                advanceUntilIdle()
+
+                // Assert
+                assertEquals(expected = listOf("Dark after 1 taps"), actual = next.content.root.texts())
+                client.expectNoReply()
+            }
+        }
+
+    @Test
+    fun `given a report and then a device change, when both wait, then the report is stale`() = runTest {
+        // Arrange
+        val screen = testLiveScreen(options = LiveScreenTestOptions(window = SendWindow())) {
+            ConsumerComponent(catalogVersion = SESSION_CATALOG, name = CARD)
+        }
+        val setup = liveSetup()
+        screen.frames().test {
+            val first = awaitItem()
+
+            // Act
+            screen.reportUnmeasured(frame = first)
+            screen.resize(setup = setup.copy(device = setup.device.copy(theme = Theme.Dark)))
+            screen.applied(revision = first.sent().revision, shown = false)
+
+            // Assert
+            assertEquals(expected = 0f, actual = awaitItem().component(name = CARD).width)
+        }
+    }
+
+    @Test
     fun `given the same device, when it arrives again, then no frame is sent`() = runTest {
         // Arrange
         val producer = deviceProducer(screen = { ConsumerComponent(catalogVersion = CATALOG, name = CARD) })
@@ -269,6 +388,26 @@ class DeviceChangeTest {
 
 private fun TestScope.deviceProducer(screen: @Composable () -> Unit, limits: ProducerLimits = ProducerLimits()) =
     screenProducer(HOME to screen, limits = limits, environment = screenEnvironment(virtualScene = true))
+
+@Composable
+private fun ThemeRecorder(seen: MutableList<Theme>) {
+    val consumer = LocalConsumer.current
+    var taps by remember { mutableIntStateOf(value = 0) }
+    Tappable {
+        seen += consumer.device.theme
+        taps++
+    }
+    ShownText(text = "${consumer.device.theme.name} after $taps taps")
+}
+
+private suspend fun ScreenClient.openAndTapAction(): ActionId {
+    val first = open(screen = HOME)
+    acknowledge(screen = first)
+    return first.content.root.tapActions().single()
+}
+
+private suspend fun ScreenClient.tap(action: ActionId) =
+    send(message = ConsumerMessage.Trigger(action = action, arguments = emptyList()))
 
 private suspend fun ScreenClient.change(device: DeviceContext) =
     send(message = ConsumerMessage.DeviceChanged(device = device))
