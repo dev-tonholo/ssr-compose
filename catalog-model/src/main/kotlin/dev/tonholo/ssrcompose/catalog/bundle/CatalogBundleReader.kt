@@ -63,6 +63,22 @@ public object CatalogBundleReader {
         }
     }
 
+    /**
+     * Reads and checks one part file on its own, with no manifest, so no fingerprint is checked.
+     *
+     * @param bytes the whole part file.
+     * @param sizeCap the most bytes the file may have.
+     * @param subject what the file is, such as `part file app.part.json`. Every failure message starts with it.
+     * @throws CatalogFileException when the file is over [sizeCap], is not valid UTF-8, is not a valid part of the
+     * known format, or is not in the writer's canonical form.
+     */
+    public fun readPartFile(
+        bytes: ByteArray,
+        sizeCap: SizeCap = SizeCap.DEFAULT,
+        subject: String = "part",
+    ): CatalogPart =
+        CatalogPartReader.read(bytes = bytes, sizeCap = sizeCap, subject = subject)
+
     private inline fun readFromBytes(
         manifestBytes: ByteArray,
         sizeCap: SizeCap,

@@ -24,6 +24,13 @@ public object CatalogBundleWriter {
             parts = parts.associate { written -> written.entry.file to written.bytes },
         )
     }
+
+    /**
+     * The bytes of the file of one part, the same as the bundle of a catalog holds for it.
+     *
+     * @throws CatalogFileException when the file would be larger than [SizeCap.DEFAULT].
+     */
+    public fun writePartFile(part: CatalogPart): ByteArray = CatalogPartWriter.write(part = part)
 }
 
 private class WrittenPart(part: CatalogPart) {
