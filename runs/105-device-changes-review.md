@@ -21,3 +21,5 @@ If Maven Central answers with 403 or 429, wait a minute and try again, or use it
 4. Can a flood of `DeviceChanged` messages make the producer do more work than the limit allows, or hold more than one value?
 5. Is a screen without app components left alone when nothing it reads has changed, so no frame is sent?
 6. Run `./gradlew :contract-tests:check` too. The consumer's own tests of device changes must still agree with the producer.
+
+One more point, from the worker's report: with the real scene thread, a frame could be rendered after `contextChanged()` and before the new device value is written. Nobody tried it. Look at `DeviceChanges.apply` and `LiveScreen`, say what the device would get in that case (a frame laid out for the old device, sent as if it were settled for the new one?) and prove it with a test that holds the scene thread, or say why it cannot happen.
