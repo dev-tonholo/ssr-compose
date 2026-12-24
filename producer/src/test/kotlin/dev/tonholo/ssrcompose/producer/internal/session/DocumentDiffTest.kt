@@ -15,6 +15,7 @@ import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.DocumentPatch
+import dev.tonholo.ssrcompose.core.document.IndexedDocument
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
 import dev.tonholo.ssrcompose.core.document.Places
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
@@ -30,7 +31,6 @@ import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.openTestScene
 import dev.tonholo.ssrcompose.producer.testing.readWithNoReports
 import dev.tonholo.ssrcompose.producer.testing.robotoStyle
-import dev.tonholo.ssrcompose.producer.testing.withPatch
 import java.lang.reflect.Modifier as JavaModifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -456,6 +456,9 @@ private fun componentChanges(): Pair<DocumentNode, Map<String, DocumentNode>> {
         "measured" to component.copy(measured = false),
     )
 }
+
+private fun ScreenDocument.withPatch(patch: DocumentPatch): ScreenDocument =
+    IndexedDocument.of(document = this).patched(patch = patch).indexed.document
 
 private fun insertedIds(patch: DocumentPatch): List<Int> =
     patch.lists.flatMap { it.splices }.flatMap { it.insert }.map { it.id }
