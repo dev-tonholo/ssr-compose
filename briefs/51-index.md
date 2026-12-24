@@ -70,8 +70,12 @@ The index of the same catalog has the same bytes in any folder, so the cache ser
 
 ### Commits
 
-1. `test(gradle-plugin): give the fixtures saved catalogs instead of indexes` only if it can be green alone. An index made by hand and a saved catalog can both be in a fixture until the task exists.
-2. `feat(gradle-plugin): build each catalog index with ssrCatalogIndex`
+1. `test(gradle-plugin): give the fixtures a saved catalog`: each fixture writes the saved catalog and still places the index by hand, so the commit is green alone.
+2. `feat(gradle-plugin): build each catalog index with ssrCatalogIndex`: the fixtures stop placing indexes.
+
+### Messages
+
+For a saved catalog that is not valid or cannot be read: `The saved catalog of version 3 is not valid: <cause>. Run ssrCatalogSync --update.`
 
 # Commands
 
@@ -116,7 +120,7 @@ Android works on this kind of machine (`ANDROID_HOME` is set). No device is need
 | `given two held catalogs, when compiled, then each has its own index task run once` | register one task for the first catalog only |
 | `given a changed saved part, when compiled again, then its index and the compile run` | declare only `manifest.json` as input and edit the part |
 | `given no saved catalog, when compiled, then it fails and names ssrCatalogSync` | let the task skip when the manifest is missing |
-| `given a saved catalog that is not valid, when compiled, then the failure names the file` | catch nothing, so the message is only a stack trace of an I/O or catalog error. Assert on the text your task adds |
+| `given a saved catalog that is not valid, when compiled, then the failure names the file` | remove the catch in the task. The test asserts `Run ssrCatalogSync --update` |
 | `given a part over catalogFileSizeLimit, when indexed, then it fails` | pass `SizeCap.DEFAULT` |
 | `given the same server in two folders, when indexed, then the index is from the cache` | remove `@CacheableTask` |
 | `given a version declared twice, when configured, then it fails naming the version` | remove the check |

@@ -1,5 +1,3 @@
-UNFINISHED
-
 # Report: prepare the briefs for #51 (T047)
 
 ## Result
@@ -16,7 +14,7 @@ Five briefs in `briefs/`. The work order is 1, 2, 3, 4, 5.
 
 The task asked for two to four briefs of at most 600 lines each. T047 does not fit in four at that limit, so there are five. Briefs 1 and 2 are the suggested "part and bundle" and "check and dump", with the bundle moved to 2 to keep 1 under the limit.
 
-The sizes are estimates. Nothing of them was built.
+The sizes are estimates. Nothing of them was built. All four branches, the sync one too, had their reports and were read as finished. Each brief builds on the one before it and they share `SsrComposePlugin.kt` and `tasks.md`, so send them one at a time.
 
 Before brief 1 starts, the four branches must be on `main`, and they do not merge cleanly (see below).
 
@@ -74,6 +72,10 @@ Checked with a trial merge on a detached copy of `fb75ea90`, in the order part-a
 `CatalogVersions.kt` and `CatalogLock.kt` are identical where two branches have them. `SyncHook.kt` changes only on the sync branch.
 
 The reports of these branches say that sync saw one run of `ChangingScreenContractTest[jvm]` fail and pass three times after. It was not looked at here.
+
+## What was done
+
+The base `fb75ea90`, the four branches and their reports were read. The report branch holds this file and the briefs, in commits named `chore: add the run report`. There is no work branch and no product code, so there are no new tests, red outputs or breaks. detekt and the full check were skipped for the same reason. `python3 .ai/scripts/check-links.py` was run on the report branch and exited 0.
 
 ## What was run here
 

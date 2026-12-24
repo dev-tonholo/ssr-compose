@@ -158,7 +158,7 @@ Each row is a test that failed before the code and fails again with the break.
 | `given a deleted fragments folder, when the part runs again, then it holds the composable` | remove the output declaration of the fragments folder |
 | `given an invalid partName, when the part runs, then the build fails and names partName` | call `PartName(value)` in the task |
 | `given the same module in two folders, when the second runs, then the part is from the cache` | remove `@CacheableTask` |
-| `given a server module, when it is built, then no part is written` | remove the skip for a module that is not a consumer |
+| `given a server module, when ssrCatalogPartMain runs, then it is skipped` | remove the skip for a module that is not a consumer |
 | `given two flavors, when each variant's part is built, then each holds only its own composables` | give every part task the folder of the first compilation |
 
 The first test of the part also runs twice with `--configuration-cache` and the second run reuses it. For a root module the part is `build/ssr/part/main/root.part.json`.
