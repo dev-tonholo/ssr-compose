@@ -16,10 +16,12 @@ internal class CatalogIndexInputs(
             .withPathSensitivity(PathSensitivity.RELATIVE)
     }
 
-    private fun indexFiles() = extension.producerSettings.heldCatalogs.map { held ->
-        val name = CatalogServerTasks.indexTaskName(version = held.version)
-        project.tasks.named(name, CatalogIndexTask::class.java).flatMap { task -> task.indexFile }
-    }
+    private fun indexFiles() = extension.producerSettings.heldCatalogs
+        .filter { extension.isProducerConfigured() }
+        .map { held ->
+            val name = CatalogServerTasks.indexTaskName(version = held.version)
+            project.tasks.named(name, CatalogIndexTask::class.java).flatMap { task -> task.indexFile }
+        }
 
     private companion object {
         const val INPUT_NAME = "ssrCatalogIndexes"

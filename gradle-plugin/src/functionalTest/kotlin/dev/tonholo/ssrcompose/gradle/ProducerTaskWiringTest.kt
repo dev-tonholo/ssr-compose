@@ -8,6 +8,7 @@ import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 /** How the server's catalog tasks are wired to each other and to the compile tasks. */
@@ -70,6 +71,18 @@ class ProducerTaskWiringTest {
 
         // Assert
         assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(INDEX_2)?.outcome)
+    }
+
+    @Test
+    fun `given a consumer and a producer block, when compiled, then the failure says to keep one`() {
+        // Arrange
+        val block = FixtureSources.producerBlock() + "\n" + FixtureSources.CONSUMER_BLOCK
+
+        // Act
+        val result = server(ssrComposeBlock = block).runAndFail(task = COMPILE_TASK)
+
+        // Assert
+        assertContains(charSequence = result.output, other = "Keep exactly one of consumer { } or producer { }.")
     }
 
     private companion object {
