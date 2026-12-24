@@ -14,7 +14,7 @@ Small, about 200 changed lines. Tests and texts only.
 
 # Facts and decisions
 
-Base: commit 779b3ff6, the head of `crew/base-387-contract` on origin. It joins the coming `main` with #486, #105, the reading of remote clicks, the server side trigger, the drawing and the sending. Your work is the one commit after it. Branch: `test/387/remote-click-contract`. It must hold both parts. Check first and stop if one is missing:
+Base: commit 472abfa2e, the head of `crew/base-387-contract` on origin. It joins the coming `main` with #486, #105, the reading of remote clicks, the server side trigger, the drawing and the sending. Your work is the one commit after it. Branch: `test/387/remote-click-contract`. It must hold both parts. Check first and stop if one is missing:
 
 - `producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/session/Triggers.kt` exists.
 - `git grep -n "fun trigger" consumer/src/commonMain` finds `ConsumerSession.trigger(action)`.
@@ -75,6 +75,10 @@ The join already changed the `Trigger` row and the "A `click` is" paragraph of `
 # Out of scope
 
 Product code. A contract test of callbacks (T063). Examples 2 and 3.
+
+# A test of #103 that belongs here too
+
+T095 (issue #103) still misses one test: a trigger and a `DeviceChanged` sent one after the other are handled one at a time, in the order they arrive (FR-054). Add it to `producer/src/test/kotlin/dev/tonholo/ssrcompose/producer/DeviceChangeTest.kt`, which has the other tests of T095: a screen whose click lambda writes down the theme it reads from `LocalConsumer.current.device`. Send a trigger, then a device with the other theme, then the same trigger. The lambda saw the old theme first and the new theme second. The break: apply the device change before the triggers that arrived earlier. If the product applies the newest device before a waiting trigger by design (read rule 5 and 5b of `contracts/messages.md` and `LiveScreen.awaitWork`), do not change product code: write the test for what the rules say, and report the difference. Commit of its own: `test(producer): keep the order of a tap and a device change`. Then `tasks.md` T095 loses its last sentence about the trigger ordering case.
 
 # When stuck
 
