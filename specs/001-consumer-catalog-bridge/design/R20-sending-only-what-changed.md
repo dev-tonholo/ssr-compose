@@ -294,7 +294,7 @@ A patch can carry a pending document, which is the common case on a screen with 
 
 | Part | After a patch |
 |---|---|
-| Changed nodes | New objects for the changed nodes and for each parent up to the root. Every other object stays the same one. An inserted subtree becomes the held object when it equals the held one with its id and every component in it has its slots in the same order. Equal nodes alone are not enough, since they compare the slots as a map. |
+| Changed nodes | New objects for the changed nodes and for each parent up to the root. Every other object stays the same one. The exception is an inserted subtree that is not equal to the held one: all its nodes are new objects. An inserted subtree becomes the held object when it equals the held one with its id and every component in it has its slots in the same order. Equal nodes alone are not enough, since they compare the slots as a map. |
 | `nodesById`, `parentsById` | A copy of the map with the changes put in. The copy visits every entry but no node. |
 | `componentsById`, `askedIds` | Changed entries only |
 | `scrollIndexes` | An unchanged scroll that stays outside slots keeps its index object. For every scroll in an inserted subtree the entry is worked out again, also when the subtree becomes the held object: only a scroll outside slots has one, so it goes away when the scroll moves into a slot and is built when the scroll moves out. |
