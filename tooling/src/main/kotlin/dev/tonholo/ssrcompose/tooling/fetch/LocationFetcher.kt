@@ -39,7 +39,8 @@ public class LocationFetcher internal constructor(
         val uri = parsed(location = location, subject = subject)
         val scheme = uri.scheme.lowercase()
         if (scheme !in allowedSchemes) {
-            throw StepException(message = "Only https addresses and file paths are accepted: $subject at $location")
+            val shown = withoutSecrets(location = location)
+            throw StepException(message = "Only https addresses and file paths are accepted: $subject at $shown")
         }
         val source = CappedSource(location = location, sizeCap = sizeCap, subject = subject)
         return when (scheme) {
@@ -54,8 +55,8 @@ public class LocationFetcher internal constructor(
 
     private fun parsed(location: String, subject: String): URI = try {
         uriOf(location = location)
-    } catch (cause: URISyntaxException) {
-        throw malformed(location = location, subject = subject, cause = cause)
+    } catch (_: URISyntaxException) {
+        throw malformed(location = location, subject = subject)
     }
 
     private fun fileOf(uri: URI, location: String, subject: String): File = try {
@@ -64,8 +65,10 @@ public class LocationFetcher internal constructor(
         throw malformed(location = location, subject = subject, cause = cause)
     }
 
-    private fun malformed(location: String, subject: String, cause: Exception) =
-        StepException(message = "The location of the $subject is not valid: $location", cause = cause)
+    private fun malformed(location: String, subject: String, cause: Exception? = null) = StepException(
+        message = "The location of the $subject is not valid: ${withoutSecrets(location = location)}",
+        cause = cause,
+    )
 
     private fun uriOf(location: String): URI = when {
         SCHEME_PREFIX.containsMatchIn(input = location) -> URI(location)
@@ -74,8 +77,10 @@ public class LocationFetcher internal constructor(
 }
 
 private class CappedSource(val location: String, val sizeCap: Long, val subject: String) {
+    private val shownLocation = withoutSecrets(location = location)
+
     fun readFile(file: File): ByteArray {
-        if (!file.isFile) throw UnreachableLocationException(message = "The $subject is not found at $location")
+        if (!file.isFile) throw UnreachableLocationException(message = "The $subject is not found at $shownLocation")
         requireWithinCap(size = file.length())
         return try {
             file.inputStream().use { stream -> readCapped(stream = stream) }
@@ -100,12 +105,12 @@ private class CappedSource(val location: String, val sizeCap: Long, val subject:
     }
 
     private fun unreachable(cause: IOException) =
-        UnreachableLocationException(message = "The $subject cannot be fetched from $location", cause = cause)
+        UnreachableLocationException(message = "The $subject cannot be fetched from $shownLocation", cause = cause)
 
     private fun requireSuccess(connection: HttpURLConnection) {
         val code = connection.responseCode
         if (code != HttpURLConnection.HTTP_OK) {
-            throw UnreachableLocationException(message = "The $subject at $location answered $code")
+            throw UnreachableLocationException(message = "The $subject at $shownLocation answered $code")
         }
     }
 
@@ -116,6 +121,7 @@ private class CappedSource(val location: String, val sizeCap: Long, val subject:
     }
 
     private fun requireWithinCap(size: Long) {
-        if (size > sizeCap) throw StepException(message = "The $subject at $location is larger than $sizeCap bytes")
+        if (size <= sizeCap) return
+        throw StepException(message = "The $subject at $shownLocation is larger than $sizeCap bytes")
     }
 }

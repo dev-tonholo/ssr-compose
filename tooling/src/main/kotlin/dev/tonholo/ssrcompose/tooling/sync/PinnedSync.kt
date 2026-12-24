@@ -4,6 +4,7 @@ import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
 import dev.tonholo.ssrcompose.tooling.StepException
 import dev.tonholo.ssrcompose.tooling.fetch.LocationFetcher
 import dev.tonholo.ssrcompose.tooling.fetch.UnreachableLocationException
+import dev.tonholo.ssrcompose.tooling.fetch.withoutSecrets
 import dev.tonholo.ssrcompose.tooling.lock.LockEntry
 import dev.tonholo.ssrcompose.tooling.lock.LockFile
 import dev.tonholo.ssrcompose.tooling.output.OutputFolder
@@ -95,7 +96,7 @@ internal class PinnedSync(
     }
 
     private fun manifestSubject(bundle: PinnedBundle) =
-        "${bundle.manifestFileName} of ${bundle.versionName} at ${bundle.location}"
+        "${bundle.manifestFileName} of ${bundle.versionName} at ${withoutSecrets(location = bundle.location)}"
 
     private fun changedMessage(bundle: PinnedBundle, kept: String = "The saved copy is kept.") =
         "The ${manifestSubject(bundle = bundle)} no longer matches ${lockFile.name}. $kept " +

@@ -13,6 +13,7 @@ import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** Fetching a location with a size cap: https and file paths only, unless cleartext is allowed. */
 class LocationFetcherTest {
@@ -134,6 +135,29 @@ class LocationFetcherTest {
     }
 
     @Test
+    fun `given an address with a password and a token, when a fetch fails, then neither is in the failure`() {
+        // Arrange
+        val fetcher = LocationFetcher(baseFolder = base, allowCleartext = true)
+        val closedPort = ServerSocket(0).use { socket -> socket.localPort }
+        val big = serve(path = "/big.ttf", body = ByteArray(size = CAP.toInt() + 1))
+        val missing = big.replace("/big.ttf", "/other.ttf")
+        val locations = listOf(big, missing, "http://127.0.0.1:$closedPort/a", "ftp://host/a", "https://exa mple.com/a")
+            .map { location -> location.replace("://", "://$USER:$PASSWORD@") + "?key=$TOKEN" }
+
+        // Act
+        val traces = locations.map { location ->
+            runCatching { fetcher.fetch(location = location, sizeCap = CAP, subject = SUBJECT) }
+                .exceptionOrNull()?.stackTraceToString().orEmpty()
+        }
+
+        // Assert
+        traces.forEach { trace ->
+            assertContains(charSequence = trace, other = SUBJECT)
+            listOf(USER, PASSWORD, TOKEN).forEach { secret -> assertFalse(actual = secret in trace, message = trace) }
+        }
+    }
+
+    @Test
     fun `given an https address with an uppercase scheme, when fetched, then it is not refused as another scheme`() {
         // Arrange
         val closedPort = ServerSocket(0).use { socket -> socket.localPort }
@@ -203,6 +227,9 @@ class LocationFetcherTest {
     }
 
     private companion object {
+        const val USER = "deployer"
+        const val PASSWORD = "hunter2"
+        const val TOKEN = "s3cr3t"
         const val OK = 200
         const val CHUNKED = 0L
         const val CAP = 1_024L

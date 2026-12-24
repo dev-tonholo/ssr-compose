@@ -6,6 +6,7 @@ import dev.tonholo.ssrcompose.catalog.bundle.SizeCap
 import dev.tonholo.ssrcompose.catalog.model.CatalogManifest
 import dev.tonholo.ssrcompose.catalog.model.PartEntry
 import dev.tonholo.ssrcompose.core.fingerprint.Fingerprint
+import dev.tonholo.ssrcompose.tooling.fetch.withoutSecrets
 import dev.tonholo.ssrcompose.tooling.output.OutputFolder
 import dev.tonholo.ssrcompose.tooling.output.RelativePath
 import dev.tonholo.ssrcompose.tooling.sync.ListedFileFetch
@@ -58,7 +59,7 @@ internal class PinnedCatalogBundle(
 
         override fun stageFiles(staged: OutputFolder, pinned: Boolean, fetch: ListedFileFetch) {
             val entries = manifest.parts.associateBy { it.file }
-            checked(subject = "catalog of $versionName at $location") {
+            checked(subject = "catalog of $versionName at ${withoutSecrets(location = location)}") {
                 CatalogBundleReader.read(
                     manifest = ByteArrayInputStream(bytes),
                     openPart = { fileName ->
