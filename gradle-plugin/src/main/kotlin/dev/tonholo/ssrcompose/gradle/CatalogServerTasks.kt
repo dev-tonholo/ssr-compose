@@ -39,6 +39,7 @@ internal object CatalogServerTasks {
             task.savedRoot.set(savedRoot)
             task.lockFile.set(lockFile)
         }
+        verify.configure { it.mustRunAfter(sync) }
         project.addToCheck(task = verify)
         held.forEach { catalog ->
             registerIndex(project = project, extension = extension, version = catalog.version, sync = sync)

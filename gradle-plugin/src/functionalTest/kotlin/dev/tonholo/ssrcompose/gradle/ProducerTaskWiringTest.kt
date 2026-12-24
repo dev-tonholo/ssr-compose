@@ -38,10 +38,28 @@ class ProducerTaskWiringTest {
         assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(COMPILE)?.outcome)
     }
 
+    @Test
+    fun `given a new version without a copy, when check and sync run in one build, then verify reads the copy`() {
+        // Arrange
+        FixtureCatalogs.write(
+            folder = root.resolve("published"),
+            catalog = FixtureCatalogs.withoutComponents(marker = MARKER),
+        )
+        val server = server(ssrComposeBlock = FixtureSources.producerBlock(location = "published/manifest.json"))
+
+        // Act
+        val result = server.run(task = "check", SYNC_TASK, CONFIGURATION_CACHE)
+
+        // Assert
+        assertEquals(expected = TaskOutcome.SUCCESS, actual = result.task(":ssrCatalogVerify")?.outcome)
+    }
+
     private companion object {
         const val COMPILE_TASK = "compileKotlin"
         const val COMPILE = ":$COMPILE_TASK"
-        const val UNSET_VARIABLE = "SSR_COMPOSE_FIXTURE_UNSET_LOCATION"
+        const val SYNC_TASK = "ssrCatalogSync"
+        const val CONFIGURATION_CACHE = "--configuration-cache"
         const val MARKER = "CatalogContent"
+        const val UNSET_VARIABLE = "SSR_COMPOSE_FIXTURE_UNSET_LOCATION"
     }
 }
