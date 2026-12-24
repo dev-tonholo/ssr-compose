@@ -12,15 +12,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.document.NodeRole
+import dev.tonholo.ssrcompose.core.document.NodeSemantics
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.testing.SceneSpec
 import dev.tonholo.ssrcompose.producer.testing.documentOf
@@ -43,6 +48,7 @@ private const val CARD_HEIGHT_DP = 96
 private const val CARD_CORNER_DP = 12
 private const val CARD_WIDTH_DP = 379.4f
 private const val CARD_TEXT = "Tapped 2 times"
+private const val CARD_CLICK_LABEL = "Add one"
 private const val CARD_TEXT_SIZE_SP = 16
 private const val FOOTER_TEXT = "Served by the producer"
 private const val FOOTER_TEXT_SIZE_SP = 14
@@ -54,7 +60,7 @@ private val FOOTER_COLOR = Color(color = 0xDE000000)
 
 class ExampleOneReaderTest {
     @Test
-    fun `given R20 example 1 as foundation code, when read, then it gives example 1's nodes without the click`() {
+    fun `given R20 example 1 as foundation code, when read, then it gives example 1's nodes`() {
         // Arrange
         val spec = SceneSpec(widthPx = VIEWPORT_WIDTH_PX, heightPx = VIEWPORT_HEIGHT_PX, density = Density(DENSITY))
         var cardTextSizePx = IntSize.Zero
@@ -68,7 +74,7 @@ class ExampleOneReaderTest {
                         .fillMaxWidth()
                         .height(CARD_HEIGHT_DP.dp)
                         .background(color = CARD_COLOR, shape = RoundedCornerShape(CARD_CORNER_DP.dp))
-                        .clickable {}
+                        .clickable(onClickLabel = CARD_CLICK_LABEL, role = Role.Button) {}
                         .padding(SCREEN_PADDING_DP.dp),
                 ) {
                     ScaledBasicText(
@@ -126,6 +132,8 @@ class ExampleOneReaderTest {
                     bottomStart = radius,
                 ),
             ),
+            click = Click.Remote(action = ActionId(""), label = CARD_CLICK_LABEL, role = NodeRole.Button),
+            semantics = NodeSemantics(role = NodeRole.Button),
             children = listOf(
                 DocumentNode.Text(
                     id = 0,
