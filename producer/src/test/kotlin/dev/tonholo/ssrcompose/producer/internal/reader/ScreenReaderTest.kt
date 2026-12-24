@@ -27,11 +27,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.tonholo.ssrcompose.core.document.Click
 import dev.tonholo.ssrcompose.core.document.Decoration
 import dev.tonholo.ssrcompose.core.document.DocumentColor
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
 import dev.tonholo.ssrcompose.core.document.TextStyleSpec
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.producer.ConsumerFonts
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.internal.font.bundledRobotoFamily
@@ -564,7 +566,7 @@ class ScreenReaderTest {
     }
 
     @Test
-    fun `given a padded clickable box, when read, then it is a box at its click area with no click yet`() {
+    fun `given a padded clickable box, when read, then it is a box at its click area with its click`() {
         // Arrange
         val side = CONTENT_SIZE_DP + 2f * INNER_PADDING_DP
         val expected = listOf<DocumentNode>(
@@ -574,6 +576,7 @@ class ScreenReaderTest {
                 y = OUTER_PADDING_DP.toFloat(),
                 width = side,
                 height = side,
+                click = Click.Remote(action = ActionId("")),
             ),
         )
 
