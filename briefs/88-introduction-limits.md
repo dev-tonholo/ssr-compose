@@ -101,7 +101,7 @@ The full check of `common.md` runs once, on the last code commit.
 
 # Done
 
-- Each row above was red first (the size and control character rows against today's code, the screen width row by its break) and then green.
+- The control character, 8,193 byte and `RefusalTest` rows were red against today's code and then green. The 8,192 byte and screen width rows pass today, so show them failing by their breaks.
 - Commits, each green alone:
   1. `fix(core): refuse control characters in the app identity` (with the `data-model.md` line)
   2. `fix(producer): refuse a first frame over 8192 bytes` (with `RefusalTest`, `messages.md` and `tasks.md`)

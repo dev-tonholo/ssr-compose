@@ -59,7 +59,7 @@ And under `specs/001-consumer-catalog-bridge/`: `contracts/messages.md`, `contra
 | Test | Break that must make it fail |
 |---|---|
 | `given a screen with moved state, when the theme changes, then it shows the theme and keeps its state` (the screen also shows `app` and `catalogVersion`, which stay) | do not write `consumer.device` |
-| `given a screen, when the density changes, then its root keeps the viewport in dp` | do not call `resize` |
+| `given a screen, when the density changes, then it uses the new density at the same size in dp` (the screen shows `LocalDensity.current.density`; assert that text and the root size) | do not call `resize` |
 | `given a settled app component, when the theme changes, then the next screen is pending` (then a report for the old revision changes nothing) | do not call `contextChanged()` |
 | `given no open screen, when the device changes, then the next screen reads the new values` | apply only when a screen is open |
 | `given the limit is reached, when the device changes twice, then the last applies next window` (`measurementsPerSecond = 1`) | keep the first held device |
