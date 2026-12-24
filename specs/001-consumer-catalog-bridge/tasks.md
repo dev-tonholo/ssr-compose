@@ -350,7 +350,7 @@ The device checkpoint for US2 is T058. A placed app composable appears inside se
 
 - **Setup (Phase 1)**: no dependencies. T005 is a gate.
 - **Foundational (Phase 2)**: needs Setup. T113 comes first. T025, T026, T027, T029 and T031a gate the work that relies on their design results. The remaining T030 plugin-order proof gates the ordering-dependent work in T101.
-- **User Story 1 (Phase 3)**: uses the shared protocol and the basic registration and session paths already delivered in T051 and T054. The empty-catalog device checkpoint can run while the remaining catalog bridge work is open. T129's mixed-content contract examples also use T125, and its click case waits for T126.
+- **User Story 1 (Phase 3)**: uses the shared protocol and the basic registration and session paths already delivered in T051 and T054. The empty-catalog device checkpoint can run while the remaining catalog bridge work is open. T129's mixed-content contract examples also use T125.
 - **User Story 2 (Phase 4)**: builds on the server-rendered path and adds app placement in T125. T116 and T117 need the format decision from research.md R16. The remaining bridge work in T048 follows the named-bridge design recorded by T031a. T059 is the early 1,000-session probe.
 - **User Story 3 (Phase 5)**: uses app component placement from US2. T126 needs T067 and T122.
 - **User Story 4 (Phase 6)**: uses T125 from US2. Its sample task T079 also needs T069 from US3.

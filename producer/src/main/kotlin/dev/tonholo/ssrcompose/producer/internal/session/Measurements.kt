@@ -1,9 +1,11 @@
 package dev.tonholo.ssrcompose.producer.internal.session
 
 import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.core.message.ActionId
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.producer.ProducerEvent
 import dev.tonholo.ssrcompose.producer.ProducerLimits
+import dev.tonholo.ssrcompose.producer.internal.selfAndDescendants
 import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import dev.tonholo.ssrcompose.producer.internal.measuring.MeasuringObserver
 import kotlin.time.TimeSource
@@ -70,24 +72,11 @@ internal class Measurements(perSecond: Int, clock: TimeSource, private val devic
     }
 }
 
-private fun componentSlots(root: DocumentNode.Box): Map<Int, Set<String>> = buildMap {
-    val remaining = ArrayDeque<DocumentNode>()
-    remaining.addLast(element = root)
-    while (remaining.isNotEmpty()) {
-        when (val node = remaining.removeLast()) {
-            is DocumentNode.Box -> remaining.addAll(elements = node.children)
-            is DocumentNode.Scroll -> remaining.addAll(elements = node.children)
-            is DocumentNode.Switcher -> node.variants.forEach { remaining.addAll(elements = it) }
-            is DocumentNode.Component -> {
-                put(key = node.id, value = node.slots.keys)
-                node.slots.values.forEach { remaining.addAll(elements = it.nodes) }
-            }
-            is DocumentNode.Text -> Unit
-        }
-    }
-}
+private fun componentSlots(root: DocumentNode.Box): Map<Int, Set<String>> = root.selfAndDescendants()
+    .filterIsInstance<DocumentNode.Component>()
+    .associate { component -> component.id to component.slots.keys }
 
-/** Settings and event reporting for the measuring loop of each open screen. */
+/** Settings and event reporting for the loop of each open screen. */
 internal class ScreenMeasuring(limits: ProducerLimits, private val events: MutableSharedFlow<ProducerEvent>) {
     val extraRounds = limits.measuringRounds
 
@@ -102,6 +91,14 @@ internal class ScreenMeasuring(limits: ProducerLimits, private val events: Mutab
 
         override fun onLayoutNotSettled() {
             events.tryEmit(ProducerEvent.LayoutNotSettled(screen = screen))
+        }
+
+        override fun onActionIgnored(action: ActionId) {
+            events.tryEmit(ProducerEvent.TriggerIgnored(action = action, screen = screen))
+        }
+
+        override fun onActionFailed(action: ActionId, cause: Throwable) {
+            events.tryEmit(ProducerEvent.ActionFailed(action = action, screen = screen, cause = cause))
         }
 
         private fun refuse(reason: String) {
