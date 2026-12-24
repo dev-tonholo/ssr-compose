@@ -1,11 +1,13 @@
 package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
+import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 class SsrComposeModuleNameInputsTest {
@@ -44,8 +46,28 @@ class SsrComposeModuleNameInputsTest {
         assertEquals(expected = List(size = 2) { listOf(ROOT_MODULE_NAME) }, actual = names)
     }
 
+    @Test
+    fun `given a module name with a comma, when the module is built, then the error names the option and the value`() {
+        // Arrange
+        val producerBlock = FixtureSources.producerBlock(moduleName = COMMA_MODULE_NAME)
+        val fixture = FixtureProject(projectDir)
+            .configure(ssrComposeBlock = producerBlock)
+            .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
+            .addFile(relativePath = FixtureSources.indexPath(), bytes = emptyIndex())
+
+        // Act
+        val result = fixture.runAndFail(task = "compileKotlin")
+
+        // Assert
+        assertContains(charSequence = result.output, other = "The module name '$COMMA_MODULE_NAME' cannot be used.")
+        assertContains(charSequence = result.output, other = "producer { moduleName = \"...\" }")
+    }
+
+    private fun emptyIndex(): ByteArray = FixtureIndexes.withoutComponents(marker = "Content")
+
     private companion object {
         const val SET_MODULE_NAME = "server"
+        const val COMMA_MODULE_NAME = "a,b"
         const val ROOT_MODULE_NAME = "root"
     }
 }

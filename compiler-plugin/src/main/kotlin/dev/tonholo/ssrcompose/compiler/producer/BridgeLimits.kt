@@ -2,6 +2,8 @@ package dev.tonholo.ssrcompose.compiler.producer
 
 import dev.tonholo.ssrcompose.catalog.model.isWindowsDeviceName
 import dev.tonholo.ssrcompose.catalog.options.CatalogOptionValue
+import dev.tonholo.ssrcompose.catalog.options.SET_ANOTHER_BRIDGE_MODULE_NAME
+import dev.tonholo.ssrcompose.catalog.options.unusableBridgeModuleName
 import dev.tonholo.ssrcompose.core.catalog.CatalogVersion
 import dev.tonholo.ssrcompose.core.identifier.MAX_IDENTIFIER_LENGTH
 import dev.tonholo.ssrcompose.core.identifier.isKotlinIdentifier
@@ -20,8 +22,6 @@ internal object BridgeLimits {
     const val MAX_BRIDGE_PACKAGE_BYTES = 255
 
     private const val JVM_RESERVED_PACKAGE = "java"
-    private const val SET_ANOTHER_MODULE_NAME =
-        "Set another one with producer { moduleName = \"...\" }, or with the compiler option bridgeModule."
     private val MODULE_NAME_SHAPE = Regex("[a-z][a-z0-9_]*")
     private const val LAST_DEVICE_NUMBER = 9
     private val WINDOWS_DEVICE_NAMES: Set<String> = setOf("CON", "PRN", "AUX", "NUL") +
@@ -41,11 +41,9 @@ internal object BridgeLimits {
         return when {
             name.length > MAX_IDENTIFIER_LENGTH ->
                 "The module name has ${name.length} characters, and can have at most $MAX_IDENTIFIER_LENGTH. " +
-                    SET_ANOTHER_MODULE_NAME
+                    SET_ANOTHER_BRIDGE_MODULE_NAME
 
-            !isUsable ->
-                "The module name '$name' cannot be used. It must hold only a to z, 0 to 9 and _, start with a " +
-                    "letter, and be neither a Kotlin keyword nor a Windows device name. $SET_ANOTHER_MODULE_NAME"
+            !isUsable -> unusableBridgeModuleName(name = name)
 
             else -> null
         }
