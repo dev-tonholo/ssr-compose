@@ -1,5 +1,3 @@
-UNFINISHED
-
 CHANGES REQUESTED
 
 # Review of the repair of the joined catalog branches (#49 and #50)
@@ -56,3 +54,32 @@ A file that exists but cannot be read keeps a `FileNotFoundException` cause that
 3. Good enough to tell which one, except finding 1. See finding 4.
 4. Finding 3 is done: dropping the query before fetching turns the new test red. Finding 4: see finding 5.
 5. `git range-diff bb26e301..0c60b932 ac0b3379~3..ac0b3379` shows all three commits as `=`.
+
+## The other checks
+
+1. Scope: the repair changes only `tooling` sources and their tests. It does what the decision asks, except for findings 1 and 2.
+2. Callers: `LocationFetcher.fetch` is reached from both syncs through `PinnedSync`. Both were followed with each probed row.
+3. Probes: findings 1 and 2 were shown by throwaway tests in `tooling` and `gradle-plugin` and a single Java file outside the repository. All were removed.
+4. New tests, each break undone: dropping the query, removing the `host == null` check, keeping the `URISyntaxException` cause, keeping the lock's `SerializationException` cause, and putting the location back into the manifest subject or the catalog subject. Each turned the test named for it red.
+5. Each commit alone: all four pass.
+6. Rules: the four commit messages are one line with no body and no trailer. Author and committer match. I saw no `!!`, wildcard import, `@Suppress`, `synchronized` or `java.util.concurrent` in the added lines of the repair.
+7. Documents: finding 3. The KDoc of `LocationFetcher` says "no failure shows it", which findings 1 and 2 make untrue.
+
+## Commands
+
+Gradle ran with `LANG` and `LC_ALL` as `C.UTF-8` and an init script outside the repository that uses the Google mirror of Maven Central. The first run without it failed to download plugins (exit 1).
+
+| Command | Where | Exit |
+|---|---|---|
+| `./gradlew :tooling:test :tooling:detekt :catalog-model:test --no-build-cache` | `ac0b3379` | 0 |
+| `./gradlew :tooling:test :tooling:detekt :catalog-model:test :catalog-model:detekt :gradle-plugin:test :gradle-plugin:detekt --no-build-cache` | each of `f30257e1`, `a90fd68`, `c3f7598`, `ac0b337` | 0 |
+| `./gradlew :tooling:test`, once for each break | `ac0b3379` | 1, as expected |
+| `./gradlew build -x functionalTest --continue --configuration-cache` | `ac0b3379` | 1, only `LayoutlibRuntimeUnpackTest` "given a read-only home with no cache" (runs as root) |
+| `python3 .ai/scripts/check-links.py` | `ac0b3379` | 0 |
+| `python3 .ai/scripts/sync-agents.py --check` | `ac0b3379` | 0 |
+
+Skipped: device checks, there is no device. Windows was not run, only Windows shaped paths on Linux. The functional tests of `gradle-plugin` were not run, since the repair does not touch the plugin.
+
+## Open questions
+
+None.
