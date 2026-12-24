@@ -16,7 +16,7 @@ private const val MAX_FOLDED_REVISIONS = 1_000
  * dropping earlier stale reports. When the bound is exceeded while the scene thread is held, reports coalesce per
  * component id while preserving folded revisions and per-id call counts for round counting and observer warnings.
  * It keeps only the latest [MeasuringEvent.Applied], which comes after the other events and survives every collapse
- * and compaction.
+ * and compaction. Switches wait apart from the events, so no collapse or compaction drops one.
  */
 internal class MeasuringEventQueue(
     private val maxMeasurements: Int = MAX_QUEUED_MEASUREMENTS,
@@ -36,6 +36,8 @@ internal class MeasuringEventQueue(
     private val wake = Channel<Unit>(capacity = Channel.CONFLATED)
     private var measurementsCount: Int = 0
     private var slotSpacesCount: Int = 0
+
+    val switches: QueuedSwitches = QueuedSwitches(onQueued = { wake.trySend(Unit) })
 
     /** Select clause that fires when new events may be waiting. */
     val onWake: SelectClause1<Unit> get() = wake.onReceive

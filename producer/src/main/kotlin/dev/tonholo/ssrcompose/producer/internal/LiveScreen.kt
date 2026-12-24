@@ -29,6 +29,7 @@ import dev.tonholo.ssrcompose.producer.internal.scene.FrameTimeSource
 import dev.tonholo.ssrcompose.producer.internal.scene.SceneSetup
 import dev.tonholo.ssrcompose.producer.internal.scene.ScreenScene
 import dev.tonholo.ssrcompose.producer.internal.scene.sceneDispatcher
+import dev.tonholo.ssrcompose.producer.internal.switcher.selectSwitches
 import dev.tonholo.ssrcompose.producer.internal.text.ScaledTextScene
 import dev.tonholo.ssrcompose.producer.internal.text.ServerTextLayout
 import kotlin.coroutines.CoroutineContext
@@ -121,10 +122,10 @@ internal class LiveScreen(
      * [applied] to name that frame, takes reports meanwhile, and then renders once with the latest state. It emits a
      * frame when the document, whether it is pending or its font version differs, or a component it shows changed
      * in a way no frame has shown, as after [contextChanged]. Another screen's change renders this one only if this
-     * one reads it. A trigger given to [trigger] runs without waiting for [applied], and the screen renders before it
-     * when something changed. A setup given to [resize] is applied without waiting for [applied] too. While an effect
-     * keeps asking for frames, such as an animation, the scene renders at most one frame per 16 ms. By default, a
-     * collector that falls behind gets the latest frame only.
+     * one reads it. A switch given to [select] and a trigger given to [trigger] run without waiting for [applied],
+     * switches first, and the screen renders before a trigger when something changed. A setup given to [resize] is
+     * applied without waiting for [applied] too. While an effect keeps asking for frames, such as an animation, the
+     * scene renders at most one frame per 16 ms. By default, a collector that falls behind gets the latest frame only.
      * The flow fails with the error of a composition or an effect that throws. The scene is closed when the flow
      * ends, however it ends.
      */
@@ -180,6 +181,9 @@ internal class LiveScreen(
      * @return false when too many triggers wait, and this one is dropped.
      */
     fun trigger(action: ActionId): Boolean = inputs.offerTap(action = action)
+
+    /** Selects the variant [variants] has for each switcher node id, all at once. Call it from any thread. */
+    fun select(variants: Map<Int, Int>) = events.switches.offer(variants = variants)
 
     private suspend fun ProducerScope<ScreenFrame>.host() {
         val changes = Channel<Unit>(capacity = Channel.CONFLATED)
@@ -250,7 +254,9 @@ internal class LiveScreen(
                         measuringContext++
                         Snapshot.withMutableSnapshot(block = applyContext)
                     }
-                    val tookInputs = takeInputs(arrived = inputs.takeAll(), applySetup = applySetup) { action ->
+                    val arrivedInputs = inputs.takeAll()
+                    scene.selectSwitches(switches = events.switches.take())
+                    val tookInputs = takeInputs(arrived = arrivedInputs, applySetup = applySetup) { action ->
                         scene.runClick(action = action, offered = offered, observer = measuringObserver)
                     }
                     val result = applier.apply(
@@ -285,11 +291,6 @@ internal class LiveScreen(
         } to held.version
     }
 
-    private fun List<ComponentHole>.requestMeasure() {
-        if (isEmpty()) return
-        Snapshot.withMutableSnapshot { forEach { hole -> hole.requestMeasure() } }
-    }
-
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun awaitWork(
         changes: Channel<Unit>,
@@ -317,6 +318,11 @@ internal class LiveScreen(
 
 private fun Channel<Unit>.dropLeftoverSignal() {
     tryReceive()
+}
+
+private fun List<ComponentHole>.requestMeasure() {
+    if (isEmpty()) return
+    Snapshot.withMutableSnapshot { forEach { hole -> hole.requestMeasure() } }
 }
 
 private inline fun ScreenScene.applyIfNew(setup: SceneSetup, onNewSetup: () -> Unit): Boolean {
