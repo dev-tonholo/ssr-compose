@@ -5,11 +5,34 @@ import dev.tonholo.ssrcompose.core.data.ValueKind
 
 private val TEXT_ONLY = listOf(ValueKind.Text)
 
-/** Returns the shape a bridge function gives this parameter, or null when the plugin cannot create it yet. */
-internal fun Parameter.toBridgeParameter(): BridgeParameter? =
-    bridgeKind()?.let { kind ->
-        BridgeParameter(name = name, kind = kind, isRequired = required, sendsNullAsNone = sendsNullAsNone())
-    }
+/** What a bridge function does with one parameter of a component. */
+internal sealed interface ParameterMapping {
+    data class Made(val parameter: BridgeParameter) : ParameterMapping
+
+    /** The bridge function leaves the parameter out, so the app uses its own default. */
+    data object Skipped : ParameterMapping
+
+    /** The plugin cannot create it yet, so the component gets no bridge. */
+    data object Refused : ParameterMapping
+}
+
+internal fun Parameter.toBridgeMapping(): ParameterMapping =
+    if (isOptionalSlotWithArguments()) ParameterMapping.Skipped else madeOrRefused()
+
+private fun Parameter.madeOrRefused(): ParameterMapping {
+    val kind = bridgeKind() ?: return ParameterMapping.Refused
+    return ParameterMapping.Made(
+        parameter = BridgeParameter(
+            name = name,
+            kind = kind,
+            isRequired = required,
+            sendsNullAsNone = sendsNullAsNone(),
+        ),
+    )
+}
+
+private fun Parameter.isOptionalSlotWithArguments(): Boolean =
+    this is Parameter.Slot && !required && arguments.isNotEmpty()
 
 private fun Parameter.sendsNullAsNone(): Boolean = this is Parameter.Value && required && nullable
 
@@ -18,7 +41,7 @@ private fun Parameter.bridgeKind(): BridgeParameterKind? = when (this) {
     is Parameter.Callback -> BridgeParameterKind.ActionOfText.takeIf { required && arguments == TEXT_ONLY }
     is Parameter.Slot -> when {
         arguments.isEmpty() -> BridgeParameterKind.Slot
-        required && arguments == TEXT_ONLY -> BridgeParameterKind.SlotOfText
+        arguments == TEXT_ONLY -> BridgeParameterKind.SlotOfText
         else -> null
     }
 }
