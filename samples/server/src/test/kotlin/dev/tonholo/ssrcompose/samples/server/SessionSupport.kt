@@ -19,11 +19,42 @@ import dev.tonholo.ssrcompose.core.handshake.LayoutDirection
 import dev.tonholo.ssrcompose.core.handshake.Theme
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
+import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.core.testing.FakeDeviceDocuments
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 internal val codec = MessageCodec.cbor()
 internal val contract = ContractVersion(value = 1)
 internal val viewport = Viewport(width = 400f, height = 800f)
+
+/** The app's end of a connection, on which each `ScreenPatch` arrives as the whole `Screen` it gives. */
+internal class WholeScreenConnection(private val delegate: Connection) : Connection by delegate {
+    private val documents = FakeDeviceDocuments()
+
+    override val incoming: Flow<ByteArray> = delegate.incoming.map { frame ->
+        when (val message = codec.decodeProducerMessage(frame = frame)) {
+            is ProducerMessage.Screen -> frame.also { documents.received(screen = message) }
+            is ProducerMessage.ScreenPatch -> codec.encode(message = documents.received(patch = message))
+            else -> frame
+        }
+    }
+
+    override suspend fun send(frame: ByteArray) {
+        val message = answerOrNull(frame = frame)
+        if (message is ConsumerMessage.ScreenApplied) {
+            documents.answered(revision = message.revision, isShown = message.shown)
+        }
+        delegate.send(frame = frame)
+    }
+
+    private fun answerOrNull(frame: ByteArray): ConsumerMessage? = try {
+        codec.decodeConsumerMessage(frame = frame)
+    } catch (_: MessageDecodingException) {
+        null
+    }
+}
 
 internal suspend fun ReceiveTurbine<ByteArray>.message() = codec.decodeProducerMessage(frame = awaitItem())
 
