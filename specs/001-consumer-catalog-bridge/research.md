@@ -714,7 +714,7 @@ Details: [Drawing interface for the child lambda (#444)](design/R20-child-lambda
 
 ### Sending only what changed (T143, T144, #345)
 
-Decision: An update will be a `ScreenPatch` from the last revision the device answered with `shown = true`, or a whole `Screen` when there is no such revision, when a patch would write more than half of the nodes, or when it breaks a size limit. A device that cannot use a patch answers `PatchNotApplied` and gets the whole `Screen`. Not built.
+Decision: An update is a `ScreenPatch` from the last revision the device answered with `shown = true`, or a whole `Screen` when there is no such revision, when a patch would write more than half of the nodes, or when it breaks a size limit. A device that cannot use a patch answers `PatchNotApplied` and gets the whole `Screen`. Built, except the phone run of slice 6.
 
 Why: Decoding a whole 1,000-row screen takes longer on the Moto G6 than the 50 ms of SC-020, with JSON and with CBOR ([results](measurements.md#decoding-and-preparing-sc-020)).
 

@@ -1,6 +1,6 @@
 # 0039. One frame in flight per screen, and the device confirms a pending document
 
-- Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/design/R20-working-by-change.md#device-check-after-t136)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md). Amended on 2026-12-21 for SC-019, with the owner.
+- Status: Accepted on 2026-12-09 by the owner, with the producer's check of `shown = true` as written. The window was probed first (P62); the confirm rule was checked on a device on 2026-12-16 ([research.md](../../specs/001-consumer-catalog-bridge/design/R20-working-by-change.md#device-check-after-t136)). It amends [ADR 0031](0031-app-components-measured-under-the-producers-constraints.md). Amended on 2026-12-21 for SC-019, with the owner. Amended by [ADR 0044](0044-an-update-carries-only-what-changed.md).
 - Date: 2026-12-09
 - Modules: `core`, `producer`, `consumer`
 

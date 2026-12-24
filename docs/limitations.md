@@ -101,6 +101,12 @@ The producer does not see what `Canvas` or `Modifier.drawBehind` draws yet ([iss
 
 Workaround: draw it in an app component. For a plain horizontal line, use a `Box` with `fillMaxWidth()`, a height and a `background`.
 
+### Lists without keys
+
+When a server screen changes, the producer sends only what changed. It finds a row again by the identity Compose gives it. Without `key(...)` around each row, that identity belongs to the position. A row added at the top then changes every row after it. When that is more than half of the screen, the whole screen is sent.
+
+Workaround: put `key(item.id) { ... }` around each row you build in a loop.
+
 ### Scroll containers and lazy lists
 
 You cannot use `LazyColumn` or `LazyRow`, attach more than one scroll modifier to a single node, or put a `background` or `border` directly on a scroll container.
