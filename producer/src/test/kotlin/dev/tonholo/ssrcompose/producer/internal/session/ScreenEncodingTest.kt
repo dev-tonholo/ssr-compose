@@ -17,6 +17,7 @@ import dev.tonholo.ssrcompose.producer.internal.ScreenFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 internal const val SCREEN_NAME = "home"
 internal const val BASE_REVISION = 41L
@@ -46,14 +47,16 @@ class ScreenEncodingTest {
         // Arrange
         val base = heldScreen(document = screenOf(rows = textRows()))
         val next = screenOf(rows = textRows().retitled(count = 1))
+        val frame = newFrame(document = next, pending = true)
 
         // Act
-        val encoded = encoding.encode(name = SCREEN_NAME, frame = newFrame(document = next), base = base)
+        val encoded = encoding.encode(name = SCREEN_NAME, frame = frame, base = base)
 
         // Assert
         val patch = assertIs<EncodedScreen.Patch>(value = encoded)
         val message = assertIs<ProducerMessage.ScreenPatch>(value = codec.decodeProducerMessage(frame = patch.frame))
         assertEquals(expected = BASE_REVISION, actual = message.base)
+        assertTrue(actual = message.pending)
         assertEquals(expected = next, actual = patch.screen.indexed.document)
         val bytes = base.builtBytes.plusPatch(frameBytes = patch.frame.size)
         assertEquals(expected = bytes, actual = patch.screen.builtBytes)
@@ -179,6 +182,25 @@ class ScreenEncodingTest {
 
         // Assert
         assertEquals(expected = next, actual = wholeDocument(encoded = encoded))
+    }
+
+    @Test
+    fun `given a patch that fills the document limit exactly, when sent, then it stays a patch`() {
+        // Arrange
+        val base = heldScreen(document = screenOf(rows = textRows()))
+        val frame = newFrame(document = screenOf(rows = textRows().retitled(count = 1)))
+        val roomy = encoding.encode(name = SCREEN_NAME, frame = frame, base = base)
+        val total = base.builtBytes.total.toInt() + assertIs<EncodedScreen.Patch>(value = roomy).frame.size
+        val exact = ScreenEncoding(codec = codec, documentBytes = total)
+        val short = ScreenEncoding(codec = codec, documentBytes = total - 1)
+
+        // Act
+        val fitting = exact.encode(name = SCREEN_NAME, frame = frame, base = base)
+        val over = short.encode(name = SCREEN_NAME, frame = frame, base = base)
+
+        // Assert
+        assertIs<EncodedScreen.Patch>(value = fitting)
+        assertIs<EncodedScreen.Whole>(value = over)
     }
 
     @Test
