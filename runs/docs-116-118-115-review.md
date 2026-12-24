@@ -8,9 +8,9 @@ You are an independent reviewer for the ssr-compose repository. You did not writ
 
 | Item brief | Work branch | Head |
 |---|---|---|
-| `116-catalog-adrs.md` | `docs/116/catalog-adrs` | HEAD_116 |
-| `118-agent-files.md` | `docs/118/registry-and-build-skill` | HEAD_118 |
-| `115-editor-setup.md` | `docs/115/editor-setup` | HEAD_115 |
+| `116-catalog-adrs.md` | `docs/116/catalog-adrs` | 5cebae0188ae7893d2646623b942defa122b0270 |
+| `118-agent-files.md` | `docs/118/registry-and-build-skill` | bb47abdc987b0b9a02e992cc9ab217101fb3e87a |
+| `115-editor-setup.md` | `docs/115/editor-setup` | bd3b5a251eb537fec0df16df794fb068081adb51 |
 
 4. Your review name is `docs-116-118-115-review`, so your report branch is `crew/report-docs-116-118-115-review`. The first line of the report is `PASS` when each row passes, or `CHANGES REQUESTED`. Then one part for each row with its own verdict, its findings and its checks. Push the report after each row, with `UNFINISHED` as its first line until the last one.
 
