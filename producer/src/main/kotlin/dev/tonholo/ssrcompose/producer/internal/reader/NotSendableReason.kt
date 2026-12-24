@@ -21,6 +21,7 @@ internal enum class NotSendableReason(val description: String) {
     OutOfBounds(description = "a size, position or number the document cannot hold, such as a negative border width"),
     UnavailableFontFace(description = "a text in a weight or italic that its font family has no file for"),
     SeveralScrolls(description = "a node with more than one scroll modifier"),
+    SeveralClicks(description = "a node with more than one click modifier"),
     TextWithScroll(description = "a text that scrolls on its own"),
     DecorationsApart(description = "a background and a border with different boxes or shapes, or two of either"),
     GraphicsLayer(description = "a graphics layer that scales, rotates, moves, fades, clips or adds a shadow"),
