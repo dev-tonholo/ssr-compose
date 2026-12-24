@@ -1537,3 +1537,51 @@ Limits:
 - About 0.6 ms of the last step comes from the sample app, which counted its bytes on the main thread until now. An app that uses the library alone never paid for that.
 - A screen where a component above 1,000 rows changes (`rows-1000`) stays at 22.4 ms at the median and 31.1 ms at the 95th percentile. That change asks for a new measurement of the component, and SC-017 does not name it.
 - No update in these runs adds, removes or moves a row.
+
+## SC-017 to SC-021 on the Moto G6 (#372)
+
+Measured on 2026-12-24 on the Moto G6 (Android 9, USB power, idle). SC-020 is not met, the other four are.
+
+| Criterion | Limit | Result | Met |
+|---|---|---|---|
+| SC-017, main thread for one changed row of 1,000 | 8 ms at the median, 16 ms at the 95th percentile, no frame over 33 ms | 7.68 ms, 10.27 ms, longest frame 13.3 ms ([checkpoint](#sc-017-checkpoint-moto-g6-343)) | yes |
+| SC-018, 1,000 rows with a change every 16 ms for ten minutes | no crash, at most 16 MB more memory at the peak than with one change per second | no crash, 10.1 MB more | yes |
+| SC-018, small home screen changing every 100 ms | 5 shown updates per second on local Wi-Fi, 1 with 150 ms more each way | 9.2 to 9.4 on Wi-Fi, 2.8 with the delay | yes |
+| SC-019, a change drawn on local Wi-Fi | under 100 ms at the median | 47.2 to 49.2 ms ([run](#sc-019-at-ten-changes-per-second-moto-g6)) | yes |
+| SC-020, decoding and preparing one changed row of 1,000 | 50 ms at the median and at the 95th percentile | 118.4 ms and 148.6 ms | no |
+| SC-021, server CPU per shown update of 1,000 rows | 122 ms | 21 to 26 ms, on another computer than the one of the limit | yes |
+
+The sample app was the `bench` build, signed with a debug key and not debuggable, compiled ahead with `speed`. Its code is `6075206d`, which has the changes of #554 and of #555. Only the two results on Wi-Fi are older, from `6e1eb651` on 2026-12-23. The sample server ran on a Mac with an M3 Pro, over USB with `adb reverse`, except for the two results on Wi-Fi. The app of the SC-017 and SC-020 results was built with R8, through a local change that the repository does not have. The app of the SC-018 and SC-021 results was built without it.
+
+### Decoding and preparing (SC-020)
+
+The time runs off the main thread, from the start of decoding a frame to the end of preparing the document for the screen. It was read from log lines that a local patch adds. Each row is two runs of 60 s, after the first screen was shown.
+
+| Screen | Updates | Decoding, median (ms) | Preparing, median (ms) | Both, median (ms) | 95th percentile (ms) | Longest (ms) |
+|---|---|---|---|---|---|---|
+| `single-row-1000`, one row changes once a second | 120 | 94.7 | 22.5 | 118.4 | 148.6 | 152.3 |
+| `single-row-16`, one row changes every 16 ms | 668 | 90.1 | 23.7 | 116.2 | 145.5 | 169.1 |
+| `row-on-top-1000`, a row is added on top once a second | 240 | 98.8 | 30.9 | 134.9 | 156.8 | 164.6 |
+| `rows-1000`, a component above the rows changes once a second | 120 | 98.7 | 33.4 | 132.4 | 170.3 | 176.8 |
+
+- One update is about 249 KB of CBOR, whatever the change is. Decoding it is 80% of the time, so no work on the preparing alone can reach the limit.
+- A row added on top gives two documents for each change, because the new row holds an app component that the device measures first. Both are counted.
+- Without R8 the first case took 144.7 ms at the median and 183.8 ms at the 95th percentile, over 179 updates.
+- SC-017 and SC-019 are met and SC-020 is not. By its own words, the producer then sends only what changed: T143 and T144, once the owner agrees.
+
+### Memory and fast changes (SC-018)
+
+| Screen | Time | Highest memory of the process (`VmHWM`) | Documents received / shown |
+|---|---|---|---|
+| `rows-16`, 1,000 rows, a change every 16 ms | 600 s | 163,068 kB | 2,371 / 2,371 |
+| `rows-1000`, the same rows, a change every second | 600 s | 152,684 kB | 594 / 594 |
+
+One run each. The server sends the next document only after the app answered the last one, so no second update waits on the device.
+
+`home-100` showed 575, 579 and 577 updates in 60 s over USB. On Wi-Fi it showed 276, 280 and 282 in 30 s, in the run of 2026-12-23. With 150 ms more each way it showed 171, 165 and 170 in 60 s.
+
+A screen that gets a new row on top every 16 ms (`row-on-top-16`) was not shown within 125 s, in three openings of three. Every new document asks for the size of a new component, so the app never has a document it can show. No crash came of it. The ten-minute run that SC-018 names uses another screen, so the table above does not count this case.
+
+### Server CPU (SC-021)
+
+`rows-1000` used 1,570, 1,250 and 1,230 ms of CPU for about 60 shown updates in each of three runs, so 21 to 26 ms each. The limit was set on a slower laptop, so this result does not say how much room is left there. The second half of SC-021, no rendering without an answer from the device, is held by `LiveScreenWindowTest`.
