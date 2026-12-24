@@ -4,6 +4,7 @@ package dev.tonholo.ssrcompose.tooling
 public object CatalogStepNames {
     public const val PART: String = "ssrCatalogPart"
     public const val BUNDLE: String = "ssrCatalogBundle"
+    public const val CHECK: String = "ssrCatalogCheck"
     public const val DUMP: String = "ssrCatalogDump"
 
     /** Followed by the catalog version in the name of each task, such as `ssrCatalogIndex3`. */
