@@ -5,6 +5,7 @@ import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageCodec
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.core.testing.FakeDeviceDocuments
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,14 +26,15 @@ internal sealed interface Exchange {
 }
 
 /**
- * Wraps the producer's end of a connection and records each screen it sends and each reply it receives. A screen is
- * recorded and sent once [beforeSend] returns.
+ * Wraps the producer's end of a connection and records each screen it sends and each reply it receives. A patch is
+ * recorded as the whole screen it gives. A screen is recorded and sent once [beforeSend] returns.
  */
 internal class RecordingConnection(
     private val delegate: Connection,
     private val codec: MessageCodec = CODEC,
     private val beforeSend: suspend (ProducerMessage.Screen) -> Unit = {},
 ) : Connection by delegate {
+    private val documents = FakeDeviceDocuments()
     private val recordedExchanges = MutableStateFlow(value = emptyList<Exchange>())
     private val sentScreens = MutableStateFlow(value = emptyList<ProducerMessage.Screen>())
     private val receivedApplied = MutableStateFlow(value = emptyList<ConsumerMessage.ScreenApplied>())
@@ -60,6 +62,7 @@ internal class RecordingConnection(
             is ConsumerMessage.ComponentMeasured ->
                 record(exchange = Exchange.MeasuredReceived(revision = message.revision))
             is ConsumerMessage.ScreenApplied -> {
+                documents.answered(revision = message.revision, isShown = message.shown)
                 receivedApplied.update { applied -> applied + message }
                 record(exchange = Exchange.AppliedReceived(revision = message.revision))
             }
@@ -69,20 +72,26 @@ internal class RecordingConnection(
 
     override suspend fun send(frame: ByteArray) {
         producerFrames.update { frames -> frames + frame }
-        val message = try {
-            codec.decodeProducerMessage(frame = frame)
-        } catch (_: MessageDecodingException) {
-            null
+        val screen = when (val message = decodeSentOrNull(frame = frame)) {
+            is ProducerMessage.Screen -> documents.received(screen = message)
+            is ProducerMessage.ScreenPatch -> documents.received(patch = message)
+            else -> null
         }
-        if (message is ProducerMessage.Screen) {
-            beforeSend(message)
-            sentScreens.update { screens -> screens + message }
-            record(exchange = Exchange.ScreenSent(revision = message.revision))
+        if (screen != null) {
+            beforeSend(screen)
+            sentScreens.update { screens -> screens + screen }
+            record(exchange = Exchange.ScreenSent(revision = screen.revision))
         }
         delegate.send(frame = frame)
     }
 
     private fun record(exchange: Exchange) = recordedExchanges.update { it + exchange }
+
+    private fun decodeSentOrNull(frame: ByteArray): ProducerMessage? = try {
+        codec.decodeProducerMessage(frame = frame)
+    } catch (_: MessageDecodingException) {
+        null
+    }
 
     private fun decodeOrNull(frame: ByteArray): ConsumerMessage? = try {
         codec.decodeConsumerMessage(frame = frame)

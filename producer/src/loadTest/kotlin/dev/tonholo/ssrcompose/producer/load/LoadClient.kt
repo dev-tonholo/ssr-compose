@@ -5,8 +5,8 @@ import dev.tonholo.ssrcompose.core.handshake.Answer
 import dev.tonholo.ssrcompose.core.message.ConsumerMessage
 import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
+import dev.tonholo.ssrcompose.core.testing.FakeDeviceDocuments
 import dev.tonholo.ssrcompose.producer.internal.session.CODEC
-import dev.tonholo.ssrcompose.producer.internal.session.FakeDeviceDocuments
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
