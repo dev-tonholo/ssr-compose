@@ -9,6 +9,19 @@ plugins {
 
 val functionalTest: SourceSet = sourceSets.create("functionalTest")
 
+val builtByFixtures = configurations.dependencyScope("builtByFixtures")
+
+val builtByFixturesClasspath = configurations.resolvable("builtByFixturesClasspath") {
+    extendsFrom(builtByFixtures.get())
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(
+            TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+            objects.named(TargetJvmEnvironment.STANDARD_JVM),
+        )
+    }
+}
+
 dependencies {
     implementation(projects.tooling)
     implementation(projects.catalogModel)
@@ -24,6 +37,8 @@ dependencies {
     "functionalTestRuntimeOnly"(projects.compilerPlugin)
     "functionalTestRuntimeOnly"(projects.catalogModel)
     "functionalTestRuntimeOnly"(projects.core)
+
+    builtByFixtures(projects.producer)
 }
 
 kotlin {
@@ -54,13 +69,33 @@ tasks.processResources {
     }
 }
 
+val builtByFixturesJars = builtByFixturesClasspath.map { classpath ->
+    classpath.incoming.artifactView { componentFilter { it is ProjectComponentIdentifier } }.files
+}
+
+val fixtureBuildFiles = fileTree(rootDir) {
+    include(
+        "settings.gradle.kts",
+        "build.gradle.kts",
+        "*/build.gradle.kts",
+        "gradle.properties",
+        "gradle/libs.versions.toml",
+        "build-logic/settings.gradle.kts",
+        "build-logic/src/main/**",
+    )
+    exclude("poc/**")
+}
+
 fun Test.runsFunctionalTests() {
     testClassesDirs = functionalTest.output.classesDirs
     classpath = functionalTest.runtimeClasspath
     systemProperty("ssrcompose.repoRoot", rootProject.projectDir.absolutePath)
-    inputs.files(rootProject.file("gradle.properties"), rootProject.file("gradle/libs.versions.toml"))
+    inputs.files(fixtureBuildFiles)
         .withPropertyName("fixtureBuildFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(builtByFixturesJars)
+        .withPropertyName("builtByFixtures")
+        .withNormalizer(ClasspathNormalizer::class)
 }
 
 val androidShardClasses: List<String> = listOf(
