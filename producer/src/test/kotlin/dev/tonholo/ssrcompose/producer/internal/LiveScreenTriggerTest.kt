@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.internal
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,10 +9,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.cash.turbine.test
+import dev.tonholo.ssrcompose.core.document.DocumentNode
+import dev.tonholo.ssrcompose.producer.LocalSwitcher
 import dev.tonholo.ssrcompose.producer.internal.measuring.SendWindow
 import dev.tonholo.ssrcompose.producer.testing.FakeMeasuringObserver
 import dev.tonholo.ssrcompose.producer.testing.LiveScreenTestOptions
@@ -30,6 +35,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 private const val SIZE_DP = 100
+private const val SHORT_DP = 20
+private const val TALL_DP = 60
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveScreenTriggerTest {
@@ -187,4 +194,59 @@ class LiveScreenTriggerTest {
             assertEquals(expected = listOf(tap), actual = observer.ignoredActions)
         }
     }
+
+    @Test
+    fun `given a switch and a trigger queued together, when they run, then the click sees the switched layout`() =
+        runTest {
+            // Arrange
+            var top = 0f
+            var seen = 0f
+            val screen = testLiveScreen {
+                Column {
+                    LocalSwitcher(variants = 2) { variant ->
+                        Box(modifier = Modifier.size(if (variant == 0) SHORT_DP.dp else TALL_DP.dp))
+                    }
+                    Box(modifier = Modifier.onPlaced { coordinates -> top = coordinates.positionInParent().y }) {
+                        Tappable { seen = top }
+                    }
+                }
+            }
+
+            screen.frames().test {
+                val first = awaitItem().sent()
+                val switcher = first.switcher()
+                val tap = first.document.root.tapActions().single()
+
+                // Act
+                screen.select(switcher = switcher.id, variant = 1)
+                screen.trigger(action = tap)
+                advanceUntilIdle()
+
+                // Assert
+                assertEquals(expected = TALL_DP.toFloat(), actual = seen)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `given a variant the switcher does not have, when selected, then the screen is left as it is`() = runTest {
+        // Arrange
+        val screen = testLiveScreen {
+            LocalSwitcher(variants = 2) { Box(modifier = Modifier.size(SHORT_DP.dp)) }
+        }
+
+        screen.frames().test {
+            val switcher = awaitItem().sent().switcher()
+
+            // Act
+            screen.select(switcher = switcher.id, variant = 2)
+            advanceUntilIdle()
+
+            // Assert
+            expectNoEvents()
+        }
+    }
+
+    private fun ScreenFrame.Sent.switcher(): DocumentNode.Switcher =
+        document.root.children.filterIsInstance<DocumentNode.Switcher>().single()
 }
