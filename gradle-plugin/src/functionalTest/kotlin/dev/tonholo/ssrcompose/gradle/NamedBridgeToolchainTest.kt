@@ -2,7 +2,6 @@ package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.testing.measure.SCALE_TAG
 import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
-import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSettings
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
@@ -26,7 +25,6 @@ class NamedBridgeToolchainTest {
         val project = FixtureProject(directory = projectDir)
             .addFile(relativePath = "build.gradle.kts", text = KMP_BUILD_SCRIPT)
             .saveCatalog(catalog = FixtureCatalogs.withComponents(COMPONENTS))
-            .addFile(relativePath = FixtureSources.indexPath(), bytes = FixtureIndexes.withComponents(COMPONENTS))
             .addFile(relativePath = COMMON_SOURCE, text = COMMON_TEXT)
             .addFile(relativePath = JVM_SOURCE, text = FixtureSources.bridgeScreenSource(ALPHA, title = "jvm"))
 
@@ -51,10 +49,6 @@ class NamedBridgeToolchainTest {
             .addFile(relativePath = "app/build.gradle.kts", text = KSP_APP_BUILD_SCRIPT)
             .addFile(relativePath = APP_SOURCE, text = APP_TEXT)
             .saveCatalog(catalog = FixtureCatalogs.withComponents(COMPONENTS), modulePath = "app")
-            .addFile(
-                relativePath = "app/${FixtureSources.indexPath()}",
-                bytes = FixtureIndexes.withComponents(COMPONENTS),
-            )
 
         project.run(KSP_COMPILE_TASK)
         project.addFile(relativePath = APP_SOURCE, text = EDITED_APP_TEXT)
@@ -76,7 +70,6 @@ class NamedBridgeToolchainTest {
         val project = FixtureProject(directory = projectDir)
             .addFile(relativePath = "build.gradle.kts", text = JVM_ONLY_KMP_BUILD_SCRIPT)
             .saveCatalog(catalog = FixtureCatalogs.withComponents(COMPONENTS))
-            .addFile(relativePath = FixtureSources.indexPath(), bytes = FixtureIndexes.withComponents(COMPONENTS))
             .addFile(relativePath = COMMON_SCREEN, text = screenCalling(screen = "CommonScreen"))
             .addFile(relativePath = JVM_SCREEN, text = screenCalling(screen = "JvmScreen"))
 
@@ -96,7 +89,6 @@ class NamedBridgeToolchainTest {
         val project = FixtureProject(directory = projectDir)
             .addFile(relativePath = "build.gradle.kts", text = JVM_ONLY_KMP_BUILD_SCRIPT)
             .saveCatalog(catalog = FixtureCatalogs.withComponents(COMPONENTS))
-            .addFile(relativePath = FixtureSources.indexPath(), bytes = FixtureIndexes.withComponents(COMPONENTS))
             .addFile(relativePath = COMMON_SCREEN, text = screenCalling(screen = "CommonScreen"))
             .addFile(relativePath = JVM_PLAIN, text = JVM_PLAIN_TEXT)
         project.run(JVM_TASK)

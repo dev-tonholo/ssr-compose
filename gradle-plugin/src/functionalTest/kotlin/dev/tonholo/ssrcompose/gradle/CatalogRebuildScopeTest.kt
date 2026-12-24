@@ -2,7 +2,6 @@ package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.testing.measure.SCALE_TAG
 import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
-import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
@@ -19,14 +18,10 @@ class CatalogRebuildScopeTest {
     lateinit var projectDir: File
 
     @Test
-    fun `given a compiled module, when only its index changes, then the whole module is rebuilt`() {
+    fun `given a compiled module, when only its catalog changes, then the whole module is rebuilt`() {
         // Arrange
         val fixture = compiledSingleModule()
-        fixture.saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CHANGED_INDEX))
-        fixture.addFile(
-            relativePath = FixtureSources.indexPath(),
-            bytes = FixtureIndexes.withoutComponents(marker = CHANGED_INDEX),
-        )
+        fixture.saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CHANGED_CATALOG))
 
         // Act
         val output = fixture.run(task = COMPILE_TASK, INFO_FLAG).output
@@ -56,11 +51,7 @@ class CatalogRebuildScopeTest {
             .configure(ssrComposeBlock = FixtureSources.producerBlock())
             .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
             .addFile(relativePath = OTHER_SOURCE_PATH, text = OTHER_SOURCE)
-            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = FIRST_INDEX))
-            .addFile(
-                relativePath = FixtureSources.indexPath(),
-                bytes = FixtureIndexes.withoutComponents(marker = FIRST_INDEX),
-            )
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = FIRST_CATALOG))
         fixture.compile()
         return fixture
     }
@@ -70,8 +61,8 @@ class CatalogRebuildScopeTest {
         const val INFO_FLAG = "--info"
         const val OTHER_SOURCE_PATH = "src/main/kotlin/app/Other.kt"
         const val MARKED_CLASS_PATH = "build/classes/kotlin/main/MarkedKt.class"
-        const val FIRST_INDEX = "FirstContent"
-        const val CHANGED_INDEX = "SecondContent"
+        const val FIRST_CATALOG = "FirstContent"
+        const val CHANGED_CATALOG = "SecondContent"
 
         // language=kotlin
         val OTHER_SOURCE = """

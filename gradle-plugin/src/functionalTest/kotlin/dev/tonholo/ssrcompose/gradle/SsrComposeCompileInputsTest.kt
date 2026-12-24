@@ -2,7 +2,6 @@ package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginOptions
 import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
-import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
@@ -62,11 +61,7 @@ class SsrComposeCompileInputsTest {
         // Arrange
         val fixture = compiledFixtureWith(producerBlock = FixtureSources.producerBlock(version = "2"))
         fixture.saveCatalog(
-            catalog = FixtureCatalogs.withoutComponents(marker = INDEX_MARKER, version = CHANGED_VERSION),
-        )
-        fixture.addFile(
-            relativePath = FixtureSources.indexPath(version = CHANGED_VERSION),
-            bytes = FixtureIndexes.withoutComponents(marker = INDEX_MARKER, version = CHANGED_VERSION),
+            catalog = FixtureCatalogs.withoutComponents(marker = CATALOG_MARKER, version = CHANGED_VERSION),
         )
         fixture.configure(ssrComposeBlock = FixtureSources.producerBlock(version = CHANGED_VERSION))
 
@@ -104,14 +99,10 @@ class SsrComposeCompileInputsTest {
     }
 
     @Test
-    fun `given a compiled catalog, when the content of its index changes, then the compile runs again`() {
+    fun `given a compiled catalog, when the content of its catalog changes, then the compile runs again`() {
         // Arrange
         val fixture = compiledFixtureWith(producerBlock = FixtureSources.producerBlock())
-        fixture.saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CHANGED_INDEX_MARKER))
-        fixture.addFile(
-            relativePath = FixtureSources.indexPath(),
-            bytes = FixtureIndexes.withoutComponents(marker = CHANGED_INDEX_MARKER),
-        )
+        fixture.saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CHANGED_CATALOG_MARKER))
 
         // Act
         val result = fixture.compile()
@@ -124,13 +115,10 @@ class SsrComposeCompileInputsTest {
         val fixture = FixtureProject(projectDir)
             .configure(ssrComposeBlock = producerBlock)
             .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
-            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = INDEX_MARKER))
-            .addFile(relativePath = FixtureSources.indexPath(), bytes = firstIndex())
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CATALOG_MARKER))
         fixture.compile()
         return fixture
     }
-
-    private fun firstIndex(): ByteArray = FixtureIndexes.withoutComponents(marker = INDEX_MARKER)
 
     private fun BuildResult.compileOutcome(): TaskOutcome? = task(":compileKotlin")?.outcome
 
@@ -143,7 +131,7 @@ class SsrComposeCompileInputsTest {
     private companion object {
         const val MAIN_SOURCE_FOLDER = "src/main/kotlin"
         const val CHANGED_VERSION = "3"
-        const val INDEX_MARKER = "FirstContent"
-        const val CHANGED_INDEX_MARKER = "SecondContent"
+        const val CATALOG_MARKER = "FirstContent"
+        const val CHANGED_CATALOG_MARKER = "SecondContent"
     }
 }

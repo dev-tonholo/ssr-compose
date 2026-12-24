@@ -1,7 +1,6 @@
 package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
-import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import dev.tonholo.ssrcompose.gradle.testing.saveCatalog
@@ -56,10 +55,6 @@ class SyncHookTest {
         val fixture = FixtureProject(projectDir)
             .configure(ssrComposeBlock = publishedCatalogBlock(folder = projectDir))
             .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CATALOG_MARKER))
-            .addFile(
-                relativePath = FixtureSources.indexPath(),
-                bytes = FixtureIndexes.withoutComponents(marker = CATALOG_MARKER),
-            )
             .addFile(relativePath = PRODUCER_SOURCE_PATH, text = PRODUCER_SOURCE)
 
         // Act

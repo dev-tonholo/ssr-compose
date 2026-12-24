@@ -143,7 +143,7 @@ The sample app has a "State-led measurements" switch that makes the content move
 
 The Gradle and compiler plugins enforce structural rules on app components and fail the build when any rule is violated:
 
-- Catalog file size limit: each catalog manifest or part file has a 16 MiB limit by default. `ssrCompose.catalogFileSizeLimit` in [SsrComposeExtension.kt](../gradle-plugin/src/main/kotlin/dev/tonholo/ssrcompose/gradle/SsrComposeExtension.kt), from 0 to 2147483647 bytes, changes the limit of `ssrCatalogSync` and `ssrCatalogVerify`. The app's steps still write at most 16 MiB per file.
+- Catalog file size limit: each catalog manifest or part file has a 16 MiB limit by default. `ssrCompose.catalogFileSizeLimit` in [SsrComposeExtension.kt](../gradle-plugin/src/main/kotlin/dev/tonholo/ssrcompose/gradle/SsrComposeExtension.kt), from 0 to 2147483647 bytes, changes the limit of `ssrCatalogSync`, `ssrCatalogVerify` and `ssrCatalogIndex<version>`. It does not change the 256 MiB limit of the index made from one catalog. The app's steps still write at most 16 MiB per file.
 - Fixed compiler and catalog limits: a single app component can have at most 118 parameters, and a generated bridge class can hold at most 150 functions (composables only mentioned in code also count toward this limit). Component, parameter, and choice list names are limited to 64 characters, callbacks to 4 arguments, and fragment file names to 255 bytes.
 - Bridge package rules: bridge package names are limited to 255 bytes, cannot have `java` as their first segment, cannot contain Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`), and must differ across held catalog versions ignoring case.
 

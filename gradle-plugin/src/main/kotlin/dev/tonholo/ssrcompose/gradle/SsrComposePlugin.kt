@@ -2,6 +2,7 @@ package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginBuildConfig
 import dev.tonholo.ssrcompose.catalog.options.CompilerPluginMode
+import dev.tonholo.ssrcompose.gradle.tasks.CatalogIndexTask
 import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.PathSensitivity
@@ -70,7 +71,8 @@ internal class SsrComposePlugin : KotlinCompilerPluginSupportPlugin {
         val project = kotlinCompilation.project
         val indexes = project.provider {
             extension.producerSettings.heldCatalogs.map { held ->
-                CatalogIndexes.fileOf(project = project, version = held.version)
+                val name = CatalogServerTasks.indexTaskName(version = held.version)
+                project.tasks.named(name, CatalogIndexTask::class.java).flatMap { task -> task.indexFile }
             }
         }
         kotlinCompilation.compileTaskProvider.configure { compileTask ->

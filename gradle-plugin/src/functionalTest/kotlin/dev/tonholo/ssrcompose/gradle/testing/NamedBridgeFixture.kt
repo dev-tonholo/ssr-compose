@@ -16,10 +16,6 @@ internal class NamedBridgeFixture(
             extraBuildScript = PRODUCER_DEPENDENCY + extraBuildScript,
         )
         .saveCatalog(catalog = FixtureCatalogs.withComponents(names = COMPONENTS))
-        .addFile(
-            relativePath = FixtureSources.indexPath(),
-            bytes = FixtureIndexes.withComponents(names = COMPONENTS),
-        )
 
     fun writeSource(relativePath: String, text: String): NamedBridgeFixture {
         project.addFile(relativePath = relativePath, text = text)

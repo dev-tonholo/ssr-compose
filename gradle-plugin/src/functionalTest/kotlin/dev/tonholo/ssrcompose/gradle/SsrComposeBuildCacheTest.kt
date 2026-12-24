@@ -1,7 +1,6 @@
 package dev.tonholo.ssrcompose.gradle
 
 import dev.tonholo.ssrcompose.gradle.testing.FixtureCatalogs
-import dev.tonholo.ssrcompose.gradle.testing.FixtureIndexes
 import dev.tonholo.ssrcompose.gradle.testing.FixtureProject
 import dev.tonholo.ssrcompose.gradle.testing.FixtureSources
 import dev.tonholo.ssrcompose.gradle.testing.NamedBridgeFixture
@@ -95,14 +94,10 @@ class SsrComposeBuildCacheTest {
         FixtureProject(directory = folder, buildCacheDirectory = cacheFolder)
             .configure(ssrComposeBlock = FixtureSources.producerBlock())
             .addFile(relativePath = FixtureSources.MARKED_SOURCE_PATH, text = FixtureSources.MARKED_SOURCE)
-            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = INDEX_MARKER))
-            .addFile(
-                relativePath = FixtureSources.indexPath(),
-                bytes = FixtureIndexes.withoutComponents(marker = INDEX_MARKER),
-            )
+            .saveCatalog(catalog = FixtureCatalogs.withoutComponents(marker = CATALOG_MARKER))
 
     private companion object {
-        const val INDEX_MARKER = "IndexContent"
+        const val CATALOG_MARKER = "IndexContent"
         const val ALPHA_SCREEN = "src/main/kotlin/app/screens/AlphaScreen.kt"
         const val EXCLUDED_SOURCE = "src/main/kotlin/app/screens/Excluded.kt"
 
