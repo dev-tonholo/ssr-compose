@@ -107,6 +107,84 @@ When a server screen changes, the producer sends only what changed. It finds a r
 
 Workaround: put `key(item.id) { ... }` around each row you build in a loop.
 
+### Clicks
+
+A node is sent with one click and one tap area. So `clickable` works as usual on a box or a text, also inside a scroll container, a slot or another clickable box. The four cases below do not.
+
+#### A click on the scroll container itself
+
+Rows, cards and buttons inside a scroll container can be tapped. Only a click on the same node as the scroll modifier is left out. The screen is still sent, a tap there does nothing, and no producer event tells you.
+
+```kotlin
+// Works: the click is on a child of the scroll container.
+Column(modifier = Modifier.verticalScroll(state = rememberScrollState())) {
+    Box(modifier = Modifier.clickable { open(item) }) { /* ... */ }
+}
+
+// Left out: the click is on the container that scrolls.
+Column(modifier = Modifier.clickable { close() }.verticalScroll(state = rememberScrollState())) { /* ... */ }
+```
+
+Workaround: put the click on a `Box` around the scroll container.
+
+```kotlin
+Box(modifier = Modifier.clickable { close() }) {
+    Column(modifier = Modifier.verticalScroll(state = rememberScrollState())) { /* ... */ }
+}
+```
+
+#### Two clicks on one node
+
+A node with more than one of `clickable`, `combinedClickable`, `selectable`, `toggleable` and `triStateToggleable` stops the screen with `ProducerEvent.ScreenNotSendable`. This can happen by accident, when a component adds its own `clickable` to a modifier that already has one.
+
+```kotlin
+// Stops the screen.
+Box(modifier = Modifier.clickable { open() }.padding(all = 8.dp).clickable { select() })
+```
+
+Workaround: give each click its own `Box`.
+
+```kotlin
+Box(modifier = Modifier.clickable { open() }.padding(all = 8.dp)) {
+    Box(modifier = Modifier.clickable { select() }) { /* ... */ }
+}
+```
+
+#### Padding after a click on a text
+
+A text with `clickable` before `padding` loses the padding. The tap area has the right size, but the device draws the text in its top left corner. With `padding` before `clickable`, the text is in the right place and the padding is not part of the tap area.
+
+```kotlin
+// The text is drawn without its padding.
+val style = TextStyle(fontFamily = LocalConsumer.current.fonts.default)
+BasicText(text = "Buy", style = style, modifier = Modifier.clickable { buy() }.padding(all = 16.dp))
+```
+
+Workaround: put the click and the padding on a `Box` around the text.
+
+```kotlin
+Box(modifier = Modifier.clickable { buy() }.padding(all = 16.dp)) {
+    BasicText(text = "Buy", style = TextStyle(fontFamily = LocalConsumer.current.fonts.default))
+}
+```
+
+#### Padding between a background and a click
+
+When padding separates the click from the `background` or `border` of the same node, the device uses the whole background or border as the tap area.
+
+```kotlin
+// A tap on the red padding also counts.
+Box(modifier = Modifier.background(color = Color.Red).padding(all = 8.dp).clickable { open() }) { /* ... */ }
+```
+
+Workaround: put the click on a `Box` inside the one with the background.
+
+```kotlin
+Box(modifier = Modifier.background(color = Color.Red).padding(all = 8.dp)) {
+    Box(modifier = Modifier.clickable { open() }) { /* ... */ }
+}
+```
+
 ### Scroll containers and lazy lists
 
 You cannot use `LazyColumn` or `LazyRow`, attach more than one scroll modifier to a single node, or put a `background` or `border` directly on a scroll container.
@@ -114,10 +192,6 @@ You cannot use `LazyColumn` or `LazyRow`, attach more than one scroll modifier t
 Workaround: use `Column` or `Row` with `verticalScroll` or `horizontalScroll`, and wrap the scroll container in a `Box` for a background or border. See [ScrollReading.kt](../producer/src/main/kotlin/dev/tonholo/ssrcompose/producer/internal/reader/ScrollReading.kt).
 
 In a list whose rows can be added, removed or moved, give each row its own `key(...)`. The click of a row without a key belongs to its position. So a tap on a frame that is already old, or the second of two fast taps on "Delete", runs the lambda of the row that is at that position now.
-
-A click on a node that also scrolls, such as `clickable` and `verticalScroll` on one node, is not sent to the device. The screen is still sent.
-
-A node with more than one click modifier (`clickable`, `combinedClickable`, `selectable`, `toggleable` or `triStateToggleable`) stops the screen, for example a component that adds `clickable` to a modifier that already has one. Workaround: put one of the two on a `Box` around the other. When padding separates the click from the background or border of the same node, the device uses the box of the background or border as the tap area.
 
 The device always opens a scroll at the start of its content, so an initial position or a `scrollTo` on the server is not followed. With `reverseScrolling` the device also starts at the top or the start side (the left, or the right in a right to left layout) and not at the end. Containers that share one `ScrollState` on the server scroll on their own on the device.
 
