@@ -7,6 +7,7 @@ import dev.tonholo.ssrcompose.core.message.MessageDecodingException
 import dev.tonholo.ssrcompose.core.message.ProducerMessage
 import dev.tonholo.ssrcompose.core.testing.FakeDeviceDocuments
 import dev.tonholo.ssrcompose.producer.internal.session.CODEC
+import dev.tonholo.ssrcompose.producer.memory.LARGE_SCREEN_ROWS
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -19,9 +20,11 @@ internal class LoadClient(
     private val screen: LoadScreen,
     private val listener: ClientListener,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val answer: UpdateAnswer? = null,
 ) : Connection {
     private val outgoing = Channel<ByteArray>(capacity = Channel.UNLIMITED)
-    private val documents = FakeDeviceDocuments()
+    private val documents: FakeDeviceDocuments? = if (answer == null) FakeDeviceDocuments() else null
+    private var hasFirstScreen: Boolean = false
 
     override val incoming: Flow<ByteArray> = outgoing.receiveAsFlow()
 
@@ -41,8 +44,13 @@ internal class LoadClient(
         }
         when (message) {
             is ProducerMessage.Answered -> receive(answer = message.answer)
-            is ProducerMessage.Screen -> receive(screen = documents.received(screen = message), arrived = arrived)
-            is ProducerMessage.ScreenPatch -> receive(screen = documents.received(patch = message), arrived = arrived)
+            is ProducerMessage.Screen if answer != null -> receiveNoDocument(screen = message, arrived = arrived)
+            is ProducerMessage.ScreenPatch if answer != null ->
+                receiveNoDocument(revision = message.revision, arrived = arrived)
+            is ProducerMessage.Screen ->
+                receive(screen = checkNotNull(documents).received(screen = message), arrived = arrived)
+            is ProducerMessage.ScreenPatch ->
+                receive(screen = checkNotNull(documents).received(patch = message), arrived = arrived)
             is ProducerMessage.ScreenUnavailable ->
                 report(problem = "was told that screen '${message.screen}' is unavailable: ${message.reason}")
         }
@@ -64,6 +72,25 @@ internal class LoadClient(
         outgoing.trySend(CODEC.encode(message = request))
     }
 
+    private fun receiveNoDocument(screen: ProducerMessage.Screen, arrived: ComparableTimeMark) {
+        if (screen.pending) {
+            report(problem = "got a screen that waits for component sizes")
+            return
+        }
+        receiveNoDocument(revision = screen.revision, arrived = arrived)
+    }
+
+    private fun receiveNoDocument(revision: Long, arrived: ComparableTimeMark) {
+        val shown = answerFor(isFirst = !hasFirstScreen, answer = answer)
+        hasFirstScreen = true
+        if (shown != null) {
+            val applied = ConsumerMessage.ScreenApplied(revision = revision, shown = shown)
+            outgoing.trySend(CODEC.encode(message = applied))
+        }
+        val screen = ShownScreen(revision = revision, texts = emptyList(), arrived = arrived)
+        listener.onScreen(client = this, shown = screen)
+    }
+
     private fun receive(screen: ProducerMessage.Screen, arrived: ComparableTimeMark) {
         if (screen.pending) {
             report(problem = "got a screen that waits for component sizes")
@@ -75,7 +102,7 @@ internal class LoadClient(
             report(problem = wrong)
             return
         }
-        documents.answered(revision = screen.revision, isShown = true)
+        checkNotNull(documents).answered(revision = screen.revision, isShown = true)
         val applied = ConsumerMessage.ScreenApplied(revision = screen.revision, shown = true)
         outgoing.trySend(CODEC.encode(message = applied))
         val shown = ShownScreen(revision = screen.revision, texts = texts, arrived = arrived)
@@ -95,10 +122,18 @@ internal class LoadClient(
 
     private fun expectedTexts(count: Int): List<String> = when (screen) {
         LoadScreen.Rows -> rowsScreenTexts(number = number, count = count)
+        LoadScreen.Rows1000 -> rowsScreenTexts(number = number, count = count, rows = LARGE_SCREEN_ROWS)
         LoadScreen.Empty -> emptyList()
     }
 
     private fun report(problem: String) {
         listener.onProblem(client = this, problem = "session $number $problem")
     }
+}
+
+private fun answerFor(isFirst: Boolean, answer: UpdateAnswer?): Boolean? = when {
+    isFirst -> true
+    answer == UpdateAnswer.Shown -> true
+    answer == UpdateAnswer.Declined -> false
+    else -> null
 }

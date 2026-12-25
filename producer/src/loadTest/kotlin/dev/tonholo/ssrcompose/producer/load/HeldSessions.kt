@@ -19,6 +19,7 @@ internal class HeldSessions(
     private val screen: LoadScreen,
     private val problems: Problems,
     private val timeSource: TimeSource.WithComparableMarks,
+    private val answer: UpdateAnswer? = null,
 ) {
     private val held = mutableListOf<Pair<HeldSession, Job>>()
 
@@ -71,6 +72,23 @@ internal class HeldSessions(
         return sessions.mapNotNull { session -> session.awaitCount(count = count)?.let { it - start } }
     }
 
+    /** Writes with [write] once and waits until every session matches the wanted update state for [answer]. */
+    suspend fun bringToState(answer: UpdateAnswer, write: () -> Int) {
+        val sessions = held.map { it.first }
+        val targets = sessions.associateWith { session ->
+            when (answer) {
+                UpdateAnswer.Waiting -> 1
+                UpdateAnswer.Shown, UpdateAnswer.Declined -> session.updateCount() + 1
+            }
+        }
+        write()
+        awaitEach(
+            sessions = sessions,
+            wanted = "update",
+            isThere = { it.updateCount() >= targets.getValue(it) },
+        ) { it.awaitUpdates(target = targets.getValue(it)) }
+    }
+
     fun closeClients() {
         held.forEach { [session, _] -> session.client.close() }
     }
@@ -85,6 +103,7 @@ internal class HeldSessions(
             screen = screen,
             problems = problems,
             timeSource = timeSource,
+            answer = answer,
         )
         held.add(element = session to session.serveIn(scope = scope, producer = producer))
         return session

@@ -27,19 +27,20 @@ internal fun String.shownCount(): Int? =
     takeIf { it.startsWith(COUNT_TEXT_START) }?.removePrefix(COUNT_TEXT_START)?.toIntOrNull()
 
 /** Every text of the rows screen of session [number] while its counter shows [count], in document order. */
-internal fun rowsScreenTexts(number: Int, count: Int): List<String> = List(size = SCREEN_ROWS) { row ->
-    val second = if (row == 0) countText(count = count) else valueText(row = row, number = number)
-    listOf(rowText(row = row, number = number), second)
-}.flatten()
+internal fun rowsScreenTexts(number: Int, count: Int, rows: Int = SCREEN_ROWS): List<String> =
+    List(size = rows) { row ->
+        val second = if (row == 0) countText(count = count) else valueText(row = row, number = number)
+        listOf(rowText(row = row, number = number), second)
+    }.flatten()
 
 /**
- * The 50-row screen of the cost runs, with the texts of each session its own. The first row also shows [counter].
+ * The rows screen of the cost runs, with the texts of each session its own. The first row also shows [counter].
  */
 @Composable
-internal fun RowsScreen(counter: @Composable () -> Unit) {
+internal fun RowsScreen(counter: @Composable () -> Unit, rows: Int = SCREEN_ROWS) {
     val number = LocalConsumer.current.app.flavor.toInt()
     val style = robotoStyle(sizeSp = TEXT_SIZE_SP)
-    FiftyRows { row ->
+    FiftyRows(rows = rows) { row ->
         ScaledBasicText(text = rowText(row = row, number = number), style = style)
         Spacer(modifier = Modifier.width(GAP_DP.dp))
         if (row == 0) {

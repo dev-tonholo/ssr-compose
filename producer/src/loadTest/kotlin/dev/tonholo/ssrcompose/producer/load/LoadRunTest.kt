@@ -148,6 +148,76 @@ class LoadRunTest {
         assertEquals(expected = 0, actual = producer.clients.count { !it.isClosed() })
     }
 
+    @Test
+    fun `given answer shown, when run, then each stage writes once and skips arrivals and write cost`() = runTest {
+        // Arrange
+        val producer = FakeProducer { client -> showCounts(client = client) }
+        val run = LoadRun(
+            settings = LoadSettings(
+                sessions = SESSIONS,
+                stage = STAGE,
+                screen = LoadScreen.Rows,
+                rate = 10,
+                answer = UpdateAnswer.Shown,
+            ),
+            producer = producer,
+            write = producer::countUp,
+            print = { line -> lines.add(element = line) },
+            stages = stagesReading(
+                memory(heapUsedKb = 1_000),
+                memory(heapUsedKb = 1_200),
+                memory(heapUsedKb = 1_400),
+                memory(heapUsedKb = 1_500),
+            ),
+        )
+
+        // Act
+        val status = run.run()
+
+        // Assert
+        assertEquals(expected = PASSED, actual = status)
+        assertEquals(expected = openedAfterEachStage.size, actual = producer.count.value)
+        assertEquals(expected = emptyList(), actual = lines.filter { "state write" in it })
+        assertEquals(expected = emptyList(), actual = lines.filter { "arrivals" in it })
+        assertContains(iterable = lines, element = "LOAD held 5 of 5 sessions")
+    }
+
+    @Test
+    fun `given answer waiting, when run, then earlier sessions receive no second update`() = runTest {
+        // Arrange
+        val producer = FakeProducer { client ->
+            showRows(client = client, count = count.value)
+            count.collect { value ->
+                if (value > 0) showRows(client = client, count = value)
+            }
+        }
+        val run = LoadRun(
+            settings = LoadSettings(
+                sessions = SESSIONS,
+                stage = STAGE,
+                screen = LoadScreen.Rows,
+                answer = UpdateAnswer.Waiting,
+            ),
+            producer = producer,
+            write = producer::countUp,
+            print = { line -> lines.add(element = line) },
+            stages = stagesReading(
+                memory(heapUsedKb = 1_000),
+                memory(heapUsedKb = 1_200),
+                memory(heapUsedKb = 1_400),
+                memory(heapUsedKb = 1_500),
+            ),
+        )
+
+        // Act
+        val status = run.run()
+
+        // Assert
+        assertEquals(expected = PASSED, actual = status)
+        assertEquals(expected = openedAfterEachStage.size, actual = producer.count.value)
+        assertContains(iterable = lines, element = "LOAD held 5 of 5 sessions")
+    }
+
     private fun loadRun(producer: FakeProducer, onLine: (String) -> Unit = {}) = LoadRun(
         settings = LoadSettings(sessions = SESSIONS, stage = STAGE, screen = LoadScreen.Empty),
         producer = producer,

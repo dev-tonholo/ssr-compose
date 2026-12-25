@@ -3,9 +3,11 @@ package dev.tonholo.ssrcompose.producer.load
 import dev.tonholo.ssrcompose.producer.Producer
 import java.lang.management.ManagementFactory
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 
@@ -13,6 +15,7 @@ private const val PASSED = 0
 private const val FAILED = 1
 private const val WARM_UP_WRITES = 5
 private const val MEASURED_WRITES = 20
+private val answerSettleDelay = 500.milliseconds
 
 /**
  * One run of the load test: sessions opened in stages, with the memory read after each, then sessions that arrive at
@@ -39,11 +42,14 @@ internal class LoadRun(
             screen = settings.screen,
             problems = problems,
             timeSource = timeSource,
+            answer = settings.answer,
         )
         stages.readBase()
         openInStages(sessions = sessions)
-        settings.rate?.let { openArrivals(sessions = sessions, rate = it) }
-        writeState(sessions = sessions)
+        if (settings.answer == null) {
+            settings.rate?.let { openArrivals(sessions = sessions, rate = it) }
+            writeState(sessions = sessions)
+        }
         val status = conclude(sessions = sessions)
         sessions.closeClients()
         coroutineContext.cancelChildren()
@@ -53,6 +59,11 @@ internal class LoadRun(
     private suspend fun openInStages(sessions: HeldSessions) {
         while (sessions.openedCount < settings.sessions && problems.first == null) {
             sessions.open(count = minOf(settings.stage, settings.sessions - sessions.openedCount))
+            val answer = settings.answer
+            if (answer != null && problems.first == null) {
+                sessions.bringToState(answer = answer, write = write)
+                if (answer != UpdateAnswer.Waiting) delay(duration = answerSettleDelay)
+            }
             if (problems.first == null) reportStage(opened = sessions.openedCount)
         }
     }
@@ -84,7 +95,7 @@ internal class LoadRun(
         val held = sessions.activeCount
         val problem = problems.first
         val loadAverage = ManagementFactory.getOperatingSystemMXBean().systemLoadAverage
-        val asked = settings.sessions + settings.arrivalCount
+        val asked = settings.sessions + if (settings.answer == null) settings.arrivalCount else 0
         line(text = "held $held of $asked sessions")
         if (problem != null) line(text = "PROBLEM: $problem")
         line(text = "load average $loadAverage")
