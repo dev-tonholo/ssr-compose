@@ -219,7 +219,7 @@ Today a session keeps the document it sent last. `HeldDocument` adds the base wi
 - After `shown = false` both stay until a later update is shown. A screen whose updates are declined again and again holds two all that time.
 - After `shown = true` the sent document becomes the base, and the old base goes away.
 
-Nobody has measured what that costs. [Slice 5](#slice-5-the-producer-sends-patches) does, against the budget of [2,867 KB per live session](R20-waking-and-fonts.md) that comes from SC-011.
+On a 50-row screen that costs at most 60 KB of heap per session ([the measurement](../measurements.md#memory-per-session-with-patches-382)), and a session stays under the budget of [2,867 KB](R20-waking-and-fonts.md) that comes from SC-011.
 
 ### Consumer
 
