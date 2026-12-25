@@ -1617,3 +1617,24 @@ Measured on 2026-12-24 on the Moto G6 (Android 9, USB power, idle), with the `be
 - A row on top moves 1,998 nodes, so its frame carries a new place for each. The gate does not count this case.
 - The same app as Android compiles it at the install (`speed-profile`) had 10.93 ms at the 95th percentile for one text, and 103.04 ms for the whole screen.
 - Later changes are not in these figures: the check for repeated child lists keeps one set per parent, runs of places are in rising order, and a child list without a change is no longer copied.
+
+## Memory per session with patches (#382)
+
+The producer keeps the document the device shows, to find what changed. That costs at most 60 KB of heap per session on the 50-row `rows` screen of the load test. A session there takes at most 1,206 KB, heap and native memory together. The budget is 2,867 KB.
+
+Measured on 2026-12-25 on the Linux server (OpenJDK 21, heap 2 GB) with the [load test](quickstart.md), on the revision that sends patches and on the one before it, in turn. Each figure is the median of three runs, in KB in use per session after a collection. `rows` held 500 sessions and `rows-1000` held 60. The client kept no document.
+
+| Screen | After the last update | Heap before | Heap with patches | Difference | Heap and native before | Heap and native with patches |
+|---|---|---|---|---|---|---|
+| `rows` | shown | 807 | 828 | 21 | 1,108 | 1,154 |
+| `rows` | waits for its answer | 812 | 872 | 60 | 1,145 | 1,206 |
+| `rows` | declined | 813 | 849 | 36 | 1,138 | 1,159 |
+| `rows-1000` | shown | 15,843 | 16,217 | 374 | 16,821 | 17,193 |
+| `rows-1000` | waits for its answer | 15,841 | 17,114 | 1,273 | 16,677 | 18,051 |
+| `rows-1000` | declined | 15,843 | 16,678 | 835 | 16,611 | 17,591 |
+
+- The heap figures of the three runs differ by at most 1.1%. The native ones differ more, so small differences in the last two columns mean little.
+- The budget is for a normal screen. A session of the 1,000-row screen took about 16 MB before patches too.
+- Eight runs were repeated because the producer reported `SceneThreadHeld` just over its limit of one second. The machine ran other builds at the same time. It happened on both revisions.
+
+One run: `./gradlew :producer:loadTest -PloadHeap=2g -PloadArgs="sessions=500 stage=100 screen=rows answer=waiting"`. `answer` is `shown`, `waiting` or `declined`. The 1,000-row runs use `sessions=60 stage=20 screen=rows-1000`.
