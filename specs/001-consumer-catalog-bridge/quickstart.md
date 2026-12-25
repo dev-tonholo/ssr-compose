@@ -214,6 +214,8 @@ With `rate=<sessions per second>`, a run then opens `arrivals=<count>` more sess
 
 A run of the `rows` screen ends by writing one state that every screen shows, 20 times after 5 writes that do not count, and prints until when the first, half and the last session had the new frame, the time for each session and the frames a second.
 
+With `answer=shown`, `answer=waiting` or `answer=declined`, each stage writes once after opening its sessions so every session reaches that state before the memory is read, the client keeps no document, and the run ends without the arrivals or write cost. Use `screen=rows-1000` for the 1,000-row screen.
+
 When the full run goes over the limit, Linux kills it: the command ends with exit code 143, Gradle prints no error and `journalctl --user` says `oom-kill`.
 
 Not built yet (T103). Expected then: a report with 10,000 sessions held at once over 10 served catalog versions, the time to accept an app and send its first screen, and that 1,000 healthy sessions saw no error and no more than 100 milliseconds of extra delay while another session sent invalid and oversized introductions and callback data. Until this runs, those numbers are targets and not facts.

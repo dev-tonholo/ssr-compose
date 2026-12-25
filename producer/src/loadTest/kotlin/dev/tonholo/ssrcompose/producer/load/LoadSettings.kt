@@ -12,6 +12,7 @@ internal data class LoadSettings(
     val screen: LoadScreen = LoadScreen.Rows,
     val rate: Int? = null,
     val arrivals: Int? = null,
+    val answer: UpdateAnswer? = null,
 ) {
     /** The sessions that arrive at [rate] after the stages: none without a rate. */
     val arrivalCount: Int
@@ -19,12 +20,20 @@ internal data class LoadSettings(
 
     companion object {
         /**
-         * Reads `sessions`, `stage`, `screen`, `rate` and `arrivals`.
+         * Reads `sessions`, `stage`, `screen`, `rate`, `arrivals` and `answer`.
          *
-         * @throws IllegalArgumentException for another key, or a value the key cannot take.
+         * @throws IllegalArgumentException for another key, a value the key cannot take, or `answer` with the empty
+         * screen, which never gets an update to answer.
          */
-        fun parse(arguments: List<String>): LoadSettings =
-            arguments.fold(initial = LoadSettings()) { settings, argument -> settings.with(argument = argument) }
+        fun parse(arguments: List<String>): LoadSettings {
+            val settings = arguments.fold(initial = LoadSettings()) { settings, argument ->
+                settings.with(argument = argument)
+            }
+            require(value = settings.answer == null || settings.screen != LoadScreen.Empty) {
+                "'answer' needs a screen that changes, not '${LoadScreen.Empty.label}'"
+            }
+            return settings
+        }
 
         private fun LoadSettings.with(argument: String): LoadSettings {
             val parts = argument.split('=', limit = KEY_AND_VALUE)
@@ -36,6 +45,7 @@ internal data class LoadSettings(
                 "screen" -> copy(screen = screen(argument = argument, label = value))
                 "rate" -> copy(rate = count(argument = argument, value = value))
                 "arrivals" -> copy(arrivals = count(argument = argument, value = value))
+                "answer" -> copy(answer = answer(argument = argument, label = value))
                 else -> throw IllegalArgumentException("Unknown argument '$key'")
             }
         }
@@ -46,6 +56,11 @@ internal data class LoadSettings(
         private fun screen(argument: String, label: String): LoadScreen {
             val screen = LoadScreen.entries.firstOrNull { it.label == label }
             return requireNotNull(screen) { "'$argument' names no screen of the load test" }
+        }
+
+        private fun answer(argument: String, label: String): UpdateAnswer {
+            val answer = UpdateAnswer.entries.firstOrNull { it.label == label }
+            return requireNotNull(answer) { "'$argument' must be shown, waiting or declined" }
         }
     }
 }
