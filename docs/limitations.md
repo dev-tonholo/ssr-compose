@@ -109,7 +109,7 @@ Workaround: put `key(item.id) { ... }` around each row you build in a loop.
 
 ### Clicks
 
-A node is sent with one click and one tap area. So `clickable` works as usual on a box or a text, also inside a scroll container, a slot or another clickable box. The four cases below do not.
+A node is sent with one click and one tap area. So `clickable` works as usual on a box or a text, also inside a scroll container, a slot or another clickable box. The three cases below do not.
 
 #### A click on the scroll container itself
 
@@ -147,24 +147,6 @@ Workaround: give each click its own `Box`.
 ```kotlin
 Box(modifier = Modifier.clickable { open() }.padding(all = 8.dp)) {
     Box(modifier = Modifier.clickable { select() }) { /* ... */ }
-}
-```
-
-#### Padding after a click on a text
-
-A text with `clickable` before `padding` loses the padding. The tap area has the right size, but the device draws the text in its top left corner. With `padding` before `clickable`, the text is in the right place and the padding is not part of the tap area.
-
-```kotlin
-// The text is drawn without its padding.
-val style = TextStyle(fontFamily = LocalConsumer.current.fonts.default)
-BasicText(text = "Buy", style = style, modifier = Modifier.clickable { buy() }.padding(all = 16.dp))
-```
-
-Workaround: put the click and the padding on a `Box` around the text.
-
-```kotlin
-Box(modifier = Modifier.clickable { buy() }.padding(all = 16.dp)) {
-    BasicText(text = "Buy", style = TextStyle(fontFamily = LocalConsumer.current.fonts.default))
 }
 ```
 
