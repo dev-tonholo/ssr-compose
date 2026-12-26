@@ -27,10 +27,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.time.TimeSource
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal val CODEC = MessageCodec.cbor()
 internal const val HOME = "home"
@@ -84,9 +87,9 @@ internal suspend fun withSession(
     try {
         verify(session)
     } finally {
+        withContext(context = NonCancellable) { serving.cancelAndJoin() }
         consuming.cancel()
         client.close()
-        serving.cancel()
         server.close()
     }
 }
