@@ -1540,6 +1540,8 @@ Limits:
 
 ## SC-017 to SC-021 on the Moto G6 (#372)
 
+These figures are from before `ScreenPatch` (T143 and T144). The run with patches is in [SC-017 to SC-021 with patches on the Moto G6 (#382 and #383)](#sc-017-to-sc-021-with-patches-on-the-moto-g6-382-and-383).
+
 Measured on 2026-12-24 on the Moto G6 (Android 9, USB power, idle). SC-017, SC-019 and SC-021 are met. SC-018 is met in the two cases it names, and not for a screen that gets a new app component every 16 ms. SC-020 is not met.
 
 | Criterion | Limit | Result | Met |
@@ -1598,6 +1600,67 @@ A screen that gets a new row on top every 16 ms (`row-on-top-16`) was not shown 
 ### Server CPU (SC-021)
 
 `rows-1000` used 1,570, 1,250 and 1,230 ms of CPU for about 60 shown updates in each of three runs, so 21 to 26 ms each. The limit was set on a slower laptop, so this result does not say how much room is left there. The second half of SC-021, no rendering without an answer from the device, is held by `LiveScreenWindowTest`.
+
+## SC-017 to SC-021 with patches on the Moto G6 (#382 and #383)
+
+Measured on 2026-12-25 on the Moto G6 (Android 9, USB power, idle) at commit `e80774e0e`, which includes all slices of T143 and T144. The sample app was the `bench` build with R8 enabled through a local change, compiled ahead with `speed`, and signed with a debug key. Its SHA-256 is `f6cbffac959a01ab1dbe05d28d16cb881c7628c76ff942036f6978d857e69e53` for the USB runs and `25b824dcf35705494a61d0bc383ef7f4c9e6454053f4d7c9d1f1c8b6de21113e` for the Wi-Fi runs. The sample server ran on a Mac with an M3 Pro over USB with `adb reverse`, except for the Wi-Fi runs.
+
+SC-020 is met with a large margin. SC-018 memory, SC-018 speed, SC-019 and SC-021 are met. SC-017 is not met: the phone keeps its processor slower between small updates, so the same work takes longer. `row-on-top-16` still does not show within 125 s.
+
+| Criterion | Limit | Before patches | With patches | Result |
+|---|---|---|---|---|
+| SC-020, decoding and preparing one changed row of 1,000 (`single-row-1000`) | 50 ms median and 95th percentile | 118.4 ms / 148.6 ms | 20.40 ms / 24.25 ms | met |
+| SC-017, main thread for one changed row of 1,000 (`single-row-1000`, 1/s) | 8 ms median, 16 ms 95th percentile, no frame over 33 ms | 5.63 ms / 7.58 ms / longest frame 6.6 ms in the second session (7.68 ms / 10.27 ms / 13.3 ms in the checkpoint, counted in another way) | 8.54 ms / 14.22 ms / longest frame 17.15 ms, and 8.79 ms / 17.44 ms / 16.3 ms in a second session | not met, [see below](#main-thread-with-patches-sc-017) |
+| SC-018, 1,000 rows changing every 16 ms for 10 min vs once a second | no crash, at most 16 MB more peak memory | no crash, 10.1 MB more (163,068 vs 152,684 kB) | no crash, 4.0 MB more (136,964 vs 132,836 kB) | met |
+| SC-018, updates that wait on the device | at most one at a time | not counted | not counted | by design, not measured |
+| SC-018, newest state at up to one change every 16 ms (`row-on-top-16`) | a screen shows | did not show within 125 s | did not show within 125 s (324 whole screens, 0 patches, all `pending=true`) | not met |
+| SC-018, `home-100` changing every 100 ms on local Wi-Fi | 5 shown updates per second | 9.2 to 9.4/s (276 to 282 in 30 s) | 9.4 to 9.5/s (282 to 285 in 30 s) | met |
+| SC-018, `home-100` with 150 ms delay each way | 1 shown update per second | 2.8/s (165 to 171 in 60 s) | 2.8/s (170 to 171 in 60 s) | met |
+| SC-019, change drawn on local Wi-Fi (`home-100`, 10/s) | under 100 ms median | 47.2 to 49.2 ms | 28.6 to 40.7 ms | met |
+| SC-021, server CPU per shown update of 1,000 rows (`rows-1000`) | 122 ms | 21 to 26 ms | median 28 ms (24 to 45 ms), same as pre-patch server in the same session | met |
+
+### Decoding and preparing with patches (SC-020)
+
+Two runs of 60 s per screen, after the first screen was shown. The total is decoding plus all preparing. Every revision between start and end was logged, with zero whole screens and zero `PatchNotApplied`. 197 of 200 samples of the processor clock read 1,804.8 MHz (2 at 1,689.6 MHz, 1 at 1,401.6 MHz).
+
+| Screen | Updates (patches / whole / refused) | Patch bytes (p50 / p95 / max) | Decode (p50 / p95 / max ms) | Apply (p50 / p95 / max ms) | Confirm (p50 / p95 / max ms) | Total (p50 / p95 / max ms) |
+|---|---|---|---|---|---|---|
+| `single-row-1000` | 120 (120 / 0 / 0) | 166 / 168 / 168 | 0.82 / 1.01 / 1.16 | 19.51 / 23.34 / 26.26 | 0.00 / 0.00 / 0.00 | 20.40 / 24.25 / 27.17 |
+| `single-row-16` | 2,233 (2,233 / 0 / 0) | 170 / 170 / 170 | 0.42 / 0.67 / 2.12 | 10.41 / 16.39 / 33.05 | 0.00 / 0.00 / 0.00 | 10.88 / 17.05 / 35.05 |
+| `row-on-top-1000` | 240 (240 / 0 / 0, 120 pending) | 10,372 / 10,375 / 10,375 | 5.15 / 9.36 / 16.58 | 39.33 / 63.60 / 79.69 | 2.56 / 4.28 / 9.15 | 46.69 / 85.55 / 100.41 |
+| `rows-1000` | 120 (120 / 0 / 0, 120 pending) | 201 / 201 / 201 | 0.86 / 1.13 / 1.26 | 16.66 / 19.41 / 24.36 | 7.02 / 7.83 / 13.62 | 26.08 / 29.97 / 40.27 |
+
+- `row-on-top-1000` keeps 1,000 rows with a `key`: each second it adds one on top and drops the last one. Such a change sends two patches, because the new row holds an app component that the device measures first. Decoding and preparing both takes 97.15 ms at the median and 138.81 ms at the 95th percentile, over 120 changes. The table gives the time of one patch. A new row of text only was not measured.
+- `row-on-top-16` (one opening of 125 s, 45 of 47 clock samples at 1,804.8 MHz) did not show a screen: 324 whole screens, 0 patches, 0 refused, all `pending=true`. Because every new document asks for a new component size, the app never holds a shown document for the producer to patch from.
+
+### Main thread with patches (SC-017)
+
+Three traced runs per screen (`single-row-1000` for 40 s, `single-row-16` for 20 s, after 12 s warmup). The traces used `atrace` without the `QaProbe` tracer patch, so update time was measured from `Choreographer#doFrame` groups separated by under 200 ms (two frames per update). It is the running time from the start of the first frame to the end of the second, so work between the two frames counts. The processor speeds come from the trace. A sample every 3 s does not show them: it read 1,804.8 MHz nearly all the time.
+
+- `single-row-1000`: 115 updates (230 frames). Per-update main-thread running time: 8.54 ms median (run medians 8.42, 8.56, 10.89 ms), 14.22 ms at the 95th percentile, 18.42 ms max. Per-frame running time: 4.67 ms median, 9.64 ms p95, 14.34 ms max. Per-frame wall max: 17.15 ms.
+- `single-row-16`: 2,001 frames. Per-frame running time: 4.04 ms median (run medians 1.96, 4.04, 4.28 ms), 7.71 ms at the 95th percentile, 9.88 ms max. Per-frame wall time: 4.76 ms median, 8.46 ms p95, 11.21 ms max.
+
+A second session compared the server from before patches, which sends whole screens, with the current one. Same phone, same app, `single-row-1000`, three runs of 40 s each, in turns. The time is counted as above. The last column is the same work as if the processor ran at 1,804.8 MHz all the time.
+
+| Server | Updates | Median (ms) | 95th percentile (ms) | Longest frame (ms) | Processor speed during the work | Median at full speed (ms) |
+|---|---|---|---|---|---|---|
+| Whole screens | 114 | 5.63 | 7.58 | 6.6 | 1,804 MHz for 99% | 5.63 |
+| Patches | 114 | 8.79 | 17.44 | 16.3 | 652 MHz for 53%, 1,401 MHz for 45% | 6.51 |
+
+Decoding a whole screen keeps the processor busy, so it is at full speed when the main thread starts. A patch of 166 bytes does not, and the phone lowers the speed. The same was seen with 100 rows in the [SC-017 checkpoint](#sc-017-checkpoint-moto-g6-343). At the same speed a patch costs the main thread about 16% more, and this run does not show why. Without the work between the two frames, the median with patches is 7.45 ms in the first session and 7.65 ms in the second. The checkpoint counts from the decoding of one document to the decoding of the next, so do not compare these times with the 7.68 ms there.
+
+### Memory, speed, Wi-Fi and server CPU (SC-018, SC-019, SC-021)
+
+For SC-021, `changeP50`, `changeP95`, bytes and GCs are the medians of the three runs.
+
+- SC-018 memory (one run of 600 s each, 408 of 418 clock samples at 1,804.8 MHz): `rows-16` received 7,071 and showed 7,070 documents (1,420,888 bytes, `VmHWM` 136,964 kB, no crash, 261 GCs). `rows-1000` received and showed 596 documents (120,470 bytes, `VmHWM` 132,836 kB, no crash, 29 GCs).
+- SC-018 speed with `SSRCOMPOSE_SAMPLE_DELAY_MS=150` (three runs of 60 s, 71 of 74 clock samples at 1,804.8 MHz, Mac load 7.51 8.04 8.75): `home-100` showed 170, 171 and 171 updates (34,503 to 34,877 bytes).
+- SC-019 and SC-018 Wi-Fi (108 of 109 clock samples at 1,804.8 MHz, Mac load 5.37 to 10.43 during `home-100` and 14.08 to 44.82 during `home-1000`):
+  - `home-100` (10/s, 30 s): 285, 284 and 282 shown updates; `changeP50` 40.7, 28.6 and 30.1 ms; `changeP95` 50.4, 37.3 and 42.3 ms; 0 frames over 33 ms; 57,505 to 58,034 bytes.
+  - `home-1000` (1/s, 60 s): 59, 60 and 59 shown updates; `changeP50` 109.8, 105.9 and 117.5 ms; `changeP95` 251.8, 225.5 and 250.3 ms; 0 frames over 33 ms; 12,007 to 12,211 bytes.
+- SC-021 (`rows-1000`, three runs of 60 s each, 72 of 76 and 75 of 75 clock samples at 1,804.8 MHz):
+  - With patches (Mac load 3.43 5.58 7.49): server CPU 2,630, 1,420 and 1,650 ms for 59 shown each (median 28 ms/shown); `changeP50` 68.1 ms; `changeP95` 91.3 ms; 11,832 bytes received; 2 GCs (648 ms).
+  - Pre-patch server, whole screens only (Mac load 7.84 6.93 7.62): server CPU 2,660, 1,670 and 1,400 ms for 60, 59 and 59 shown (median 28 ms/shown); `changeP50` 189.3 ms; `changeP95` 249.3 ms; 14,684,379 bytes received; 15 GCs (3,995 ms).
 
 ## Decoding and applying a patch, Moto G6 (#382)
 

@@ -2,7 +2,7 @@
 
 Details of [Sending only what changed](../research.md#sending-only-what-changed-t143-t144-345).
 
-Built: `core` has `DocumentPatch`, `IndexedDocument` and the rules of a patch ([slice 1](#slice-1-a-patch-and-how-it-is-applied)), the consumer builds its indexes from a patch ([slice 2](#slice-2-the-devices-indexes)), `core` has the messages `ScreenPatch` and `PatchNotApplied`, the consumer applies a patch ([slice 3](#slice-3-the-messages-and-the-consumers-session)), the producer finds the changes ([slice 4](#slice-4-finding-the-changes)) and sends patches ([slice 5](#slice-5-the-producer-sends-patches)). Only the phone run of [slice 6](#slice-6-the-phone) is open. The [phone run](../measurements.md#decoding-and-applying-a-patch-moto-g6-382) of slice 1 passed. The system-architect wrote the design on 2026-12-22. The owner approved its seven choices the same day. Facts about the code were checked on `main` at `9aaa610a`.
+Built: `core` has `DocumentPatch`, `IndexedDocument` and the rules of a patch ([slice 1](#slice-1-a-patch-and-how-it-is-applied)), the consumer builds its indexes from a patch ([slice 2](#slice-2-the-devices-indexes)), `core` has the messages `ScreenPatch` and `PatchNotApplied`, the consumer applies a patch ([slice 3](#slice-3-the-messages-and-the-consumers-session)), the producer finds the changes ([slice 4](#slice-4-finding-the-changes)) and sends patches ([slice 5](#slice-5-the-producer-sends-patches)). The [phone run](../measurements.md#sc-017-to-sc-021-with-patches-on-the-moto-g6-382-and-383) of [slice 6](#slice-6-the-phone) meets SC-020, and not SC-017. The [phone run](../measurements.md#decoding-and-applying-a-patch-moto-g6-382) of slice 1 passed. The system-architect wrote the design on 2026-12-22. The owner approved its seven choices the same day. Facts about the code were checked on `main` at `9aaa610a`.
 
 No slice starts before the [start condition](#start-condition) holds.
 
@@ -476,7 +476,7 @@ Each value is the desktop ratio of a step within one run, times the phone's figu
 
 With a patch but today's reconciler, a pending ticker would take 31 to 49 ms at the median, which leaves no room for the slow updates.
 
-Nobody knows yet any of these figures on the phone, how garbage collection changes when 355 KB are not decoded each second, or whether a row on top fits in 50 ms. If it does not, look first at the 2,000 numbers in `places`.
+The [phone run](../measurements.md#decoding-and-preparing-with-patches-sc-020) has the time of a row on top. To make it faster, look first at the 2,000 numbers in `places`. That is a guess: the run does not split the time of applying a patch.
 
 ## Slices
 

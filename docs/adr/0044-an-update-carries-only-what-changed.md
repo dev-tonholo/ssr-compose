@@ -39,7 +39,7 @@ Option 1. The rules are 15 to 18 of [contracts/messages.md](../../specs/001-cons
 - Good: one changed text in a 1,000-row screen is about 230 bytes in place of 352,288.
 - Good: an update that changes the size of a few nodes can send two small messages in place of two whole screens.
 - Good: the producer encodes less. Finding, checking and encoding a patch took less time than encoding the whole screen, on a desktop at 1,000 and 10,000 rows.
-- Bad: a row added at the top still moves every row after it, about 15.7 KB for 2,000 nodes. What that costs on a phone is not measured yet.
+- Bad: a row added at the top still moves every row after it, about 15.7 KB for 2,000 nodes. What that costs on a phone is in the [phone run](../../specs/001-consumer-catalog-bridge/measurements.md#decoding-and-preparing-with-patches-sc-020).
 - Bad: in a list without `key(...)`, a row added or removed near the top changes every row after it. The whole screen is then sent when that is more than half of its nodes.
 - Bad: the device builds a document in two ways, which must give the same result. A test compares them on random documents.
 - Bad: the producer holds one more document while a frame waits for its answer.
