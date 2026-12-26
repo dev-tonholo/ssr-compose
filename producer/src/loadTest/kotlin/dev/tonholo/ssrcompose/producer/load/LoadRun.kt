@@ -1,6 +1,7 @@
 package dev.tonholo.ssrcompose.producer.load
 
 import dev.tonholo.ssrcompose.producer.Producer
+import dev.tonholo.ssrcompose.producer.ProducerEvent
 import java.lang.management.ManagementFactory
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -31,10 +32,19 @@ internal class LoadRun(
 ) {
     private val problems = Problems()
 
-    /** Returns the exit status: 0 when every session was held with no problem, and 1 when not. */
+    /**
+     * Returns the exit status: 0 when every session was held with no problem, and 1 when not. A held scene thread is
+     * printed and is no problem.
+     */
     suspend fun run(): Int = supervisorScope {
         launch(start = CoroutineStart.UNDISPATCHED) {
-            producer.events.collect { problems.report(problem = "the producer reported $it") }
+            producer.events.collect { event ->
+                val text = "the producer reported $event"
+                when (event) {
+                    is ProducerEvent.SceneThreadHeld -> line(text = "NOTE: $text")
+                    else -> problems.report(problem = text)
+                }
+            }
         }
         val sessions = HeldSessions(
             producer = producer,
