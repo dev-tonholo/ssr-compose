@@ -214,7 +214,7 @@ What a `Screen` message carries: `root`, a `DocumentNode.Box` with the size of t
 
 ### DocumentNode (`core`, on the wire)
 
-A sealed type. Every case has `id` (an `Int`, unique in the document, the producer's semantics id), and `x`, `y`, `width`, `height` in dp from the top-left corner of its parent. `x` and `y` can be negative; `width` and `height` cannot.
+A sealed type. Every case has `id` (an `Int`, unique in the document, the producer's semantics id, or its negative for the text inside the box of a clickable text), and `x`, `y`, `width`, `height` in dp from the top-left corner of its parent. `x` and `y` can be negative; `width` and `height` cannot.
 
 | Case | Fields |
 |---|---|

@@ -25,7 +25,7 @@ internal data class Placement(val x: Float, val y: Float, val width: Float, val 
 internal fun LayoutCoordinates.toNodeBox(): NodeBox =
     NodeBox(coordinates = this, origin = Offset.Zero, size = size.toSize())
 
-/** The box of the node's own semantics, which for a text is the box its lines are laid out in. */
+/** The box of the node's own semantics. For a text it includes the padding after its click or its semantics. */
 internal fun SemanticsNode.ownBox(): NodeBox = NodeBox(
     coordinates = layoutInfo.coordinates.findRootCoordinates(),
     origin = positionInRoot,

@@ -247,14 +247,15 @@ private class NodeReader(
         )
     }
 
-    private fun SemanticsNode.readTextIn(parent: NodeBox, decorated: DecoratedBox?): DocumentNode.Text {
+    private fun SemanticsNode.readTextIn(parent: NodeBox, decorated: DecoratedBox?): DocumentNode {
         if (decorated != null) refuse(reason = NotSendableReason.TextWithDecoration)
-        return readText(
-            placement = ownBox().placedIn(parent = parent, density = density.density),
+        return readTextNode(
+            parent = parent,
             fontScaleCurve = fontScaleCurve,
             density = density,
             fonts = fonts,
-        ).copy(click = readClick(switchers = switchers))
+            switchers = switchers
+        )
     }
 
     private fun SemanticsNode.readScrollIn(
