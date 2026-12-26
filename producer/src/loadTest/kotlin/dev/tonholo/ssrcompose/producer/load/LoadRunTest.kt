@@ -135,6 +135,25 @@ class LoadRunTest {
     }
 
     @Test
+    fun `given a held scene thread, when run, then it opens every session, notes it and passes`() = runTest {
+        // Arrange
+        val event = ProducerEvent.SceneThreadHeld(screen = "rows", heldFor = 2.seconds)
+        val producer = FakeProducer { client ->
+            if (client.number == 2) events.emit(value = event)
+            hold(client = client)
+        }
+        val run = loadRun(producer = producer)
+
+        // Act
+        val status = run.run()
+
+        // Assert
+        assertEquals(expected = PASSED, actual = status)
+        assertContains(iterable = lines, element = "LOAD held 5 of 5 sessions")
+        assertContains(iterable = lines, element = "LOAD NOTE: the producer reported $event")
+    }
+
+    @Test
     fun `given sessions that stay open, when the run ends, then every client is closed`() = runTest {
         // Arrange
         val producer = FakeProducer()
