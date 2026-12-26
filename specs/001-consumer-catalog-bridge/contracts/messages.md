@@ -171,7 +171,7 @@ In rules 2 to 3f, 5a, 10, 13 and 14, what is said of a `Screen` also holds for a
 
 ## Release performance evidence
 
-On the Moto G6, SC-017, SC-019 and SC-021 are met ([the results of 2026-12-24](../measurements.md#sc-017-to-sc-021-on-the-moto-g6-372)). SC-018 is met in the two cases it names, but a screen that gets a new app component every 16 ms did not show within 125 s. SC-020 is not met. Decoding a whole screen of 1,000 rows alone took longer there than its limit ([the run that opened T143](../measurements.md#decoding-and-preparing-sc-020)). The producer now sends only what changed, and no phone run has measured SC-020 with that yet.
+On the Moto G6 with patches, SC-019, SC-020 and SC-021 are met, and SC-017 is not ([the results](../measurements.md#sc-017-to-sc-021-with-patches-on-the-moto-g6-382-and-383)). The limits of SC-018 for crashes, memory and updates per second are met. How many updates wait on the device was not counted, and a screen that gets a new app component every 16 ms did not show within 125 s. Before patches, decoding a whole screen of 1,000 rows alone took longer than the limit of SC-020 ([the run that opened T143](../measurements.md#decoding-and-preparing-sc-020)), so the producer now sends only what changed.
 
 ## Seams in `core`
 
