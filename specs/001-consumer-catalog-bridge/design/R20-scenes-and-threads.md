@@ -83,7 +83,7 @@ All public, non-experimental, the same in 1.13.0 and 1.13.1: `Snapshot.registerA
 - That the `ReaderKind` filter is the whole cause: step 1 proves it.
 - That `setContent`, `performFrame` and `measureAndLayout` compose on the calling thread, which the thread-local bracket needs. `FrameRecomposer.performFrame` runs its queued dispatch inline (`FrameRecomposer.skiko.kt` 145 to 156); the worker's tests confirm it.
 - That 1.13.1 is the latest released runtime: only the Gradle cache was checked, not the registry. In 1.13.1 the filter, the observer append, `DerivedState`'s visibility, `writable` and the observer merge in `Snapshot.observe` read the same; `MutableSnapshot.apply` and `mergedReadObserver` were read in 1.13.0 only.
-- The cost at 10,000-session scale: 100 screens were measured above; 10,000 sessions await T129.
+- The cost at 10,000-session scale: 100 screens were measured above. T129 later measured a [state write that 10,200 sessions show](../measurements.md#10000-sessions-on-one-server-386).
 
 ### Rejected
 
