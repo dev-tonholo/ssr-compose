@@ -1,10 +1,13 @@
 package dev.tonholo.ssrcompose.consumer.internal.document
 
 import dev.tonholo.ssrcompose.consumer.testing.ROOT_ID
+import dev.tonholo.ssrcompose.consumer.testing.ROOT_SIDE_DP
 import dev.tonholo.ssrcompose.consumer.testing.documentOf
+import dev.tonholo.ssrcompose.core.document.ChildListPatch
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.DocumentPatch
 import dev.tonholo.ssrcompose.core.document.ScreenDocument
+import dev.tonholo.ssrcompose.core.document.Splice
 import dev.tonholo.ssrcompose.core.document.withEveryComponentMeasured
 import dev.tonholo.ssrcompose.core.testing.RandomDocuments
 import kotlin.test.Test
@@ -213,7 +216,158 @@ class PatchedDocumentAssemblyTest {
         assertSame(expected = list, actual = result.applied.nodesById[4])
         assertTrue(actual = result.applied.scrollIndexes.isEmpty())
     }
+
+    @Test
+    fun `given a patch changing a text in a switcher's selected variant, when assembled, then switchers match`() {
+        // Arrange
+        val held = held(document = documentOf(switcherNode(id = 2, first = text(id = 3), second = text(id = 4))))
+        val updated = text(id = 3, text = "Updated A")
+        val patch = DocumentPatch(nodes = listOf(updated))
+        val whole = documentOf(switcherNode(id = 2, first = updated, second = text(id = 4)))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "selected variant text")
+    }
+
+    @Test
+    fun `given a patch changing a text in a switcher's other variant, when assembled, then switchers match`() {
+        // Arrange
+        val held = held(document = documentOf(switcherNode(id = 2, first = text(id = 3), second = text(id = 4))))
+        val updated = text(id = 4, text = "Updated B")
+        val patch = DocumentPatch(nodes = listOf(updated))
+        val whole = documentOf(switcherNode(id = 2, first = text(id = 3), second = updated))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "other variant text")
+    }
+
+    @Test
+    fun `given a patch that moves and resizes nothing, when assembled, then the switchers are not described again`() {
+        // Arrange
+        val held = held(document = documentOf(switcherNode(id = 2, first = text(id = 3), second = text(id = 4))))
+        val patch = DocumentPatch(nodes = listOf(text(id = 3, text = "Updated A")))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        assertSame(expected = held.switchers, actual = result.applied.switchers)
+    }
+
+    @Test
+    fun `given a patch that grows a node of a variant, when assembled, then switchers match the reconciler's`() {
+        // Arrange
+        val short = switcherNode(id = 2, first = text(id = 3), second = box(id = 4).copy(height = PATCH_ROW_HEIGHT_DP))
+        val later = text(id = 5, y = PATCH_ROW_HEIGHT_DP)
+        val grown = box(id = 4)
+        val held = held(document = documentOf(short, later))
+        val whole = documentOf(switcherNode(id = 2, first = text(id = 3), second = grown), later)
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(
+            held = held,
+            patch = DocumentPatch(nodes = listOf(grown)),
+            density = PLAIN_DENSITY,
+        )
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "grows a node of a variant")
+    }
+
+    @Test
+    fun `given a patch that puts a later node before the switcher, when assembled, then switchers match`() {
+        // Arrange
+        val switcher = switcherNode(id = 2, first = text(id = 3), second = box(id = 4))
+        val covered = text(id = 5, y = PATCH_ROW_HEIGHT_DP)
+        val held = held(document = documentOf(switcher, covered))
+        val moved = ChildListPatch(
+            parent = ROOT_ID,
+            splices = listOf(Splice(at = 0, insert = listOf(covered)), Splice(at = 1, remove = 1)),
+        )
+        val whole = documentOf(covered, switcher)
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(
+            held = held,
+            patch = DocumentPatch(lists = listOf(moved)),
+            density = PLAIN_DENSITY,
+        )
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "a later node goes before the switcher")
+    }
+
+    @Test
+    fun `given a patch adding a switcher, when assembled, then switchers match the reconciler's`() {
+        // Arrange
+        val added = switcherNode(id = 3, first = text(id = 4), second = text(id = 5))
+        val held = held(document = documentOf(box(id = 2)))
+        val patch = DocumentPatch(lists = listOf(insert(parent = 2, node = added)))
+        val whole = documentOf(box(id = 2, added))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "adds switcher")
+    }
+
+    @Test
+    fun `given a patch removing a switcher, when assembled, then switchers match the reconciler's`() {
+        // Arrange
+        val held = held(
+            document = documentOf(box(id = 2, switcherNode(id = 3, first = text(id = 4), second = text(id = 5)))),
+        )
+        val patch = DocumentPatch(lists = listOf(cut(parent = 2)))
+        val whole = documentOf(box(id = 2))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "removes switcher")
+    }
+
+    @Test
+    fun `given a patch moving a switcher, when assembled, then switchers match the reconciler's`() {
+        // Arrange
+        val moved = switcherNode(id = 4, first = text(id = 5), second = text(id = 6))
+        val held = held(document = documentOf(box(id = 2, moved), box(id = 3)))
+        val patch = DocumentPatch(lists = listOf(cut(parent = 2), insert(parent = 3, node = moved)))
+        val whole = documentOf(box(id = 2), box(id = 3, moved))
+
+        // Act
+        val result = PatchedDocumentAssembly.assemble(held = held, patch = patch, density = PLAIN_DENSITY)
+
+        // Assert
+        val expected = DocumentReconciler.reconcile(held = held, received = whole, density = PLAIN_DENSITY)
+        assertSameResult(expected = expected, actual = result, case = "moves switcher")
+    }
 }
+
+private fun switcherNode(id: Int, first: DocumentNode, second: DocumentNode) = DocumentNode.Switcher(
+    id = id,
+    x = 0f,
+    y = 0f,
+    width = ROOT_SIDE_DP,
+    height = PATCH_ROW_HEIGHT_DP,
+    selected = 0,
+    largestWidth = ROOT_SIDE_DP,
+    largestHeight = ROOT_SIDE_DP,
+    variants = listOf(listOf(first), listOf(second)),
+)
 
 private class RandomCase(
     val name: String,

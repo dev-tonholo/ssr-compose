@@ -18,12 +18,19 @@ internal object PatchedDocumentAssembly {
         pending: Boolean = false,
     ): ReconcileResult {
         val patched = held.indexed.patched(patch = patch)
-        val result = assembled(held = held, patched = patched, density = density)
+        val movesNodes = patch.lists.isNotEmpty() || patched.leftIds.isNotEmpty()
+        val switchers = switchersOf(held = held, patched = patched, movesNodes = movesNodes)
+        val result = assembled(held = held, patched = patched, switchers = switchers, density = density)
         return if (pending) result.copy(confirmed = result.applied.confirmedByPatching()) else result
     }
 }
 
-private fun assembled(held: AppliedDocument, patched: PatchedDocument, density: Float): ReconcileResult {
+private fun assembled(
+    held: AppliedDocument,
+    patched: PatchedDocument,
+    switchers: SwitcherDescription?,
+    density: Float,
+): ReconcileResult {
     val changedNodes = differingNodes(held = held, patched = patched)
     val nodesById = patched.indexed.nodesById
     val leftComponentIds = leftComponents(held = held, patched = patched)
@@ -46,7 +53,7 @@ private fun assembled(held: AppliedDocument, patched: PatchedDocument, density: 
             changedNodes = changedNodes,
             nodesById = nodesById,
         ),
-        switchers = null,
+        switchers = switchers,
     )
     val changes = DocumentChanges(
         changedNodes = changedNodes,
@@ -180,4 +187,25 @@ private class PlacedIndexes(private val held: AppliedDocument, private val patch
             }
         }
     }
+}
+
+private fun switchersOf(held: AppliedDocument, patched: PatchedDocument, movesNodes: Boolean): SwitcherDescription? {
+    val isStillDescribed = when (held.switchers) {
+        null -> patched.changedNodes.values.none { node -> node is DocumentNode.Switcher }
+        else -> !movesNodes && patched.changedNodes.values.all { node ->
+            node.isDescribedAs(held = held.nodesById[node.id])
+        }
+    }
+    if (isStillDescribed) return held.switchers
+    val description = SwitcherDescription.of(root = patched.indexed.document.root)
+    return description.takeIf { it.switcherIds.isNotEmpty() }
+}
+
+/** Whether a [SwitcherDescription] holds the same about this node as about [held]. */
+private fun DocumentNode.isDescribedAs(held: DocumentNode?): Boolean = held != null &&
+    x == held.x && y == held.y && width == held.width && height == held.height &&
+    switcherKey() == held.switcherKey()
+
+private fun DocumentNode.switcherKey(): SwitcherKey? = (this as? DocumentNode.Switcher)?.let { switcher ->
+    SwitcherKey(id = switcher.id, selected = switcher.selected, variantCount = switcher.variants.size)
 }

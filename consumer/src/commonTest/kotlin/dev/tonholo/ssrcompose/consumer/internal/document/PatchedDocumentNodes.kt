@@ -102,6 +102,50 @@ private fun assertSameApplied(expected: AppliedDocument, actual: AppliedDocument
         val node = expected.nodesById.getValue(key = id) as DocumentNode.Scroll
         assertEquals(expected = true, actual = index.matches(scroll = node), message = "scroll $id, $case")
     }
+    assertSameSwitchers(
+        expected = expected.switchers,
+        actual = actual.switchers,
+        nodes = expected.nodesById,
+        case = case,
+    )
+}
+
+private fun assertSameSwitchers(
+    expected: SwitcherDescription?,
+    actual: SwitcherDescription?,
+    nodes: Map<Int, DocumentNode>,
+    case: String,
+) {
+    assertEquals(expected = expected == null, actual = actual == null, message = "switchers present, $case")
+    if (expected == null || actual == null) return
+    assertEquals(expected = expected.switcherIds, actual = actual.switcherIds, message = "switcherIds, $case")
+    assertEquals(expected = expected.raisableIds, actual = actual.raisableIds, message = "raisableIds, $case")
+    val switchers = expected.switcherIds.map { id -> nodes.getValue(key = id) as DocumentNode.Switcher }
+    val choices: List<(SwitcherKey) -> Int> = listOf(
+        { key -> key.selected },
+        { key -> (key.selected + 1) % key.variantCount },
+    )
+    choices.forEachIndexed { index, shown ->
+        expected.raisableIds.forEach { id ->
+            assertEquals(
+                expected = expected.raises(id = id, shown = shown),
+                actual = actual.raises(id = id, shown = shown),
+                message = "raises $id choice $index, $case",
+            )
+        }
+    }
+    switchers.forEach { switcher ->
+        repeat(times = switcher.variants.size) { variant ->
+            val shown: (SwitcherKey) -> Int = { key -> if (key.id == switcher.id) variant else key.selected }
+            expected.raisableIds.forEach { id ->
+                assertEquals(
+                    expected = expected.raises(id = id, shown = shown),
+                    actual = actual.raises(id = id, shown = shown),
+                    message = "raises $id switcher ${switcher.id}=$variant, $case",
+                )
+            }
+        }
+    }
 }
 
 private fun AppliedDocument.slotNames() = componentsById.mapValues { [_, component] -> component.slots.keys.toList() }
