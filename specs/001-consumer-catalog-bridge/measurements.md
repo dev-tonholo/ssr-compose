@@ -1638,3 +1638,30 @@ Measured on 2026-12-25 on the Linux server (OpenJDK 21, heap 2 GB) with the [loa
 - Eight runs were repeated because the producer reported `SceneThreadHeld` just over its limit of one second. The machine ran other builds at the same time. It happened on both revisions.
 
 One run: `./gradlew :producer:loadTest -PloadHeap=2g -PloadArgs="sessions=500 stage=100 screen=rows answer=waiting"`. `answer` is `shown`, `waiting` or `declined`. The 1,000-row runs use `sessions=60 stage=20 screen=rows-1000`.
+
+## 10,000 sessions on one server (#386)
+
+The server held 10,200 sessions of the 50-row `rows` screen at once. From 1,000 to 10,000 sessions, each one more took 1,126 KB, heap and native memory together. The budget is 2,867 KB. Memory was not read again after the last 200 sessions. New sessions got their first screen in under 1 second while 10,000 others were open. One state write that every screen shows is slow: the last session had it after 4.5 seconds.
+
+Measured on 2026-12-26 on the reference laptop of [ADR 0026](../../docs/adr/0026-producer-measures-text-with-layoutlib.md) (Ryzen 7 5800H, 8 cores and 16 threads, 31 GB, governor `powersave`, OpenJDK 21), on revision e80774e0e with the changed load test described below. The heap was 10 GB, the memory limit of the process group 18 GB, with no swap. It is one run. The client was in the same process.
+
+| What | Result |
+|---|---|
+| Heap for each session, from 1,000 to 10,000 | 854 KB |
+| Native memory for each session, from 1,000 to 10,000 | 272 KB |
+| Resident memory of the process at 10,000 sessions | 13 GB, of which 10 GB is the heap it was given |
+| First screen of 200 sessions that arrive at 20 per second | median 497 ms, 95th percentile 522 ms, longest 529 ms |
+| New screens per second at that rate | 19.1 |
+| One state write that 10,200 screens show, median of 20 | first session after 4.9 ms, half after 2,256 ms, last after 4,521 ms |
+| The wait of the last session in that write, divided by all sessions | 0.44 ms |
+| Frames sent per second over the 20 writes | 2,115 |
+| Load average at the end | 4.9 |
+
+- SC-005 is met at this rate for the server's share. The network and the device are not in the figure.
+- SC-011 also asks for 10 served catalog versions. This run served one, so T103 still has to show that part.
+- The first screen takes longer with many open sessions. In a small run on the same day, with `sessions=60 stage=20 rate=20` and a heap of 2 GB, the median was 15 ms.
+- The producer reported `SceneThreadHeld` ten times, for 1.2 to 2.9 seconds. Nine of them came during the state writes. While the scene thread is held, no other session gets an update.
+- The machine was idle for 61 to 91% of each 30 seconds. The run itself uses a part of that.
+- Two earlier runs stopped at such a report, one of them at the first session, where the first screen of a new process took 1.0016 seconds. The load test now prints the report and goes on.
+
+The run: `systemd-run --user --scope -p MemoryMax=18G -p MemorySwapMax=0 ./gradlew --no-daemon --max-workers=3 :producer:loadTest -PloadHeap=10g -PloadArgs="sessions=10000 stage=1000 rate=20"`.
