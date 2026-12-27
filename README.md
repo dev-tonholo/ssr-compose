@@ -13,7 +13,7 @@ This is server-side rendering, not server-driven rendering. The server is not li
 
 ## Demo
 
-<img src="docs/images/showcase-delivery.gif" width="320" alt="A food delivery screen. A courier moves along a map while the wait time counts down. The order card opens to show its items, and the offer below it moves down.">
+<img src="docs/images/showcase-delivery.gif" width="320" alt="A food delivery screen. A courier moves along a map while the wait time counts down. A tap on a three dollar tip turns it green and shows a thank you line. The order card opens to show its items, and the offer below it moves down.">
 
 The server runs this screen and updates it as the order moves. The map, the progress bar and the order card are the app's own composables. The rest, including the order lines inside the card, comes from the server.
 
@@ -22,6 +22,7 @@ The server runs this screen and updates it as the order moves. The map, the prog
 @Composable
 fun DeliveryScreen() {
     var tick by remember { mutableIntStateOf(0) }
+    var selectedTip by remember(orderNumberAt(tick)) { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) {
         while (isActive) {
             delay(1500.milliseconds)
@@ -35,6 +36,7 @@ fun DeliveryScreen() {
         StatusBlock(state = state) // server
         DeliverySteps(labels = StageLabels, step = state.step) // app
         CourierRow(name = "Marta", rating = "4.9") // server
+        TipChoices(courierName = "Marta", selectedTip = selectedTip, onSelectedTipChange = { selectedTip = it }) // server
         OrderCard(title = "Your order", subtitle = "4 items - $26.00") { // app
             OrderLines(order = SampleOrder) // server
         }
@@ -45,7 +47,7 @@ fun DeliveryScreen() {
 
 `StageLabels` lists the stages of the order in the order they happen. The server sends them with the current step, so the app draws the labels from the same list that drives the status.
 
-The app opens and closes the order card by itself and keeps it open while the server updates the screen. The taps of this sample stay in the app: it has no click that runs on the server yet.
+The app opens and closes the order card by itself and keeps it open while the server updates the screen, so those taps stay in the app. The tip choice under the courier is different: each tap on a tip runs on the server, which sends back what changed.
 
 This sample turns on an experimental internal setting that moves the content below the card when it opens. Without it, that content [can overlap the open card](docs/limitations.md#app-components-that-change-their-own-size).
 
@@ -72,7 +74,7 @@ adb -s '<serial>' reverse tcp:8788 tcp:8788
 android run --device='<serial>' --apks=samples/app/build/outputs/apk/showcase/debug/sample-app-showcase-debug.apk --activity=dev.tonholo.ssrcompose.samples.app.MainActivity
 ```
 
-Tap "Your order" to open the card while the order moves.
+Tap "Your order" to open the card while the order moves. Tap a tip to see the server answer.
 
 ## Limitations
 
