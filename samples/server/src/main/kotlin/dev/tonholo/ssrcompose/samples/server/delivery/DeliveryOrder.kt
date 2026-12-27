@@ -40,6 +40,9 @@ internal data class DeliveryState(
     val step: Int get() = status.ordinal + 1
 }
 
+/** Which order is running [tick] ticks after the first one started, counted from zero. */
+internal fun orderNumberAt(tick: Int): Int = tick.floorDiv(ORDER_CYCLE_TICKS)
+
 /** The order [tick] ticks after it started. Orders repeat every [ORDER_CYCLE_TICKS] ticks. */
 internal fun deliveryAt(tick: Int): DeliveryState {
     val inOrder = tick.mod(ORDER_CYCLE_TICKS)
