@@ -11,6 +11,8 @@ import dev.tonholo.ssrcompose.consumer.testing.withDrawnDocument
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.NodeRole
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
+import dev.tonholo.ssrcompose.core.document.NodeToggleState
+import androidx.compose.ui.state.ToggleableState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -81,5 +83,33 @@ class DrawnSemanticsTest {
 
         // Assert
         assertEquals(expected = listOf(Role.Tab, Role.Tab), actual = roles)
+    }
+
+    @Test
+    fun `given a text and a box marked as selected, when drawn, then each is selected`() {
+        // Arrange
+        val semantics = NodeSemantics(selected = true)
+
+        // Act
+        val selected = readFromTextAndBox(semantics = semantics) { node ->
+            node.config.getOrNull(key = SemanticsProperties.Selected)
+        }
+
+        // Assert
+        assertEquals(expected = listOf(true, true), actual = selected)
+    }
+
+    @Test
+    fun `given a text and a box toggled on, when drawn, then each has that toggle state`() {
+        // Arrange
+        val semantics = NodeSemantics(toggleState = NodeToggleState.On)
+
+        // Act
+        val states = readFromTextAndBox(semantics = semantics) { node ->
+            node.config.getOrNull(key = SemanticsProperties.ToggleableState)
+        }
+
+        // Assert
+        assertEquals(expected = listOf(ToggleableState.On, ToggleableState.On), actual = states)
     }
 }
