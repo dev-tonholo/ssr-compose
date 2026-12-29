@@ -7,11 +7,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.tonholo.ssrcompose.core.document.DocumentNode
 import dev.tonholo.ssrcompose.core.document.NodeRole
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
+import dev.tonholo.ssrcompose.core.document.NodeToggleState
 import dev.tonholo.ssrcompose.producer.ScaledBasicText
 import dev.tonholo.ssrcompose.producer.testing.documentOf
 import dev.tonholo.ssrcompose.producer.testing.firstText
@@ -96,5 +100,35 @@ class SemanticsReadingTest {
 
         // Assert
         assertEquals(expected = NodeSemantics(heading = true), actual = actual.semantics)
+    }
+
+    @Test
+    fun `given a selected box, when read, then it is sent as selected`() {
+        // Arrange
+        val modifier = Modifier.size(BOX_DP.dp).semantics { selected = true }
+
+        // Act
+        val actual = documentOf { Box(modifier = modifier) }.root.children.single()
+
+        // Assert
+        assertEquals(
+            expected = NodeSemantics(selected = true),
+            actual = assertIs<DocumentNode.Box>(value = actual).semantics,
+        )
+    }
+
+    @Test
+    fun `given a box toggled on, when read, then it is sent with that toggle state`() {
+        // Arrange
+        val modifier = Modifier.size(BOX_DP.dp).semantics { toggleableState = ToggleableState.On }
+
+        // Act
+        val actual = documentOf { Box(modifier = modifier) }.root.children.single()
+
+        // Assert
+        assertEquals(
+            expected = NodeSemantics(toggleState = NodeToggleState.On),
+            actual = assertIs<DocumentNode.Box>(value = actual).semantics,
+        )
     }
 }

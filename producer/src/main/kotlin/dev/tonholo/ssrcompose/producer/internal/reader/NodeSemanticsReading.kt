@@ -4,8 +4,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import dev.tonholo.ssrcompose.core.document.NodeRole
 import dev.tonholo.ssrcompose.core.document.NodeSemantics
+import dev.tonholo.ssrcompose.core.document.NodeToggleState
 
 private const val DESCRIPTION_SEPARATOR = " "
 
@@ -16,8 +18,16 @@ internal fun SemanticsNode.readSemantics(): NodeSemantics? {
             ?.joinToString(separator = DESCRIPTION_SEPARATOR),
         heading = SemanticsProperties.Heading in config,
         role = config.getOrNull(SemanticsProperties.Role)?.toNodeRole(),
+        selected = config.getOrNull(SemanticsProperties.Selected),
+        toggleState = config.getOrNull(SemanticsProperties.ToggleableState)?.toNodeToggleState(),
     )
     return semantics.takeUnless { it == NodeSemantics() }
+}
+
+internal fun ToggleableState.toNodeToggleState(): NodeToggleState = when (this) {
+    ToggleableState.On -> NodeToggleState.On
+    ToggleableState.Off -> NodeToggleState.Off
+    ToggleableState.Indeterminate -> NodeToggleState.Indeterminate
 }
 
 internal fun Role.toNodeRole(): NodeRole? = when (this) {
